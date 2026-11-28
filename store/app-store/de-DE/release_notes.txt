@@ -1,3 +1,4 @@
 Neu in dieser Version:
-• Beim Start ohne Verbindung blitzt keine technische Fehlermeldung mehr auf: Die gespeicherte Kopie deiner Seiten erscheint sofort, und nur das Verbindungssymbol zeigt, dass du offline bist.
+• Profile entfernen: Im Profilwechsler entfernst du ein anderes Profil per langem Druck (auf dem iPhone auch durch Wischen nach links). Die App meldet das Gerät dort ab und löscht, was sie für das Profil gespeichert hat.
+• Android: Vom rechten Rand wischen geht vorwärts, wenn „Vom linken Rand wischen“ auf Zurück steht (Server ab Flowplan 0.12.3).
 • Kleinere Verbesserungen und Fehlerbehebungen

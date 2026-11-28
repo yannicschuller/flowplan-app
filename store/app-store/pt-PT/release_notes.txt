@@ -1,3 +1,4 @@
 Novidades nesta versão:
-• Ao iniciar a app sem ligação, já não aparece por instantes uma mensagem de erro técnica: a cópia guardada das suas páginas surge de imediato e só o ícone de ligação indica que está offline.
+• Remover perfis: no seletor de perfis, toque longamente noutro perfil (no iPhone também pode deslizar para a esquerda) para o remover. A app termina a sessão deste dispositivo nesse servidor e apaga o que guardou para esse perfil.
+• Android: deslizar a partir da margem direita avança quando “Deslizar a partir da margem esquerda” está definido como Voltar (servidor Flowplan 0.12.3 ou posterior).
 • Pequenas melhorias e correções de erros

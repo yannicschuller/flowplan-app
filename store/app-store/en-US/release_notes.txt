@@ -1,3 +1,4 @@
 New in this version:
-• Starting the app offline no longer flashes a technical error message: the saved copy of your pages appears right away, and only the connection icon shows that you’re offline.
+• Remove profiles: in the profile switcher, long-press another profile (on iPhone also swipe left) to remove it. The app signs this device out there and deletes what it stored for that profile.
+• Android: swiping in from the right edge goes forward when “Swipe from the left edge” is set to Back (server Flowplan 0.12.3 or later).
 • Minor improvements and bug fixes

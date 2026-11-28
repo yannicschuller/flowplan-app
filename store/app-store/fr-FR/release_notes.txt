@@ -1,3 +1,4 @@
 Nouveautés de cette version :
-• Au démarrage hors connexion, plus de message d’erreur technique furtif : la copie enregistrée de vos pages s’affiche aussitôt, et seule l’icône de connexion indique que vous êtes hors ligne.
+• Supprimer des profils : dans le sélecteur de profils, appuyez longuement sur un autre profil (sur iPhone, balayez aussi vers la gauche) pour le supprimer. L’app déconnecte cet appareil du serveur et efface ce qu’elle avait enregistré pour ce profil.
+• Android : balayer depuis le bord droit permet d’avancer lorsque « Balayer depuis le bord gauche » est réglé sur Retour (serveur Flowplan 0.12.3 ou ultérieur).
 • Améliorations mineures et corrections de bugs
