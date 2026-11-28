@@ -31,6 +31,7 @@ type NativeModule = {
   requestAddTile(label: string): boolean;
   setPredictiveBack?(enabled: boolean): boolean;
   setLeftEdgeExclusion?(enabled: boolean): boolean;
+  setRightEdgeExclusion?(enabled: boolean): boolean;
   addListener(event: "onShare", listener: () => void): EventSubscription;
   addListener(event: "onBackProgress", listener: (event: unknown) => void): EventSubscription;
 };
@@ -99,3 +100,9 @@ export function addBackProgressListener(listener: (event: unknown) => void) {
 // system's back gesture (Android 10+, gesture navigation), so the swipe
 // reaches the page. Kept up to date with the window's size and orientation.
 export const setLeftEdgeExclusion = (enabled: boolean) => quiet(() => native?.setLeftEdgeExclusion?.(enabled) ?? false, false);
+
+// The swipe from the right edge that goes forward in the page (flowplan#647,
+// src/back.ts forwardExclusion): while on, a strip of the right edge (32 dp
+// wide, at most 200 dp high, vertically centred) is kept from the system's
+// back gesture likewise; the rest of the right edge stays the system's back.
+export const setRightEdgeExclusion = (enabled: boolean) => quiet(() => native?.setRightEdgeExclusion?.(enabled) ?? false, false);

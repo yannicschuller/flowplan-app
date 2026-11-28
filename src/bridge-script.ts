@@ -29,7 +29,10 @@
 //   "flowplan:passkey"; it takes
 //   what the swipe from the left edge does (edgeSwipe, #285: the page's
 //   sidebar, or back – the app's back swipe on iOS, the system's gesture on
-//   Android; src/back.ts); and it
+//   Android; src/back.ts) and whether the swipe from the right edge goes
+//   forward in the page now (forwardState, flowplan#647: on Android a strip
+//   of the right edge is then kept from the system's back gesture;
+//   src/back.ts forwardExclusion); and it
 //   carries this device's key for the instance (deviceKey, app-device.ts),
 //   which the password sign-in sends so it lasts as long as the app's; and
 //   it prints the page's print copy with the system's print dialog (print,
@@ -74,6 +77,9 @@ export type PageMessage =
   | { type: "backState"; canGoBack: boolean }
   // What the swipe from the left edge does (back.ts parseEdgeSwipeMode).
   | { type: "edgeSwipe"; mode: unknown; android?: unknown }
+  // Whether the swipe from the right edge goes forward in the page now
+  // (lib/forward-swipe.ts in Flowplan, back.ts forwardExclusion).
+  | { type: "forwardState"; canGoForward: boolean }
   | { type: "back"; handled: boolean | null }
   // "Scan document" in the page: its page (and record), checked again by
   // the app (capture.ts pageScanRequest).
@@ -230,7 +236,8 @@ export function bridgeScript(options: {
       options.switcherToken ? `\n    openProfileSwitcher: () => { post({ type: "openProfileSwitcher", token: switcherToken }); },` : ""
     }
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
-    edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),${
+    edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),
+    forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
       options.scanner
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
