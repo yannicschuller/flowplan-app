@@ -105,6 +105,8 @@
   "removeProfile": "移除账户",
   "removeProfileTitle": "移除账户？",
   "removeProfileConfirm": "“{name}”将从应用中移除。服务器上的内容不会改变。",
+  "remove": "移除",
+  "removeOtherConfirm": "应用将使此设备从 {server} 退出登录，并删除它在此设备上为“{name}”存储的内容：登录信息、离线副本和小组件数据。你在服务器上的数据仍会保留。",
   "actionInbox": "收件箱",
   "actionTasks": "我的任务",
   "actionSearch": "搜索",

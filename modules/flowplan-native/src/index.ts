@@ -86,6 +86,7 @@ type NativeModule = {
   inspectCertificate?(origin: string): Promise<InspectedCertificate | null>;
   setCertificatePins?(pins: { host: string; sha256: string }[]): void;
   armWebViews?(): Promise<number>;
+  forgetWebSession?(origin: string): Promise<boolean>;
   canInstallUpdates?(): boolean;
   openInstallSettings?(): Promise<boolean>;
   inspectUpdate?(uri: string): Promise<UpdateApk | null>;
@@ -282,6 +283,19 @@ export async function inspectCertificate(origin: string): Promise<InspectedCerti
     return result && Array.isArray(result.chain) && result.chain.length ? { chain: result.chain.map(String), trusted: result.trusted === true } : null;
   } catch {
     return null;
+  }
+}
+
+// A profile removed while another one is active (#651): the web view's
+// cookies of its instance go – the sign-in of that address on this device –
+// and, on Android, what its pages stored (WebStorage, per origin). Only
+// cookies of exactly its host: a domain cookie may be another instance's.
+// false: not done (an older build, or the system refused).
+export async function forgetWebSession(origin: string): Promise<boolean> {
+  try {
+    return (await native?.forgetWebSession?.(origin)) === true;
+  } catch {
+    return false;
   }
 }
 

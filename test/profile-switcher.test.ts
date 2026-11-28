@@ -152,3 +152,63 @@ test("#354: a further iPad window opens its own switcher; the switch happens in 
   const app = readFileSync("src/App.tsx", "utf8");
   assert.match(app, /mainRequests\.listen\(/);
 });
+
+test("#651: another profile can be removed from the switcher – not the active one, and the web sign-in of its host only when no other profile shares it", async () => {
+  const { switcherRemoval, webSessionToForget } = await import("../src/profile-picker");
+  let state: ProfileState = { profiles: [], active: null };
+  state = addProfile(state, { name: "Arbeit", server: "https://work.example.com" }, "work").state;
+  state = addProfile(state, { name: "Privat", server: "https://notes.example" }, "home").state;
+  state = addProfile(state, { name: "Test", server: "https://notes.example:8443" }, "test").state;
+  state = { ...state, active: "work" };
+  // The active profile goes through the settings' "Sign out and remove".
+  assert.equal(switcherRemoval(state, "work"), null);
+  assert.equal(switcherRemoval(state, "gone"), null);
+  assert.equal(switcherRemoval(state, "home")?.server, "https://notes.example");
+  // Cookies do not tell ports apart: the same host on another port keeps its sign-in.
+  assert.equal(webSessionToForget(state, switcherRemoval(state, "home")!), null);
+  const alone: ProfileState = { profiles: state.profiles.filter((p) => p.id !== "test"), active: "work" };
+  assert.equal(webSessionToForget(alone, switcherRemoval(alone, "home")!), "https://notes.example");
+  // Another subdomain is another host.
+  const sub = { ...addProfile(alone, { server: "https://eu.work.example.com" }, "eu").state, active: "eu" };
+  assert.equal(webSessionToForget(sub, switcherRemoval(sub, "work")!), "https://work.example.com");
+});
+
+test("#651: the switcher's rows offer removal – long press, swipe on iOS, a screen reader action – confirmed first, and the main window does it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const list = readFileSync("src/screens/Profiles.tsx", "utf8");
+  assert.match(list, /const removable = !!onRemove && !isActive;/);
+  assert.match(list, /onLongPress=\{removable \? \(\) => menu\(profile\) : undefined\}/);
+  assert.match(list, /accessibilityActions=\{removable \? \[\{ name: "activate" \}, \{ name: "remove", label: t\("removeProfile"\) \}\] : undefined\}/);
+  assert.match(list, /removable && Platform\.OS === "ios" \? \(\s*<SwipeToRemove/);
+  assert.match(list, /const remove = \(profile: Profile\) => confirmRemoval\(profile, \(\) => onRemove\?\.\(profile\.id\)\);/);
+  assert.match(list, /Alert\.alert\(t\("removeProfileTitle"\), t\("removeOtherConfirm"/);
+  // Both windows' sheets: the main window removes.
+  assert.match(readFileSync("src/screens/ProfileSwitcher.tsx", "utf8"), /onSwitch=\{onSwitch\} onRemove=\{onRemove\}/);
+  assert.match(readFileSync("src/screens/PageWindow.tsx", "utf8"), /onRemove=\{\(id\) => mainRequests\.send\(\{ type: "removeProfile", id \}\)\}/);
+  const app = readFileSync("src/App.tsx", "utf8");
+  assert.match(app, /request\.type === "removeProfile"\) \{\s*removeOther\(request\.id\);/);
+  assert.match(app, /onRemove=\{removeOther\}/);
+  // What goes, in this order: the widgets' push registration is read before the profile's keys go.
+  const body = app.slice(app.indexOf("const removeOther = "), app.indexOf("// The profile screen (#69)"));
+  const steps = ["switcherRemoval(state, id)", "store.deviceTokenOf(id)", "leaveWidgetPush(id)", "leavePush(id)", "store.forgetInstance(id)", "clearSuiteAnswers(id)", "leaveInstance(profile.server, token)", "forgetWebSession(web)", "removeProfile(store.profiles(), id)", "dropProfile(id)"];
+  let at = -1;
+  for (const step of steps) {
+    const next = body.indexOf(step);
+    assert.ok(next > at, `${step} in order`);
+    at = next;
+  }
+  // The native side clears only that host's cookies.
+  const swift = readFileSync("modules/flowplan-native/ios/FlowplanNativeModule.swift", "utf8");
+  assert.match(swift, /AsyncFunction\("forgetWebSession"\)/);
+  assert.match(swift, /domain == host \|\| domain == "\." \+ host/);
+  const kotlin = readFileSync("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/FlowplanNativeModule.kt", "utf8");
+  assert.match(kotlin, /AsyncFunction\("forgetWebSession"\)/);
+  assert.match(kotlin, /WebStorage\.getInstance\(\)\.deleteOrigin\(origin\)/);
+  // The texts, with the address and the name.
+  setLocale("de");
+  assert.equal(t("removeProfileTitle"), "Profil entfernen?");
+  assert.match(t("removeOtherConfirm", { server: "notes.example", name: "Privat" }), /^Die App meldet dieses Gerät bei notes\.example ab .*„Privat“.*Deine Daten auf dem Server bleiben\.$/);
+  setLocale("en");
+  assert.equal(t("remove"), "Remove");
+  assert.match(t("removeOtherConfirm", { server: "notes.example", name: "Private" }), /signs this device out of notes\.example .*“Private”/);
+});

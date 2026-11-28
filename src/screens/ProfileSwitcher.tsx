@@ -5,7 +5,9 @@
 // everywhere else (App.tsx switchTo). Below: add a profile (the profile
 // screen) and manage them (the app settings). Opened from Flowplan's
 // "Instanz wechseln …", a long press on the account row, the icon's quick
-// action and ⇧⌘P; the page learns nothing of it.
+// action and ⇧⌘P; the page learns nothing of it. Another profile can be
+// removed here (#651: long press, swipe on iOS, the screen reader's action;
+// confirmed first – App.tsx removeOther), the active one in the settings.
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
@@ -19,6 +21,7 @@ export function ProfileSwitcher({
   visible,
   profiles,
   onSwitch,
+  onRemove,
   onAdd,
   onManage,
   onClose,
@@ -27,6 +30,8 @@ export function ProfileSwitcher({
   visible: boolean;
   profiles: ProfileState;
   onSwitch: (id: string) => void;
+  // A profile that is not active, confirmed.
+  onRemove: (id: string) => void;
   onAdd: () => void;
   onManage: () => void;
   onClose: () => void;
@@ -49,7 +54,7 @@ export function ProfileSwitcher({
         </Text>
       </View>
       <ScrollView style={sheetStyles.scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-        <ProfileList profiles={profiles.profiles} active={profiles.active} onSwitch={onSwitch} />
+        <ProfileList profiles={profiles.profiles} active={profiles.active} onSwitch={onSwitch} onRemove={onRemove} />
       </ScrollView>
       <View style={[sheetStyles.actions, { paddingBottom: (pad ? 16 : insets.bottom) + 12 }]}>
         <Button title={t("switcherAdd")} kind="secondary" onPress={onAdd} />
