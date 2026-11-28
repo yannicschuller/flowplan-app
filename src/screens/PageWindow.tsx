@@ -87,6 +87,8 @@ export function PageWindow({ url }: { url: string | null }) {
         visible={switcher && !locked}
         profiles={profiles}
         onSwitch={(id) => closeSwitcher(id === profiles.active ? undefined : { type: "switchProfile", id })}
+        // Confirmed in the sheet, which stays open (the list follows).
+        onRemove={(id) => mainRequests.send({ type: "removeProfile", id })}
         onAdd={() => closeSwitcher({ type: "addProfile" })}
         onManage={() => closeSwitcher({ type: "manageProfiles" })}
         onClose={() => closeSwitcher()}

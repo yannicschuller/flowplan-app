@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.RestrictionsManager
 import android.net.Uri
 import android.os.Build
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.Promise
@@ -72,6 +74,33 @@ class FlowplanNativeModule : Module() {
     AsyncFunction("armWebViews") {
       val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction 0
       PinnedWebViewClient.arm(root)
+    }.runOnQueue(Queues.MAIN)
+
+    // A profile removed while another one is active (#651): the web view's cookies of its
+    // instance (host-only ones, the session's path "/": a domain cookie may be another
+    // instance's) and what its pages stored (WebStorage, exactly its origin) go. Answers true
+    // once they are gone.
+    AsyncFunction("forgetWebSession") { origin: String, promise: Promise ->
+      val uri = Uri.parse(origin)
+      if (uri.host.isNullOrEmpty() || (uri.scheme != "https" && uri.scheme != "http")) {
+        return@AsyncFunction promise.resolve(false)
+      }
+      try {
+        val cookies = CookieManager.getInstance()
+        val secure = if (uri.scheme == "https") "; Secure" else ""
+        val names = cookies.getCookie(origin)
+          ?.split(";")
+          ?.map { it.substringBefore("=").trim() }
+          ?.filter { it.isNotEmpty() }
+          ?.distinct()
+          .orEmpty()
+        for (name in names) cookies.setCookie(origin, "$name=; Max-Age=0; Path=/$secure")
+        cookies.flush()
+        WebStorage.getInstance().deleteOrigin(origin)
+        promise.resolve(true)
+      } catch (_: Exception) {
+        promise.resolve(false)
+      }
     }.runOnQueue(Queues.MAIN)
 
     // Updates of the APK build (src/android-update.ts).

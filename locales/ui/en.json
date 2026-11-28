@@ -105,6 +105,8 @@
   "removeProfile": "Remove profile",
   "removeProfileTitle": "Remove profile?",
   "removeProfileConfirm": "“{name}” is removed from the app. Nothing changes on the server.",
+  "remove": "Remove",
+  "removeOtherConfirm": "The app signs this device out of {server} and deletes what it stored here for “{name}”: sign-in, offline copy and widget data. Your data on the server stays.",
   "actionInbox": "Inbox",
   "actionTasks": "My tasks",
   "actionSearch": "Search",

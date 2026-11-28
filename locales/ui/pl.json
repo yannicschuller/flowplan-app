@@ -105,6 +105,8 @@
   "removeProfile": "Usuń profil",
   "removeProfileTitle": "Usunąć profil?",
   "removeProfileConfirm": "„{name}” zostanie usunięty z aplikacji. Na serwerze nic się nie zmienia.",
+  "remove": "Usuń",
+  "removeOtherConfirm": "Aplikacja wyloguje to urządzenie z {server} i usunie to, co zapisała tu dla „{name}”: logowanie, kopię offline i dane widżetów. Twoje dane na serwerze pozostają.",
   "actionInbox": "Skrzynka odbiorcza",
   "actionTasks": "Moje zadania",
   "actionSearch": "Szukaj",

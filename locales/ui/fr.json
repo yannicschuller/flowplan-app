@@ -105,6 +105,8 @@
   "removeProfile": "Supprimer le profil",
   "removeProfileTitle": "Supprimer le profil ?",
   "removeProfileConfirm": "« {name} » est retiré de l’app. Rien ne change sur le serveur.",
+  "remove": "Supprimer",
+  "removeOtherConfirm": "L’app déconnecte cet appareil de {server} et efface ce qu’elle a enregistré ici pour « {name} » : connexion, copie hors ligne et données des widgets. Vos données sur le serveur restent.",
   "actionInbox": "Boîte de réception",
   "actionTasks": "Mes tâches",
   "actionSearch": "Rechercher",

@@ -66,6 +66,29 @@ export function switcherChoice(state: ProfileState, id: string): { switchTo: str
   return id !== state.active && state.profiles.some((profile) => profile.id === id) ? { switchTo: id } : null;
 }
 
+// Removing a profile from the switcher (#651): only one that is not active
+// (the active one goes with the app settings' "Sign out and remove the
+// profile", which signs the page out first). One gone meanwhile: nothing.
+export function switcherRemoval(state: ProfileState, id: string): Profile | null {
+  return id === state.active ? null : (state.profiles.find((profile) => profile.id === id) ?? null);
+}
+
+// The instance whose web view cookies go with a removed profile – unless
+// another profile has the same host: cookies do not tell ports apart, so
+// clearing them would sign that one out as well.
+export function webSessionToForget(state: ProfileState, removed: Profile): string | null {
+  const host = hostname(removed.server);
+  if (!host) return null;
+  return state.profiles.some((profile) => profile.id !== removed.id && hostname(profile.server) === host) ? null : removed.server;
+}
+const hostname = (origin: string) => {
+  try {
+    return new URL(origin).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
 // ⇧⌘P on a hardware keyboard (iPad, iPhone): the app's own key command next
 // to the page's shortcuts (ipad.ts keyCommandsFrom). A page shortcut on the
 // same keys, or with the same action name, gives way.

@@ -12,7 +12,7 @@ import { getLocales } from "expo-localization";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as ScreenCapture from "expo-screen-capture";
-import { addAppLinkListener, addPencilListener, consumePendingLink, getManagedServer } from "../modules/flowplan-native/src";
+import { addAppLinkListener, addPencilListener, consumePendingLink, forgetWebSession, getManagedServer } from "../modules/flowplan-native/src";
 import { addShareListener, takeShare, type SharedContent } from "../modules/flowplan-android/src";
 import { addOpenedLinkListener, consumeOpenedLink } from "../modules/flowplan-capture/src";
 import type { PageMessage } from "./bridge-script";
@@ -23,7 +23,7 @@ import { reportMotion, setMotionProfile } from "./native/motion";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
-import { mayOpenSwitcher, profilesRequest, switcherChoice, SWITCHER_LINK, unsignedProfile } from "./profile-picker";
+import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { store } from "./store";
 import { studyOf } from "./summary";
@@ -665,6 +665,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (request.type === "switchProfile") {
       const choice = switcherChoice(store.profiles(), request.id);
       if (choice) switchTo(choice.switchTo);
+    } else if (request.type === "removeProfile") {
+      removeOther(request.id);
     } else if (request.type === "addProfile") {
       setSettings(false);
       setSetup(true);
@@ -712,6 +714,31 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void wipeOfflineCopy(id);
     store.forgetLasting(id);
     void refreshSuite({ force: true });
+  };
+
+  // Removes a profile that is not active from the switcher (#651), as
+  // "Sign out and remove the profile" does for the active one – without
+  // switching to it: its instance forgets this device (the device token
+  // ends; push and Live Activities left it with the last switch), the web
+  // view's sign-in there goes (its cookies – unless another profile has the
+  // same host), and so do its widget data and push registration, offline
+  // copy, device and approval keys. Widgets set to it show the active
+  // profile; its pinned Android page shortcuts stay disabled. The data on
+  // the server stays.
+  const removeOther = (id: string) => {
+    const state = store.profiles();
+    const profile = switcherRemoval(state, id);
+    if (!profile) return;
+    const token = store.deviceTokenOf(id);
+    const web = webSessionToForget(state, profile);
+    leaveWidgetPush(id);
+    void leavePush(id);
+    store.forgetInstance(id);
+    void clearSuiteAnswers(id);
+    void leaveInstance(profile.server, token);
+    if (web) void forgetWebSession(web);
+    saveProfiles(removeProfile(store.profiles(), id));
+    dropProfile(id);
   };
 
   // The profile screen (#69): the active profile, never signed in, gets
@@ -831,6 +858,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             closeSwitcher();
             if (choice) switchTo(choice.switchTo);
           }}
+          // Confirmed in the sheet, which stays open (the list follows).
+          onRemove={removeOther}
           onAdd={() => closeSwitcher(() => setSetup(true))}
           onManage={() => closeSwitcher(() => setSettings(true))}
           onClose={() => closeSwitcher()}

@@ -105,6 +105,8 @@
   "removeProfile": "Remover perfil",
   "removeProfileTitle": "Remover perfil?",
   "removeProfileConfirm": "“{name}” é removido da app. Nada muda no servidor.",
+  "remove": "Remover",
+  "removeOtherConfirm": "A app termina a sessão deste dispositivo em {server} e apaga o que guardou aqui para “{name}”: início de sessão, cópia offline e dados dos widgets. Os seus dados no servidor permanecem.",
   "actionInbox": "Caixa de entrada",
   "actionTasks": "As minhas tarefas",
   "actionSearch": "Pesquisar",

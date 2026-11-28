@@ -159,6 +159,36 @@ public class FlowplanNativeModule: Module {
       FlowplanCertificateInspector.inspect(origin) { promise.resolve($0) }
     }
 
+    // A profile removed while another one is active (#651): the web view's
+    // cookies of its instance go – WebKit's store and the shared one that
+    // react-native-webview copies into it (sharedCookiesEnabled). Only
+    // cookies of exactly its host: a domain cookie may be another
+    // instance's. Answers true once they are gone.
+    AsyncFunction("forgetWebSession") { (origin: String, promise: Promise) in
+      guard let host = URL(string: origin)?.host?.lowercased(), !host.isEmpty else {
+        promise.resolve(false)
+        return
+      }
+      let ofHost: (HTTPCookie) -> Bool = { cookie in
+        let domain = cookie.domain.lowercased()
+        return domain == host || domain == "." + host
+      }
+      let shared = HTTPCookieStorage.shared
+      for cookie in (shared.cookies ?? []) where ofHost(cookie) { shared.deleteCookie(cookie) }
+      DispatchQueue.main.async {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        store.getAllCookies { cookies in
+          let gone = cookies.filter(ofHost)
+          let group = DispatchGroup()
+          for cookie in gone {
+            group.enter()
+            store.delete(cookie) { group.leave() }
+          }
+          group.notify(queue: .main) { promise.resolve(true) }
+        }
+      }
+    }
+
     Function("donateShortcut") { (name: String) in
       guard let type = NSClassFromString("FlowplanIntentDonor") as? NSObject.Type else { return }
       _ = type.init().perform(NSSelectorFromString("donate:"), with: name)
