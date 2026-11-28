@@ -33,7 +33,9 @@ import java.lang.ref.WeakReference
  *   gesture's progress goes to the page as "onBackProgress" (start, progress, cancel, commit) so
  *   it can show what back will close; "commit" is the back itself (also for the back button);
  * - the swipe from the left edge for the page's sidebar (#285): while the page wants the edge
- *   (setLeftEdgeExclusion), a strip of the left edge is kept from the system's back gesture.
+ *   (setLeftEdgeExclusion), a strip of the left edge is kept from the system's back gesture;
+ * - the swipe from the right edge that goes forward in the page (flowplan#647): while the page
+ *   says it does (setRightEdgeExclusion), a strip of the right edge likewise.
  */
 class FlowplanAndroidModule : Module() {
   // The share that arrived while the app ran (onNewIntent); the one that started it is read from
@@ -46,8 +48,10 @@ class FlowplanAndroidModule : Module() {
   private var backActivity: WeakReference<ComponentActivity>? = null
   private var backEdge = "left"
 
-  // The strip of the left edge kept from the system's back gesture, on the window it was set on.
+  // The strips of the left and right edge kept from the system's back gesture, on the window
+  // they were set on.
   private var edgeExcluded = false
+  private var rightExcluded = false
   private var edgeView: WeakReference<View>? = null
   private val edgeLayout = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> applyEdgeExclusion(view) }
 
@@ -74,7 +78,17 @@ class FlowplanAndroidModule : Module() {
     Function("setLeftEdgeExclusion") { enabled: Boolean ->
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@Function false
       val activity = appContext.currentActivity ?: return@Function false
-      activity.runOnUiThread { leftEdgeExclusion(activity.window.decorView, enabled) }
+      activity.runOnUiThread { edgeExclusion(activity.window.decorView, left = enabled) }
+      true
+    }
+
+    // On while the page's swipe from the right edge goes forward (src/back.ts forwardExclusion,
+    // flowplan#647): the swipe there then reaches the web view; the rest of the right edge stays
+    // the system's back.
+    Function("setRightEdgeExclusion") { enabled: Boolean ->
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@Function false
+      val activity = appContext.currentActivity ?: return@Function false
+      activity.runOnUiThread { edgeExclusion(activity.window.decorView, right = enabled) }
       true
     }
 
@@ -193,7 +207,7 @@ class FlowplanAndroidModule : Module() {
    * Keeps the strip on the window's root view (again, when the activity is a new one) and follows
    * its layout – a rotation or a resized window (split screen) moves the centre.
    */
-  private fun leftEdgeExclusion(view: View, enabled: Boolean) {
+  private fun edgeExclusion(view: View, left: Boolean? = null, right: Boolean? = null) {
     val previous = edgeView?.get()
     if (previous !== view) {
       previous?.removeOnLayoutChangeListener(edgeLayout)
@@ -201,25 +215,29 @@ class FlowplanAndroidModule : Module() {
       view.addOnLayoutChangeListener(edgeLayout)
       edgeView = WeakReference(view)
     }
-    edgeExcluded = enabled
+    if (left != null) edgeExcluded = left
+    if (right != null) rightExcluded = right
     applyEdgeExclusion(view)
   }
 
   /**
-   * The strip: [EDGE_WIDTH_DP] wide at the left edge, [EDGE_HEIGHT_DP] high (Android honours at
-   * most 200 dp per edge, counted from the bottom if more is asked), vertically centred.
+   * The strips: [EDGE_WIDTH_DP] wide at the left edge, [RIGHT_EDGE_WIDTH_DP] at the right one,
+   * [EDGE_HEIGHT_DP] high (Android honours at most 200 dp per edge, counted from the bottom if
+   * more is asked), vertically centred.
    */
   private fun applyEdgeExclusion(view: View) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-    if (!edgeExcluded || view.height <= 0) {
+    if (!(edgeExcluded || rightExcluded) || view.height <= 0 || view.width <= 0) {
       if (view.systemGestureExclusionRects.isNotEmpty()) view.systemGestureExclusionRects = emptyList()
       return
     }
     val density = view.resources.displayMetrics.density
     val height = minOf(view.height, (EDGE_HEIGHT_DP * density).toInt())
     val top = (view.height - height) / 2
-    val rect = Rect(0, top, (EDGE_WIDTH_DP * density).toInt(), top + height)
-    if (view.systemGestureExclusionRects != listOf(rect)) view.systemGestureExclusionRects = listOf(rect)
+    val rects = mutableListOf<Rect>()
+    if (edgeExcluded) rects.add(Rect(0, top, (EDGE_WIDTH_DP * density).toInt(), top + height))
+    if (rightExcluded) rects.add(Rect(view.width - (RIGHT_EDGE_WIDTH_DP * density).toInt(), top, view.width, top + height))
+    if (view.systemGestureExclusionRects != rects) view.systemGestureExclusionRects = rects
   }
 
   private fun sendBack(phase: String, progress: Float) {
@@ -242,6 +260,9 @@ class FlowplanAndroidModule : Module() {
 // page's swipe may begin (OPEN_EDGE in Flowplan's lib/edge-swipe.ts, CSS px = dp in the web
 // view), as high as Android allows per edge.
 private const val EDGE_WIDTH_DP = 64
+// The strip of the right edge for the page's forward swipe (FORWARD_EDGE in Flowplan's
+// lib/forward-swipe.ts, with some room).
+private const val RIGHT_EDGE_WIDTH_DP = 32
 private const val EDGE_HEIGHT_DP = 200
 
 class ShortcutRecord : Record {

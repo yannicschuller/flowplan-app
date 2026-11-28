@@ -29,12 +29,12 @@ import { store } from "../store";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addEdgeSwipeListener, setEdgeSwipe, type PencilAction } from "../../modules/flowplan-native/src";
-import { addBackProgressListener, setLeftEdgeExclusion, setPredictiveBack } from "../../modules/flowplan-android/src";
+import { addBackProgressListener, setLeftEdgeExclusion, setPredictiveBack, setRightEdgeExclusion } from "../../modules/flowplan-android/src";
 import { scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
 import { scanEntryShown, scanMode } from "../capture";
 import { inkRecognitionAvailable, recognizeInk } from "../../modules/flowplan-ink/src";
 import { deviceAiAvailability, deviceAiCancel, deviceAiGenerate, deviceAiLinked, deviceAiStream, DeviceAiError } from "../../modules/flowplan-ai/src";
-import { afterAnswer, backAction, edgeExclusion, edgeSwipeBack, pageEdgeOf, parseBackProgress, previewsBack, type EdgeSwipeMode } from "../back";
+import { afterAnswer, backAction, edgeExclusion, edgeSwipeBack, forwardExclusion, pageEdgeOf, parseBackProgress, previewsBack, type EdgeSwipeMode } from "../back";
 import {
   backProgressScript,
   backScript,
@@ -209,6 +209,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // What the page wants the swipe from the left edge to do (back.ts); null
   // until it says.
   const [pageEdge, setPageEdge] = useState<EdgeSwipeMode | null>(null);
+  // Whether the page's swipe from the right edge goes forward now (flowplan#647).
+  const [pageForward, setPageForward] = useState(false);
   const navigation = useRef(navigationState());
   // The foreign page the web view was sent back from (Android, see below).
   const bounced = useRef("");
@@ -728,6 +730,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     setLeftEdgeExclusion(edgeExclusion({ active, offline: !!offline, pageEdge }));
   }, [active, offline, pageEdge]);
   useEffect(() => (Platform.OS === "android" ? () => void setLeftEdgeExclusion(false) : undefined), []);
+  // Android: likewise a strip of the right edge while the page's swipe from
+  // there goes forward (flowplan#647, forwardExclusion in back.ts). iOS has
+  // no gesture of its own there: the page's swipe gets the edge as it is.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    setRightEdgeExclusion(forwardExclusion({ active, offline: !!offline, pageForward }));
+  }, [active, offline, pageForward]);
+  useEffect(() => (Platform.OS === "android" ? () => void setRightEdgeExclusion(false) : undefined), []);
 
   // Android draws edge to edge: the page makes room for the keyboard itself.
   useEffect(() => {
@@ -842,7 +852,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     else if (message.type === "backState") {
       pageCanGoBack.current = message.canGoBack;
       updateBackable();
-    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "back") handleBackAnswer(message.handled);
+    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "forwardState") setPageForward(message.canGoForward === true); else if (message.type === "back") handleBackAnswer(message.handled);
     else if (message.type === "shortcuts") features.shortcuts(message.list);
     else if (message.type === "recognizeInk") handleInk(message);
     else if (message.type === "ai") handleAi(message);
@@ -992,6 +1002,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             if (url.split("#")[0] !== pageUrl.current.split("#")[0]) {
               pageCanGoBack.current = null;
               setPageEdge(null);
+              setPageForward(false);
             }
             // The hand-off loads although route() should have caught it
             // (#109): stopped, and the sign-in starts here.

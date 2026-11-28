@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import config from "../app.config";
-import { afterAnswer, backAction, edgeExclusion, edgeSwipeBack, pageEdgeOf, parseBackProgress, parseEdgeSwipeMode, previewsBack, type BackState } from "../src/back";
+import { afterAnswer, backAction, edgeExclusion, edgeSwipeBack, forwardExclusion, pageEdgeOf, parseBackProgress, parseEdgeSwipeMode, previewsBack, type BackState } from "../src/back";
 import { backProgressScript, backScript, bridgeScript, parsePageMessage } from "../src/bridge-script";
 
 const state = (extra: Partial<BackState> = {}): BackState => ({ offline: false, onServer: true, pageCanGoBack: null, historyCanGoBack: false, ...extra });
@@ -69,7 +69,7 @@ const bridgeHead = (platform: "ios" | "android") => {
   window.top = window;
   const head = script.slice(0, script.indexOf("// Vibrations")) + "})();";
   new Function("window", "location", "navigator", head)(window, { origin: "https://flowplan.example.com" }, {});
-  return { app: window.FlowplanApp as { edgeSwipe?: (mode: unknown, options?: unknown) => void }, posted };
+  return { app: window.FlowplanApp as { edgeSwipe?: (mode: unknown, options?: unknown) => void; forwardState?: (value: unknown) => void }, posted };
 };
 
 test("the page says what the swipe from the left edge does (FlowplanApp.edgeSwipe), on iOS and Android", () => {
@@ -121,9 +121,9 @@ test("Android: 'drawer' from the page keeps a strip of the left edge from the sy
   assert.match(index, /native\?\.setLeftEdgeExclusion\?\.\(enabled\)/);
   const kotlin = readFileSync(join(__dirname, "../modules/flowplan-android/android/src/main/java/app/flowplan/androidshell/FlowplanAndroidModule.kt"), "utf8");
   assert.match(kotlin, /Function\("setLeftEdgeExclusion"\) \{ enabled: Boolean ->/);
-  assert.match(kotlin, /systemGestureExclusionRects = listOf\(rect\)/);
+  assert.match(kotlin, /systemGestureExclusionRects = rects/);
   assert.match(kotlin, /addOnLayoutChangeListener\(edgeLayout\)/);
-  // Android honours at most 200 dp per edge; only the left edge.
+  // Android honours at most 200 dp per edge; the right edge only for forward (flowplan#647).
   assert.match(kotlin, /private const val EDGE_HEIGHT_DP = 200\b/);
   assert.match(kotlin, /Rect\(0, top, /);
 });
@@ -187,4 +187,45 @@ test("Android: predictive back is switched on and the module reports the gesture
   for (const name of ["handleOnBackStarted", "handleOnBackProgressed", "handleOnBackCancelled", "handleOnBackPressed", '"onBackProgress"', 'Function("setPredictiveBack")']) assert.ok(kotlin.includes(name), name);
   for (const phase of ["start", "progress", "cancel", "commit"]) assert.ok(kotlin.includes(`sendBack("${phase}"`), phase);
   assert.match(readFileSync(join(__dirname, "../modules/flowplan-android/android/build.gradle"), "utf8"), /androidx\.activity:activity:1\.(9|1\d)/);
+});
+
+// flowplan#647: with "Zurück" on the left edge, the page's swipe from the
+// right edge goes forward. The page says whether it does now
+// (FlowplanApp.forwardState – its presence tells the page this app keeps
+// the right edge on Android); on Android a strip of the right edge is then
+// kept from the system's back gesture.
+test("the page says whether the swipe from the right edge goes forward (FlowplanApp.forwardState)", () => {
+  for (const platform of ["ios", "android"] as const) {
+    const { app, posted } = bridgeHead(platform);
+    assert.equal(typeof app.forwardState, "function", platform);
+    app.forwardState?.(true);
+    app.forwardState?.("yes");
+    app.forwardState?.(false);
+    assert.deepEqual(posted, [
+      { type: "forwardState", canGoForward: true },
+      { type: "forwardState", canGoForward: false },
+      { type: "forwardState", canGoForward: false },
+    ], platform);
+  }
+});
+
+test("Android: a strip of the right edge is kept from the system's back only while the page goes forward there", () => {
+  assert.equal(forwardExclusion({ active: true, offline: false, pageForward: true }), true);
+  assert.equal(forwardExclusion({ active: true, offline: false, pageForward: false }), false);
+  assert.equal(forwardExclusion({ active: false, offline: false, pageForward: true }), false);
+  assert.equal(forwardExclusion({ active: true, offline: true, pageForward: true }), false);
+  const shell = readFileSync(join(__dirname, "../src/screens/Shell.tsx"), "utf8");
+  assert.match(shell, /message\.type === "forwardState"\) setPageForward\(message\.canGoForward === true\)/);
+  assert.match(shell, /setRightEdgeExclusion\(forwardExclusion\(\{ active, offline: !!offline, pageForward \}\)\);\s*\n\s*\}, \[active, offline, pageForward\]\);/);
+  assert.match(shell, /setRightEdgeExclusion\(false\)/);
+  // A new document reports anew.
+  assert.match(shell, /setPageEdge\(null\);\s*\n\s*setPageForward\(false\);/);
+  const index = readFileSync(join(__dirname, "../modules/flowplan-android/src/index.ts"), "utf8");
+  assert.match(index, /native\?\.setRightEdgeExclusion\?\.\(enabled\)/);
+  const kotlin = readFileSync(join(__dirname, "../modules/flowplan-android/android/src/main/java/app/flowplan/androidshell/FlowplanAndroidModule.kt"), "utf8");
+  assert.match(kotlin, /Function\("setRightEdgeExclusion"\) \{ enabled: Boolean ->/);
+  assert.match(kotlin, /if \(rightExcluded\) rects\.add\(Rect\(view\.width - \(RIGHT_EDGE_WIDTH_DP \* density\)\.toInt\(\), top, view\.width, top \+ height\)\)/);
+  // The left strip stays as it was when only the right one changes.
+  assert.match(kotlin, /if \(left != null\) edgeExcluded = left/);
+  assert.match(kotlin, /if \(right != null\) rightExcluded = right/);
 });

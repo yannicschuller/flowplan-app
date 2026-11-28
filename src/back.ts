@@ -96,3 +96,15 @@ export function edgeSwipeBack(state: { active: boolean; backable: boolean; offli
 export function edgeExclusion(state: { active: boolean; offline: boolean; pageEdge: EdgeSwipeMode | null }): boolean {
   return state.active && !state.offline && state.pageEdge === "drawer";
 }
+
+// Android: whether a strip of the right edge is kept from the system's back
+// gesture so the page's swipe from there goes forward (flowplan#647,
+// lib/forward-swipe.ts in Flowplan; modules/flowplan-android
+// setRightEdgeExclusion) – in the window in front, online, and only while
+// the page says the right edge goes forward now (FlowplanApp.forwardState:
+// "Zurück" on the left edge and a step forward). Instances that never report
+// it leave the right edge the system's back, as before. The presence of
+// FlowplanApp.forwardState tells the page this app keeps the edge.
+export function forwardExclusion(state: { active: boolean; offline: boolean; pageForward: boolean }): boolean {
+  return state.active && !state.offline && state.pageForward;
+}
