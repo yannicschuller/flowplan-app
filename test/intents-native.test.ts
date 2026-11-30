@@ -65,6 +65,30 @@ test("the App Shortcuts: at most 10, each intent of plugins/intents with phrases
   }
 });
 
+test("Copy Flowplan details: the web app's bug report line, from /api/diagnostics with the web view's sign-in", () => {
+  const actions = readFileSync(join(root, "plugins/intents/app/FlowplanIntentActions.swift"), "utf8");
+  const details = readFileSync(join(root, "plugins/intents/app/FlowplanDetails.swift"), "utf8");
+  // An action of the Shortcuts app with a String result, on the clipboard.
+  assert.match(actions, /struct FPCopyDetailsIntent: AppIntent/);
+  assert.match(actions, /ReturnsValue<String> & ProvidesDialog/);
+  assert.match(actions, /UIPasteboard\.general\.string = text/);
+  // The same request as the web button, read-only, with only the cookies of exactly this host.
+  assert.match(details, /components\.path = "\/api\/diagnostics"/);
+  assert.doesNotMatch(details, /httpMethod|httpBody/);
+  assert.match(details, /domain == host \|\| domain == "\." \+ host/);
+  assert.match(details, /configuration\.httpCookieStorage = nil/);
+  // Not FPAPI.call: its 401 would mark the widgets' session as signed out.
+  assert.doesNotMatch(details, /FPAPI\.call/);
+  // The line as lib/diagnostics-text.ts joins it: "<backend> · Frontend: <device, system, app>".
+  assert.match(details, /"\\\(server\) · Frontend: \\\(frontend\)"/);
+  assert.match(details, /"Flowplan app \\\(app\)"/);
+  assert.match(details, /"iPad16,3": "iPad Pro 11-inch \(M4\)"/);
+  // Every model name of the table once per identifier.
+  const ids = [...details.matchAll(/"((?:iPhone|iPad)\d+,\d+)": "/g)].map((m) => m[1]);
+  assert.ok(ids.length > 50);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});
+
 test("App Intents and entity type names are unique across the app and the extension", () => {
   const names: string[] = [];
   for (const file of everything)

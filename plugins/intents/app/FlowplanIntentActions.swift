@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import UIKit
 
 // Siri and Shortcuts beyond the widget suite's (FlowplanAppIntents.swift,
 // whose App Shortcuts provider lists these too): add a task with a due date
@@ -8,7 +9,9 @@ import SwiftUI
 // (POST /api/mobile/widgets/action), reading through the intents API of the
 // instance (FlowplanIntentEntities.swift). "Study due cards" opens #study
 // (flashcards); it is an action of the Shortcuts app, not an App Shortcut
-// with phrases of its own: an app has at most 10 of those, all taken.
+// with phrases of its own: an app has at most 10 of those, all taken – as
+// is "Copy Flowplan details" (the details for a bug report, on the
+// clipboard and as the action's result; FlowplanDetails.swift).
 
 struct FPAddTaskIntent: AppIntent {
   static var title: LocalizedStringResource = "Add a task"
@@ -257,5 +260,37 @@ struct FPStudyIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     FPAppLink.open(FPIntentLinks.open("/#study"))
     return .result()
+  }
+}
+
+/// "Flowplan-Details kopieren" (flowplan#780): the line of the web app's
+/// "Copy for bug report" – the instance's versions (as much as the instance
+/// tells this person) and this device's model, system and app version – on
+/// the clipboard (Universal Clipboard takes it to the Mac) and as the
+/// action's result for further steps. Without the instance, the app's and
+/// the device's part.
+struct FPCopyDetailsIntent: AppIntent {
+  static var title: LocalizedStringResource = "Copy Flowplan details"
+  static var description = IntentDescription("Copies the versions of Flowplan, the app and this device, for a bug report.")
+
+  init() {}
+
+  func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+    let backend = await FPDetails.backend()
+    let line: String = await MainActor.run {
+      let text = FPDetails.line(backend: backend, frontend: FPDetails.frontend())
+      UIPasteboard.general.string = text
+      return text
+    }
+    switch backend {
+    case .text:
+      return .result(value: line, dialog: "Flowplan details copied.")
+    case .signedOut:
+      return .result(value: line, dialog: "Copied without the server's details: sign in to Flowplan in the app first.")
+    case .unsupported:
+      return .result(value: line, dialog: "Copied without the server's details: this Flowplan server is too old for them.")
+    case .noServer, .unreachable:
+      return .result(value: line, dialog: "Copied without the server's details: the Flowplan server could not be reached.")
+    }
   }
 }

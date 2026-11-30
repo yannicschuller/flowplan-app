@@ -2,8 +2,9 @@
 // the app lock, the active profile's offline copy on this device (#203: iOS
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
-// timer do, and leaving the active profile's instance. Opened from the quick
-// actions, the offline page or Flowplan's settings (window.FlowplanApp).
+// timer do, the App Store update check (iOS), and leaving the active
+// profile's instance. Opened from the quick actions, the offline page or
+// Flowplan's settings (window.FlowplanApp).
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Modal, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import * as Application from "expo-application";
@@ -70,6 +71,7 @@ export function Settings({
   const current = activeProfile(profiles);
   const [push, setPush] = useState<PushState>("undetermined");
   const [lock, setLock] = useState(store.appLock());
+  const [storeUpdates, setStoreUpdates] = useState(store.storeUpdates());
   const [lockAvailable, setLockAvailable] = useState(true);
   const [choices, setChoices] = useState(activityChoices);
   // What a widget's button last failed to do (status 0: not reached).
@@ -237,6 +239,24 @@ export function Settings({
             ))}
             <Text style={[styles.small, { color: p.muted, marginTop: 12 }]}>{t("activitiesText")}</Text>
           </View>
+
+          {Platform.OS === "ios" ? (
+            <>
+              <Text style={heading}>{t("appStoreUpdates")}</Text>
+              <View style={[section, settingsStyles.switchRow]}>
+                <Text style={[styles.text, { color: p.text, flex: 1, marginRight: 12 }]}>{t("appStoreUpdatesText")}</Text>
+                <Switch
+                  value={storeUpdates}
+                  onValueChange={(on) => {
+                    store.setStoreUpdates(on);
+                    setStoreUpdates(on);
+                  }}
+                  trackColor={{ true: p.brand }}
+                  accessibilityLabel={t("appStoreUpdates")}
+                />
+              </View>
+            </>
+          ) : null}
 
           <Button
             title={t("forget")}

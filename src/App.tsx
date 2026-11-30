@@ -25,6 +25,7 @@ import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
+import { checkStoreUpdate } from "./ios-update";
 import { store } from "./store";
 import { studyOf } from "./summary";
 import { BACKGROUND } from "./ui";
@@ -134,6 +135,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
 
   useEffect(() => {
     void checkAndroidUpdate();
+    void checkStoreUpdate();
     void SystemUI.setBackgroundColorAsync(BACKGROUND.light).catch(() => {});
     setUpNotifications();
     // The buttons on notifications, and (iOS) the session they act with.
@@ -289,6 +291,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       }
       if (state === "active") {
         void checkAndroidUpdate();
+        void checkStoreUpdate();
         if (store.appLock() && backgroundSince.current && Date.now() - backgroundSince.current > LOCK_AFTER_MS) setLocked(true);
         backgroundSince.current = 0;
         const pending = consumePendingLink();

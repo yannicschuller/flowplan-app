@@ -61,6 +61,7 @@ export type OngoingOptions = {
 
 type NativeModule = {
   getManagedServer(): string | null;
+  installSource?(): string;
   setWidgetSession?(session: WidgetSession | null): WidgetSessionResult | null | void;
   setWidgetProfiles?(profiles: WidgetProfileEntry[]): "written" | "unchanged" | "failed" | null | void;
   widgetPushToken?(): Promise<string | null>;
@@ -102,6 +103,18 @@ const native = requireOptionalNativeModule<NativeModule>("FlowplanNative");
 export function getManagedServer(): string | null {
   try {
     return native?.getManagedServer() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// iOS: where this build came from – "appStore", "sandbox" (TestFlight or a
+// development build) or "none"; null on Android and on an older build.
+export function installSource(): "appStore" | "sandbox" | "none" | null {
+  if (Platform.OS !== "ios") return null;
+  try {
+    const source = native?.installSource?.();
+    return source === "appStore" || source === "sandbox" || source === "none" ? source : null;
   } catch {
     return null;
   }

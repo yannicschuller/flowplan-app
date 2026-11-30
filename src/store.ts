@@ -35,6 +35,8 @@ const KEYS = {
   appLock: "flowplan.appLock",
   pushAsked: "flowplan.pushAsked",
   updateCheck: "flowplan.updateCheck",
+  storeCheck: "flowplan.storeCheck",
+  storeUpdatesOff: "flowplan.storeUpdatesOff",
 } as const;
 
 function read(key: string) {
@@ -143,6 +145,13 @@ export const store = {
   // the version the person said "later" to (src/android-update.ts).
   updateCheck: () => read(KEYS.updateCheck),
   setUpdateCheck: (value: string) => write(KEYS.updateCheck, value),
+  // iPhone and iPad: when the app last asked the App Store, the version the
+  // person said "later" to (src/ios-update.ts), and whether the check is on
+  // (Settings → App updates, on unless switched off).
+  storeCheck: () => read(KEYS.storeCheck),
+  setStoreCheck: (value: string) => write(KEYS.storeCheck, value),
+  storeUpdates: () => read(KEYS.storeUpdatesOff) !== "1",
+  setStoreUpdates: (on: boolean) => write(KEYS.storeUpdatesOff, on ? null : "1"),
 
   // A profile's registration with the push relay (by id: also read while
   // leaving it). The device token itself is not kept, only its hash.

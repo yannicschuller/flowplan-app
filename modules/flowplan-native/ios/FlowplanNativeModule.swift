@@ -200,6 +200,19 @@ public class FlowplanNativeModule: Module {
       return value?.isEmpty == false ? value : nil
     }
 
+    // Where this build came from (src/ios-update.ts): "appStore" (an App
+    // Store receipt), "sandbox" (TestFlight, a development build) or "none".
+    // Only App Store installs look for a newer store version: a tester is
+    // not told to "update" to an older one.
+    Function("installSource") { () -> String in
+      guard let receipt = Bundle.main.appStoreReceiptURL else { return "none" }
+      switch receipt.lastPathComponent {
+      case "receipt": return "appStore"
+      case "sandboxReceipt": return "sandbox"
+      default: return "none"
+      }
+    }
+
     Function("consumeSharedText") { () -> [String: String]? in
       nil
     }
