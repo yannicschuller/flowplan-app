@@ -1,4 +1,4 @@
 Nouveautés de cette version :
-• Supprimer des profils : dans le sélecteur de profils, appuyez longuement sur un autre profil (sur iPhone, balayez aussi vers la gauche) pour le supprimer. L’app déconnecte cet appareil du serveur et efface ce qu’elle avait enregistré pour ce profil.
-• Android : balayer depuis le bord droit permet d’avancer lorsque « Balayer depuis le bord gauche » est réglé sur Retour (serveur Flowplan 0.12.3 ou ultérieur).
+• Raccourcis : la nouvelle action « Copier les détails de Flowplan » copie dans le presse-papiers les informations utiles pour un rapport de bug – version du serveur, appareil, version d’iOS ou d’iPadOS et version de l’app.
+• Mises à jour de l’app : lorsqu’une nouvelle version de l’app est disponible sur l’App Store, l’app vous en informe – au plus une fois par jour. Vous pouvez désactiver cette option dans les réglages de l’app.
 • Améliorations mineures et corrections de bugs

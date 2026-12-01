@@ -1,4 +1,4 @@
 Neu in dieser Version:
-• Profile entfernen: Im Profilwechsler entfernst du ein anderes Profil per langem Druck (auf dem iPhone auch durch Wischen nach links). Die App meldet das Gerät dort ab und löscht, was sie für das Profil gespeichert hat.
-• Android: Vom rechten Rand wischen geht vorwärts, wenn „Vom linken Rand wischen“ auf Zurück steht (Server ab Flowplan 0.12.3).
+• Kurzbefehle: Die neue Aktion „Flowplan-Details kopieren“ legt die Angaben für einen Fehlerbericht in die Zwischenablage – Server-Version, Gerät, iOS- bzw. iPadOS-Version und App-Version.
+• App-Updates: Gibt es im App Store eine neue Version der App, sagt dir die App Bescheid – höchstens einmal am Tag. Ausschalten kannst du das in den App-Einstellungen.
 • Kleinere Verbesserungen und Fehlerbehebungen
