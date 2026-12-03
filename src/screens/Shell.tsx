@@ -183,6 +183,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // "Connecting to …" over the window until a page is there (#203); a new
   // run starts with every fresh load (a new key, a crashed web view).
   const [connecting, setConnecting] = useState(true);
+  // Once a page (or the copy, or the offline screen) was there, the cover's
+  // mark no longer takes over from the splash (flowplan#851).
+  const [started, setStarted] = useState(false);
   const [connectRun, setConnectRun] = useState(0);
   const connectEvent = useRef<((event: ConnectEvent) => void) | null>(null);
   // Another profile (#428, motion.ts switchTransition): the cover names it
@@ -551,6 +554,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       stopped = true;
       connectEvent.current = null;
       setConnecting(false);
+      setStarted(true);
       if (state.phase === "fallback") void showCopyRef.current();
     };
     connectEvent.current = apply;
@@ -1144,7 +1148,16 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
         {bars.fadeBottom ? (
           <LinearGradient pointerEvents="none" colors={[transparent(bars.bottom), bars.bottom]} style={[shellStyles.fade, { bottom: 0 }]} />
         ) : null}
-        <Connecting server={server} visible={connecting && !showingCopy} switchingTo={switching?.name ?? null} fadeIn={switching?.fadeIn ?? 0} />
+        <Connecting
+          server={server}
+          visible={connecting && !showingCopy}
+          switchingTo={switching?.name ?? null}
+          fadeIn={switching?.fadeIn ?? 0}
+          started={started}
+          // The splash's mark sits in the middle of the screen; the cover
+          // lies between the bars above and below it.
+          shift={((bars.cover ? keyboard : Math.max(insets.bottom, keyboard)) - (bars.cover ? 0 : insets.top)) / 2}
+        />
       </View>
       <View style={{ height: bars.cover ? keyboard : Math.max(insets.bottom, keyboard), backgroundColor: keyboard ? fallback : bars.bottom }} />
     </View>

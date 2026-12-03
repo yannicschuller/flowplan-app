@@ -101,10 +101,11 @@ test("the app's sheets, spinners, the Connecting cover and the status bar follow
     if (/<Modal\b[^>]*animationType/.test(text)) assert.match(text, /animationType=\{modalAnimation\(motion\)\}/, file);
   }
   const connecting = src("src/screens/Connecting.tsx");
-  assert.match(connecting, /showsSpinner\(motion\) \? <ActivityIndicator/);
+  assert.match(connecting, /<Mark size=\{size\} animation=\{markAnimation\(motion, animation\)\} \/>/);
+  assert.doesNotMatch(connecting, /ActivityIndicator/);
   assert.match(connecting, /fadeDuration\(motionRef\.current\)/);
   const shell = src("src/screens/Shell.tsx");
-  assert.match(shell, /<Connecting server=\{server\} visible=\{connecting && !showingCopy\} /);
+  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{connecting && !showingCopy\}/);
   assert.match(shell, /<StatusBar style=\{statusStyle\} animated=\{animatesStatusBar\(motion\)\} \/>/);
   assert.match(src("src/ui.tsx"), /const spinner = busy && showsSpinner\(motion\)/);
   // System setting and its change; the page's report per profile.
@@ -140,7 +141,7 @@ test("the window waits for the cover before it loads the next instance, and the 
   const shell = src("src/screens/Shell.tsx");
   assert.match(shell, /switchTransition\(loadedProfile\.current, id, currentMotion\(\)\)/);
   assert.match(shell, /const timer = transition\.fadeIn \? setTimeout\(load, transition\.fadeIn\) : null;/);
-  assert.match(shell, /<Connecting server=\{server\} visible=\{connecting && !showingCopy\} switchingTo=\{switching\?\.name \?\? null\} fadeIn=\{switching\?\.fadeIn \?\? 0\} \/>/);
+  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{connecting && !showingCopy\}\s+switchingTo=\{switching\?\.name \?\? null\}\s+fadeIn=\{switching\?\.fadeIn \?\? 0\}\s+started=\{started\}/);
   assert.match(src("src/App.tsx"), /profileName=\{activeProfile\(profiles\)\?\.name \?\? ""\}/);
   const cover = src("src/screens/Connecting.tsx");
   assert.match(cover, /Animated\.timing\(opacity, \{ toValue: 1, duration: fadeIn, useNativeDriver: true \}\)/);
