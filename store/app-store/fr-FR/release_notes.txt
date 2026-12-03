@@ -1,4 +1,4 @@
-Nouveautés de cette version :
-• Raccourcis : la nouvelle action « Copier les détails de Flowplan » copie dans le presse-papiers les informations utiles pour un rapport de bug – version du serveur, appareil, version d’iOS ou d’iPadOS et version de l’app.
-• Mises à jour de l’app : lorsqu’une nouvelle version de l’app est disponible sur l’App Store, l’app vous en informe – au plus une fois par jour. Vous pouvez désactiver cette option dans les réglages de l’app.
-• Améliorations mineures et corrections de bugs
+Nouveautés :
+• Un nouveau démarrage : le logo Flowplan s’anime pendant la connexion à votre instance – ses couches s’empilent au démarrage et défilent lors du rechargement. Avec « Réduire les animations », il reste immobile.
+• Avec Flowplan 0.13.0 : choisissez les fonctionnalités dont vous avez besoin au démarrage ou dans Réglages → Fonctionnalités – chacune avec une image et une raison. Tout ce qui est masqué peut être réactivé à tout moment.
+• Améliorations et corrections de bugs

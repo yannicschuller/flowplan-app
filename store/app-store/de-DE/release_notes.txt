@@ -1,4 +1,4 @@
 Neu in dieser Version:
-• Kurzbefehle: Die neue Aktion „Flowplan-Details kopieren“ legt die Angaben für einen Fehlerbericht in die Zwischenablage – Server-Version, Gerät, iOS- bzw. iPadOS-Version und App-Version.
-• App-Updates: Gibt es im App Store eine neue Version der App, sagt dir die App Bescheid – höchstens einmal am Tag. Ausschalten kannst du das in den App-Einstellungen.
+• Neuer Start: Beim Verbinden mit deiner Instanz bewegt sich das Flowplan-Logo – die Ebenen stapeln sich beim Start und fließen beim Neuladen. Mit „Bewegung reduzieren“ bleibt es still.
+• Mit Flowplan 0.13.0: Wähle beim Einstieg oder unter Einstellungen → Funktionen, welche Funktionen du brauchst – jede mit Bild und Grund. Ausgeblendetes ist jederzeit wieder einschaltbar.
 • Kleinere Verbesserungen und Fehlerbehebungen

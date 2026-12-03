@@ -1,4 +1,4 @@
-New in this version:
-• Shortcuts: the new action “Copy Flowplan details” puts the details for a bug report on the clipboard – server version, device, iOS or iPadOS version and app version.
-• App updates: when the App Store has a newer version of the app, the app lets you know – at most once a day. You can turn this off in the app settings.
+What's new:
+• A new start: the Flowplan logo moves while the app connects to your instance – its layers stack at the start and flow when reloading. With Reduce Motion it stays still.
+• With Flowplan 0.13.0: choose the features you need when you start or under Settings → Features – each with a picture and a reason. Anything hidden can be turned back on at any time.
 • Minor improvements and bug fixes
