@@ -9,6 +9,7 @@ import { requestWidgetUpdate } from "react-native-android-widget";
 import { hideTimer, showTimer } from "../../modules/flowplan-native/src";
 import { locale, t } from "../i18n";
 import { timeoutSignal } from "../server";
+import { instanceFetch } from "../custom-headers";
 import { store } from "../store";
 import { inboxWidget, isSummary, localDay, studyOf, tasksWidget, timerProps, widgetProps, type Summary } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget, isAdminSummary, nextAdminState, type AdminState } from "../admin";
@@ -37,7 +38,7 @@ export async function fetchSummary(server: string | null = store.server(), token
   if (!server || !token) return { signedOut: true };
   try {
     // The time zone: the study day of flashcards (summary.study).
-    const response = await fetch(`${server}/api/mobile/summary?today=${localDay()}&zone=${encodeURIComponent(timeZone())}`, {
+    const response = await instanceFetch(`${server}/api/mobile/summary?today=${localDay()}&zone=${encodeURIComponent(timeZone())}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       signal: timeoutSignal(15_000),
     });
@@ -54,7 +55,7 @@ export async function fetchSummary(server: string | null = store.server(), token
 export async function fetchAdminState(server: string | null = store.server(), token: string | null = store.deviceToken()): Promise<AdminState | undefined> {
   if (!server || !token) return null;
   try {
-    const response = await fetch(`${server}/api/mobile/admin-summary`, {
+    const response = await instanceFetch(`${server}/api/mobile/admin-summary`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       signal: timeoutSignal(15_000),
     });
@@ -81,7 +82,7 @@ export async function adminStateFor(summary: Summary | null, server: string | nu
 export async function leaveInstance(server: string, token: string | null) {
   if (!token) return;
   try {
-    await fetch(`${server}/api/mobile/unregister`, {
+    await instanceFetch(`${server}/api/mobile/unregister`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       signal: timeoutSignal(8000),

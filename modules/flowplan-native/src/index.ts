@@ -23,7 +23,8 @@ export type PencilAction = {
 
 // The configurable widgets' session (iOS: the widget extension reads it
 // from the App Group's keychain). token null: signed out.
-export type WidgetSession = { server: string; token: string | null; profile: string; lang: string };
+// headers: the profile's custom HTTP headers for its instance (flowplan#860).
+export type WidgetSession = { server: string; token: string | null; profile: string; lang: string; headers?: Record<string, string> };
 // What handing the session over did: "written" (new or changed), "recovered"
 // (the same token had been marked as refused: cleared), "cleared" (signed
 // out), "unchanged", or "failed" (the keychain refused – Console.app,
@@ -33,7 +34,7 @@ export type WidgetSessionResult = "written" | "recovered" | "cleared" | "unchang
 // Every profile for the widgets' "Profile" setting, each with its own
 // session (widgets/suite.ts → widgetProfilesFor). Only on the phone: the
 // extension sends each instance its own token only.
-export type WidgetProfileEntry = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean };
+export type WidgetProfileEntry = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean; headers?: Record<string, string> };
 
 // The last action of a widget's button that went wrong (iOS: kept by the
 // widget extension in the App Group). status 0: not reached.

@@ -17,7 +17,12 @@ public class FlowplanNotifyModule: Module {
         return FPNotifyKeychain.save(nil)
       }
       let lang = session["lang"] as? String ?? "en"
-      return FPNotifyKeychain.save(FPNotifySession(server: server, token: token, lang: lang))
+      // The profile's custom headers (flowplan#860), checked by the app.
+      var headers: [String: String] = [:]
+      for (name, value) in (session["headers"] as? [String: Any]) ?? [:] {
+        if let text = value as? String, !name.isEmpty, !text.isEmpty, headers.count < 10 { headers[name] = text }
+      }
+      return FPNotifyKeychain.save(FPNotifySession(server: server, token: token, lang: lang, headers: headers.isEmpty ? nil : headers))
     }
 
     Function("setTexts") { (texts: [String: String]) in

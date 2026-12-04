@@ -2,8 +2,9 @@
 // the app lock, the active profile's offline copy on this device (#203: iOS
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
-// timer do, the App Store update check (iOS), and leaving the active
-// profile's instance. Opened from the quick actions, the offline page or
+// timer do, the App Store update check (iOS), the active profile's custom
+// HTTP headers ("Advanced", flowplan#860), and leaving the active profile's
+// instance. Opened from the quick actions, the offline page or
 // Flowplan's settings (window.FlowplanApp).
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Modal, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
@@ -13,7 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locale, t } from "../i18n";
 import { formatWhen } from "../admin";
 import { activeProfile, type ProfileColor, type ProfileState } from "../profiles";
-import { shortServer } from "../server";
+import { checkServer, fetchRequest, ServerError, shortServer } from "../server";
+import { checkHeaders, headerNames, type HeaderProblem } from "../custom-headers";
+import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
 import { store } from "../store";
 import { Button, SheetBody, styles, usePalette } from "../ui";
 import { askForPush, pushPermission, type PushState } from "../native/notifications";
@@ -43,6 +46,7 @@ export function Settings({
   onForget,
   onPushChanged,
   onLockChanged,
+  onHeadersChanged,
   offlineInfo,
   onAskOffline,
   onOpenOffline,
@@ -59,6 +63,8 @@ export function Settings({
   onForget: () => void;
   onPushChanged: () => void;
   onLockChanged: () => void;
+  // The active profile's custom headers were saved.
+  onHeadersChanged: () => void;
   // Android: what the page last reported of its copy (null: not known).
   offlineInfo: CopyInfo | null;
   // The page reports again (Android), and Flowplan's Settings → Offline & devices.
@@ -79,6 +85,13 @@ export function Settings({
   // iOS: the copy the app keeps for the active profile (src/offline/store.ts);
   // undefined while it is read, null where the app keeps none.
   const [iosCopy, setIosCopy] = useState<CopyInfo | null | undefined>(undefined);
+  // "Advanced": the active profile's custom headers (flowplan#860). The
+  // saved values are shown only in the editor's hidden fields.
+  const [headerEditor, setHeaderEditor] = useState(false);
+  const [rows, setRows] = useState<HeaderRow[]>([]);
+  const [problems, setProblems] = useState<(HeaderProblem | null)[]>([]);
+  const [headersNote, setHeadersNote] = useState("");
+  const [headersBusy, setHeadersBusy] = useState(false);
 
   const currentId = current?.id ?? "";
   const load = useCallback(async () => {
@@ -100,6 +113,34 @@ export function Settings({
   useEffect(() => {
     if (visible) void load();
   }, [visible, load]);
+  useEffect(() => {
+    setHeaderEditor(false);
+    setHeadersNote("");
+  }, [visible, currentId]);
+
+  // Saved at once (the window loads again with them), then the instance is
+  // asked with them: does it answer, or still a proxy's sign-in?
+  async function saveHeaders() {
+    if (!current) return;
+    const checked = checkHeaders(rows);
+    setProblems(checked.problems);
+    if (checked.problems.some(Boolean)) return;
+    store.setCustomHeaders(current.id, checked.headers);
+    setHeaderEditor(false);
+    onHeadersChanged();
+    setHeadersBusy(true);
+    setHeadersNote("");
+    try {
+      await checkServer(current.server, fetchRequest, Object.fromEntries(checked.headers.map((header) => [header.name, header.value])));
+      setHeadersNote(t("customHeadersSaved"));
+    } catch (e) {
+      const code = e instanceof ServerError ? e.code : "unreachable";
+      setHeadersNote(t("customHeadersSavedFailed", { message: t(code, { server: shortServer(current.server), detail: e instanceof ServerError ? shortServer(e.detail) : "" }) }));
+    } finally {
+      setHeadersBusy(false);
+    }
+  }
+  const savedHeaders = current ? store.customHeaders(current.id) : [];
 
   async function toggleLock(on: boolean) {
     // Switching it on or off is confirmed like unlocking.
@@ -239,6 +280,56 @@ export function Settings({
             ))}
             <Text style={[styles.small, { color: p.muted, marginTop: 12 }]}>{t("activitiesText")}</Text>
           </View>
+
+          {current ? (
+            <>
+              <Text style={heading}>{t("advanced")}</Text>
+              <View style={section}>
+                <Text style={[styles.text, { color: p.text, fontWeight: "600" }]}>{t("customHeadersFor", { name: current.name })}</Text>
+                <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{t("customHeadersText")}</Text>
+                {headerEditor ? (
+                  <>
+                    <HeadersEditor
+                      rows={rows}
+                      problems={problems}
+                      onChange={(next) => {
+                        setRows(next);
+                        setProblems([]);
+                      }}
+                    />
+                    <Text style={[styles.small, { color: p.muted, marginTop: 10 }]}>{t("customHeadersSignIn")}</Text>
+                    <View style={styles.row}>
+                      <Button title={t("save")} onPress={() => void saveHeaders()} style={{ flexGrow: 1 }} />
+                      <Button title={t("cancel")} kind="secondary" onPress={() => setHeaderEditor(false)} style={{ flexGrow: 1 }} />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={[styles.small, { color: p.text, marginTop: 10 }]}>
+                      {savedHeaders.length ? t("customHeadersSet", { names: headerNames(savedHeaders) }) : t("customHeadersNone")}
+                    </Text>
+                    {headersNote ? (
+                      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: p.muted, marginTop: 6 }]}>
+                        {headersNote}
+                      </Text>
+                    ) : null}
+                    <Button
+                      title={t("customHeadersEdit")}
+                      kind="secondary"
+                      busy={headersBusy}
+                      onPress={() => {
+                        setRows(savedHeaders.length ? headerRows(savedHeaders) : [emptyRow()]);
+                        setProblems([]);
+                        setHeadersNote("");
+                        setHeaderEditor(true);
+                      }}
+                      style={{ marginTop: 12 }}
+                    />
+                  </>
+                )}
+              </View>
+            </>
+          ) : null}
 
           {Platform.OS === "ios" ? (
             <>

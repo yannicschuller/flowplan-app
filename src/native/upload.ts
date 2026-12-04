@@ -15,6 +15,7 @@ import { Directory, File, Paths, UploadType } from "expo-file-system";
 import { normalizeHost } from "../certs/pins";
 import { store } from "../store";
 import type { NativeUploader } from "../upload";
+import { instanceHeadersFor, withHeaders } from "../custom-headers";
 
 const FOLDER = "flowplan-upload";
 
@@ -51,7 +52,8 @@ const upload: NativeUploader = async ({ url, file, fields, headers, signal }) =>
       fieldName: "file",
       mimeType: file.type || "application/octet-stream",
       parameters: fields,
-      headers,
+      // With the instance's custom headers (custom-headers.ts, flowplan#860).
+      headers: withHeaders(headers, instanceHeadersFor(url)),
       signal,
     });
     return { status: answer.status, body: answer.body };

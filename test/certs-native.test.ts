@@ -110,7 +110,7 @@ test("the window and the setup go through the certificate handling", () => {
   const shell = read("src/screens/Shell.tsx");
   assert.match(shell, /if \(!certificateLoadError\(event\.nativeEvent, server, \{ reload: \(\) => web\.current\?\.reload\(\), retry, failed \}\)\) failed\(\);/);
   const setup = read("src/screens/Setup.tsx");
-  assert.match(setup, /await checkServerTrusting\(origin, request\);/);
+  assert.match(setup, /await checkServerTrusting\(origin, request, headers\);/);
   assert.match(setup, /e instanceof CertificateRefused/);
   assert.match(read("src/App.tsx"), /useEffect\(\(\) => syncCertificatePins\(profiles\.profiles\.map\(\(profile\) => profile\.server\)\), \[profiles\]\);/);
   assert.match(read("src/screens/Settings.tsx"), /<CertificatePin server=\{current\?\.server\} \/>/);

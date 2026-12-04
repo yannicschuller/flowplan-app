@@ -95,7 +95,7 @@ let lastReload = 0;
 // What the widget extension needs; null without a profile. A missing token
 // is "signed out": the widgets keep their settings and ask to sign in.
 export function widgetSession(): WidgetSession | null {
-  return widgetSessionFor(store.profiles(), store.deviceToken(), locale());
+  return widgetSessionFor(store.profiles(), store.deviceToken(), locale(), store.customHeaders);
 }
 
 // Handed over on every start, every return to the foreground and after every
@@ -110,7 +110,7 @@ export function syncWidgetSession() {
   const state = store.profiles();
   // What the extension learnt of the instances' accents (colour dots).
   for (const [id, accent] of Object.entries(widgetAccents())) if (state.profiles.some((p) => p.id === id)) store.setInstanceAccent(id, accent);
-  const profiles = setWidgetProfiles(widgetProfilesFor(state, (id) => store.deviceTokenOf(id), (id) => profileAccent(state, id), locale()));
+  const profiles = setWidgetProfiles(widgetProfilesFor(state, (id) => store.deviceTokenOf(id), (id) => profileAccent(state, id), locale(), store.customHeaders));
   const result = setWidgetSession(widgetSession());
   if (result === "failed" || profiles === "failed") console.warn("Flowplan: the widgets' session was not saved");
   if (!sessionReloaded(result) && profiles !== "written") return false;

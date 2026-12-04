@@ -6,16 +6,21 @@
 // local network (#62) gets a warning before connecting. The active profile,
 // when it was never signed in, can get another address or go (#69: the
 // sign-in pages' "Other server?" leads here); Cancel – and Android's back –
-// returns to its page.
+// returns to its page. Under "Advanced" the address can get custom HTTP
+// headers (flowplan#860: a Cloudflare Access or Pangolin token), which the
+// check already sends.
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import { findByServer, MAX_PROFILES, ownName, profileLabel, ProfileError, type Profile, type ProfileState } from "../profiles";
 import { DEFAULT_SERVER, fetchRequest as request, isPlainHttp, normalizeServer, ServerError, shortServer } from "../server";
 import { CertificateRefused, checkServerTrusting } from "../certs/review";
 import { Button, Logo, Screen, styles, usePalette } from "../ui";
+import { checkHeaders, type CustomHeader, type HeaderProblem } from "../custom-headers";
+import { store } from "../store";
 import { ProfileList } from "./Profiles";
+import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
 
 // iOS lets fewer local names through without HTTPS (src/server.ts).
 const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
@@ -32,12 +37,12 @@ export function Setup({
 }: {
   profiles: ProfileState;
   suggested: string | null;
-  onConnect: (server: string, name: string) => void;
+  onConnect: (server: string, name: string, headers: CustomHeader[]) => void;
   onSwitch: (id: string) => void;
   onCancel?: () => void;
   // The active profile when it was never signed in (profile-picker.ts).
   unsigned?: Profile | null;
-  onReplace?: (id: string, server: string, name: string) => void;
+  onReplace?: (id: string, server: string, name: string, headers: CustomHeader[]) => void;
   onRemove?: (id: string) => void;
 }) {
   const p = usePalette();
@@ -47,6 +52,10 @@ export function Setup({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // "Advanced": the custom headers for the address (flowplan#860).
+  const [advanced, setAdvanced] = useState(false);
+  const [rows, setRows] = useState<HeaderRow[]>([]);
+  const [problems, setProblems] = useState<(HeaderProblem | null)[]>([]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const plainHttp = isPlainHttp(value, PLATFORM);
   // Changing the address of the profile never signed in (the form below
@@ -59,6 +68,10 @@ export function Setup({
     setValue(shortServer(profile.server));
     setName(ownName(profile));
     setError("");
+    const saved = store.customHeaders(profile.id);
+    setRows(headerRows(saved));
+    setProblems([]);
+    setAdvanced(saved.length > 0);
     setTimeout(() => input.current?.focus(), 50);
   };
   const stopEditing = () => {
@@ -66,6 +79,9 @@ export function Setup({
     setValue("");
     setName("");
     setError("");
+    setRows([]);
+    setProblems([]);
+    setAdvanced(false);
   };
   const remove = (profile: Profile) =>
     Alert.alert(t("removeProfileTitle"), t("removeProfileConfirm", { name: profileLabel(profile) }), [
@@ -91,6 +107,13 @@ export function Setup({
 
   async function connect() {
     setError("");
+    // The headers first: nothing is asked with a wrong one.
+    const checked = checkHeaders(rows);
+    setProblems(checked.problems);
+    if (checked.problems.some(Boolean)) {
+      setAdvanced(true);
+      return;
+    }
     setBusy(true);
     let origin = "";
     try {
@@ -101,14 +124,17 @@ export function Setup({
       if (existing) return onSwitch(existing.id);
       if (!editing && profiles.profiles.length >= MAX_PROFILES) throw new ProfileError("tooMany");
       // A certificate the device does not trust is asked about (certs/review.ts).
-      await checkServerTrusting(origin, request);
-      if (editing) onReplace?.(editing.id, origin, name);
-      else onConnect(origin, name);
+      const headers = Object.fromEntries(checked.headers.map((header) => [header.name, header.value]));
+      await checkServerTrusting(origin, request, headers);
+      if (editing) onReplace?.(editing.id, origin, name, checked.headers);
+      else onConnect(origin, name, checked.headers);
     } catch (e) {
       if (e instanceof ProfileError) setError(t("tooManyProfiles", { count: MAX_PROFILES }));
       else if (e instanceof CertificateRefused) setError(t("certRefused", { server: shortServer(origin) }));
       else {
         const code = e instanceof ServerError ? e.code : "unreachable";
+        // A proxy's sign-in: the headers are where to look.
+        if (code === "proxyLogin") setAdvanced(true);
         setError(t(code, { server: shortServer(origin || value), detail: e instanceof ServerError ? shortServer(e.detail) : "" }));
       }
       input.current?.focus();
@@ -203,6 +229,34 @@ export function Setup({
             returnKeyType="go"
             style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: p.line }]}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: advanced }}
+            onPress={() => {
+              if (!advanced && !rows.length) setRows([emptyRow()]);
+              setAdvanced(!advanced);
+            }}
+            style={{ marginTop: 18, paddingVertical: 4 }}
+          >
+            <Text style={[styles.label, { color: p.text, marginTop: 0, marginBottom: 0 }]}>
+              {`${advanced ? "▾" : "▸"} ${t("advanced")}${!advanced && rows.some((row) => row.name.trim()) ? ` (${rows.filter((row) => row.name.trim()).length})` : ""}`}
+            </Text>
+          </Pressable>
+          {advanced ? (
+            <View>
+              <Text style={[styles.label, { color: p.text, marginTop: 8, marginBottom: 4 }]}>{t("customHeaders")}</Text>
+              <Text style={[styles.small, { color: p.muted }]}>{t("customHeadersText")}</Text>
+              <HeadersEditor
+                rows={rows}
+                problems={problems}
+                onChange={(next) => {
+                  setRows(next);
+                  setProblems([]);
+                }}
+              />
+              <Text style={[styles.small, { color: p.muted, marginTop: 10 }]}>{t("customHeadersSignIn")}</Text>
+            </View>
+          ) : null}
           {error ? (
             <Text accessibilityRole="alert" style={[styles.small, { color: p.error, marginTop: 8 }]}>
               {error}

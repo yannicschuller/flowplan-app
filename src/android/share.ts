@@ -7,6 +7,7 @@
 import type { SharedContent, SharedFile } from "../../modules/flowplan-android/src";
 import { call, postFile, type Connection } from "../widgets/api";
 import { newIdempotencyKey } from "../idempotency";
+import { instanceFetch } from "../custom-headers";
 import { platformUploader, type NativeUploader } from "../upload";
 
 export const MAX_SHARE_FILES = 10;
@@ -60,7 +61,8 @@ export function fileSize(bytes: number) {
 }
 
 type Fetcher = Parameters<typeof call>[3];
-const defaultFetch: Fetcher = (url, init) => fetch(url, init);
+// With the instance's custom headers (custom-headers.ts, flowplan#860).
+const defaultFetch: Fetcher = (url, init) => instanceFetch(url, init);
 
 // Saves the share: multipart with the files, JSON without.
 // `idempotencyKey`: one per share; the sheet passes the same one when the

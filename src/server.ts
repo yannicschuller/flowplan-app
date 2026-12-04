@@ -2,10 +2,15 @@
 // HTTP only in the local network, #62), that does not redirect to another
 // site. Pure functions – the app passes in the HTTP client, the tests a fake
 // one.
+import { instanceFetch, instanceHeadersFor, withHeaders } from "./custom-headers";
 
 export const DEFAULT_SERVER = "https://app.flowplan.org";
 
-export type ServerErrorCode = "empty" | "invalid" | "https" | "httpName" | "unreachable" | "redirect" | "notFlowplan";
+// proxyLogin: a proxy in front of the instance (Cloudflare Access,
+// Pangolin, an authenticating reverse proxy) answers with its sign-in
+// instead – the profile's custom headers are missing or not accepted
+// (flowplan#860).
+export type ServerErrorCode = "empty" | "invalid" | "https" | "httpName" | "unreachable" | "redirect" | "proxyLogin" | "notFlowplan";
 
 export class ServerError extends Error {
   code: ServerErrorCode;
@@ -137,16 +142,23 @@ export function isFlowplanHealth(data: unknown): boolean {
 }
 
 export type HttpResponse = { status: number; headers?: Record<string, string>; data?: unknown };
-export type HttpRequest = (options: { url: string }) => Promise<HttpResponse>;
+// headers: the custom headers of the address being checked (flowplan#860),
+// for requests to exactly that address.
+export type HttpRequest = (options: { url: string; headers?: Record<string, string> }) => Promise<HttpResponse>;
 
 // Redirects within the same origin (e.g. a trailing slash) are followed, a
-// redirect to another origin is refused with that origin.
-export async function checkServer(origin: string, request: HttpRequest) {
+// redirect to another origin is refused with that origin – as a moved
+// instance when it keeps the path, as a proxy's sign-in when it goes
+// elsewhere (Cloudflare Access to <team>.cloudflareaccess.com, Pangolin
+// to its dashboard). A refusal (401, 403, 407) without Flowplan's answer is
+// a proxy's sign-in too. `headers`: the custom headers to send (only ever
+// to `origin` – the requests here never leave it).
+export async function checkServer(origin: string, request: HttpRequest, headers?: Record<string, string>) {
   let url = `${origin}/api/health`;
   for (let hop = 0; hop < 4; hop++) {
     let response: HttpResponse;
     try {
-      response = await request({ url });
+      response = await request(headers ? { url, headers } : { url });
     } catch (error) {
       throw new ServerError("unreachable", String((error as Error)?.message || error || ""));
     }
@@ -155,7 +167,7 @@ export async function checkServer(origin: string, request: HttpRequest) {
       const location = header(response.headers, "location");
       if (!location) throw new ServerError("notFlowplan");
       const next = new URL(location, url);
-      if (next.origin !== origin) throw new ServerError("redirect", next.origin);
+      if (next.origin !== origin) throw new ServerError(next.pathname.replace(/\/+$/, "") === "/api/health" ? "redirect" : "proxyLogin", next.origin);
       url = next.href;
       continue;
     }
@@ -167,7 +179,7 @@ export async function checkServer(origin: string, request: HttpRequest) {
         data = null;
       }
     }
-    if (!isFlowplanHealth(data)) throw new ServerError("notFlowplan");
+    if (!isFlowplanHealth(data)) throw new ServerError(status === 401 || status === 403 || status === 407 ? "proxyLogin" : "notFlowplan");
     return true;
   }
   throw new ServerError("notFlowplan");
@@ -188,9 +200,12 @@ export function timeoutSignal(ms: number) {
 
 // checkServer's requests through fetch (the setup, and the window when the
 // instance answers with an error). React Native follows redirects by
-// itself; the final address tells whether one went to another site.
-export const fetchRequest: HttpRequest = async ({ url }) => {
-  const response = await fetch(url, { headers: { Accept: "application/json" }, signal: timeoutSignal(8000) });
+// itself; the final address tells whether one went to another site. With
+// the given custom headers (the setup's, not saved yet), otherwise the
+// saved ones of the address (custom-headers.ts).
+export const fetchRequest: HttpRequest = async ({ url, headers }) => {
+  const custom = headers ?? instanceHeadersFor(url);
+  const response = await fetch(url, { headers: withHeaders({ Accept: "application/json" }, custom), signal: timeoutSignal(8000) });
   const final = response.url ? new URL(response.url) : null;
   if (final && final.origin !== new URL(url).origin) return { status: 302, headers: { location: final.href } };
   return { status: response.status, data: await response.text() };
@@ -203,7 +218,9 @@ export const shortServer = (origin: string) => origin.replace(/^https:\/\//, "")
 // HTTP status counts: an error page has its own handling). Used while the
 // window connects (src/connecting.ts) and by the offline screen, which keeps
 // trying; without cookies, never from a cache.
-export async function instanceAnswers(origin: string, ms: number, request: typeof fetch = fetch): Promise<boolean> {
+// With the instance's custom headers: behind Cloudflare Access or Pangolin
+// the proxy would answer for it otherwise.
+export async function instanceAnswers(origin: string, ms: number, request: (url: string, init: RequestInit) => Promise<unknown> = instanceFetch): Promise<boolean> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Also when a request does not end on abort: the answer is "no" in time.

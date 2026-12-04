@@ -16,6 +16,8 @@ struct FPSSession: Decodable {
   let token: String?
   let profile: String
   let lang: String
+  // The profile's custom HTTP headers for its instance (flowplan#860).
+  let headers: [String: String]?
 }
 
 enum FPSShared {
@@ -251,6 +253,11 @@ enum FPSAPI {
     var request = URLRequest(url: url, timeoutInterval: timeout)
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    // The profile's custom headers (a proxy's token, flowplan#860), to its
+    // own instance only; the app's own headers win.
+    for (name, content) in session.headers ?? [:] where request.value(forHTTPHeaderField: name) == nil {
+      request.setValue(content, forHTTPHeaderField: name)
+    }
     return request
   }
 

@@ -13,5 +13,8 @@
   "scanNeedsPlayServices": "Android without Google Play services (ML Kit's document scanner runs there). Google's own name of the service: de \"Google Play-Dienste\", fr \"services Google Play\", zh \"Google Play 服务\". The file is a PDF or a photo the person picks instead.",
   "sharePagesSaved": "Android share sheet, after files were saved as pages of their own (one page per file) in a space. {count} is a number, {target} the space's name.",
   "myDayDue": "Heading in the \"My day\" widget above the tasks due today or overdue – the same word as on iOS (plugins/intents/locales \"Due\").",
-  "myDayEvents": "Counter in the header of the \"My day\" widget, followed by the tasks and the habits done, e.g. \"2 appointments · 5 tasks · 1/3\"."
+  "myDayEvents": "Counter in the header of the \"My day\" widget, followed by the tasks and the habits done, e.g. \"2 appointments · 5 tasks · 1/3\".",
+  "proxyLogin": "Setup and connection check (flowplan#860): the instance answered with the sign-in page of a proxy in front of it (Cloudflare Access, Pangolin). \"Erweitert\"/\"Advanced\" is the section of the setup screen (key advanced).",
+  "customHeadersText": "Setup screen, \"Advanced\" section, and app settings: HTTP headers the app sends to one instance. CF-Access-Client-Id and CF-Access-Client-Secret are fixed header names and stay as they are; Cloudflare Access and Pangolin are product names.",
+  "customHeadersSignIn": "Passkey and SSO sign-in open the system's sign-in sheet (iOS ASWebAuthenticationSession, Android Custom Tab), which cannot send the custom headers."
 }

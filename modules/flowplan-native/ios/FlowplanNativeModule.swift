@@ -287,7 +287,7 @@ extension FlowplanNativeModule {
     }
     let token: String? = session["token"] as? String
     let lang: String = (session["lang"] as? String) ?? "en"
-    let next = FPSession(server: server, token: token, profile: profile, lang: lang)
+    let next = FPSession(server: server, token: token, profile: profile, lang: lang, headers: FPHeaders.clean(session["headers"]))
     // The app hands over the token it uses: a refusal the extension noted
     // for it (a 401 that raced a renewal) no longer counts.
     let refused: Bool = token != nil && FPStore.signedOut(next)

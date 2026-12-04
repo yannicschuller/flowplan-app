@@ -4,6 +4,7 @@
 // Flowplan to sign in", their settings stay).
 import { configKey, MAX_WIDGETS_PER_REQUEST, type ServerKind } from "./suite";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "../idempotency";
+import { instanceFetch } from "../custom-headers";
 import { errorDetail, platformUploader, statusDetail, uploadFile, type NativeUploader, type UploadFile } from "../upload";
 
 export type WidgetRequest = { id: string; kind: ServerKind; config: Record<string, unknown> };
@@ -93,7 +94,8 @@ export async function call<T>(
   return result;
 }
 
-const defaultFetch: Fetch = (url, init) => fetch(url, init);
+// With the instance's custom headers (custom-headers.ts, flowplan#860).
+const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 
 // Option lists for the configuration screen.
 export function widgetOptions(connection: Connection, kind: ServerKind, pageId?: string, fetcher: Fetch = defaultFetch) {

@@ -23,6 +23,7 @@ import { reportMotion, setMotionProfile } from "./native/motion";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
+import type { CustomHeader } from "./custom-headers";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
@@ -680,10 +681,22 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   };
   useEffect(() => mainRequests.listen((request) => fromWindow.current(request)), []);
 
-  // A new instance from the setup (checked there): a new profile, active.
-  const connect = (origin: string, name: string) => {
+  // The active profile's custom headers changed in the app settings
+  // (flowplan#860): the iOS extensions get them with the session, the window
+  // loads the instance again.
+  const [headersVersion, setHeadersVersion] = useState(0);
+  const headersChanged = () => {
+    syncWidgetSession();
+    syncButtonSession();
+    setHeadersVersion((value) => value + 1);
+  };
+
+  // A new instance from the setup (checked there): a new profile, active –
+  // with its custom headers (flowplan#860) before its window loads.
+  const connect = (origin: string, name: string, headers: CustomHeader[]) => {
     const current = store.profiles();
-    const { state } = addProfile(current, { server: origin, name });
+    const { state, profile } = addProfile(current, { server: origin, name });
+    store.setCustomHeaders(profile.id, headers);
     deactivate();
     saveProfiles(state);
     setSignedIn(false);
@@ -747,12 +760,14 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // The profile screen (#69): the active profile, never signed in, gets
   // another address – a new profile in its place – or goes. The profile
   // screen stays for the next step (another profile, or a new one).
-  const replaceUnsigned = (id: string, origin: string, name: string) => {
+  const replaceUnsigned = (id: string, origin: string, name: string, headers: CustomHeader[]) => {
     const current = activeProfile(store.profiles());
     if (!current || current.id !== id || store.everSignedIn(id)) return;
     let next: ProfileState;
     try {
-      next = replaceProfile(store.profiles(), id, { server: origin, name }).state;
+      const replaced = replaceProfile(store.profiles(), id, { server: origin, name });
+      next = replaced.state;
+      store.setCustomHeaders(replaced.profile.id, headers);
     } catch {
       return;
     }
@@ -822,6 +837,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onProfileSwitcher={(from) => openSwitcher.current(from)}
           onPageLoaded={onPageLoaded}
           active={!settings && !switcher && !locked && !covered}
+          headersVersion={headersVersion}
         />
       )}
       {server ? (
@@ -844,6 +860,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             void register();
           }}
           onLockChanged={() => setLockOn(store.appLock())}
+          onHeadersChanged={headersChanged}
           offlineInfo={!settings ? null : status ? infoOfStatus(status) : activeId ? store.offlineInfo(activeId) : null}
           onAskOffline={() => shell.current?.offline("status")}
           onOpenOffline={() => {

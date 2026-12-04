@@ -42,6 +42,34 @@ struct FPSession: Codable, Equatable {
   var token: String?
   var profile: String
   var lang: String
+  // The profile's custom HTTP headers (FPHeaders, flowplan#860); nil: none.
+  var headers: [String: String]? = nil
+}
+
+/// Custom HTTP headers of a profile (flowplan#860): what a proxy in front of
+/// the instance expects – a Cloudflare Access service token, a Pangolin
+/// access token. Checked by the app (src/custom-headers.ts) and kept with
+/// the session in the keychain; sent only with requests to the session's
+/// own instance, after the app's own headers (those win). Never logged.
+enum FPHeaders {
+  /// What the app handed over (name → value), checked again: at most ten,
+  /// no empty or multi-line entries. nil: none.
+  static func clean(_ value: Any?) -> [String: String]? {
+    guard let map = value as? [String: Any] else { return nil }
+    var out: [String: String] = [:]
+    for (name, raw) in map {
+      guard out.count < 10, let text = raw as? String, !name.isEmpty, !text.isEmpty,
+            name.rangeOfCharacter(from: .newlines) == nil, text.rangeOfCharacter(from: .newlines) == nil else { continue }
+      out[name] = text
+    }
+    return out.isEmpty ? nil : out
+  }
+
+  static func apply(_ headers: [String: String]?, to request: inout URLRequest) {
+    for (name, content) in headers ?? [:] where request.value(forHTTPHeaderField: name) == nil {
+      request.setValue(content, forHTTPHeaderField: name)
+    }
+  }
 }
 
 enum FPKeychain {
@@ -174,7 +202,7 @@ enum FPProfiles {
         active: (entry["active"] as? Bool) ?? false
       )
       infos.append(info)
-      let session = FPSession(server: server, token: entry["token"] as? String, profile: id, lang: (entry["lang"] as? String) ?? "en")
+      let session = FPSession(server: server, token: entry["token"] as? String, profile: id, lang: (entry["lang"] as? String) ?? "en", headers: FPHeaders.clean(entry["headers"]))
       let account = FPKeychain.profileAccount(id)
       let previous: FPSession? = FPKeychain.load(account: account)
       if previous != session {
@@ -316,6 +344,7 @@ enum FPAPI {
         request.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
       }
     }
+    FPHeaders.apply(session.headers, to: &request)
     let data: Data
     let response: URLResponse
     do {

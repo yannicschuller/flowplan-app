@@ -75,6 +75,7 @@ import { setOfflineRefreshHook } from "../offline/refresh-hook";
 import { offlineEnableScript, offlineStatusScript } from "../offline-offer";
 import { animatesStatusBar, switchTransition } from "../motion";
 import { currentMotion, useMotion } from "../native/motion";
+import { instanceFetch, instanceHeadersFor } from "../custom-headers";
 import { answerBuild, copyOnReach, forgetCopyPage, pageBuild, parseStaleMessage, staleAction, type StaleMessage } from "../offline/stale";
 
 export type ShellHandle = {
@@ -118,6 +119,9 @@ type Props = {
   // The window is in front (no app settings, lock or setup over it): only
   // then does the edge swipe go back in the page.
   active: boolean;
+  // Changes when the profile's custom headers change (flowplan#860): the
+  // window loads its instance again, with the new ones.
+  headersVersion?: number;
 };
 
 const version = Application.nativeApplicationVersion || "1.0.0";
@@ -140,7 +144,7 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 6000);
   try {
-    const response = await fetch(`${server}/api/health`, { cache: "no-store", credentials: "omit", signal: abort.signal });
+    const response = await instanceFetch(`${server}/api/health`, { cache: "no-store", credentials: "omit", signal: abort.signal });
     return { ok: response.ok, build: answerBuild(response.headers) };
   } catch {
     return { ok: false, build: null };
@@ -155,7 +159,7 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, active }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
@@ -936,7 +940,26 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   };
 
   const fallback = palette.background;
-  const webSource = useMemo(() => ("uri" in source && Platform.OS === "android" ? { ...source, headers: FRESH_DOCUMENT } : source), [source]);
+  // The page's load carries the profile's custom headers (flowplan#860;
+  // only to its own instance). The web view sends them with this first
+  // request alone – Cloudflare Access and Pangolin answer it with their
+  // session cookie, which the page's further requests carry.
+  const webSource = useMemo(() => {
+    if (!("uri" in source)) return source;
+    const headers = { ...instanceHeadersFor(source.uri), ...(Platform.OS === "android" ? FRESH_DOCUMENT : {}) };
+    return Object.keys(headers).length ? { ...source, headers } : source;
+    // headersVersion: the saved headers changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, headersVersion]);
+  // New headers: the instance again, from its start page.
+  const headersSeen = useRef(headersVersion);
+  useEffect(() => {
+    if (headersSeen.current === headersVersion) return;
+    headersSeen.current = headersVersion;
+    setOffline(false);
+    setSource({ uri: server });
+    setAttempt((value) => value + 1);
+  }, [headersVersion, server]);
   const statusStyle = luminance(bars.top) < 0.5 ? "light" : "dark";
   const navigationStyle = luminance(bars.bottom) < 0.5 ? "light" : "dark";
 

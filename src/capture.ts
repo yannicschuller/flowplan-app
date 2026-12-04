@@ -10,6 +10,7 @@ import { dueLabel, localDay } from "./summary";
 import { t, type Locale } from "./i18n";
 import type { SpotlightEntry } from "../modules/flowplan-capture/src";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "./idempotency";
+import { instanceFetch } from "./custom-headers";
 import { errorDetail, platformUploader, statusDetail, uploadFile, type NativeUploader } from "./upload";
 
 export type CaptureConnection = { server: string; token: string; lang: string };
@@ -21,7 +22,8 @@ type Fetch = (url: string, init: { method?: string; headers: Record<string, stri
   ok: boolean;
   json(): Promise<unknown>;
 }>;
-const defaultFetch: Fetch = (url, init) => fetch(url, init);
+// With the instance's custom headers (custom-headers.ts, flowplan#860).
+const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 const timeout = (ms: number) => {
   try {
     return AbortSignal.timeout(ms);

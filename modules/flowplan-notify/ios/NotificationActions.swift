@@ -23,6 +23,8 @@ struct FPNotifySession: Codable {
   var server: String
   var token: String
   var lang: String
+  // The profile's custom HTTP headers for its instance (flowplan#860).
+  var headers: [String: String]? = nil
 }
 
 enum FPNotifyKeychain {
@@ -172,6 +174,11 @@ final class FPNotificationActions: NotificationDelegate {
     // when the first attempt arrived and only its answer got lost.
     request.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
     request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+    // The profile's custom headers (a proxy's token, flowplan#860), to its
+    // own instance only; the app's own headers win.
+    for (name, content) in session.headers ?? [:] where request.value(forHTTPHeaderField: name) == nil {
+      request.setValue(content, forHTTPHeaderField: name)
+    }
     let background = FPBackgroundTask()
     background.begin()
     attempt(request, retries: 1, link: link, background: background)

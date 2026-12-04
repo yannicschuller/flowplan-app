@@ -117,16 +117,17 @@ export class CertificateRefused extends Error {
 // The setup's check (src/server.ts → checkServer): when nothing answers over
 // HTTPS, the certificate may be the reason – asked about, and checked again
 // once it is pinned.
-export async function checkServerTrusting(origin: string, request: HttpRequest) {
+// `headers`: the custom headers typed for the address (flowplan#860).
+export async function checkServerTrusting(origin: string, request: HttpRequest, headers?: Record<string, string>) {
   try {
-    return await checkServer(origin, request);
+    return await checkServer(origin, request, headers);
   } catch (error) {
     if (!(error instanceof ServerError) || error.code !== "unreachable") throw error;
     const review = await reviewCertificate(origin);
     if (review === "accepted" || review === "pinned") {
       // The address is about to get its profile: its pin stays.
       syncCertificatePins(store.profiles().profiles.map((profile) => profile.server), origin);
-      return await checkServer(origin, request);
+      return await checkServer(origin, request, headers);
     }
     if (review === "declined") throw new CertificateRefused(origin);
     throw error;

@@ -114,8 +114,10 @@ export function profileKey(id: string, key: ProfileKey) {
 // the page reported it (motion.ts), whether offline use was offered here
 // (offline-offer.ts) and, on Android, what the page last said about its copy.
 // accent: the instance's accent as its widgets last saw it (the default of
-// the profile's colour dot, profileColor).
-export const LASTING_KEYS = ["motion", "offlineOffer", "offlineInfo", "accent"] as const;
+// the profile's colour dot, profileColor). headers: the custom HTTP headers
+// for its instance (custom-headers.ts, flowplan#860) – they stay across
+// switches and sign-outs.
+export const LASTING_KEYS = ["motion", "offlineOffer", "offlineInfo", "accent", "headers"] as const;
 export type LastingKey = (typeof LASTING_KEYS)[number];
 export function lastingKey(id: string, key: LastingKey) {
   if (!ID.test(id)) throw new ProfileError("invalid");

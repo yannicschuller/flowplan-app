@@ -4,7 +4,7 @@
 import { requireOptionalNativeModule } from "expo";
 
 type NativeModule = {
-  setSession(session: { server: string; token: string; lang: string } | null): boolean;
+  setSession(session: { server: string; token: string; lang: string; headers?: Record<string, string> } | null): boolean;
   setTexts(texts: { failedTitle: string; failedBody: string }): void;
 };
 
@@ -12,8 +12,8 @@ const native = requireOptionalNativeModule<NativeModule>("FlowplanNotify");
 
 export const hasNativeActions = () => !!native;
 
-// Instance, device token and language (null: signed out).
-export function setActionSession(session: { server: string; token: string; lang: string } | null) {
+// Instance, device token, language and the profile's custom headers (null: signed out).
+export function setActionSession(session: { server: string; token: string; lang: string; headers?: Record<string, string> } | null) {
   try {
     return native?.setSession(session) ?? false;
   } catch {

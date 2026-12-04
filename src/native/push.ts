@@ -41,13 +41,16 @@ import { activeProfile, type Profile } from "../profiles";
 import { liveActivityLabels } from "../activities";
 import { locale } from "../i18n";
 import { store } from "../store";
+import { instanceFetch } from "../custom-headers";
 import { expoPushToken, pushPermission } from "./notifications";
 
 const extra = Constants.expoConfig?.extra as { pushRelay?: string; apsEnvironment?: string } | undefined;
 // The relay of this build (app.config.ts, PUSH_RELAY_URL).
 export const RELAY = relayOrigin(extra?.pushRelay) ?? DEFAULT_RELAY;
 
-export const http: Http = (url, init) => fetch(url, init) as unknown as Promise<HttpAnswer>;
+// The relay and the instances alike: only a request to a profile's own
+// instance gets its custom headers (custom-headers.ts) – never the relay.
+export const http: Http = (url, init) => instanceFetch(url, init as RequestInit) as unknown as Promise<HttpAnswer>;
 
 // The texts of the Live Activity views for the instance's pushes, in the
 // app's language and the phone's time zone.

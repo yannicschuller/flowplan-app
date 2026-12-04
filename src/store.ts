@@ -28,6 +28,7 @@ import { appDeviceEntry, appDeviceFor, type AppDeviceKey } from "./app-device";
 import { parseMotion, type Motion } from "./motion";
 import { parseCopyInfo, type CopyInfo } from "./offline-offer";
 import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } from "./certs/pins";
+import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const KEYS = {
@@ -57,6 +58,24 @@ function write(key: string, value: string | null) {
 // the first profile), then kept here and written through.
 let profiles: ProfileState | null = null;
 const state = () => (profiles ??= loadProfiles(read, write));
+// The custom headers of each profile's instance (custom-headers.ts), read
+// once per profile: every request to an instance asks for them.
+const headerCache = new Map<string, CustomHeader[]>();
+const headersOf = (id: string) => {
+  let headers = headerCache.get(id);
+  if (!headers) {
+    headers = readHeaders(read, id);
+    headerCache.set(id, headers);
+  }
+  return headers;
+};
+// Requests to an instance get the headers of the profile with exactly that
+// address (one profile per address); any other address gets none.
+setHeaderSource((origin) => {
+  const profile = state().profiles.find((p) => p.server === origin);
+  return profile ? headersOf(profile.id) : [];
+});
+
 // The active profile's own key: nothing of one instance reaches another.
 const activeKey = (key: ProfileKey) => {
   const id = state().active;
@@ -190,11 +209,19 @@ export const store = {
   // Android: what the page last reported of its copy (the service worker's).
   offlineInfo: (id: string): CopyInfo | null => parseCopyInfo(read(lastingKey(id, "offlineInfo"))),
   setOfflineInfo: (id: string, info: CopyInfo) => write(lastingKey(id, "offlineInfo"), JSON.stringify(info)),
+  // The custom HTTP headers for a profile's instance (custom-headers.ts,
+  // flowplan#860): in the keychain / Keystore, never logged.
+  customHeaders: (id: string): CustomHeader[] => headersOf(id),
+  setCustomHeaders(id: string, headers: CustomHeader[]) {
+    writeHeaders(write, id, headers);
+    headerCache.delete(id);
+  },
   // A profile that is gone: what was kept across switches goes too.
   forgetLasting(id: string) {
     try {
       for (const key of LASTING_KEYS) write(lastingKey(id, key), null);
     } catch {}
+    headerCache.delete(id);
   },
   // The certificates the person trusted per instance (certs/pins.ts); not
   // a PROFILE_KEYS entry: they stay when the profile is switched or signed

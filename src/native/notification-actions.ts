@@ -33,6 +33,7 @@ import { timeoutSignal } from "../server";
 import { store } from "../store";
 import { localDay } from "../summary";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../idempotency";
+import { instanceFetch } from "../custom-headers";
 
 const TASK = "flowplan-notification-button";
 // Android may report a button twice (background task and listener).
@@ -62,7 +63,10 @@ export function syncButtonSession() {
   if (Platform.OS !== "ios") return;
   const server = store.server(),
     token = store.deviceToken();
-  const session = server && token ? { server, token, lang: locale() } : null;
+  const id = store.profiles().active;
+  // The profile's custom headers (flowplan#860): the buttons ask its instance too.
+  const headers = id ? Object.fromEntries(store.customHeaders(id).map(({ name, value }) => [name, value])) : {};
+  const session = server && token ? { server, token, lang: locale(), ...(Object.keys(headers).length ? { headers } : {}) } : null;
   const key = JSON.stringify(session);
   if (key === lastSession) return;
   if (setActionSession(session) || !session) lastSession = key;
@@ -76,7 +80,7 @@ async function ask(request: ButtonRequest | ReturnType<typeof approveBody>) {
   const idempotencyKey = newIdempotencyKey();
   for (let attempt = 0; ; attempt++)
     try {
-      const response = await fetch(`${server}/api/mobile/notifications?lang=${encodeURIComponent(locale())}`, {
+      const response = await instanceFetch(`${server}/api/mobile/notifications?lang=${encodeURIComponent(locale())}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
         body: JSON.stringify(request),

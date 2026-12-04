@@ -10,6 +10,7 @@ import { focusRule, focusStep, parseFocusFilter, parseFocusMemory, type FocusSte
 import type { ProfileState } from "../profiles";
 import type { Connection } from "../widgets/api";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../idempotency";
+import { instanceFetch } from "../custom-headers";
 
 const MEMORY_KEY = "flowplan.focus.memory";
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
@@ -50,7 +51,7 @@ export async function sendFocusRule(connection: Connection | null, active: strin
   const idempotencyKey = newIdempotencyKey();
   for (let attempt = 0; attempt < 2; attempt++)
     try {
-      const response = await fetch(`${connection.server}/api/mobile/intents/focus?lang=${encodeURIComponent(connection.lang)}`, {
+      const response = await instanceFetch(`${connection.server}/api/mobile/intents/focus?lang=${encodeURIComponent(connection.lang)}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${connection.token}`, Accept: "application/json", "Content-Type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
         body: JSON.stringify(rule),

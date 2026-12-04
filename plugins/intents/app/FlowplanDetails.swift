@@ -15,7 +15,9 @@ import WebKit
 // device token of the widgets is not accepted there). The instance decides
 // what it tells: version, channel, build and build date to everyone, Node.js,
 // install method, database, storage and mode only to administrators – as the
-// web button shows them. Read-only, nothing is sent but the cookies. The
+// web button shows them. Read-only, nothing is sent but the cookies (and the
+// profile's custom headers, flowplan#860 – the line names them, never their
+// values). The
 // frontend part is read here: the device's model (its identifier as a name
 // where the table below knows it), the system's version and the app's.
 
@@ -60,13 +62,23 @@ enum FPDetails {
       system = "macOS"
       osVersion = mac.patchVersion > 0 ? "\(mac.majorVersion).\(mac.minorVersion).\(mac.patchVersion)" : "\(mac.majorVersion).\(mac.minorVersion)"
     }
-    let parts: [String] = [model, "\(system) \(osVersion)", "Flowplan app \(app)".trimmingCharacters(in: .whitespaces)]
+    var parts: [String] = [model, "\(system) \(osVersion)", "Flowplan app \(app)".trimmingCharacters(in: .whitespaces)]
+    // Custom HTTP headers (flowplan#860): which ones are set, never their values.
+    parts.append(headerNote(FPKeychain.load()?.headers))
     return parts.filter { !$0.isEmpty }.joined(separator: ", ")
+  }
+
+  /// "custom headers: CF-Access-Client-Id, CF-Access-Client-Secret" – the
+  /// names only; empty without any.
+  static func headerNote(_ headers: [String: String]?) -> String {
+    let names: [String] = (headers ?? [:]).keys.sorted()
+    return names.isEmpty ? "" : "custom headers: " + names.joined(separator: ", ")
   }
 
   /// The instance's backend line for the active profile.
   static func backend() async -> FPDetailsBackend {
-    guard let server = FPKeychain.load()?.server,
+    let session: FPSession? = FPKeychain.load()
+    guard let server = session?.server,
           var components = URLComponents(string: server),
           let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
           let host = components.host?.lowercased(), !host.isEmpty
@@ -82,6 +94,8 @@ enum FPDetails {
     for (field, value) in cookies {
       request.setValue(value, forHTTPHeaderField: field)
     }
+    // The profile's custom headers (a proxy's token, flowplan#860).
+    FPHeaders.apply(session?.headers, to: &request)
     // Only the cookies set above: nothing of the shared store, nothing kept.
     let configuration = URLSessionConfiguration.ephemeral
     configuration.httpCookieStorage = nil

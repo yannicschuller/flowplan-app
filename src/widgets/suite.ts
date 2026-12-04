@@ -11,6 +11,7 @@
 // (widget-config.ts). Pure functions – tested in test/widget-suite.test.ts.
 
 import { activeProfile, type ProfileState } from "../profiles";
+import type { CustomHeader } from "../custom-headers";
 
 export const SUITE_KINDS = ["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "study", "event", "reading", "metric", "deadline", "myday"] as const;
 export type SuiteKind = (typeof SUITE_KINDS)[number];
@@ -434,20 +435,35 @@ export function configKey(kind: string, config: Record<string, unknown>) {
   return `${kind}:${JSON.stringify(stable(config))}`;
 }
 
+// The custom headers (flowplan#860) as the iOS extensions take them: name →
+// value, only when there are any. They live in the same keychain item as the
+// device token and go only to that session's own instance.
+export type HeaderMap = Record<string, string>;
+const headerField = (headers: CustomHeader[]): { headers?: HeaderMap } =>
+  headers.length ? { headers: Object.fromEntries(headers.map(({ name, value }) => [name, value])) } : {};
+
 // What the iOS widget extension gets (native/suite.ts): the active
 // profile's instance and device token. Signed out (no token) the widgets
 // keep their settings and ask to sign in; without a profile they are empty.
-export function widgetSessionFor(state: ProfileState, token: string | null, lang: string) {
+// The share extension, the notification buttons and "Copy Flowplan details"
+// read the same session, with the profile's custom headers.
+export function widgetSessionFor(state: ProfileState, token: string | null, lang: string, headersOf: (id: string) => CustomHeader[] = () => []) {
   const profile = activeProfile(state);
-  return profile ? { server: profile.server, token: token || null, profile: profile.id, lang } : null;
+  return profile ? { server: profile.server, token: token || null, profile: profile.id, lang, ...headerField(headersOf(profile.id)) } : null;
 }
 
 // Every profile for the widgets' "Profile" setting, with its own session
 // (each instance only ever gets its own token; the names stay on the
 // phone). Profiles never signed in here come without token: their widgets
 // ask to sign in.
-export type WidgetProfile = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean };
-export function widgetProfilesFor(state: ProfileState, tokenOf: (id: string) => string | null, colorOf: (id: string) => Accent, lang: string): WidgetProfile[] {
+export type WidgetProfile = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean; headers?: HeaderMap };
+export function widgetProfilesFor(
+  state: ProfileState,
+  tokenOf: (id: string) => string | null,
+  colorOf: (id: string) => Accent,
+  lang: string,
+  headersOf: (id: string) => CustomHeader[] = () => [],
+): WidgetProfile[] {
   return state.profiles.map((profile) => {
     const color = colorOf(profile.id);
     return {
@@ -459,6 +475,7 @@ export function widgetProfilesFor(state: ProfileState, tokenOf: (id: string) => 
       token: tokenOf(profile.id) || null,
       lang,
       active: profile.id === state.active,
+      ...headerField(headersOf(profile.id)),
     };
   });
 }
