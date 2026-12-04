@@ -15,6 +15,6 @@
   "myDayDue": "Heading in the \"My day\" widget above the tasks due today or overdue – the same word as on iOS (plugins/intents/locales \"Due\").",
   "myDayEvents": "Counter in the header of the \"My day\" widget, followed by the tasks and the habits done, e.g. \"2 appointments · 5 tasks · 1/3\".",
   "proxyLogin": "Setup and connection check (flowplan#860): the instance answered with the sign-in page of a proxy in front of it (Cloudflare Access, Pangolin). \"Erweitert\"/\"Advanced\" is the section of the setup screen (key advanced).",
-  "customHeadersText": "Setup screen, \"Advanced\" section, and app settings: HTTP headers the app sends to one instance. CF-Access-Client-Id and CF-Access-Client-Secret are fixed header names and stay as they are; Cloudflare Access and Pangolin are product names.",
-  "customHeadersSignIn": "Passkey and SSO sign-in open the system's sign-in sheet (iOS ASWebAuthenticationSession, Android Custom Tab), which cannot send the custom headers."
+  "customHeadersText": "Setup screen, \"Advanced\" section, and app settings: HTTP headers the app sends with its own requests (not the window) to one instance. CF-Access-Client-Id and CF-Access-Client-Secret are fixed header names and stay as they are; Cloudflare Access and Pangolin are product names.",
+  "customHeadersSignIn": "Under the header rows (setup and settings): the app's window signs in at the proxy itself (Cloudflare Access one-time PIN, Pangolin's login); passkey and SSO sign-in open the system's sign-in sheet (iOS ASWebAuthenticationSession, Android Custom Tab), which cannot send the custom headers."
 }

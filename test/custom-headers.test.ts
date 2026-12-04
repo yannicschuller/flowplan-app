@@ -27,6 +27,7 @@ import { checkServer, type HttpResponse } from "../src/server";
 import { LASTING_KEYS, lastingKey } from "../src/profiles";
 import { widgetProfilesFor, widgetSessionFor } from "../src/widgets/suite";
 import { strings, t } from "../src/i18n";
+import { decide, loadStarted, mayStay, navigationState, pageRendered } from "../src/navigation";
 
 const root = join(import.meta.dirname, "..");
 const src = (path: string) => readFileSync(join(root, path), "utf8");
@@ -184,8 +185,13 @@ test("every request of the app to an instance goes through instanceFetch", () =>
   assert.match(server, /request: \(url: string, init: RequestInit\) => Promise<unknown> = instanceFetch/);
   // The update checks never get them.
   for (const file of ["src/android-update.ts", "src/ios-update.ts"]) assert.doesNotMatch(src(file), /instanceFetch|instanceHeadersFor/, file);
-  // The window's first load carries them, the Android uploader too.
-  assert.match(src("src/screens/Shell.tsx"), /\.\.\.instanceHeadersFor\(source\.uri\)/);
+  // The window never gets them (a web view could send them with its first
+  // request only; the proxies want them on every one): it signs in at the
+  // proxy instead (navigation.ts). The Android uploader gets them.
+  const shell = src("src/screens/Shell.tsx");
+  assert.doesNotMatch(shell, /instanceHeadersFor|customHeaders\(profile\)\.map/);
+  assert.match(shell, /const webSource = useMemo\(\(\) => \("uri" in source && Platform\.OS === "android" \? \{ \.\.\.source, headers: FRESH_DOCUMENT \} : source\), \[source\]\);/);
+  assert.match(shell, /navigation\.current\.proxy = store\.customHeaders\(profile\)\.length > 0;/);
   assert.match(src("src/native/upload.ts"), /headers: withHeaders\(headers, instanceHeadersFor\(url\)\)/);
 });
 
@@ -287,4 +293,45 @@ test("the connection check sends the headers and tells a proxy's sign-in from a 
   // The message.
   assert.equal(t("proxyLogin", {}, "de"), "Die Instanz antwortet mit einer Anmeldeseite eines Proxys – trag unter Erweitert die Header ein, die dein Proxy erwartet.");
   assert.match(t("proxyLogin", {}, "en"), /Advanced/);
+});
+
+test("behind a proxy the window signs in at the proxy: its sign-in may load, only as a redirect of the instance", () => {
+  const server = instance;
+  const login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/flowplan.example.com?redirect_url=%2F";
+  const now = 1_000_000;
+  const main = (url: string, state: ReturnType<typeof navigationState>, at = now) => decide(url, { server, mainFrame: true, state, now: at });
+  // Without custom headers: as before, another site opens in the system.
+  const plain = navigationState();
+  main(`${server}/`, plain);
+  assert.equal(main(login, plain).kind, "external");
+
+  // With them: the redirect of the instance's load to the proxy's sign-in stays,
+  const state = { ...navigationState(), proxy: true };
+  assert.equal(main(`${server}/`, state).kind, "allow");
+  assert.equal(main(login, state).kind, "allow");
+  assert.equal(mayStay(login, server, state, now), true);
+  pageRendered(state);
+  // as do its own pages and the identity provider it hands over to,
+  assert.equal(main("https://team.cloudflareaccess.com/cdn-cgi/access/callback", state).kind, "allow");
+  loadStarted(state, "https://team.cloudflareaccess.com/cdn-cgi/access/login?idp=google", server, now);
+  assert.equal(main("https://accounts.google.com/o/oauth2/auth", state).kind, "allow");
+  // until the window is back on the instance: then they are forgotten.
+  assert.equal(main(`${server}/cdn-cgi/access/authorized?token=x`, state).kind, "allow");
+  pageRendered(state);
+  assert.equal(mayStay(login, server, state, now), false);
+  assert.equal(main("https://evil.example/", state).kind, "external", "a click on a rendered page is no redirect");
+  // Only for a while.
+  main(`${server}/`, state);
+  main(login, state);
+  assert.equal(mayStay(login, server, state, now + 4 * 60_000), false);
+
+  // Android: loads it did not ask about (onLoadStart) count the same.
+  const android = { ...navigationState(), proxy: true };
+  loadStarted(android, `${server}/`, server, now);
+  loadStarted(android, "https://pangolin.example.com/auth/resource/1", server, now);
+  assert.equal(mayStay("https://pangolin.example.com/auth/resource/1", server, android, now), true);
+  // Frames and new windows are unchanged.
+  const frames = { ...navigationState(), proxy: true };
+  main(`${server}/`, frames);
+  assert.equal(decide("https://evil.example/", { server, mainFrame: true, newWindow: true, state: frames, now }).kind, "external");
 });

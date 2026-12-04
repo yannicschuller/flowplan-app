@@ -4,6 +4,15 @@
 // (videos, maps) stays in the page. Sign-in through the window (e-mail,
 // older instances' SSO) may pass the identity provider's pages for a while –
 // but only the hosts the instance's /api/auth/ endpoints redirect to.
+//
+// A profile behind a proxy with its own sign-in (custom headers set,
+// flowplan#860: Cloudflare Access, Pangolin) also lets the proxy's sign-in
+// into the window: when a load of the instance is redirected to another site
+// before any page of it rendered, that site is the proxy's sign-in, and it
+// and its own redirects (an identity provider) may stay – like the sign-in
+// above – until the window is back on the instance. The proxy then sets its
+// session cookie for the window; the custom headers serve the app's own
+// requests (widgets, push, capture), not the window.
 import { originOf } from "./server";
 
 export const APP_SCHEME = "flowplan";
@@ -33,9 +42,27 @@ export type NavigationState = {
   redirecting: boolean;
   // Hosts the sign-in redirected to; only they may load while signing in.
   identityHosts: Set<string>;
+  // A main-frame load of the instance that has not rendered yet: a foreign
+  // host now is a redirect of that load, not a click.
+  instanceLoading: boolean;
+  // The profile has custom headers (custom-headers.ts): a proxy with its
+  // own sign-in sits in front of the instance.
+  proxy: boolean;
 };
 
-export const navigationState = (): NavigationState => ({ signingInUntil: 0, redirecting: false, identityHosts: new Set() });
+export const navigationState = (): NavigationState => ({ signingInUntil: 0, redirecting: false, identityHosts: new Set(), instanceLoading: false, proxy: false });
+
+// A load of the instance was redirected to another site (proxy profiles
+// only): the proxy's sign-in. It may stay in the window, with the hosts it
+// redirects to, for the time of a sign-in.
+function proxySignIn(state: NavigationState, url: string, now: number) {
+  const host = hostOf(url);
+  if (!state.proxy || !state.instanceLoading || !host || !/^https?:/i.test(url)) return false;
+  state.signingInUntil = now + SIGN_IN_WINDOW_MS;
+  state.redirecting = true;
+  state.identityHosts.add(host);
+  return true;
+}
 
 const hostOf = (url: string) => {
   try {
@@ -50,6 +77,8 @@ const hostOf = (url: string) => {
 // foreign hosts a load of the instance or of the identity provider passes
 // before it renders are redirects of the sign-in.
 export function loadStarted(state: NavigationState, url: string, server: string | null, now = Date.now()) {
+  if (originOf(url) === server) state.instanceLoading = true;
+  else if (state.signingInUntil <= now || !state.identityHosts.has(hostOf(url))) proxySignIn(state, url, now);
   if (state.signingInUntil <= now) return;
   if (originOf(url) === server || state.identityHosts.has(hostOf(url))) state.redirecting = true;
 }
@@ -67,6 +96,7 @@ export function mayStay(url: string, server: string | null, state: NavigationSta
 // A page has rendered (onLoadEnd): what follows are clicks, not redirects.
 export const pageRendered = (state: NavigationState) => {
   state.redirecting = false;
+  state.instanceLoading = false;
 };
 
 // Whether a request of onShouldStartLoadWithRequest is for the main frame.
@@ -104,6 +134,7 @@ export function decide(
     const path = new URL(url).pathname;
     if (path === "/api/auth/desktop" && options.mainFrame) return { kind: "signIn", via: new URL(url).searchParams.get("via") };
     if (options.mainFrame) {
+      if (!options.newWindow) state.instanceLoading = true;
       if (SIGN_IN_PATH.test(path)) {
         state.signingInUntil = now + SIGN_IN_WINDOW_MS;
         state.redirecting = true;
@@ -118,6 +149,7 @@ export function decide(
     return options.newWindow ? { kind: "open", url } : { kind: "allow" };
   }
   if (!options.mainFrame && !options.newWindow) return web ? { kind: "allow" } : { kind: "block" };
+  if (web && !options.newWindow && !state.identityHosts.has(hostOf(url)) && proxySignIn(state, url, now)) return { kind: "allow" };
   if (web && !options.newWindow && state.signingInUntil > now) {
     const host = hostOf(url);
     if (state.redirecting && host) state.identityHosts.add(host);

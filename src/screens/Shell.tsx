@@ -75,7 +75,7 @@ import { setOfflineRefreshHook } from "../offline/refresh-hook";
 import { offlineEnableScript, offlineStatusScript } from "../offline-offer";
 import { animatesStatusBar, switchTransition } from "../motion";
 import { currentMotion, useMotion } from "../native/motion";
-import { instanceFetch, instanceHeadersFor } from "../custom-headers";
+import { instanceFetch } from "../custom-headers";
 import { answerBuild, copyOnReach, forgetCopyPage, pageBuild, parseStaleMessage, staleAction, type StaleMessage } from "../offline/stale";
 
 export type ShellHandle = {
@@ -494,7 +494,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // redeemed – nothing of one profile's sign-in reaches the next.
   useEffect(() => {
     pending.current.clear();
-    navigation.current = navigationState();
+    navigation.current = { ...navigationState(), proxy: store.customHeaders(profile).length > 0 };
     redeemWhenLoaded.current = null;
     pendingPasskey.current.clear();
     pageUrl.current = "";
@@ -940,17 +940,22 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   };
 
   const fallback = palette.background;
-  // The page's load carries the profile's custom headers (flowplan#860;
-  // only to its own instance). The web view sends them with this first
-  // request alone – Cloudflare Access and Pangolin answer it with their
-  // session cookie, which the page's further requests carry.
-  const webSource = useMemo(() => {
-    if (!("uri" in source)) return source;
-    const headers = { ...instanceHeadersFor(source.uri), ...(Platform.OS === "android" ? FRESH_DOCUMENT : {}) };
-    return Object.keys(headers).length ? { ...source, headers } : source;
-    // headersVersion: the saved headers changed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, headersVersion]);
+  // The window gets no custom headers (flowplan#860): a web view could send
+  // them with its first request only, and Cloudflare Access and Pangolin
+  // want them on every request (Cloudflare sets no cookie for a service
+  // token). Behind such a proxy the window signs in at the proxy instead –
+  // its sign-in may load in the window (navigation.ts, `proxy`) – and the
+  // proxy's session cookie carries the page; the headers serve the app's
+  // own requests (connection check, widgets, push, capture, share).
+  const webSource = useMemo(() => ("uri" in source && Platform.OS === "android" ? { ...source, headers: FRESH_DOCUMENT } : source), [source]);
+  // Whether the profile is behind such a proxy, for the navigation rules;
+  // a load of the instance is under way until a page has rendered.
+  useEffect(() => {
+    navigation.current.proxy = store.customHeaders(profile).length > 0;
+  }, [profile, headersVersion]);
+  useEffect(() => {
+    if ("uri" in source && originOf(source.uri) === server) navigation.current.instanceLoading = true;
+  }, [source, attempt, server]);
   // New headers: the instance again, from its start page.
   const headersSeen = useRef(headersVersion);
   useEffect(() => {

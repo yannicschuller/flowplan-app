@@ -169,7 +169,7 @@ test("App.tsx steps back from the active instance before another one becomes act
   // An instance without "push: false" (older) or a dead session: left as before.
   assert.match(sync, /store\.forgetInstance\(profileId\);[\s\S]*?if \(result === "missing"\) await leaveInstance\(server, token\);/);
   const shell = readFileSync(new URL("../src/screens/Shell.tsx", import.meta.url), "utf8");
-  assert.match(shell, /pending\.current\.clear\(\);\s*navigation\.current = navigationState\(\);\s*redeemWhenLoaded\.current = null;/);
+  assert.match(shell, /pending\.current\.clear\(\);\s*navigation\.current = \{ \.\.\.navigationState\(\), proxy: store\.customHeaders\(profile\)\.length > 0 \};\s*redeemWhenLoaded\.current = null;/);
   // The store has no single server any more, only the active profile's.
   const store = readFileSync(new URL("../src/store.ts", import.meta.url), "utf8");
   assert.doesNotMatch(store, /"flowplan\.deviceToken"|"flowplan\.server"/);
