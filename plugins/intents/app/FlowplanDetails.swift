@@ -103,10 +103,10 @@ enum FPDetails {
     configuration.urlCache = nil
     configuration.timeoutIntervalForRequest = 10
     configuration.timeoutIntervalForResource = 15
-    let session = URLSession(configuration: configuration)
-    defer { session.finishTasksAndInvalidate() }
+    let urlSession = URLSession(configuration: configuration)
+    defer { urlSession.finishTasksAndInvalidate() }
     do {
-      let (data, response) = try await session.data(for: request)
+      let (data, response) = try await urlSession.data(for: request)
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       if status == 401 || status == 403 { return .signedOut }
       if status == 404 { return .unsupported }
