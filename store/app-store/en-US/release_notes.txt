@@ -1,4 +1,3 @@
 What's new:
-• A new start: the Flowplan logo moves while the app connects to your instance – its layers stack at the start and flow when reloading. With Reduce Motion it stays still.
-• With Flowplan 0.13.0: choose the features you need when you start or under Settings → Features – each with a picture and a reason. Anything hidden can be turned back on at any time.
+• Custom HTTP headers per instance: if your Flowplan instance sits behind a proxy or access gateway (for example Cloudflare Access), add the headers it needs in the instance's settings. The app also signs in to the proxy with them.
 • Minor improvements and bug fixes

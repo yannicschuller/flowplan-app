@@ -1,4 +1,3 @@
 Nouveautés :
-• Un nouveau démarrage : le logo Flowplan s’anime pendant la connexion à votre instance – ses couches s’empilent au démarrage et défilent lors du rechargement. Avec « Réduire les animations », il reste immobile.
-• Avec Flowplan 0.13.0 : choisissez les fonctionnalités dont vous avez besoin au démarrage ou dans Réglages → Fonctionnalités – chacune avec une image et une raison. Tout ce qui est masqué peut être réactivé à tout moment.
+• En-têtes HTTP personnalisés par instance : si votre instance Flowplan se trouve derrière un proxy ou une passerelle d’accès (par exemple Cloudflare Access), ajoutez les en-têtes nécessaires dans les réglages de l’instance. L’app se connecte aussi au proxy avec eux.
 • Améliorations et corrections de bugs
