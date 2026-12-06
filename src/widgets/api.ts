@@ -187,6 +187,24 @@ export function widgetAction<T = Record<string, unknown>>(
   return call<T & { ok: true; action: string }>(connection, "/api/mobile/widgets/action", { method: "POST", body: JSON.stringify({ ...body, action }), idempotencyKey }, fetcher);
 }
 
+// What the capture screen's Save sends for a note or task: the first line
+// as the title when only one field is filled in, the rest as text.
+export function captureRequest(input: { mode: "note" | "task"; targetId: string; title: string; text: string; dueToday: boolean; today: string }) {
+  const { mode, targetId, title, text } = input;
+  const lines = (title.trim() || text.trim()).split("\n");
+  const action: ActionName = mode === "task" ? "capture.task" : "capture.note";
+  const body: Record<string, unknown> = {
+    targetId,
+    title: lines[0].slice(0, 300),
+    ...(title.trim() && text.trim() ? { text } : lines.length > 1 ? { text: lines.slice(1).join("\n") } : {}),
+    ...(mode === "task" && input.dueToday ? { due: input.today } : {}),
+  };
+  // The draft's fingerprint for its Idempotency-Key (src/idempotency.ts
+  // draftKey): Save again after a failure sends the first attempt's key
+  // while target, type, title and text are unchanged (flowplan#946).
+  return { action, body, fingerprint: JSON.stringify([action, body]) };
+}
+
 // A photo or voice memo (multipart, capture.upload).
 export function uploadCapture(
   connection: Connection,

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { draftKey, newIdempotencyKey, retryable } from "../src/idempotency";
-import { widgetAction, widgetData } from "../src/widgets/api";
+import { captureRequest, widgetAction, widgetData } from "../src/widgets/api";
 import { saveShare } from "../src/android/share";
 import { saveScan } from "../src/capture";
 
@@ -86,6 +86,37 @@ test("shares and scans carry a key; Save again passes the same one", async () =>
   const scan = fakeFetch([{ status: 200, body: { pageId: "p", url: "/#page=p", title: "S" } }]);
   await saveScan(connection, { targetId: "p", title: "S", text: "", file: { uri: "file:///x.pdf", name: "x.pdf" } }, scan.fetcher);
   assert.match(scan.calls[0].init.headers["Idempotency-Key"], KEY);
+});
+
+test("quick capture: Save again after a lost answer sends the first key until the note changes (flowplan#946)", async () => {
+  const draft = { mode: "note" as const, targetId: "page-1", title: "Call Anna", text: "about the offer", dueToday: false, today: "2026-12-06" };
+  const capture = captureRequest(draft);
+  assert.equal(capture.action, "capture.note");
+  assert.deepEqual(capture.body, { targetId: "page-1", title: "Call Anna", text: "about the offer" });
+  // First Save: no answer to either attempt (the instance may have stored it).
+  let key = draftKey(null, capture.fingerprint);
+  const first = fakeFetch(["network", "network"]);
+  assert.equal((await widgetAction(connection, capture.action, capture.body, first.fetcher, key.key)).ok, false);
+  // Save again, unchanged: the same key, so the instance replays its answer.
+  key = draftKey(key, captureRequest(draft).fingerprint);
+  const second = fakeFetch([{ status: 200, body: { ok: true, action: "capture.note", url: "/#page=n" } }]);
+  assert.ok((await widgetAction(connection, capture.action, capture.body, second.fetcher, key.key)).ok);
+  const sent = [...first.calls, ...second.calls].map((call) => call.init.headers["Idempotency-Key"]);
+  assert.equal(new Set(sent).size, 1);
+  // Any change to target, type, title, text or due date: a new key.
+  for (const change of [{ targetId: "page-2" }, { mode: "task" as const }, { title: "Call Ben" }, { text: "about the price" }]) {
+    assert.notEqual(draftKey(key, captureRequest({ ...draft, ...change }).fingerprint).key, key.key, JSON.stringify(change));
+  }
+  const task = { ...draft, mode: "task" as const };
+  assert.notEqual(captureRequest(task).fingerprint, captureRequest({ ...task, dueToday: true }).fingerprint);
+  // One field only: its first line is the title, the rest the text.
+  assert.deepEqual(captureRequest({ ...draft, title: "", text: "Line 1\nLine 2" }).body, { targetId: "page-1", title: "Line 1", text: "Line 2" });
+  // The screen keeps the key across Saves, drops it after a success and for a new capture.
+  const screen = readFileSync(join(__dirname, "..", "src/screens/Capture.tsx"), "utf8");
+  assert.match(screen, /saveKey\.current = draftKey\(saveKey\.current, capture\.fingerprint\)/);
+  assert.match(screen, /widgetAction<[^>]*>\(target_, capture\.action, capture\.body, undefined, saveKey\.current\.key\)/);
+  assert.match(screen, /uploadCapture\(target_, input, undefined, saveKey\.current\.key\)/);
+  assert.equal(screen.match(/saveKey\.current = null;/g)?.length, 3);
 });
 
 test("native callers send the header: widgets, shortcuts, the share extension and notification buttons", () => {

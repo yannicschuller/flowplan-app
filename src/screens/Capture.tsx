@@ -12,7 +12,8 @@ import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
 import { t } from "../i18n";
 import { localDay } from "../summary";
-import { uploadCapture, widgetAction, widgetData } from "../widgets/api";
+import { captureRequest, uploadCapture, widgetAction, widgetData } from "../widgets/api";
+import { draftKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
@@ -38,6 +39,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const [detail, setDetail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const started = useRef(false);
+  // The Idempotency-Key of what Save (or an upload) sends: the same again
+  // after a failure while the content is unchanged (the first attempt may
+  // have arrived although its answer did not), a new one after a success or
+  // a change (flowplan#946).
+  const saveKey = useRef<DraftKey | null>(null);
   const mode = request?.mode ?? "note";
 
   // The target: the widget's, or the person's capture default.
@@ -48,6 +54,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setMessage("");
     setDetail("");
     setSaved(null);
+    saveKey.current = null;
     setDueToday(request.mode === "task");
     started.current = false;
     const target = connection();
@@ -71,15 +78,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (!target_ || !target || !(title.trim() || text.trim())) return;
     setBusy(true);
     setDetail("");
-    const lines = (title.trim() || text.trim()).split("\n");
-    const result = await widgetAction<{ url?: string }>(target_, mode === "task" ? "capture.task" : "capture.note", {
-      targetId: target.id,
-      title: lines[0].slice(0, 300),
-      ...(title.trim() && text.trim() ? { text } : lines.length > 1 ? { text: lines.slice(1).join("\n") } : {}),
-      ...(mode === "task" && dueToday ? { due: localDay() } : {}),
-    });
+    const capture = captureRequest({ mode: mode === "task" ? "task" : "note", targetId: target.id, title, text, dueToday, today: localDay() });
+    saveKey.current = draftKey(saveKey.current, capture.fingerprint);
+    const result = await widgetAction<{ url?: string }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
     setBusy(false);
     if (result.ok) {
+      saveKey.current = null;
       donateShortcut("note");
       finish(result.value.url, target.name);
     } else {
@@ -94,10 +98,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setBusy(true);
     setMessage(t("uploading"));
     setDetail("");
-    const result = await uploadCapture(target_, { targetId: target.id, type, title: title.trim() || undefined, file });
+    const input = { targetId: target.id, type, title: title.trim() || undefined, file };
+    saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input]));
+    const result = await uploadCapture(target_, input, undefined, saveKey.current.key);
     setBusy(false);
-    if (result.ok) finish(result.value.url, target.name);
-    else {
+    if (result.ok) {
+      saveKey.current = null;
+      finish(result.value.url, target.name);
+    } else {
       setMessage(t("captureFailed", { error: "error" in result ? result.error || t("widgetOffline") : t("widgetSignIn") }));
       setDetail(detailOf(result));
     }
