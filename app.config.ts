@@ -4,6 +4,7 @@
 import type { ExpoConfig } from "expo/config";
 import { existsSync, readFileSync } from "node:fs";
 import { buildNumber } from "./src/version";
+import { appLinkHosts, APP_LINK_PATHS } from "./src/app-link-hosts";
 
 // The native texts of the widgets, controls and App Shortcuts (German,
 // English, French, Polish, European Portuguese, Russian, Simplified
@@ -117,6 +118,9 @@ const PUSH_RELAY = (() => {
     throw new Error(`PUSH_RELAY_URL must be an https origin: ${value}`);
   return url.origin;
 })();
+// Universal Links / App Links (flowplan#972, src/app-link-hosts.js): links
+// to pages of these instances open straight in the app.
+const APP_LINK_HOSTS = appLinkHosts(process.env.FLOWPLAN_APP_LINK_HOSTS, PERSONAL);
 // The APNs environment the build is signed for (expo-notifications' mode
 // below); the app reads the provisioning profile first (modules/flowplan-push).
 const APS_ENVIRONMENT = process.env.APS_ENVIRONMENT === "development" ? "development" : "production";
@@ -198,6 +202,9 @@ const config: ExpoConfig = {
     },
     // aps-environment set here: expo-widgets (Live Activity push tokens)
     // would otherwise write "development" before expo-notifications' mode.
+    // Universal Links (flowplan#972): needs the Associated Domains capability
+    // on the App ID, and the instance's apple-app-site-association.
+    ...(APP_LINK_HOSTS.length ? { associatedDomains: APP_LINK_HOSTS.map((host) => `applinks:${host}`) } : {}),
     entitlements: {
       ...(WIDGETS ? { "com.apple.security.application-groups": [APP_GROUP] } : {}),
       ...(!PERSONAL ? { "aps-environment": APS_ENVIRONMENT } : {}),
@@ -250,6 +257,20 @@ const config: ExpoConfig = {
         category: ["DEFAULT"],
         data: [{ mimeType: "image/*" }, { mimeType: "application/pdf" }],
       },
+      // Verified App Links (flowplan#972): pages of these instances open in
+      // the app; Android checks the instance's assetlinks.json (the release
+      // key's SHA-256) when the app is installed – also outside the Play
+      // Store. The workspace path only (src/app-link-hosts.js).
+      ...(APP_LINK_HOSTS.length
+        ? [
+            {
+              action: "VIEW",
+              autoVerify: true,
+              category: ["BROWSABLE", "DEFAULT"],
+              data: APP_LINK_HOSTS.flatMap((host) => APP_LINK_PATHS.map((path) => ({ scheme: "https", host, path }))),
+            },
+          ]
+        : []),
     ],
     predictiveBackGestureEnabled: true,
   },
@@ -521,6 +542,8 @@ const config: ExpoConfig = {
     androidUpdates: ANDROID_UPDATES,
     androidUpdateFeed: (process.env.ANDROID_UPDATE_FEED || "https://flowplan.org/api/android").trim(),
     apsEnvironment: APS_ENVIRONMENT,
+    // The hosts of Universal Links / App Links (src/open-links.ts).
+    appLinkHosts: APP_LINK_HOSTS,
     // Expo's push service – only for instances without the relay (README →
     // Push) – needs the project of the app.
     ...(process.env.EXPO_PROJECT_ID ? { eas: { projectId: process.env.EXPO_PROJECT_ID } } : {}),

@@ -28,6 +28,7 @@ const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 export function Setup({
   profiles,
   suggested,
+  prefill,
   onConnect,
   onSwitch,
   onCancel,
@@ -37,6 +38,9 @@ export function Setup({
 }: {
   profiles: ProfileState;
   suggested: string | null;
+  // An instance a link asked for (flowplan#972, App.tsx): its address in
+  // the field, to add with one tap.
+  prefill?: string | null;
   onConnect: (server: string, name: string, headers: CustomHeader[]) => void;
   onSwitch: (id: string) => void;
   onCancel?: () => void;
@@ -48,7 +52,7 @@ export function Setup({
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const adding = profiles.profiles.length > 0;
-  const [value, setValue] = useState(adding ? "" : shortServer(suggested || DEFAULT_SERVER));
+  const [value, setValue] = useState(prefill ? shortServer(prefill) : adding ? "" : shortServer(suggested || DEFAULT_SERVER));
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

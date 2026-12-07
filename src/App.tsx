@@ -71,12 +71,19 @@ import { pathOn } from "./ipad";
 import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
+import { openLinkTarget, type OpenLinkTarget } from "./open-links";
+import Constants from "expo-constants";
+import * as WebBrowser from "expo-web-browser";
 
 applyDeviceLocale();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // How long the app may be in the background before the app lock asks again.
 const LOCK_AFTER_MS = 60_000;
+// The hosts whose https links this build claims (app.config.ts, flowplan#972).
+const LINK_HOSTS: readonly string[] = ((Constants.expoConfig?.extra as { appLinkHosts?: unknown } | undefined)?.appLinkHosts as string[] | undefined)?.filter(
+  (host) => typeof host === "string",
+) ?? [];
 
 // iPad: every window is its own App; the first is the main window
 // (windows.ts), the others show a page (screens/PageWindow.tsx).
@@ -122,6 +129,15 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     };
   }, []);
   const [setup, setSetup] = useState(!store.server());
+  // The instance a link asked for (flowplan#972, open-links.ts): the setup
+  // starts with its address, and its page opens once it is added.
+  const [prefill, setPrefill] = useState<string | null>(null);
+  const linkedPage = useRef<{ origin: string; path: string } | null>(null);
+  useEffect(() => {
+    if (setup) return;
+    setPrefill(null);
+    linkedPage.current = null;
+  }, [setup]);
   const [settings, setSettings] = useState(false);
   // The profile switcher (profile-picker.ts), when it was last closed, and
   // what waits for it to be gone (iOS presents no screen while a sheet leaves).
@@ -211,6 +227,34 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     [open],
   );
 
+  // A page of an instance from outside (flowplan#972): "In der App öffnen"
+  // in a browser (flowplan://open?url=…) or a Universal Link / App Link –
+  // in the profile of its instance; an instance without one only after
+  // asking.
+  const openLinked = useRef((_target: OpenLinkTarget) => {});
+  openLinked.current = (target) => {
+    if (target.kind === "profile") {
+      if (target.profileId === store.profiles().active) return open(target.path);
+      switchTo(target.profileId);
+      pendingPath.current = target.path;
+      return;
+    }
+    const host = new URL(target.origin).host;
+    Alert.alert(t("linkUnknownTitle"), t("linkUnknown", { host }), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("linkInBrowser"), onPress: () => void WebBrowser.openBrowserAsync(target.url).catch(() => {}) },
+      {
+        text: t("linkAddInstance"),
+        onPress: () => {
+          linkedPage.current = { origin: target.origin, path: target.path };
+          setPrefill(target.origin);
+          setSettings(false);
+          setSetup(true);
+        },
+      },
+    ]);
+  };
+
   const appLink = useCallback(
     (link: string) => {
       if (link.startsWith("flowplan://sign-in")) return shell.current?.signInLink(link);
@@ -219,6 +263,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       if (link.startsWith("flowplan://change-server")) return setSetup(true);
       // Android's shortcut "Switch profile" (android/shortcut-list.ts).
       if (link === SWITCHER_LINK) return openSwitcher.current("app");
+      const linked = openLinkTarget(link, store.profiles(), LINK_HOSTS);
+      if (linked) return openLinked.current(linked);
       shortcutLinkOpened(link);
       if (link === "flowplan://quick-capture") return setShareRequest({ kind: "quick" });
       // Capture (widgets, controls, Siri), steps of the app (focus, stop),
@@ -738,6 +784,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     store.setCustomHeaders(profile.id, headers);
     deactivate();
     saveProfiles(state);
+    // Added for a link (flowplan#972): its page once the instance is there.
+    if (linkedPage.current?.origin === origin) pendingPath.current = linkedPage.current.path;
+    linkedPage.current = null;
     setSignedIn(false);
     setSetup(false);
     void refreshSuite({ force: true });
@@ -854,9 +903,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         <Setup
           // From the profiles to the first start (the last one removed): a
           // fresh screen with the suggested address.
-          key={profiles.profiles.length ? "profiles" : "first"}
+          key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
           profiles={profiles}
           suggested={server ? null : getManagedServer()}
+          prefill={prefill}
           onConnect={connect}
           onSwitch={switchTo}
           onCancel={server ? () => setSetup(false) : undefined}

@@ -3,4 +3,5 @@ What's new:
 • Incoming calls ring like phone calls, also when the app is closed.
 • Reply to chat messages straight from the notification.
 • Widgets and Live Activities now show times in your phone's 24-hour or 12-hour format.
+• Links to Flowplan pages – from your calendar, say – open straight in the app: by themselves on app.flowplan.org, for your own instances through “Open in the app” in the browser.
 • Minor improvements and bug fixes

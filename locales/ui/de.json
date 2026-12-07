@@ -535,5 +535,9 @@
   "callTransferHere": "Hierher holen",
   "callAddDevice": "Dieses Gerät hinzufügen",
   "callElsewhereCancel": "Abbrechen",
-  "callTooManyDevices": "Du bist schon mit 3 Geräten in diesem Anruf. Hol ihn hierher, um ein anderes Gerät abzulösen."
+  "callTooManyDevices": "Du bist schon mit 3 Geräten in diesem Anruf. Hol ihn hierher, um ein anderes Gerät abzulösen.",
+  "linkUnknownTitle": "Instanz hinzufügen?",
+  "linkUnknown": "Der Link führt zu {host}. Dafür gibt es in der App noch kein Profil – füge die Instanz hinzu und melde dich an, oder öffne den Link im Browser.",
+  "linkAddInstance": "Hinzufügen",
+  "linkInBrowser": "Im Browser öffnen"
 }

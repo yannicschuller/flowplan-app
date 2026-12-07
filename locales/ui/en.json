@@ -535,5 +535,9 @@
   "callTransferHere": "Move it here",
   "callAddDevice": "Add this device",
   "callElsewhereCancel": "Cancel",
-  "callTooManyDevices": "You are already in this call on 3 devices. Move it here to take over from another device."
+  "callTooManyDevices": "You are already in this call on 3 devices. Move it here to take over from another device.",
+  "linkUnknownTitle": "Add instance?",
+  "linkUnknown": "The link goes to {host}. The app has no profile for it yet – add the instance and sign in, or open the link in the browser.",
+  "linkAddInstance": "Add",
+  "linkInBrowser": "Open in browser"
 }

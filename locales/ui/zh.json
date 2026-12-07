@@ -535,5 +535,9 @@
   "callTransferHere": "转到此设备",
   "callAddDevice": "添加此设备",
   "callElsewhereCancel": "取消",
-  "callTooManyDevices": "你已在 3 台设备上参与此通话。转到此设备以替换另一台设备。"
+  "callTooManyDevices": "你已在 3 台设备上参与此通话。转到此设备以替换另一台设备。",
+  "linkUnknownTitle": "添加实例？",
+  "linkUnknown": "此链接指向 {host}。应用中还没有该实例的账户——添加实例并登录，或在浏览器中打开链接。",
+  "linkAddInstance": "添加",
+  "linkInBrowser": "在浏览器中打开"
 }

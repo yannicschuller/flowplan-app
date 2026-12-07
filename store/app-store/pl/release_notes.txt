@@ -3,4 +3,5 @@ Nowości w tej wersji:
 • Połączenia przychodzące dzwonią jak rozmowy telefoniczne, także gdy aplikacja jest zamknięta.
 • Odpowiadaj na wiadomości z czatu prosto z powiadomienia.
 • Widżety i aktywności na żywo pokazują teraz godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie.
+• Linki do stron Flowplan – na przykład z kalendarza – otwierają się bezpośrednio w aplikacji: same na app.flowplan.org, a dla własnych instancji przez „Otwórz w aplikacji” w przeglądarce.
 • Drobne ulepszenia i poprawki błędów

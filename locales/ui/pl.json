@@ -535,5 +535,9 @@
   "callTransferHere": "Przenieś tutaj",
   "callAddDevice": "Dodaj to urządzenie",
   "callElsewhereCancel": "Anuluj",
-  "callTooManyDevices": "Uczestniczysz już w tym połączeniu na 3 urządzeniach. Przenieś je tutaj, aby zastąpić inne urządzenie."
+  "callTooManyDevices": "Uczestniczysz już w tym połączeniu na 3 urządzeniach. Przenieś je tutaj, aby zastąpić inne urządzenie.",
+  "linkUnknownTitle": "Dodać instancję?",
+  "linkUnknown": "Link prowadzi do {host}. Aplikacja nie ma jeszcze dla niej profilu – dodaj instancję i zaloguj się albo otwórz link w przeglądarce.",
+  "linkAddInstance": "Dodaj",
+  "linkInBrowser": "Otwórz w przeglądarce"
 }
