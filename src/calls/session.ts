@@ -76,18 +76,28 @@ export type SessionDeps = {
   // onRefreshed. Unset: never (the page's session needs none).
   refreshEveryMs?: number;
   onRefreshed?: (answer: unknown) => void;
+  // Join with `device: "ask"`: the instance answers 409 when the person is
+  // in this call on another device already. Unset: no field – the instance
+  // moves the call here (its old behaviour; an answered ring).
+  askDevice?: boolean;
   // The person is in this call on another device already (409
-  // `already_in_call`, with what the instance offers – e.g. "transfer",
-  // "add"): the fields to join again with, or null to give up.
-  alreadyInCall?: (options: string[]) => Promise<Record<string, unknown> | null>;
+  // `already_in_call`, or `too_many_devices` after an "add" – with what the
+  // instance offers: "add", "transfer"): the `device` to join again with,
+  // or null to give up.
+  alreadyInCall?: (options: JoinDevice[], code: ElsewhereCode) => Promise<JoinDevice | null>;
 };
 
-// A 409 that says the person is in the call elsewhere: its options.
-export function alreadyInCallOptions(error: unknown): string[] | null {
+export type JoinDevice = "add" | "transfer";
+export type ElsewhereCode = "already_in_call" | "too_many_devices";
+
+// A 409 that says the person is in the call elsewhere (or on too many
+// devices already): its code and options.
+export function alreadyInCallOptions(error: unknown): { code: ElsewhereCode; options: JoinDevice[] } | null {
   const e = error as { status?: unknown; body?: unknown } | null;
-  const body = e?.body as { code?: unknown; error?: unknown; options?: unknown } | null;
-  if (e?.status !== 409 || !body || (body.code !== "already_in_call" && body.error !== "already_in_call")) return null;
-  return Array.isArray(body.options) ? body.options.filter((o): o is string => typeof o === "string" && /^[a-z_-]{1,40}$/.test(o)).slice(0, 5) : [];
+  const body = e?.body as { code?: unknown; options?: unknown } | null;
+  if (e?.status !== 409 || !body || (body.code !== "already_in_call" && body.code !== "too_many_devices")) return null;
+  const options = Array.isArray(body.options) ? body.options.filter((o): o is JoinDevice => o === "add" || o === "transfer") : [];
+  return { code: body.code, options: [...new Set(options)] };
 }
 
 const REACTION_MS = 4000;
@@ -327,14 +337,18 @@ export function startCallSession(context: CallContext, given: { id: string; name
 
   async function joinAnswer() {
     const body = { kind: context.kind, id: context.id, client };
-    try {
-      return await deps.network.post("/api/calls/join", body);
-    } catch (e) {
-      const options = alreadyInCallOptions(e);
-      if (!options || !deps.alreadyInCall) throw e;
-      const extra = await deps.alreadyInCall(options);
-      if (!extra) throw new Error("alreadyInCall");
-      return await deps.network.post("/api/calls/join", { ...body, ...extra });
+    let device: string | undefined = deps.askDevice ? "ask" : undefined;
+    // At most: ask, then "add" (too many devices), then "transfer".
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await deps.network.post("/api/calls/join", device ? { ...body, device } : body);
+      } catch (e) {
+        const elsewhere = alreadyInCallOptions(e);
+        if (!elsewhere || !deps.alreadyInCall || attempt >= 2) throw e;
+        const choice = await deps.alreadyInCall(elsewhere.options, elsewhere.code);
+        if (!choice || !elsewhere.options.includes(choice)) throw new Error("alreadyInCall");
+        device = choice;
+      }
     }
   }
 

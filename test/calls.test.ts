@@ -586,19 +586,18 @@ test("machine: a ring ended elsewhere stops ringing; a call answered here goes o
   assert.equal(next(joining, { type: "ringEnded", key: CALL, reason: "answered", now: 1100 }), joining, "the phone that answered keeps its call");
 });
 
-test("session: refreshes the call token while in the call; joins again when in the call elsewhere", async () => {
+test("session: refreshes the call token while in the call; joins with device ask, then add, then transfer", async () => {
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   const timers: (() => void)[] = [];
-  let first = true;
+  let joins = 0;
   const network: CallNetwork = {
     kind: "native",
     async post(path, body) {
       posts.push({ path, body });
       if (path === "/api/calls/join") {
-        if (first) {
-          first = false;
-          throw new CallHttpError(409, "elsewhere", { error: "already_in_call", code: "already_in_call", options: ["transfer", "add", "BAD!"] });
-        }
+        joins++;
+        if (joins === 1) throw new CallHttpError(409, "elsewhere", { error: "Du bist schon im Anruf.", code: "already_in_call", options: ["add", "transfer", "BAD!"], devices: 3 });
+        if (joins === 2) throw new CallHttpError(409, "too many", { error: "Du bist schon mit 3 Geräten in diesem Anruf.", code: "too_many_devices", options: ["transfer"], devices: 3 });
         return { right: "speak", call: state([{ id: A }]).call, me: { speaker: true, id: A, name: "Anna" }, ice: { iceServers: [], turn: false } };
       }
       if (path === "/api/calls/refresh") return { expiresAt: 1 };
@@ -612,7 +611,7 @@ test("session: refreshes the call token while in the call; joins again when in t
       return () => {};
     },
   };
-  const asked: string[][] = [];
+  const asked: [string[], string][] = [];
   const refreshed: unknown[] = [];
   startCallSession({ kind: "direct", id: DM }, null, {
     network,
@@ -626,16 +625,20 @@ test("session: refreshes the call token while in the call; joins again when in t
     clearTimeout: () => {},
     refreshEveryMs: 1234,
     onRefreshed: (answer) => refreshed.push(answer),
-    alreadyInCall: async (options) => {
-      asked.push(options);
-      return { mode: "transfer" };
+    askDevice: true,
+    alreadyInCall: async (options, code) => {
+      asked.push([options, code]);
+      return options.includes("add") ? "add" : "transfer";
     },
   });
-  for (let i = 0; i < 5; i++) await tick();
-  assert.deepEqual(asked, [["transfer", "add"]]);
-  const joins = posts.filter((p) => p.path === "/api/calls/join");
-  assert.equal(joins.length, 2);
-  assert.equal(joins[1].body.mode, "transfer");
+  for (let i = 0; i < 8; i++) await tick();
+  assert.deepEqual(asked, [
+    [["add", "transfer"], "already_in_call"],
+    [["transfer"], "too_many_devices"],
+  ]);
+  const joinBodies = posts.filter((p) => p.path === "/api/calls/join").map((p) => p.body.device);
+  assert.deepEqual(joinBodies, ["ask", "add", "transfer"]);
+  assert.ok(posts.every((p) => !("mode" in p.body)));
   assert.equal(timers.length, 1);
   timers[0]();
   for (let i = 0; i < 3; i++) await tick();
@@ -645,6 +648,27 @@ test("session: refreshes the call token while in the call; joins again when in t
   assert.equal(timers.length, 2, "and again later");
   assert.equal(alreadyInCallOptions(new CallHttpError(409, "x", { error: "full" })), null);
   assert.equal(alreadyInCallOptions(new CallHttpError(403, "x", { code: "already_in_call" })), null);
+});
+
+test("session: without askDevice (an answered ring) the join sends no device – the instance transfers", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  startCallSession({ kind: "direct", id: DM }, null, {
+    network: {
+      kind: "native",
+      async post(path, body) {
+        if (path === "/api/calls/join") bodies.push(body);
+        return path === "/api/calls/join" ? { right: "speak", call: state([{ id: A }]).call, me: { speaker: true, id: A, name: "Anna" }, ice: { iceServers: [], turn: false } } : { ok: true };
+      },
+      get: async () => ({}),
+      stream: () => () => {},
+    },
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => fakeTransport(),
+    uuid: () => C,
+  });
+  await tick();
+  assert.equal(bodies.length, 1);
+  assert.equal("device" in bodies[0], false);
 });
 
 function fakeRoom() {

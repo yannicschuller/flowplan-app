@@ -534,5 +534,6 @@
   "callElsewhereBody": "Uczestniczysz w tym połączeniu na innym urządzeniu.",
   "callTransferHere": "Przenieś tutaj",
   "callAddDevice": "Dodaj to urządzenie",
-  "callElsewhereCancel": "Anuluj"
+  "callElsewhereCancel": "Anuluj",
+  "callTooManyDevices": "Uczestniczysz już w tym połączeniu na 3 urządzeniach. Przenieś je tutaj, aby zastąpić inne urządzenie."
 }

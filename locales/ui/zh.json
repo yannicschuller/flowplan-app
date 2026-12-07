@@ -534,5 +534,6 @@
   "callElsewhereBody": "你正在另一台设备上参与此通话。",
   "callTransferHere": "转到此设备",
   "callAddDevice": "添加此设备",
-  "callElsewhereCancel": "取消"
+  "callElsewhereCancel": "取消",
+  "callTooManyDevices": "你已在 3 台设备上参与此通话。转到此设备以替换另一台设备。"
 }

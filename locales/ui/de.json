@@ -534,5 +534,6 @@
   "callElsewhereBody": "Du nimmst auf einem anderen Gerät an diesem Anruf teil.",
   "callTransferHere": "Hierher holen",
   "callAddDevice": "Dieses Gerät hinzufügen",
-  "callElsewhereCancel": "Abbrechen"
+  "callElsewhereCancel": "Abbrechen",
+  "callTooManyDevices": "Du bist schon mit 3 Geräten in diesem Anruf. Hol ihn hierher, um ein anderes Gerät abzulösen."
 }

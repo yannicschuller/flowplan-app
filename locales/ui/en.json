@@ -534,5 +534,6 @@
   "callElsewhereBody": "You are taking part in this call on another device.",
   "callTransferHere": "Move it here",
   "callAddDevice": "Add this device",
-  "callElsewhereCancel": "Cancel"
+  "callElsewhereCancel": "Cancel",
+  "callTooManyDevices": "You are already in this call on 3 devices. Move it here to take over from another device."
 }

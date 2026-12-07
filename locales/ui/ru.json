@@ -534,5 +534,6 @@
   "callElsewhereBody": "Вы участвуете в этом звонке на другом устройстве.",
   "callTransferHere": "Перенести сюда",
   "callAddDevice": "Добавить это устройство",
-  "callElsewhereCancel": "Отмена"
+  "callElsewhereCancel": "Отмена",
+  "callTooManyDevices": "Вы уже участвуете в этом звонке на 3 устройствах. Перенесите его сюда, чтобы заменить другое устройство."
 }

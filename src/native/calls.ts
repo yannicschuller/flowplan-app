@@ -47,7 +47,7 @@ import { idle, next, systemEffects, type CallEvent, type CallState, type JoinedF
 import { errorText, isCallToken, nativeNetwork, type CallCredentials, type CallNetwork } from "../calls/network";
 import type { PageProxy } from "../calls/page-proxy";
 import { parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
-import { startCallSession, type CallSession, type Facing, type SessionView } from "../calls/session";
+import { startCallSession, type CallSession, type ElsewhereCode, type Facing, type JoinDevice, type SessionView } from "../calls/session";
 import { liveKitAccess, livekitTransport } from "../calls/livekit";
 import { store } from "../store";
 import { t } from "../i18n";
@@ -262,18 +262,19 @@ async function redeemTicket(origin: string, ticket: string): Promise<Answered | 
 // The token refreshes every 4 minutes (it lives 10).
 const REFRESH_MS = 4 * 60_000;
 
-// In the call on another device already (409 already_in_call): the fields
-// of the join again. "transfer" brings the call here; "add" joins with this
-// device as well (another branch's multi-device participation).
-const transferChoice = (options: string[]) => (options.includes("transfer") ? { mode: "transfer" } : options[0] ? { mode: options[0] } : null);
-function askAlreadyInCall(options: string[]): Promise<Record<string, unknown> | null> {
+// In the call on another device already (409 already_in_call): the
+// `device` of the join again. "transfer" brings the call here; "add" joins
+// with this device as well (at most 3 devices: 409 too_many_devices, then
+// only "transfer" is left).
+function askAlreadyInCall(options: JoinDevice[], code: ElsewhereCode): Promise<JoinDevice | null> {
   return new Promise((resolve) => {
     const buttons: { text: string; style?: "cancel"; onPress: () => void }[] = [];
-    if (options.includes("transfer")) buttons.push({ text: t("callTransferHere"), onPress: () => resolve({ mode: "transfer" }) });
-    if (options.includes("add")) buttons.push({ text: t("callAddDevice"), onPress: () => resolve({ mode: "add" }) });
-    if (!buttons.length) return resolve(transferChoice(options));
+    if (options.includes("transfer")) buttons.push({ text: t("callTransferHere"), onPress: () => resolve("transfer") });
+    if (options.includes("add")) buttons.push({ text: t("callAddDevice"), onPress: () => resolve("add") });
+    if (!buttons.length) return resolve(null);
     buttons.push({ text: t("callElsewhereCancel"), style: "cancel", onPress: () => resolve(null) });
-    Alert.alert(t("callElsewhereTitle"), t("callElsewhereBody"), buttons, { cancelable: true, onDismiss: () => resolve(null) });
+    const body = code === "too_many_devices" ? t("callTooManyDevices") : t("callElsewhereBody");
+    Alert.alert(t("callElsewhereTitle"), body, buttons, { cancelable: true, onDismiss: () => resolve(null) });
   });
 }
 
@@ -509,8 +510,9 @@ class CallManager {
       // The call token lives 10 minutes (the page's session needs none).
       ...(network.kind === "native" ? { refreshEveryMs: REFRESH_MS } : {}),
       // In this call on another device already: an answered ring takes the
-      // call over; from the page the person chooses.
-      alreadyInCall: (options) => (from === "ring" ? Promise.resolve(transferChoice(options)) : askAlreadyInCall(options)),
+      // call over (no `device`: the instance transfers); from the page the
+      // person chooses.
+      ...(from === "ring" ? {} : { askDevice: true, alreadyInCall: askAlreadyInCall }),
       whoAmI: async () => {
         const boot = (await network.get("/api/bootstrap")) as { user?: { id?: unknown; name?: unknown } } | null;
         return typeof boot?.user?.id === "string" ? { id: boot.user.id, name: typeof boot.user.name === "string" ? boot.user.name : "" } : null;
