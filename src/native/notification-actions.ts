@@ -22,9 +22,9 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
-import { getLocales } from "expo-localization";
 import { setActionSession, setActionTexts } from "../../modules/flowplan-notify/src";
-import { locale, pickLocale, setLocale, t } from "../i18n";
+import { locale, t } from "../i18n";
+import { applyDeviceLocale } from "./device-locale";
 import { approvalRequest, buttonRequest, categoryButtons, notificationData, opensApp, type ButtonRequest } from "../notification-buttons";
 import { approvalOutcome, approveBody } from "../approval-key";
 import { safePath } from "../navigation";
@@ -128,7 +128,7 @@ export function defineNotificationButtonTask() {
     if (!data || !("actionIdentifier" in data)) return;
     // "Approve" opens the app; the listener there answers it.
     if (opensApp((data as { actionIdentifier?: unknown }).actionIdentifier)) return;
-    setLocale(pickLocale(getLocales().map((l) => l.languageTag)));
+    applyDeviceLocale();
     await answerButton(data as unknown as Notifications.NotificationResponse);
   });
   void Notifications.registerTaskAsync(TASK).catch(() => {});

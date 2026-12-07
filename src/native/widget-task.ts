@@ -1,8 +1,7 @@
 // Android asks for its widgets in the background (added, every 30 minutes,
 // resized). Registered at start-up (index.ts); runs without the app's UI.
-import { getLocales } from "expo-localization";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
-import { pickLocale, setLocale } from "../i18n";
+import { applyDeviceLocale } from "./device-locale";
 import { store } from "../store";
 import { inboxWidget, tasksWidget } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget } from "../admin";
@@ -12,8 +11,7 @@ import { adminStateFor, apply, fetchSummary } from "./sync";
 import { handleSuiteClick, refreshAndroidSuite, suiteRender, widgetRemoved } from "./suite";
 
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget, clickAction, clickActionData }: WidgetTaskHandlerProps) {
-  const lang = pickLocale(getLocales().map((l) => l.languageTag));
-  setLocale(lang);
+  const lang = applyDeviceLocale();
   // The configurable widgets (native/suite.ts): their own requests – also
   // "Karten fällig" (FlowplanStudy, #352).
   const kind = kindOfWidget(widgetInfo.widgetName);

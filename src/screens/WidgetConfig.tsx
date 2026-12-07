@@ -6,9 +6,9 @@
 // token); the widget works with its defaults even when nothing is chosen.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { getLocales } from "expo-localization";
 import type { WidgetConfigurationScreenProps } from "react-native-android-widget";
-import { pickLocale, setLocale, t } from "../i18n";
+import { t } from "../i18n";
+import { applyDeviceLocale } from "../native/device-locale";
 import { connectionFor, readConfigs, saveWidgetConfig, widgetBinding } from "../native/suite";
 import { store } from "../store";
 import { widgetOptions } from "../widgets/api";
@@ -116,7 +116,7 @@ function Count({ title, value, min, max, onChange }: { title: string; value: num
 }
 
 export function WidgetConfigScreen({ widgetInfo, setResult }: WidgetConfigurationScreenProps) {
-  setLocale(pickLocale(getLocales().map((l) => l.languageTag)));
+  applyDeviceLocale();
   const p = usePalette();
   const kind = kindOfWidget(widgetInfo.widgetName);
   const profiles = store.profiles();

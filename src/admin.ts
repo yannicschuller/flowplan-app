@@ -5,7 +5,7 @@
 // only". Like the other widgets they get finished texts in the person's
 // language and no null (summary.ts → widgetProps).
 import { appLink } from "./navigation";
-import { intlLocale, t, type Locale } from "./i18n";
+import { clockTime, intlLocale, t, type Locale } from "./i18n";
 
 export const ADMIN_PROBLEMS = ["workers", "alerts", "backup", "s3", "key", "mail", "export", "ldap"] as const;
 export const ADMIN_NOTICES = ["restore", "quota", "backupOff", "mailOff", "domains", "maintenance"] as const;
@@ -96,7 +96,7 @@ export function formatWhen(at: number, now: number, locale: Locale) {
     today = new Date(now);
   const sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
   return sameDay
-    ? new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit" }).format(date)
+    ? clockTime(date, locale)
     : new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short" }).format(date);
 }
 
