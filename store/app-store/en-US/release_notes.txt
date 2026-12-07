@@ -2,4 +2,5 @@ What's new:
 • Calls in the app: join the calls of pages, chat conversations and meetings right in the app – on the lock screen and in the background with CallKit, with mute, switching the camera, speaker or Bluetooth, raising your hand, reactions and picture in picture. Needs calls switched on in your Flowplan instance.
 • Incoming calls ring like phone calls, also when the app is closed.
 • Reply to chat messages straight from the notification.
+• Widgets and Live Activities now show times in your phone's 24-hour or 12-hour format.
 • Minor improvements and bug fixes

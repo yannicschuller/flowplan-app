@@ -2,4 +2,5 @@ Nouveautés :
 • Appels dans l’app : rejoignez les appels des pages, des conversations du chat et des réunions directement dans l’app – sur l’écran verrouillé et en arrière-plan avec CallKit, avec coupure du micro, changement de caméra, haut-parleur ou Bluetooth, main levée, réactions et image dans l’image. Les appels doivent être activés sur votre instance Flowplan.
 • Les appels entrants sonnent comme des appels téléphoniques, même quand l’app est fermée.
 • Répondez aux messages du chat directement depuis la notification.
+• Les widgets et les activités en direct affichent désormais l’heure au format 24 h ou 12 h de votre téléphone.
 • Améliorations et corrections de bugs

@@ -2,4 +2,5 @@ Nowości w tej wersji:
 • Połączenia w aplikacji: dołączaj do połączeń ze stron, rozmów na czacie i spotkań bezpośrednio w aplikacji – dzięki CallKit także na ekranie blokady i w tle, z wyciszaniem, przełączaniem kamery, głośnikiem lub Bluetooth, podnoszeniem ręki, reakcjami i obrazem w obrazie. Połączenia muszą być włączone w Twojej instancji Flowplan.
 • Połączenia przychodzące dzwonią jak rozmowy telefoniczne, także gdy aplikacja jest zamknięta.
 • Odpowiadaj na wiadomości z czatu prosto z powiadomienia.
+• Widżety i aktywności na żywo pokazują teraz godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie.
 • Drobne ulepszenia i poprawki błędów
