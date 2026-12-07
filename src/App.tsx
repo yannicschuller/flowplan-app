@@ -8,7 +8,6 @@ import { Alert, AppState, type AppStateStatus, Linking, Platform } from "react-n
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
-import { getLocales } from "expo-localization";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as ScreenCapture from "expo-screen-capture";
@@ -17,7 +16,8 @@ import { addShareListener, takeShare, type SharedContent } from "../modules/flow
 import { addOpenedLinkListener, consumeOpenedLink } from "../modules/flowplan-capture/src";
 import type { PageMessage } from "./bridge-script";
 import { deviceName } from "./device";
-import { pickLocale, setLocale, t } from "./i18n";
+import { t } from "./i18n";
+import { applyDeviceClock, applyDeviceLocale } from "./native/device-locale";
 import { infoOfStatus, OFFLINE_SETTINGS_PATH, parseOfflineStatus, shouldOffer, type OfflineStatus } from "./offline-offer";
 import { reportMotion, setMotionProfile } from "./native/motion";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, type CaptureRequest } from "./navigation";
@@ -72,7 +72,7 @@ import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
 
-setLocale(pickLocale(getLocales().map((l) => l.languageTag)));
+applyDeviceLocale();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // How long the app may be in the background before the app lock asks again.
@@ -318,6 +318,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         void syncShortcuts(!!store.deviceToken());
       }
       if (state === "active") {
+        // The 24-hour setting may have changed meanwhile (#959): the widgets
+        // refreshed below use it.
+        applyDeviceClock();
         void checkAndroidUpdate();
         void checkStoreUpdate();
         if (store.appLock() && backgroundSince.current && Date.now() - backgroundSince.current > LOCK_AFTER_MS) setLocked(true);

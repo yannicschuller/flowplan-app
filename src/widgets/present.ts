@@ -4,7 +4,7 @@
 // (plugins/widget-suite/ios). Finished texts in the person's language, links
 // into the app, no null anywhere (summary.ts → widgetProps), nothing of a
 // page behind a journal PIN or end-to-end encryption.
-import { intlLocale, t, type Locale } from "../i18n";
+import { clockTime, intlLocale, t, type Locale } from "../i18n";
 import { appLink, safePath } from "../navigation";
 import { dueLabel, widgetProps } from "../summary";
 import { formatWhen } from "../admin";
@@ -227,7 +227,7 @@ function eventItems(d: Data, options: { showJoin: boolean; max: number; now: num
 export function updatedLine(at: number, now: number, locale: Locale) {
   const time = formatWhen(at, now, locale);
   const sameDay = new Date(at).toDateString() === new Date(now).toDateString();
-  const when = sameDay ? time : `${time} ${new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit" }).format(new Date(at))}`;
+  const when = sameDay ? time : `${time} ${clockTime(at, locale)}`;
   const old = now - at > 3_600_000;
   return { updated: old ? t("widgetAsOf", { time: when }, locale) : t("widgetUpdatedAt", { time: when }, locale), old };
 }
@@ -285,7 +285,7 @@ export function formatHours(hours: number) {
 
 function clockOf(iso: string, locale: Locale) {
   const at = Date.parse(iso);
-  return Number.isFinite(at) ? new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit" }).format(new Date(at)) : "";
+  return Number.isFinite(at) ? clockTime(at, locale) : "";
 }
 // "25 min", "3 h", "2 d": a short duration, rounded the way a countdown
 // reads (no plural forms needed).
@@ -309,7 +309,7 @@ function eventWhen(start: number, end: number, allDay: boolean, now: number, loc
   const startDay = day(start);
   const prefix = startDay === today ? "" : startDay === tomorrow ? t("tomorrow", {}, locale) : dueLabel(startDay, today, locale);
   if (allDay) return prefix ? `${prefix} · ${t("allDay", {}, locale)}` : t("allDay", {}, locale);
-  const clock = (at: number) => new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+  const clock = (at: number) => clockTime(at, locale);
   const range = end > start && day(end) === startDay ? `${clock(start)}–${clock(end)}` : clock(start);
   return prefix ? `${prefix} ${range}` : range;
 }
@@ -802,7 +802,7 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
       const label = Number.isFinite(at)
         ? dateOnly
           ? dueLabel(str(d.due).slice(0, 10), today, locale)
-          : new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(at))
+          : clockTime(at, locale, { weekday: "short", day: "numeric", month: "short" })
         : "";
       const created = Date.parse(str(d.created ?? d.createdAt));
       return {

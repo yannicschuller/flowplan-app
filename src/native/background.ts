@@ -3,8 +3,7 @@
 // start-up (index.ts), before the app's UI.
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
-import { setLocale, pickLocale } from "../i18n";
-import { getLocales } from "expo-localization";
+import { applyDeviceLocale } from "./device-locale";
 import { refresh } from "./sync";
 import { refreshActivities } from "./activities";
 import { requestOfflineRefresh } from "../offline/refresh-hook";
@@ -14,7 +13,7 @@ const TASK = "flowplan-refresh";
 export function defineBackgroundRefresh() {
   TaskManager.defineTask(TASK, async () => {
     try {
-      setLocale(pickLocale(getLocales().map((l) => l.languageTag)));
+      applyDeviceLocale();
       const result = await refresh();
       // Running Live Activities and ongoing notifications follow (iOS does
       // not start new ones in the background).
