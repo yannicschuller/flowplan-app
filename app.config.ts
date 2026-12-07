@@ -95,6 +95,11 @@ const PERSONAL = process.env.FLOWPLAN_PERSONAL === "1";
 const WIDGETS = !PERSONAL || process.env.FLOWPLAN_WIDGETS === "1";
 const IOS_BUNDLE_ID = process.env.FLOWPLAN_BUNDLE_ID || (PERSONAL ? `${BUNDLE_ID}.personal` : BUNDLE_ID);
 const APP_GROUP = `group.${IOS_BUNDLE_ID}`;
+// iOS screen sharing in calls (flowplan#955): the ReplayKit broadcast
+// extension (plugins/with-broadcast.js) – a target and App ID of its own,
+// in the App Group like the others. Not in personal builds (no App Group
+// of their own); FLOWPLAN_IOS_BROADCAST=0 leaves it out.
+const BROADCAST = WIDGETS && !PERSONAL && process.env.FLOWPLAN_IOS_BROADCAST !== "0";
 const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const BRAND = "#4146e6";
 // Android push needs a Firebase project (README → Push notifications); the
@@ -326,6 +331,9 @@ const config: ExpoConfig = {
     // the App Group, whose keychain holds the keys. Not in personal builds
     // (no push).
     !PERSONAL && ["./plugins/with-notification-service", { appGroup: APP_GROUP, bundleIdentifier: `${IOS_BUNDLE_ID}.notifications` }],
+    // iOS: screen sharing in calls – the broadcast upload extension
+    // (plugins/with-broadcast.js), in the App Group.
+    BROADCAST && ["./plugins/with-broadcast", { appGroup: APP_GROUP, bundleIdentifier: `${IOS_BUNDLE_ID}.broadcast`, deploymentTarget: "17.0" }],
     // iOS: home screen and lock screen widgets, and the running timer as Live
     // Activity (lock screen, Dynamic Island) – written with Expo UI (SwiftUI).
     // The extension also gets push (aps-environment) for WidgetKit pushes
@@ -506,6 +514,8 @@ const config: ExpoConfig = {
     widgets: WIDGETS,
     // Push through the relay (src/native/push.ts).
     pushRelay: PUSH_RELAY,
+    // iOS: the broadcast extension for screen sharing is built in (src/native/calls.ts).
+    broadcast: BROADCAST,
     // Android outside the stores: look for a newer APK on the website and
     // install it (src/android-update.ts); FLOWPLAN_ANDROID_UPDATES=0 for a store build.
     androidUpdates: ANDROID_UPDATES,

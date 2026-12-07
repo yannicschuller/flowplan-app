@@ -37,6 +37,8 @@ export type CallEvent =
   | { type: "accept"; key?: string; now: number }
   | { type: "decline"; key?: string; now: number }
   | { type: "ringTimeout"; key: string; now: number }
+  // The instance says the ring is over (relay `call_end`, flowplan#955).
+  | { type: "ringEnded"; key: string; reason: "answered" | "declined" | "cancelled" | "ended"; now: number }
   | { type: "join"; context: CallContext; from: JoinedFrom; now: number }
   | { type: "joined"; context: CallContext; callId: string; now: number }
   | { type: "lost"; now: number }
@@ -81,6 +83,12 @@ export function next(state: CallState, event: CallEvent): CallState {
       return state;
     case "ringTimeout":
       if (state.phase === "ringing" && state.key === event.key) return end("missed", state.ring.context, state.key, event.now);
+      if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
+      return state;
+    case "ringEnded":
+      // Only a ring still ringing here: a call this phone answered goes on.
+      if (state.phase === "ringing" && state.key === event.key)
+        return end(event.reason === "answered" ? "replaced" : event.reason === "declined" ? "declined" : "remote", state.ring.context, state.key, event.now);
       if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
       return state;
     case "join": {

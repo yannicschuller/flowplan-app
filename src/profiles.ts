@@ -101,8 +101,9 @@ export class ProfileError extends Error {
 // the active profile has (ACTIVE_ONLY_KEYS) goes with every switch.
 // pushOff: the instance still has to hear that this phone, now on another
 // profile, wants no pushes from it (App.tsx → deactivate; sent again until
-// it answered).
-export const PROFILE_KEYS = ["deviceToken", "summary", "adminSummary", "push", "livePush", "widgetPush", "pushOff"] as const;
+// it answered). shareToken: the share sheet's token for chats of that
+// instance (flowplan#955, chat-share.ts) – stays like the device token.
+export const PROFILE_KEYS = ["deviceToken", "summary", "adminSummary", "push", "livePush", "widgetPush", "pushOff", "shareToken"] as const;
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 export const ACTIVE_ONLY_KEYS: readonly ProfileKey[] = ["summary", "adminSummary", "push", "livePush"];
 export function profileKey(id: string, key: ProfileKey) {

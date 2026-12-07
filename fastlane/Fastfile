@@ -30,6 +30,7 @@ BUNDLE_ID = "app.flowplan.mobile"
 WIDGETS_ID = "#{BUNDLE_ID}.widgets"
 SHARE_ID = "#{BUNDLE_ID}.share"
 NOTIFICATIONS_ID = "#{BUNDLE_ID}.notifications"
+BROADCAST_ID = "#{BUNDLE_ID}.broadcast"
 APP_GROUP = "group.#{BUNDLE_ID}"
 # Every target of the Xcode project that app.config.ts generates, with what
 # its App ID needs in the developer portal: the app (push, App Group) and the
@@ -48,6 +49,8 @@ IOS_TARGETS = [
   { target: "ExpoWidgetsTarget", bundle_id: WIDGETS_ID, name: "Flowplan Widgets", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS] },
   { target: "FlowplanShare", bundle_id: SHARE_ID, name: "Flowplan Share", capabilities: %w[APP_GROUPS] },
   { target: "FlowplanNotifications", bundle_id: NOTIFICATIONS_ID, name: "Flowplan Notifications", capabilities: %w[APP_GROUPS] },
+  # Screen sharing in calls (plugins/with-broadcast.js, flowplan#955).
+  { target: "FlowplanBroadcast", bundle_id: BROADCAST_ID, name: "Flowplan Broadcast", capabilities: %w[APP_GROUPS] },
 ].freeze
 # Certificate and profiles of fastlane match: a private repository, encrypted
 # with MATCH_PASSWORD (store/README.md → One-click setup).
@@ -194,6 +197,7 @@ platform :ios do
         "ExpoWidgetsTarget" => [WIDGETS_ID, "IOS_WIDGETS_PROVISIONING_PROFILE", ENV.fetch("IOS_WIDGETS_PROVISIONING_PROFILE_NAME", "Flowplan Widgets App Store")],
         "FlowplanShare" => [SHARE_ID, "IOS_SHARE_PROVISIONING_PROFILE", ENV.fetch("IOS_SHARE_PROVISIONING_PROFILE_NAME", "Flowplan Share App Store")],
         "FlowplanNotifications" => [NOTIFICATIONS_ID, "IOS_NOTIFICATIONS_PROVISIONING_PROFILE", ENV.fetch("IOS_NOTIFICATIONS_PROVISIONING_PROFILE_NAME", "Flowplan Notifications App Store")],
+        "FlowplanBroadcast" => [BROADCAST_ID, "IOS_BROADCAST_PROVISIONING_PROFILE", ENV.fetch("IOS_BROADCAST_PROVISIONING_PROFILE_NAME", "Flowplan Broadcast App Store")],
       }
       profiles.each do |target, (bundle_id, secret, name)|
         profile = File.join(Dir.tmpdir, "#{target}.mobileprovision")
@@ -564,6 +568,7 @@ platform :ios do
       "Identifiers → #{WIDGETS_ID} → App Groups → Configure → tick #{APP_GROUP} → Continue → Save → Confirm",
       "Identifiers → #{SHARE_ID} → App Groups → Configure → tick #{APP_GROUP} → Continue → Save → Confirm",
       "Identifiers → #{NOTIFICATIONS_ID} → App Groups → Configure → tick #{APP_GROUP} → Continue → Save → Confirm",
+      "Identifiers → #{BROADCAST_ID} → App Groups → Configure → tick #{APP_GROUP} → Continue → Save → Confirm",
       "Then run Actions → iOS setup again: it renews the profiles by itself.",
     ])
   end

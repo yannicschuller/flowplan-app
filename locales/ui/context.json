@@ -22,6 +22,5 @@
   "callBar": "Bar over the window while a call runs behind it; {count} is the number of people.",
   "pushServiceFcm": "Name of Google's push service; usually not translated.",
   "pushServiceUnifiedPush": "Name of the open push standard; not translated.",
-  "callFullScreenText": "Android 14+ setting “Full-screen notifications” – use the system's own name of the setting.",
-  "shareChatYou": "A direct conversation with only yourself."
+  "callFullScreenText": "Android 14+ setting “Full-screen notifications” – use the system's own name of the setting."
 }

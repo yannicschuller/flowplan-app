@@ -21,5 +21,6 @@
   "noTargets": "Nie ma gdzie zapisać: utwórz stronę lub bazę danych w Flowplan.",
   "skipped": "Niektóre pliki pominięto: tylko obrazy i PDF.",
   "tooMany": "Maksymalnie {count} plików naraz.",
-  "tooLarge": "{name} ma więcej niż {mb} MB."
+  "tooLarge": "{name} ma więcej niż {mb} MB.",
+  "chat": "Czat · jedna wiadomość"
 }

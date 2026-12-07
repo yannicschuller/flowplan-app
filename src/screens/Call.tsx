@@ -6,12 +6,12 @@
 // the hand, reactions, sharing the screen (Android), picture in picture and
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
-import { useEffect, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { t } from "../i18n";
-import { calls, screenShareSupported, streamUrl, useCalls, type CallSnapshot } from "../native/calls";
+import { broadcastAvailable, calls, screenShareSupported, setBroadcastPicker, streamUrl, useCalls, type CallSnapshot } from "../native/calls";
 import { REACTIONS, videoAllowed, type Participant } from "../calls/types";
 import type { AudioOutput } from "../calls/audio";
 import type { RemoteMedia } from "../calls/transport";
@@ -33,6 +33,30 @@ const rtcViews = (): Views | null => {
   }
   return views;
 };
+
+// iOS: the system's broadcast picker for screen sharing (the broadcast
+// extension, plugins/with-broadcast.js), shown when the person shares the
+// screen (src/native/calls.ts media.screen). Invisible itself.
+function BroadcastPicker() {
+  const ref = useRef<unknown>(null);
+  const Picker = useMemo(() => {
+    try {
+      return (require("@livekit/react-native-webrtc") as { ScreenCapturePickerView?: React.ComponentType<Record<string, unknown>> }).ScreenCapturePickerView ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+  useEffect(() => {
+    if (!Picker) return;
+    setBroadcastPicker(async () => {
+      const tag = findNodeHandle(ref.current as never);
+      const manager = NativeModules.ScreenCapturePickerViewManager as { show?: (tag: number | null) => Promise<void> } | undefined;
+      await manager?.show?.(tag ?? null);
+    });
+    return () => setBroadcastPicker(null);
+  }, [Picker]);
+  return Picker ? <Picker ref={ref} style={{ width: 1, height: 1, opacity: 0, position: "absolute" }} /> : null;
+}
 
 const DARK = { bg: "#0f0e13", tile: "#1f1e25", text: "#f2f1f6", muted: "#a19dab", red: "#e5484d", green: "#30a46c", button: "#2b2a33", active: "#ecebf1" };
 
@@ -372,7 +396,10 @@ export function CallScreen() {
           {state.phase === "ended" && state.error && state.error !== "signedOut" ? <Text style={[local.status, { textAlign: "center" }]}>{state.error}</Text> : null}
         </View>
       ) : view ? (
-        <InCall snap={snap} view={view} />
+        <>
+          <InCall snap={snap} view={view} />
+          {broadcastAvailable() ? <BroadcastPicker /> : null}
+        </>
       ) : (
         <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center" }}>
           <Text style={[local.status, { textAlign: "center" }]}>{t("callConnecting")}</Text>

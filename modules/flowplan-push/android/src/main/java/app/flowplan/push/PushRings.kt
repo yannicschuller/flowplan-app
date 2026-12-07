@@ -9,14 +9,19 @@ import org.json.JSONObject
  * of a UnifiedPush message, relay PROTOCOL.md §6.12). Decrypted and checked like every message, then
  * handed to the call service of modules/flowplan-calls as a broadcast to this app only
  * (app.flowplan.calls.RING) – that one shows the self-managed call with the full-screen
- * notification. A ring that does not decrypt or check out rings nothing.
+ * notification. A ring that does not decrypt or check out rings nothing. Its end (`type:
+ * "call_end"`, §6.13) goes the same way as app.flowplan.calls.RING_END: the phone stops ringing.
  */
 internal object PushRings {
   const val ACTION = "app.flowplan.calls.RING"
+  // PROTOCOL §6.13: the ring is over elsewhere (`type: "call_end"`).
+  const val ACTION_END = "app.flowplan.calls.RING_END"
+  private val TICKET = Regex("^fpa_[A-Za-z0-9_-]{40}$")
+  private val REASONS = setOf("answered", "declined", "cancelled", "ended")
   private val UUID = Regex("^[0-9a-fA-F-]{36}$")
   private val CONTEXT = Regex("^(page|channel|direct|meeting):[0-9a-fA-F-]{36}$")
 
-  fun isRing(type: String?) = type == "call"
+  fun isRing(type: String?) = type == "call" || type == "call_end"
 
   /** true when the message was a ring (shown or not). */
   fun handle(context: Context, type: String?, payload: String?): Boolean {
@@ -36,6 +41,14 @@ internal object PushRings {
     }
     opened.plaintext.fill(0)
     if (message == null) return true
+    if (type == "call_end") {
+      val data = message.data ?: return true
+      if (data.optString("type") != "call_end") return true
+      val call = data.optString("call").takeIf { UUID.matches(it) }?.lowercase() ?: return true
+      val reason = data.optString("reason").takeIf { it in REASONS } ?: "ended"
+      context.sendBroadcast(Intent(ACTION_END).setPackage(context.packageName).putExtra("call", call).putExtra("reason", reason))
+      return true
+    }
     // A repeated message of the relay rings once.
     if (PushKeys.shownBefore(context, opened.origin, message.id)) return true
     // Older than a minute: the call is over or answered (the server's TTL is 60 s).
@@ -54,6 +67,7 @@ internal object PushRings {
       .putExtra("origin", opened.origin)
       .putExtra("notificationId", message.id)
       .putExtra("sentAt", sentAt)
+      .putExtra("ticket", data.optString("ticket").takeIf { TICKET.matches(it) })
     context.sendBroadcast(intent)
     return true
   }

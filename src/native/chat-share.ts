@@ -1,61 +1,54 @@
 // Android's share sheet into a chat conversation (flowplan#955,
-// src/chat-share.ts): the workspaces with the device token, the
-// conversations and the message with the window's session (the call
-// layer's network, src/native/calls.ts). Files go up first – only with the
-// app's own requests (the window's cookie); through the page only text.
+// src/chat-share.ts): the conversations and the message with this
+// profile's share token – never the web view's session.
 import * as Crypto from "expo-crypto";
 import type { Connection } from "../widgets/api";
 import { instanceFetch } from "../custom-headers";
-import { chatSendCommand, shareChannels, shareMessageText, uploadedFileId, type ShareChannel } from "../chat-share";
-import { callNetwork } from "./calls";
-import { isUuid } from "../calls/types";
+import { isShareToken, SHARE_MAX_FILES, shareConversations, shareFields, type ShareChannel } from "../chat-share";
+import { store } from "../store";
 import { t } from "../i18n";
 
-async function workspaces(conn: Connection): Promise<{ id: string; name: string }[]> {
-  try {
-    const answer = await instanceFetch(`${conn.server}/api/mobile/intents/workspaces`, { headers: { Authorization: `Bearer ${conn.token}`, Accept: "application/json" } });
-    if (!answer.ok) return [];
-    const data = (await answer.json()) as { workspaces?: { id?: unknown; name?: unknown }[] };
-    return (data.workspaces ?? []).filter((w) => isUuid(w.id)).map((w) => ({ id: String(w.id), name: typeof w.name === "string" ? w.name : "" })).slice(0, 10);
-  } catch {
-    return [];
-  }
-}
+const shareToken = () => {
+  const token = store.shareToken();
+  return isShareToken(token) ? token : null;
+};
 
-// The conversations to offer; [] while chat is off everywhere (or the
-// window is not signed in).
+// The conversations to offer; [] while chat is off everywhere (or there is
+// no share token: an instance before flowplan#955's follow-ups).
 export async function loadShareChannels(conn: Connection): Promise<ShareChannel[]> {
-  let network;
+  const token = shareToken();
+  if (!token) return [];
   try {
-    network = await callNetwork(conn.server);
+    const answer = await instanceFetch(`${conn.server}/api/mobile/share/conversations?lang=${encodeURIComponent(conn.lang)}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    });
+    return answer.ok ? shareConversations(await answer.json()) : [];
   } catch {
     return [];
   }
-  const list: ShareChannel[] = [];
-  for (const workspace of await workspaces(conn)) {
-    const answer = await network.get(`/api/chat/channels?workspace=${workspace.id}`).catch(() => null);
-    list.push(...(shareChannels(answer, workspace, null, { general: t("shareChatGeneral"), you: t("shareChatYou") }) ?? []));
-  }
-  return list;
 }
 
 export type ChatShareResult = { ok: true; path: string } | { ok: false; error: string };
 
 export async function sendToChat(conn: Connection, channel: ShareChannel, draft: { title: string; text: string; url: string; files: { uri: string; name: string; type: string }[] }, messageId: string = Crypto.randomUUID()): Promise<ChatShareResult> {
+  const token = shareToken();
+  if (!token) return { ok: false, error: t("shareChatNoSession") };
   try {
-    const network = await callNetwork(conn.server);
-    const attachments: string[] = [];
-    if (draft.files.length) {
-      if (!network.upload) return { ok: false, error: t("shareChatFilesUnavailable") };
-      for (const file of draft.files.slice(0, 10)) {
-        const id = uploadedFileId(await network.upload(channel.id, file));
-        if (id) attachments.push(id);
-      }
+    const form = new FormData();
+    for (const [name, value] of Object.entries(shareFields(channel.id, messageId, { title: draft.title, text: draft.text, link: draft.url }))) form.append(name, value);
+    for (const file of draft.files.slice(0, SHARE_MAX_FILES)) form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    const answer = await instanceFetch(`${conn.server}/api/mobile/share/send?lang=${encodeURIComponent(conn.lang)}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      body: form,
+    });
+    if (answer.status === 401) return { ok: false, error: t("shareChatNoSession") };
+    if (!answer.ok) {
+      const body = (await answer.json().catch(() => null)) as { error?: unknown } | null;
+      return { ok: false, error: typeof body?.error === "string" && body.error ? body.error.slice(0, 300) : t("widgetOffline") };
     }
-    await network.post("/api/command", chatSendCommand(channel.id, messageId, shareMessageText({ title: draft.title, text: draft.text, link: draft.url }), attachments));
     return { ok: true, path: `/#chat/${channel.id}` };
-  } catch (e) {
-    const message = (e as Error)?.message;
-    return { ok: false, error: message === "signedOut" ? t("shareChatNoSession") : message || t("widgetOffline") };
+  } catch {
+    return { ok: false, error: t("widgetOffline") };
   }
 }

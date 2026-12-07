@@ -884,7 +884,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       return;
     }
     if (message.type === "callJoin") {
-      if (callToken && message.token === callToken) calls.joinFromPage({ kind: message.kind, id: message.id });
+      if (callToken && message.token === callToken) calls.joinFromPage({ kind: message.kind, id: message.id, token: message.callToken });
       return;
     }
     if (message.type === "edges") handleEdges(message);

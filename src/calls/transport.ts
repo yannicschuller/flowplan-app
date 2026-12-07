@@ -44,4 +44,7 @@ export type TransportFactory = (options: {
   // The join's answer as the server sent it (a LiveKit transport reads its
   // server address and token there).
   joined: Record<string, unknown>;
-}) => CallTransport;
+  // A request of this call (the session's: call and client added), e.g. a
+  // fresh LiveKit token (/api/calls/token).
+  request?: (path: string, body: Record<string, unknown>) => Promise<unknown>;
+}) => CallTransport | Promise<CallTransport>;

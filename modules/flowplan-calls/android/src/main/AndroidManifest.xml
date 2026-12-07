@@ -30,10 +30,11 @@
       android:name="app.flowplan.calls.CallForegroundService"
       android:exported="false"
       android:foregroundServiceType="phoneCall|microphone|camera" />
-    <!-- Rings from the push services of modules/flowplan-push (FCM, UnifiedPush): this app only. -->
+    <!-- Rings and their ends from the push services of modules/flowplan-push (FCM, UnifiedPush): this app only. -->
     <receiver android:name="app.flowplan.calls.CallRingReceiver" android:exported="false">
       <intent-filter>
         <action android:name="app.flowplan.calls.RING" />
+        <action android:name="app.flowplan.calls.RING_END" />
       </intent-filter>
     </receiver>
     <!-- Decline and hang up from the notifications. -->

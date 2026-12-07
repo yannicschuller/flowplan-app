@@ -52,6 +52,8 @@ final class FPSShareModel: ObservableObject {
       let answer: FPSTargets = try await FPSAPI.targets(session: session)
       // Spaces take files only (a page per file).
       targets = files.isEmpty ? answer.targets.filter { $0.kind != "space" } : answer.targets
+      // Chat conversations (flowplan#955), with the share token.
+      targets += await FPSAPI.conversations(session: session)
       maxFiles = answer.maxFiles
       maxUploadMb = answer.maxUploadMb
       // The last target of this profile, else the inbox, else the first.

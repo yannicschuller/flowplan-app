@@ -528,9 +528,11 @@
   "pushHintInstallDistributor": "Не установлено приложение-распространитель UnifiedPush. Установите, например, ntfy (F-Droid), чтобы получать уведомления без сервисов Google.",
   "pushHintNoGoogle": "На этом устройстве нет сервисов Google. Выберите UnifiedPush, чтобы получать уведомления.",
   "shareChat": "Чат",
-  "shareChatGeneral": "Общий",
-  "shareChatYou": "Заметки для себя",
   "shareChatSent": "Отправлено: {name}.",
   "shareChatNoSession": "Откройте Flowplan и войдите, затем поделитесь ещё раз.",
-  "shareChatFilesUnavailable": "Файлы сейчас нельзя отправить в чат — только текст и ссылки."
+  "callElsewhereTitle": "Вы уже участвуете в этом звонке",
+  "callElsewhereBody": "Вы участвуете в этом звонке на другом устройстве.",
+  "callTransferHere": "Перенести сюда",
+  "callAddDevice": "Добавить это устройство",
+  "callElsewhereCancel": "Отмена"
 }

@@ -8,7 +8,10 @@ import UniformTypeIdentifiers
 // widgets (FPKeychain in modules/flowplan-native/ios/WidgetShared.swift:
 // the same keychain item, the App Group as access group) – read here, never
 // written. The extension talks to the instance itself with the device token:
-// GET /api/mobile/capture/targets, POST /api/mobile/capture/save.
+// GET /api/mobile/capture/targets, POST /api/mobile/capture/save – and, for
+// a chat conversation (flowplan#955), with the share token the app keeps
+// in the same item (never the web view's session):
+// GET /api/mobile/share/conversations, POST /api/mobile/share/send.
 
 struct FPSSession: Decodable {
   let server: String
@@ -18,6 +21,8 @@ struct FPSSession: Decodable {
   let lang: String
   // The profile's custom HTTP headers for its instance (flowplan#860).
   let headers: [String: String]?
+  // Sharing into a chat conversation (flowplan#955); nil on older instances.
+  let shareToken: String?
 }
 
 enum FPSShared {
@@ -60,7 +65,7 @@ struct FPSTarget: Identifiable, Equatable {
     inbox ? FPSStrings.t("inbox") + " · " + name : name
   }
   var detail: String {
-    let kindText: String = kind == "database" ? FPSStrings.t("database") : kind == "space" ? FPSStrings.t("space") : FPSStrings.t("page")
+    let kindText: String = kind == "database" ? FPSStrings.t("database") : kind == "space" ? FPSStrings.t("space") : kind == "chat" ? FPSStrings.t("chat") : FPSStrings.t("page")
     return place.isEmpty ? kindText : kindText + " · " + place
   }
 }
@@ -244,10 +249,10 @@ enum FPSLoader {
 }
 
 enum FPSAPI {
-  private static func makeRequest(_ action: String, session: FPSSession, timeout: TimeInterval) throws -> URLRequest {
-    guard let token = session.token else { throw FPSError.signedOut }
+  private static func makeRequest(_ action: String, session: FPSSession, timeout: TimeInterval, chat: Bool = false) throws -> URLRequest {
+    guard let token = chat ? session.shareToken : session.token else { throw FPSError.signedOut }
     guard var components = URLComponents(string: session.server) else { throw FPSError.signedOut }
-    components.path = "/api/mobile/capture/" + action
+    components.path = (chat ? "/api/mobile/share/" : "/api/mobile/capture/") + action
     components.queryItems = [URLQueryItem(name: "lang", value: FPSStrings.lang)]
     guard let url = components.url else { throw FPSError.signedOut }
     var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -314,6 +319,20 @@ enum FPSAPI {
     return FPSTargets(targets: targets, maxFiles: maxFiles, maxUploadMb: maxUploadMb)
   }
 
+  /// The chat conversations to share into (flowplan#955): those the person may write in, the
+  /// most recent first – kind "chat". None without a share token (an older instance).
+  static func conversations(session: FPSSession) async -> [FPSTarget] {
+    guard session.shareToken != nil, let request = try? makeRequest("conversations", session: session, timeout: 15, chat: true) else { return [] }
+    guard let (data, response) = try? await URLSession.shared.data(for: request), let json = try? check(data, response) else { return [] }
+    var out: [FPSTarget] = []
+    for entry in (json["conversations"] as? [[String: Any]]) ?? [] {
+      guard let id = entry["id"] as? String, let title = entry["title"] as? String, !title.isEmpty else { continue }
+      let workspace: String = (entry["workspace"] as? String) ?? ""
+      out.append(FPSTarget(id: id, name: String(title.prefix(120)), kind: "chat", place: workspace, inbox: false))
+    }
+    return out
+  }
+
   /// The upload; without an answer once more (same body, same
   /// Idempotency-Key), then offline.
   private static func uploadTwice(_ request: URLRequest, fromFile file: URL) async throws -> (Data, URLResponse) {
@@ -344,7 +363,18 @@ enum FPSAPI {
       body.append(Data(value.utf8))
       body.append(Data("\r\n".utf8))
     }
-    if target.kind == "space" {
+    if target.kind == "chat" {
+      // One message in the conversation (POST /api/mobile/share/send); the
+      // share's key is its message id, so a repeat sends it once.
+      request = try makeRequest("send", session: session, timeout: 120, chat: true)
+      request.httpMethod = "POST"
+      request.setValue("multipart/form-data; boundary=" + boundary, forHTTPHeaderField: "Content-Type")
+      field("channelId", target.id)
+      field("messageId", key.lowercased())
+      if !title.isEmpty { field("title", title) }
+      if !text.isEmpty { field("text", text) }
+      if !link.isEmpty { field("url", link) }
+    } else if target.kind == "space" {
       // Every file a page of its own in the space; title, text and link stay out.
       field("place", "pages")
       field("spaceId", target.id)

@@ -4,7 +4,6 @@ import FlowplanPush
 import Foundation
 import PushKit
 import UIKit
-import WebKit
 
 /// Calls on the iPhone and iPad (flowplan#955): CallKit for the system's call screen, the lock
 /// screen, the headset's buttons and the audio in the background, and PushKit for rings while the
@@ -18,6 +17,10 @@ import WebKit
 /// - CallKit: answering, declining, ending and muting go to JavaScript as events
 ///   (src/native/calls.ts); what happened before JavaScript ran (the app started by the ring) waits
 ///   in `pending`.
+/// - The end of a ring (relay PROTOCOL.md §6.13, `{ fp, call: 1, ended: 1 }`): answered on another
+///   device, declined, the caller hung up, the call ended. Reported to CallKit for Apple's rule
+///   (the ringing call's UUID, which CallKit knows – or a fresh one that ends at once) and ended
+///   with the matching reason; a call this phone answered is left alone.
 /// - The audio session belongs to CallKit: its activation is passed on to WebRTC by JavaScript
 ///   (RTCAudioSession.audioSessionDidActivate of @livekit/react-native-webrtc).
 final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
@@ -47,6 +50,8 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
   /// Rings and answers JavaScript has not taken yet.
   private(set) var pendingRings: [[String: Any]] = []
   private(set) var pendingAnswers: [String] = []
+  /// Calls answered or started here: an end of a ring never ends them.
+  private var answered: Set<String> = []
   private(set) var voipToken: String?
 
   /// Set by the module while JavaScript listens.
@@ -74,7 +79,50 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
   }
 
   private func forget(_ uuid: UUID) {
-    if let key = keys.removeValue(forKey: uuid) { uuids.removeValue(forKey: key) }
+    if let key = keys.removeValue(forKey: uuid) {
+      uuids.removeValue(forKey: key)
+      answered.remove(key)
+    }
+  }
+
+  /// A VoIP push that ends a ring (§6.13).
+  private func ringEnded(_ payload: PKPushPayload, completion: @escaping () -> Void) {
+    let fp = payload.dictionaryPayload["fp"] as? String
+    let data = fp.flatMap { FlowplanPushOpen.ring($0) }
+    let call = (data?["call"] as? String).flatMap { FPCalls.isUuid($0) && (data?["type"] as? String) == "call_end" ? $0.lowercased() : nil }
+    let reasonText = (data?["reason"] as? String) ?? "ended"
+    let update = CXCallUpdate()
+    update.remoteHandle = CXHandle(type: .generic, value: "Flowplan")
+    update.localizedCallerName = "Flowplan"
+    update.hasVideo = false
+    if let key = call, let id = uuids[key] {
+      // Known to CallKit: reporting it again answers Apple's rule (CallKit refuses the duplicate).
+      provider.reportNewIncomingCall(with: id, update: update) { [weak self] _ in
+        guard let self = self else { return completion() }
+        if !self.answered.contains(key) {
+          let reason: CXCallEndedReason
+          switch reasonText {
+          case "answered": reason = .answeredElsewhere
+          case "declined": reason = .declinedElsewhere
+          default: reason = .remoteEnded
+          }
+          self.provider.reportCall(with: id, endedAt: Date(), reason: reason)
+          self.pendingRings.removeAll { ($0["key"] as? String) == key }
+          self.forget(id)
+          self.send("onRingEnded", ["key": key, "reason": reasonText])
+        }
+        completion()
+      }
+      return
+    }
+    // Not ringing here (the end overtook the ring, or it is over already): a call reported and
+    // ended at once, as Apple requires for every VoIP push.
+    let id = UUID()
+    provider.reportNewIncomingCall(with: id, update: update) { [weak self] _ in
+      self?.provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
+      if let key = call { self?.send("onRingEnded", ["key": key, "reason": reasonText]) }
+      completion()
+    }
   }
 
   // MARK: PushKit
@@ -94,6 +142,7 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
 
   func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
     guard type == .voIP else { return completion() }
+    if (payload.dictionaryPayload["ended"] as? NSNumber)?.intValue == 1 { return ringEnded(payload, completion: completion) }
     let fp = payload.dictionaryPayload["fp"] as? String
     let ring = fp.flatMap { FlowplanPushOpen.ring($0) }
     let call = (ring?["call"] as? String).flatMap { FPCalls.isUuid($0) ? $0.lowercased() : nil }
@@ -142,6 +191,7 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
   /// outgoing, so the audio goes on in the background and the system knows a call runs.
   func startOutgoing(key: String, title: String, video: Bool) {
     let id = uuid(for: key)
+    answered.insert(key)
     let handle = CXHandle(type: .generic, value: title.isEmpty ? "Flowplan" : title)
     let action = CXStartCallAction(call: id, handle: handle)
     action.isVideo = video
@@ -196,6 +246,7 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
 
   func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
     guard let key = keys[action.callUUID] else { return action.fail() }
+    answered.insert(key)
     pendingAnswers.append(key)
     send("onAnswer", ["key": key])
     action.fulfill()
@@ -225,27 +276,6 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
 
   func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
     send("onAudioSession", ["active": false])
-  }
-
-  // MARK: The window's session for the app's own call requests
-
-  /// The web view's cookies for exactly this origin as one Cookie header (src/calls/network.ts):
-  /// host-only cookies of the host, domain cookies that cover it, secure ones only over https.
-  static func cookieHeader(origin: String, completion: @escaping (String?) -> Void) {
-    guard let url = URL(string: origin), let host = url.host?.lowercased() else { return completion(nil) }
-    let secure = url.scheme == "https"
-    DispatchQueue.main.async {
-      WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
-        let matching = cookies.filter { cookie in
-          if cookie.isSecure && !secure { return false }
-          if let expires = cookie.expiresDate, expires < Date() { return false }
-          let domain = cookie.domain.lowercased()
-          if domain.hasPrefix(".") { return host == String(domain.dropFirst()) || host.hasSuffix(domain) }
-          return host == domain
-        }
-        completion(matching.isEmpty ? nil : matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; "))
-      }
-    }
   }
 
   // MARK: Checks

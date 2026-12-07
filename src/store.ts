@@ -117,6 +117,16 @@ export const store = {
   // Any profile's device token: the widgets of a profile that is not active
   // keep reading with it (it only reads, and is bound to that sign-in).
   deviceTokenOf: (id: string) => read(profileKey(id, "deviceToken")),
+  // The share token of the active profile (sharing into a chat, flowplan#955).
+  shareToken() {
+    const key = activeKey("shareToken");
+    return key ? read(key) : null;
+  },
+  setShareToken(token: string | null) {
+    const key = activeKey("shareToken");
+    if (key) write(key, token);
+  },
+  shareTokenOf: (id: string) => read(profileKey(id, "shareToken")),
   setDeviceTokenOf: (id: string, token: string | null) => write(profileKey(id, "deviceToken"), token),
 
   // The widgets' WidgetKit push registration of a profile (iOS 26).

@@ -95,7 +95,7 @@ let lastReload = 0;
 // What the widget extension needs; null without a profile. A missing token
 // is "signed out": the widgets keep their settings and ask to sign in.
 export function widgetSession(): WidgetSession | null {
-  return widgetSessionFor(store.profiles(), store.deviceToken(), locale(), store.customHeaders);
+  return widgetSessionFor(store.profiles(), store.deviceToken(), locale(), store.customHeaders, store.shareToken());
 }
 
 // Handed over on every start, every return to the foreground and after every

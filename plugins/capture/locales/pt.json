@@ -21,5 +21,6 @@
   "noTargets": "Não há onde guardar: crie uma página ou base de dados no Flowplan.",
   "skipped": "Alguns ficheiros ficaram de fora: só imagens e PDF.",
   "tooMany": "No máximo {count} ficheiros de cada vez.",
-  "tooLarge": "{name} tem mais de {mb} MB."
+  "tooLarge": "{name} tem mais de {mb} MB.",
+  "chat": "Chat · uma mensagem"
 }

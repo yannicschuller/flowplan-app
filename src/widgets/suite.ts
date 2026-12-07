@@ -447,9 +447,11 @@ const headerField = (headers: CustomHeader[]): { headers?: HeaderMap } =>
 // keep their settings and ask to sign in; without a profile they are empty.
 // The share extension, the notification buttons and "Copy Flowplan details"
 // read the same session, with the profile's custom headers.
-export function widgetSessionFor(state: ProfileState, token: string | null, lang: string, headersOf: (id: string) => CustomHeader[] = () => []) {
+// shareToken: the share extension's token for sending into a chat
+// (flowplan#955, src/chat-share.ts) – only when there is one.
+export function widgetSessionFor(state: ProfileState, token: string | null, lang: string, headersOf: (id: string) => CustomHeader[] = () => [], shareToken: string | null = null) {
   const profile = activeProfile(state);
-  return profile ? { server: profile.server, token: token || null, profile: profile.id, lang, ...headerField(headersOf(profile.id)) } : null;
+  return profile ? { server: profile.server, token: token || null, profile: profile.id, lang, ...headerField(headersOf(profile.id)), ...(token && shareToken ? { shareToken } : {}) } : null;
 }
 
 // Every profile for the widgets' "Profile" setting, with its own session

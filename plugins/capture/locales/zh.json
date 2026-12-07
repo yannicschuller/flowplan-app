@@ -21,5 +21,6 @@
   "noTargets": "没有可保存的位置：请在 Flowplan 中创建一个页面或数据库。",
   "skipped": "部分文件被略过：仅支持图片和 PDF。",
   "tooMany": "一次最多 {count} 个文件。",
-  "tooLarge": "{name} 超过 {mb} MB。"
+  "tooLarge": "{name} 超过 {mb} MB。",
+  "chat": "聊天 · 一条消息"
 }

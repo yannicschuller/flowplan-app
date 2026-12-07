@@ -1,20 +1,28 @@
 // Calls in the app (flowplan#955), put together: the state machine
 // (src/calls/machine.ts), the session (src/calls/session.ts) over the
-// network to the instance (src/calls/network.ts: the window's session
-// cookie, else the window's page), WebRTC from @livekit/react-native-webrtc
-// (the mesh now; LiveKit's own transport once the instance has a media
-// server, flowplan#954), the audio routes of @livekit/react-native, and the
-// system's call UI (modules/flowplan-calls: CallKit and PushKit on iOS, the
+// network to the instance (src/calls/network.ts: a call token for this
+// call and installation – never the web view's session cookie – else the
+// window's page for older instances), WebRTC from
+// @livekit/react-native-webrtc (the mesh, or LiveKit's transport when the
+// instance has a media server, src/calls/livekit.ts), the audio routes of
+// @livekit/react-native, and the system's call UI (modules/flowplan-calls: CallKit and PushKit on iOS, the
 // self-managed ConnectionService, the call notification, the foreground
 // service and picture in picture on Android).
 //
 // Where calls start: the page hands its call to the app
 // (FlowplanApp.calls.join, Flowplan with flowplan#955's server part), a
 // ring is answered (CallKit, the call notification, the app's own ring
-// screen), or a ring's notification is tapped. Only what the instance allows
+// screen), or a ring's notification is tapped. The page hands its call token
+// with the call; a ring carries a one-time answer ticket, redeemed with this
+// installation's device token for a call token (POST /api/calls/answer) –
+// so a ring is answered from the lock screen without the web view. A ring
+// that is over elsewhere (answered on another device, declined, the caller
+// hung up, the call ended) stops at once: the relay's `call_end`
+// (modules/flowplan-calls' onRingEnded). Only what the instance allows
 // happens: its call switch, the rights of the page or conversation, do not
 // disturb and quiet hours are the server's (/api/calls/*, the ring pushes).
-import { AppState, Platform } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
+import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import * as Notifications from "expo-notifications";
@@ -26,7 +34,6 @@ import {
   reportConnected,
   reportEnded,
   reportOutgoing,
-  sessionCookies,
   setAutoPictureInPicture,
   setOverLockScreen,
   setSystemMuted,
@@ -37,10 +44,13 @@ import {
   type NativeRing,
 } from "../../modules/flowplan-calls/src";
 import { idle, next, systemEffects, type CallEvent, type CallState, type JoinedFrom } from "../calls/machine";
-import { nativeNetwork, type CallNetwork, type UploadFile } from "../calls/network";
+import { errorText, isCallToken, nativeNetwork, type CallCredentials, type CallNetwork } from "../calls/network";
 import type { PageProxy } from "../calls/page-proxy";
-import { parseRing, ringFresh, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
+import { parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
 import { startCallSession, type CallSession, type Facing, type SessionView } from "../calls/session";
+import { liveKitAccess, livekitTransport } from "../calls/livekit";
+import { store } from "../store";
+import { t } from "../i18n";
 import { meshTransport } from "../calls/mesh";
 import type { TransportFactory } from "../calls/transport";
 import { contextKey, contextOfKey, parseContext, type CallContext, type CallMode } from "../calls/types";
@@ -91,10 +101,16 @@ const media = {
     return stream.getVideoTracks()[0] as unknown as MediaStreamTrack;
   },
   // Android: MediaProjection (the system asks; @livekit/react-native-webrtc's
-  // foreground service keeps it). iOS would need a broadcast upload
-  // extension – not in this build: the screen button is not offered there.
+  // foreground service keeps it). iOS: the broadcast upload extension
+  // (plugins/with-broadcast.js) – the system's broadcast picker is shown
+  // (the call screen's ScreenCapturePickerView), the extension sends the
+  // screen to the app through the App Group, and react-native-webrtc's
+  // getDisplayMedia reads it there.
   async screen() {
-    if (Platform.OS !== "android") throw new Error("screenUnsupported");
+    if (Platform.OS === "ios") {
+      if (!broadcastAvailable()) throw new Error("screenUnsupported");
+      await showBroadcastPicker?.();
+    } else if (Platform.OS !== "android") throw new Error("screenUnsupported");
     const stream = await rtc()!.mediaDevices.getDisplayMedia({});
     return stream.getVideoTracks()[0] as unknown as MediaStreamTrack;
   },
@@ -103,10 +119,33 @@ const media = {
     if (t._switchCamera) t._switchCamera();
   },
 };
-export const screenShareSupported = () => Platform.OS === "android";
+// iOS: the build carries the broadcast extension (app.config.ts extra.broadcast).
+export const broadcastAvailable = () => Platform.OS === "ios" && (Constants.expoConfig?.extra as { broadcast?: boolean } | undefined)?.broadcast === true;
+export const screenShareSupported = () => Platform.OS === "android" || broadcastAvailable();
+// The call screen's broadcast picker (iOS): set while it is shown.
+let showBroadcastPicker: (() => Promise<void>) | null = null;
+export function setBroadcastPicker(show: (() => Promise<void>) | null) {
+  showBroadcastPicker = show;
+}
 
-const transport: TransportFactory = (options) => {
+let globalsRegistered = false;
+const transport: TransportFactory = async (options) => {
   const w = rtc()!;
+  // The instance has a media server: LiveKit's transport (src/calls/livekit.ts).
+  const access = liveKitAccess(options.joined);
+  const kit = lk();
+  if (access && kit) {
+    if (!globalsRegistered) {
+      kit.registerGlobals();
+      globalsRegistered = true;
+    }
+    const client = require("livekit-client") as typeof import("livekit-client");
+    return await livekitTransport(access, {
+      room: () => new client.Room({ adaptiveStream: false, dynacast: true }) as never,
+      stream: (track) => new w.MediaStream([track as never]) as unknown as MediaStream,
+      freshAccess: async () => (options.request ? liveKitAccess(await options.request("token", {})) : null),
+    });
+  }
   return meshTransport({
     selfId: options.selfId,
     iceServers: options.iceServers,
@@ -178,32 +217,64 @@ function streamText(url: string, headers: Record<string, string>, onText: (text:
   };
 }
 
-async function uploadFile(url: string, headers: Record<string, string>, fields: Record<string, string>, file: UploadFile) {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.append(name, value);
-  form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-  const answer = await instanceFetch(url, { method: "POST", headers, body: form, credentials: "omit" });
-  return { status: answer.status, ok: answer.ok, json: () => answer.json() };
-}
-
 let pageProxy: PageProxy | null = null;
-// The window's page, for instances or systems where the cookie cannot be read (Shell.tsx).
+// The window's page, for instances that hand no call token (Shell.tsx).
 export function setPageProxy(proxy: PageProxy | null) {
   pageProxy = proxy;
 }
 
-// The way to the active profile's instance: its session cookie, else its page.
-export async function callNetwork(origin: string): Promise<CallNetwork> {
-  if (await sessionCookies(origin))
+// The way to the active profile's instance for one call: its call token
+// with this installation's device token, else (an older instance) its page.
+export async function callNetwork(origin: string, credentials: CallCredentials | null): Promise<CallNetwork> {
+  if (credentials)
     return nativeNetwork({
       origin,
-      cookies: () => sessionCookies(origin),
+      credentials: () => credentials,
       fetch: (url, init) => instanceFetch(url, init as RequestInit),
       streamText,
-      upload: uploadFile,
     });
   if (pageProxy) return pageProxy.network();
   throw new Error("signedOut");
+}
+
+// A ring's ticket: answered (a call token for it) or declined, with this
+// installation's device token – no web view, no session cookie.
+type Answered = { token: string; call: string; context: CallContext };
+async function ticketRequest(origin: string, action: "answer" | "decline", ticket: string): Promise<unknown> {
+  const device = store.deviceToken();
+  if (!device) throw new Error("signedOut");
+  const answer = await instanceFetch(`${origin}/api/calls/${action}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${device}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ ticket }),
+    credentials: "omit",
+  });
+  const body = await answer.json().catch(() => null);
+  if (!answer.ok) throw new Error(errorText(body, answer.status));
+  return body;
+}
+async function redeemTicket(origin: string, ticket: string): Promise<Answered | null> {
+  const body = (await ticketRequest(origin, "answer", ticket)) as { token?: unknown; call?: unknown; context?: unknown } | null;
+  const context = parseContext(body?.context);
+  return body && isCallToken(body.token) && typeof body.call === "string" && context ? { token: body.token, call: body.call, context } : null;
+}
+
+// The token refreshes every 4 minutes (it lives 10).
+const REFRESH_MS = 4 * 60_000;
+
+// In the call on another device already (409 already_in_call): the fields
+// of the join again. "transfer" brings the call here; "add" joins with this
+// device as well (another branch's multi-device participation).
+const transferChoice = (options: string[]) => (options.includes("transfer") ? { mode: "transfer" } : options[0] ? { mode: options[0] } : null);
+function askAlreadyInCall(options: string[]): Promise<Record<string, unknown> | null> {
+  return new Promise((resolve) => {
+    const buttons: { text: string; style?: "cancel"; onPress: () => void }[] = [];
+    if (options.includes("transfer")) buttons.push({ text: t("callTransferHere"), onPress: () => resolve({ mode: "transfer" }) });
+    if (options.includes("add")) buttons.push({ text: t("callAddDevice"), onPress: () => resolve({ mode: "add" }) });
+    if (!buttons.length) return resolve(transferChoice(options));
+    buttons.push({ text: t("callElsewhereCancel"), style: "cancel", onPress: () => resolve(null) });
+    Alert.alert(t("callElsewhereTitle"), t("callElsewhereBody"), buttons, { cancelable: true, onDismiss: () => resolve(null) });
+  });
 }
 
 // ---- the manager ----
@@ -236,6 +307,7 @@ class CallManager {
       else if (event === "onAnswer") this.accept((body as NativeRing).key, body as NativeRing);
       else if (event === "onDecline") this.decline((body as { key: string }).key);
       else if (event === "onEnd") this.systemEnded((body as { key: string; reason?: string }).key);
+      else if (event === "onRingEnded") this.ringEnded(body as { key?: unknown; call?: unknown; reason?: unknown });
       else if (event === "onMute") void this.session?.setMic(!(body as { muted: boolean }).muted);
       else if (event === "onAudioSession") {
         const w = rtc();
@@ -348,7 +420,21 @@ class CallManager {
   }
 
   decline(key?: string) {
+    const s = this.state;
+    const ring = s.phase === "ringing" && (!key || key === s.key) ? s.ring : null;
     this.dispatch({ type: "decline", key, now: Date.now() });
+    // The instance hears it (its ticket): the person's other devices stop
+    // ringing, the caller sees the "no".
+    if (ring?.ticket && this.origin) void ticketRequest(this.origin, "decline", ring.ticket).catch(() => {});
+  }
+
+  // The ring is over elsewhere (relay `call_end`): answered on another
+  // device, declined, the caller hung up, the call ended.
+  ringEnded(raw: { key?: unknown; call?: unknown; reason?: unknown }) {
+    const end = parseRingEnd({ ...raw, type: "call_end", call: raw.call ?? raw.key });
+    if (!end) return;
+    this.memory.remember(end.call);
+    this.dispatch({ type: "ringEnded", key: end.call, reason: end.reason, now: Date.now() });
   }
 
   private systemEnded(key: string) {
@@ -359,9 +445,15 @@ class CallManager {
 
   private async joinRing(ring: Ring | null) {
     if (!ring || !this.origin) return this.dispatch({ type: "ended", reason: "failed", error: "signedOut", now: Date.now() });
+    const origin = this.origin;
     let context = ring.context;
     try {
-      const network = await callNetwork(this.origin);
+      // The ring's ticket for a call token of this installation (no web view).
+      const device = store.deviceToken();
+      const answered = ring.ticket && device ? await redeemTicket(origin, ring.ticket) : null;
+      if (answered && device) return this.startSession(answered.context, "ring", await callNetwork(origin, { token: answered.token, device }));
+      // An older instance: through the page.
+      const network = await callNetwork(origin, null);
       // An older instance names only the conversation: which call runs there.
       if (!context)
         for (const candidate of ring.candidates) {
@@ -381,8 +473,13 @@ class CallManager {
   // ---- joining ----
 
   // The page hands its call over (FlowplanApp.calls.join): true when taken.
+  // With the page's call token for this call (instances with flowplan#955's
+  // follow-ups); without one the page makes the requests.
   joinFromPage(raw: unknown, from: JoinedFrom = "page"): boolean {
     const context = parseContext(raw);
+    const token = (raw as { token?: unknown } | null)?.token;
+    const device = store.deviceToken();
+    const credentials = isCallToken(token) && device ? { token, device } : null;
     if (!context || !callsAvailable() || !this.origin) return false;
     this.callsSeen = true;
     const s = this.state;
@@ -393,7 +490,7 @@ class CallManager {
     if (this.session) void this.leave();
     this.dispatch({ type: "join", context, from, now: Date.now() });
     const origin = this.origin;
-    void callNetwork(origin).then(
+    void callNetwork(origin, credentials).then(
       (network) => this.startSession(context, from, network),
       (e) => this.dispatch({ type: "ended", reason: "failed", error: (e as Error).message, now: Date.now() }),
     );
@@ -409,6 +506,11 @@ class CallManager {
       transport,
       uuid: () => Crypto.randomUUID(),
       micOnJoin: from === "ring" || context.kind === "direct",
+      // The call token lives 10 minutes (the page's session needs none).
+      ...(network.kind === "native" ? { refreshEveryMs: REFRESH_MS } : {}),
+      // In this call on another device already: an answered ring takes the
+      // call over; from the page the person chooses.
+      alreadyInCall: (options) => (from === "ring" ? Promise.resolve(transferChoice(options)) : askAlreadyInCall(options)),
       whoAmI: async () => {
         const boot = (await network.get("/api/bootstrap")) as { user?: { id?: unknown; name?: unknown } } | null;
         return typeof boot?.user?.id === "string" ? { id: boot.user.id, name: typeof boot.user.name === "string" ? boot.user.name : "" } : null;

@@ -21,5 +21,6 @@
   "noTargets": "Nowhere to save: create a page or database in Flowplan.",
   "skipped": "Some files were left out: only images and PDFs.",
   "tooMany": "At most {count} files at once.",
-  "tooLarge": "{name} is larger than {mb} MB."
+  "tooLarge": "{name} is larger than {mb} MB.",
+  "chat": "Chat · one message"
 }

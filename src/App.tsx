@@ -28,6 +28,7 @@ import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWIT
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
 import { store } from "./store";
+import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
 import { BACKGROUND } from "./ui";
 import { Cover, Lock } from "./screens/Lock";
@@ -401,6 +402,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       leaveWidgetPush(id);
     }
     store.setDeviceToken(null);
+    store.setShareToken(null);
     syncButtonSession();
     setSignedIn(false);
     void apply(null);
@@ -438,6 +440,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       push: true,
       // iOS 26: the widgets' push registration (widget-push.ts), when there is one.
       ...widgetPushField(store.widgetPushRecord(profile.id), profile.server),
+      // A share token for sharing into a chat (flowplan#955, chat-share.ts);
+      // older instances ignore the field.
+      shareToken: true,
     });
   }, [server]);
 
@@ -464,9 +469,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     async (message: PageMessage) => {
       switch (message.type) {
         case "registered": {
-          const body = message.body as { deviceToken?: string; push?: boolean; pushAvailable?: boolean; pushRelay?: unknown } | null;
+          const body = message.body as { deviceToken?: string; shareToken?: unknown; push?: boolean; pushAvailable?: boolean; pushRelay?: unknown } | null;
           if (message.status === 200 && body?.deviceToken) {
             store.setDeviceToken(body.deviceToken);
+            // Each registration makes a new one (the old one stops working).
+            store.setShareToken(isShareToken(body.shareToken) ? body.shareToken : null);
             const id = store.profiles().active;
             if (id) {
               store.setEverSignedIn(id, true);

@@ -1,16 +1,18 @@
 // How the app's call layer reaches the instance (flowplan#955). Flowplan's
-// call API is for browser sessions only (/api/calls/*: no API tokens, the
-// session cookie and the Origin check), and the app's device token only
-// reads its summary. So the call layer talks to the instance as the signed-in
-// window does, in one of two ways:
+// call API takes browser sessions and – for the app – a call token: short-
+// lived, scoped to one call and bound to this installation (Flowplan's
+// lib/calls/app-tokens.ts). The app never reads the web view's session
+// cookie. Two ways:
 //
-// - native: the app's own requests with the window's session cookie for
-//   exactly the profile's origin (read from the web view's cookie store by
-//   modules/flowplan-calls, held in memory for the call only, never stored
-//   or logged) and the instance's Origin – they go on while the app is in
-//   the background, where iOS suspends the web view;
-// - page: the window's page makes the requests (page-proxy.ts) – a fallback
-//   for builds or systems where the cookie cannot be read.
+// - native: the app's own requests with the call token (Authorization:
+//   Bearer fpc_…) and this installation's device token (Flowplan-Device:
+//   fpd_…) – they go on while the app is in the background, where iOS
+//   suspends the web view. The token comes from the page
+//   (FlowplanApp.calls.join hands it over) or from a ring's one-time answer
+//   ticket (src/native/calls.ts, POST /api/calls/answer with the device
+//   token); the session refreshes it while in the call (/api/calls/refresh);
+// - page: the window's page makes the requests (page-proxy.ts) – for
+//   instances without call tokens (before flowplan#955's follow-ups).
 //
 // Both answer the same CallNetwork. Pure apart from what is handed in.
 import { parseSse } from "./sse";
@@ -23,38 +25,34 @@ export type CallNetwork = {
   get: (path: string) => Promise<unknown>;
   // A server-sent event stream: every data line's JSON, and when it ends.
   stream: (path: string, handlers: StreamHandlers) => () => void;
-  // A file into a conversation (/api/upload, purpose "chat"): native only –
-  // the page cannot be handed a file of the phone.
-  upload?: (channelId: string, file: UploadFile) => Promise<unknown>;
 };
-export type UploadFile = { uri: string; name: string; type: string };
 export type StreamHandlers = { message: (data: Record<string, unknown>) => void; closed: (reason: "ended" | "error") => void };
 
 export class CallHttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  // The answer's body (a 409 already_in_call names its options).
+  body: unknown;
+  constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
 // Which paths the call layer may use at all – also the page proxy's rule.
 const ALLOWED: { method: "GET" | "POST"; path: RegExp }[] = [
   { method: "GET", path: /^\/api\/calls\/(state|stream)\?[A-Za-z0-9=&%._-]{1,300}$/ },
-  { method: "POST", path: /^\/api\/calls\/(join|leave|signal|media|hand|speak|ring|failed)$/ },
-  // Share into a conversation (chat-share.ts): its list and chat.send.
-  { method: "GET", path: /^\/api\/chat\/channels\?workspace=[0-9a-f-]{36}$/ },
-  // Who is signed in, for instances whose join does not say (me.id).
+  // refresh: the call token; token: a fresh LiveKit token for the room.
+  { method: "POST", path: /^\/api\/calls\/(join|leave|signal|media|hand|speak|ring|failed|refresh|token|server-info)$/ },
+  // Who is signed in, for instances whose join does not say (me.id) – the
+  // page only (a call token opens nothing but its call).
   { method: "GET", path: /^\/api\/bootstrap$/ },
-  { method: "POST", path: /^\/api\/command$/ },
 ];
 export function allowedRequest(method: string, path: string): boolean {
   return ALLOWED.some((rule) => rule.method === method && rule.path.test(path));
 }
-// /api/command only for the chat actions the app sends.
-export function allowedCommand(body: Record<string, unknown>): boolean {
-  return body.action === "chat.send";
-}
+// What a call token opens: /api/calls/* only.
+export const callTokenPath = (path: string) => path.startsWith("/api/calls/");
 
 // The error text the instance answered ({ error }), shortened.
 export function errorText(body: unknown, status: number): string {
@@ -64,34 +62,35 @@ export function errorText(body: unknown, status: number): string {
 
 // ---- native ----
 
+export type CallCredentials = { token: string; device: string };
 export type NativeNetworkDeps = {
   origin: string;
-  // The window's cookies for exactly this origin as one Cookie header
-  // (modules/flowplan-calls sessionCookies); null without.
-  cookies: () => Promise<string | null>;
+  // The call token and this installation's device token now (the token is
+  // refreshed while in the call); null without.
+  credentials: () => CallCredentials | null;
   // instanceFetch (custom headers of the profile, flowplan#860).
   fetch: (url: string, init: { method: string; headers: Record<string, string>; body?: string; credentials: "omit" }) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
   // A streamed GET: hands every chunk of text as it arrives (XMLHttpRequest
   // with onprogress in React Native), and ends.
   streamText: (url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean) => void) => () => void;
-  // A multipart upload (React Native's FormData with a file uri).
-  upload?: (url: string, headers: Record<string, string>, fields: Record<string, string>, file: UploadFile) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
 };
+
+const TOKEN = /^fpc_[A-Za-z0-9_-]{40}$/;
+export const isCallToken = (value: unknown): value is string => typeof value === "string" && TOKEN.test(value);
 
 export function nativeNetwork(deps: NativeNetworkDeps): CallNetwork {
   const headers = async (json: boolean) => {
-    const cookie = await deps.cookies();
-    if (!cookie) throw new CallHttpError(401, "signedOut");
+    const credentials = deps.credentials();
+    if (!credentials) throw new CallHttpError(401, "signedOut");
     return {
-      Cookie: cookie,
-      // The call API checks the Origin of every change (lib/auth.ts checkOrigin).
-      Origin: deps.origin,
+      Authorization: `Bearer ${credentials.token}`,
+      "Flowplan-Device": `Bearer ${credentials.device}`,
       Accept: "application/json",
       ...(json ? { "Content-Type": "application/json" } : {}),
     } as Record<string, string>;
   };
   const call = async (method: "GET" | "POST", path: string, body?: Record<string, unknown>) => {
-    if (!allowedRequest(method, path) || (path === "/api/command" && (!body || !allowedCommand(body)))) throw new CallHttpError(400, "path");
+    if (!allowedRequest(method, path) || !callTokenPath(path)) throw new CallHttpError(400, "path");
     const answer = await deps.fetch(`${deps.origin}${path}`, {
       method,
       headers: await headers(method === "POST"),
@@ -99,23 +98,11 @@ export function nativeNetwork(deps: NativeNetworkDeps): CallNetwork {
       credentials: "omit",
     });
     const data = await answer.json().catch(() => null);
-    if (!answer.ok) throw new CallHttpError(answer.status, errorText(data, answer.status));
+    if (!answer.ok) throw new CallHttpError(answer.status, errorText(data, answer.status), data);
     return data;
   };
-  const upload = deps.upload;
   return {
     kind: "native",
-    ...(upload
-      ? {
-          upload: async (channelId: string, file: UploadFile) => {
-            const h = await headers(false);
-            const answer = await upload(`${deps.origin}/api/upload`, h, { purpose: "chat", channelId }, file);
-            const data = await answer.json().catch(() => null);
-            if (!answer.ok) throw new CallHttpError(answer.status, errorText(data, answer.status));
-            return data;
-          },
-        }
-      : {}),
     post: (path, body) => call("POST", path, body),
     get: (path) => call("GET", path),
     stream(path, handlers) {
@@ -125,7 +112,7 @@ export function nativeNetwork(deps: NativeNetworkDeps): CallNetwork {
       void headers(false).then(
         (h) => {
           if (stopped) return;
-          if (!allowedRequest("GET", path)) return handlers.closed("error");
+          if (!allowedRequest("GET", path) || !callTokenPath(path)) return handlers.closed("error");
           stop = deps.streamText(`${deps.origin}${path}`, { ...h, Accept: "text/event-stream" }, parse, (ok) => {
             if (!stopped) handlers.closed(ok ? "ended" : "error");
           });

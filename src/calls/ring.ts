@@ -33,7 +33,14 @@ export type Ring = {
   // The notification's id (for "Mark as read" after declining) and origin.
   notificationId: string | null;
   origin: string | null;
+  // The one-time answer ticket of this installation (instances with
+  // flowplan#955's follow-ups, relay pushes only): answering or declining
+  // without the web view (POST /api/calls/answer | decline).
+  ticket: string | null;
 };
+
+const TICKET = /^fpa_[A-Za-z0-9_-]{40}$/;
+export const isTicket = (value: unknown): value is string => typeof value === "string" && TICKET.test(value);
 
 // The data of a decrypted notification (expo-notifications' `data`, the
 // native module's event): a ring, or null for anything else.
@@ -45,13 +52,26 @@ export function parseRing(data: unknown, now = Date.now()): Ring | null {
   const notificationId = typeof d.notificationId === "string" && d.notificationId.length <= 128 ? d.notificationId : null;
   const origin = typeof d.origin === "string" ? d.origin : null;
   const context = contextOfKey(d.context);
-  if (context && isUuid(d.call)) return { call: d.call.toLowerCase(), context, candidates: [context], by, at, notificationId, origin };
+  const ticket = isTicket(d.ticket) ? d.ticket : null;
+  if (context && isUuid(d.call)) return { call: d.call.toLowerCase(), context, candidates: [context], by, at, notificationId, origin, ticket };
   // An older instance: the conversation from its link.
   const link = typeof d.url === "string" ? d.url : "";
   const id = /#chat\/([0-9a-f-]{36})$/i.exec(link)?.[1];
   if (!id || !isUuid(id)) return null;
   const conversation = id.toLowerCase();
-  return { call: null, context: null, candidates: [{ kind: "direct", id: conversation }, { kind: "channel", id: conversation }], by, at, notificationId, origin };
+  return { call: null, context: null, candidates: [{ kind: "direct", id: conversation }, { kind: "channel", id: conversation }], by, at, notificationId, origin, ticket: null };
+}
+
+// The end of a ring (relay PROTOCOL §6.13, `call_end`): answered on another
+// device, declined, the caller hung up, or the call ended. Its decrypted
+// data names the call; the ring's key is the call's id.
+export type RingEndReason = "answered" | "declined" | "cancelled" | "ended";
+export type RingEnd = { call: string; reason: RingEndReason };
+export function parseRingEnd(data: unknown): RingEnd | null {
+  const d = data as Record<string, unknown> | null;
+  if (!d || typeof d !== "object" || d.type !== "call_end" || !isUuid(d.call)) return null;
+  const reason = d.reason === "answered" || d.reason === "declined" || d.reason === "cancelled" ? d.reason : "ended";
+  return { call: d.call.toLowerCase(), reason };
 }
 
 export const ringFresh = (ring: Pick<Ring, "at">, now = Date.now()) => now - ring.at < RING_TTL_MS && ring.at - now < 5 * 60_000;

@@ -21,5 +21,6 @@
   "noTargets": "Aucune destination : créez une page ou une base de données dans Flowplan.",
   "skipped": "Certains fichiers ont été ignorés : seulement des images et des PDF.",
   "tooMany": "Au maximum {count} fichiers à la fois.",
-  "tooLarge": "{name} dépasse {mb} Mo."
+  "tooLarge": "{name} dépasse {mb} Mo.",
+  "chat": "Chat · un message"
 }

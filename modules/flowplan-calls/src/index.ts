@@ -1,9 +1,8 @@
 // Calls of the app (flowplan#955) on the native side: iOS CallKit and
 // PushKit (the VoIP token, rings while the app is not running), Android's
 // self-managed ConnectionService with the call notification (full screen
-// where allowed), the foreground service, picture in picture, and the
-// window's session cookie for the call layer's own requests
-// (src/calls/network.ts). Every function is a no-op in builds without the
+// where allowed), the foreground service, picture in picture, and the end
+// of a ring the instance announced (relay `call_end`, onRingEnded). Every function is a no-op in builds without the
 // module (Expo Go, tests); src/native/calls.ts drives it.
 import { requireOptionalNativeModule } from "expo";
 
@@ -18,6 +17,8 @@ export type NativeRing = {
   origin?: string | null;
   notificationId?: string | null;
   sentAt?: number;
+  // The ring's one-time answer ticket (src/calls/ring.ts).
+  ticket?: string | null;
 };
 export type CallsEvent =
   | { event: "onRing"; body: NativeRing }
@@ -26,7 +27,9 @@ export type CallsEvent =
   | { event: "onEnd"; body: { key: string; reason?: string } }
   | { event: "onMute"; body: { key: string; muted: boolean } }
   | { event: "onVoipToken"; body: { token: string | null } }
-  | { event: "onAudioSession"; body: { active: boolean } };
+  | { event: "onAudioSession"; body: { active: boolean } }
+  // A ring is over elsewhere (relay PROTOCOL §6.13): its key (the call's id) and why.
+  | { event: "onRingEnded"; body: { key: string; reason?: string } };
 
 type Subscription = { remove(): void };
 type NativeModule = {
@@ -45,7 +48,6 @@ type NativeModule = {
   openFullScreenSettings(): void;
   showRing(ring: NativeRing): void;
   setOverLockScreen(on: boolean): void;
-  sessionCookies(origin: string): Promise<string | null>;
   addListener(event: string, listener: (body: never) => void): Subscription;
 };
 
@@ -75,16 +77,8 @@ export const setAutoPictureInPicture = (enabled: boolean) => safe(() => native!.
 export const openFullScreenSettings = () => safe(() => native!.openFullScreenSettings(), undefined);
 export const setOverLockScreen = (on: boolean) => safe(() => native!.setOverLockScreen(on), undefined);
 export const showRingNotification = (ring: NativeRing) => safe(() => native!.showRing(ring), undefined);
-export async function sessionCookies(origin: string): Promise<string | null> {
-  try {
-    const value = await native?.sessionCookies(origin);
-    return typeof value === "string" && value.trim() ? value : null;
-  } catch {
-    return null;
-  }
-}
 
-const EVENTS: CallsEvent["event"][] = ["onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession"];
+const EVENTS: CallsEvent["event"][] = ["onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession", "onRingEnded"];
 export function addCallsListener(listener: (event: CallsEvent) => void): Subscription {
   if (!native) return { remove() {} };
   const subscriptions = EVENTS.map((event) => {

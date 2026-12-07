@@ -2,12 +2,12 @@ import ExpoModulesCore
 import Foundation
 
 /// Calls for JavaScript (modules/flowplan-calls/src/index.ts, src/native/calls.ts): CallKit and
-/// PushKit through FPCalls, and the window's session cookie for the call layer's own requests.
+/// PushKit through FPCalls (rings and their ends). The call layer never reads the web view's cookies.
 public class FlowplanCallsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FlowplanCalls")
 
-    Events("onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession")
+    Events("onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession", "onRingEnded")
 
     OnStartObserving {
       FPCalls.shared.emit = { [weak self] event, body in self?.sendEvent(event, body) }
@@ -60,9 +60,6 @@ public class FlowplanCallsModule: Module {
     // Android shows the ring itself (the call notification); iOS rings through PushKit only.
     Function("showRing") { (_: [String: Any]) in }
 
-    AsyncFunction("sessionCookies") { (origin: String, promise: Promise) in
-      FPCalls.cookieHeader(origin: origin) { header in promise.resolve(header) }
-    }
   }
 }
 

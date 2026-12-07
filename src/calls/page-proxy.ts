@@ -1,5 +1,5 @@
 // The call layer's requests through the window's page (network.ts "page"):
-// where the app cannot read the window's session cookie, the signed-in page
+// for an instance that hands the app no call token, the signed-in page
 // makes the calls' requests itself – fetch with its own cookie and Origin,
 // EventSource for the call's events – and posts the answers back. Only the
 // paths of network.ts allowedRequest, only with a token that only the app's
@@ -8,7 +8,7 @@
 //
 // Pure: the scripts as text, the bookkeeping with an injected `run` (the
 // web view's injectJavaScript) – tests drive it with fake answers.
-import { allowedCommand, allowedRequest, CallHttpError, errorText, type CallNetwork, type StreamHandlers } from "./network";
+import { allowedRequest, CallHttpError, errorText, type CallNetwork, type StreamHandlers } from "./network";
 
 export const PROXY_TIMEOUT_MS = 20_000;
 
@@ -79,7 +79,7 @@ export class PageProxy {
   ) {}
 
   request(method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<unknown> {
-    if (!allowedRequest(method, path) || (path === "/api/command" && (!body || !allowedCommand(body)))) return Promise.reject(new CallHttpError(400, "path"));
+    if (!allowedRequest(method, path)) return Promise.reject(new CallHttpError(400, "path"));
     const id = this.next++;
     return new Promise((resolve, reject) => {
       const timer = this.timers.set(() => {
@@ -122,7 +122,7 @@ export class PageProxy {
       this.pending.delete(message.id);
       this.timers.clear(entry.timer);
       if (message.status >= 200 && message.status < 300) entry.resolve(message.body);
-      else entry.reject(new CallHttpError(message.status, message.status ? errorText(message.body, message.status) : "unreachable"));
+      else entry.reject(new CallHttpError(message.status, message.status ? errorText(message.body, message.status) : "unreachable", message.body));
       return true;
     }
     const handlers = this.streams.get(message.id);

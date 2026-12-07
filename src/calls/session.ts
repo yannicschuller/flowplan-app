@@ -71,7 +71,24 @@ export type SessionDeps = {
   // Who is signed in, when neither the caller nor the join's answer says
   // (an instance before flowplan#955's server part: GET /api/bootstrap).
   whoAmI?: () => Promise<{ id: string; name: string } | null>;
+  // The call token is refreshed this often while in the call (native
+  // network, flowplan#955: it lives 10 minutes); the answer goes to
+  // onRefreshed. Unset: never (the page's session needs none).
+  refreshEveryMs?: number;
+  onRefreshed?: (answer: unknown) => void;
+  // The person is in this call on another device already (409
+  // `already_in_call`, with what the instance offers – e.g. "transfer",
+  // "add"): the fields to join again with, or null to give up.
+  alreadyInCall?: (options: string[]) => Promise<Record<string, unknown> | null>;
 };
+
+// A 409 that says the person is in the call elsewhere: its options.
+export function alreadyInCallOptions(error: unknown): string[] | null {
+  const e = error as { status?: unknown; body?: unknown } | null;
+  const body = e?.body as { code?: unknown; error?: unknown; options?: unknown } | null;
+  if (e?.status !== 409 || !body || (body.code !== "already_in_call" && body.error !== "already_in_call")) return null;
+  return Array.isArray(body.options) ? body.options.filter((o): o is string => typeof o === "string" && /^[a-z_-]{1,40}$/.test(o)).slice(0, 5) : [];
+}
 
 const REACTION_MS = 4000;
 const CHAT_KEEP = 200;
@@ -294,9 +311,37 @@ export function startCallSession(context: CallContext, given: { id: string; name
     });
   }
 
+  // The token's next refresh, while in the call.
+  function scheduleRefresh() {
+    const every = deps.refreshEveryMs;
+    if (!every || ended) return;
+    setTimer(() => {
+      if (ended || !callId) return;
+      void post("refresh", {}).then(
+        (answer) => deps.onRefreshed?.(answer),
+        () => {},
+      );
+      scheduleRefresh();
+    }, every);
+  }
+
+  async function joinAnswer() {
+    const body = { kind: context.kind, id: context.id, client };
+    try {
+      return await deps.network.post("/api/calls/join", body);
+    } catch (e) {
+      const options = alreadyInCallOptions(e);
+      if (!options || !deps.alreadyInCall) throw e;
+      const extra = await deps.alreadyInCall(options);
+      if (!extra) throw new Error("alreadyInCall");
+      return await deps.network.post("/api/calls/join", { ...body, ...extra });
+    }
+  }
+
   async function join() {
     try {
-      const joined = parseJoined(await deps.network.post("/api/calls/join", { kind: context.kind, id: context.id, client }));
+      const rawJoined = await joinAnswer();
+      const joined = parseJoined(rawJoined);
       if (!joined) throw new Error("answer");
       if (ended) return;
       callId = joined.call.id;
@@ -305,7 +350,18 @@ export function startCallSession(context: CallContext, given: { id: string; name
       else if (!self.id) self = (await deps.whoAmI?.().catch(() => null)) ?? self;
       if (!self.id) throw new Error("whoAmI");
       set({ self });
-      transport = deps.transport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send, joined: joined as unknown as Record<string, unknown> });
+      const made = await deps.transport({
+        selfId: self.id,
+        iceServers: joined.ice.iceServers as RTCIceServer[],
+        send,
+        joined: rawJoined as Record<string, unknown>,
+        request: (path, body) => post(path, body),
+      });
+      if (ended) {
+        made.close();
+        return;
+      }
+      transport = made;
       const reported = new Set<string>();
       transport.onChange(() => {
         const remote = transport?.remote() ?? [];
@@ -318,6 +374,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
       });
       set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
       deps.onJoined?.(joined.call.id);
+      scheduleRefresh();
       // The stream first, then the connections (an offer must find it listening).
       await new Promise<void>((resolve) => {
         const timer = setTimer(resolve, 10_000);

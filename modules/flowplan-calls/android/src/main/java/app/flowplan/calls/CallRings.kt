@@ -30,10 +30,11 @@ object CallRings {
   // The server's ring lives 60 s; the phone rings at most 45 s (src/calls/ring.ts RING_SHOW_MS).
   private const val RING_MS = 45_000L
 
-  data class Ring(val key: String, val call: String?, val context: String?, val by: String, val origin: String?, val notificationId: String?, val url: String?, val sentAt: Long) {
+  // ticket: the ring's one-time answer ticket (flowplan#955), handed to JavaScript only.
+  data class Ring(val key: String, val call: String?, val context: String?, val by: String, val origin: String?, val notificationId: String?, val url: String?, val sentAt: Long, val ticket: String? = null) {
     fun toMap(): Map<String, Any?> = mapOf(
       "key" to key, "call" to call, "context" to context, "by" to by, "origin" to origin,
-      "notificationId" to notificationId, "url" to url, "sentAt" to sentAt.toDouble(), "type" to "call",
+      "notificationId" to notificationId, "url" to url, "sentAt" to sentAt.toDouble(), "type" to "call", "ticket" to ticket,
     )
   }
 
@@ -87,6 +88,7 @@ object CallRings {
       notificationId = intent.getStringExtra("notificationId"),
       url = url,
       sentAt = intent.getLongExtra("sentAt", now / 1000),
+      ticket = intent.getStringExtra("ticket"),
     )
     synchronized(this) { rings[key] = ring }
     emit("onRing", ring.toMap())
@@ -167,6 +169,32 @@ object CallRings {
     CallNotifications.cancelIncoming(context, key)
   }
 
+  /**
+   * The ring is over elsewhere (relay PROTOCOL §6.13 `call_end`, from modules/flowplan-push):
+   * answered on another device, declined, the caller hung up, the call ended. Only a ring still
+   * ringing here stops – a call this phone answered goes on.
+   */
+  fun remoteEnded(context: Context, intent: Intent) {
+    val key = intent.getStringExtra("call") ?: return
+    val reason = intent.getStringExtra("reason") ?: "ended"
+    synchronized(this) {
+      if (key in answered) return
+      // Not rung yet (the end overtook the ring): it is not shown when it comes.
+      seen[key] = System.currentTimeMillis()
+    }
+    val ring = synchronized(this) { rings.remove(key) }
+    val connection = connections[key]
+    if (ring == null && connection == null) return
+    connections.remove(key)
+    when (reason) {
+      "declined" -> connection?.declined()
+      "cancelled", "ended" -> connection?.missed()
+      else -> connection?.ended()
+    }
+    CallNotifications.cancelIncoming(context, key)
+    emit("onRingEnded", mapOf("key" to key, "reason" to reason))
+  }
+
   fun takePending(): Map<String, Any?> = synchronized(this) {
     val out = mapOf("rings" to rings.values.map { it.toMap() }, "answers" to ArrayList(answered))
     answered.clear()
@@ -174,10 +202,13 @@ object CallRings {
   }
 }
 
-/** The push services' rings (modules/flowplan-push PushRings). */
+/** The push services' rings and their ends (modules/flowplan-push PushRings). */
 class CallRingReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action == "app.flowplan.calls.RING") CallRings.incoming(context.applicationContext, intent)
+    when (intent.action) {
+      "app.flowplan.calls.RING" -> CallRings.incoming(context.applicationContext, intent)
+      "app.flowplan.calls.RING_END" -> CallRings.remoteEnded(context.applicationContext, intent)
+    }
   }
 }
 

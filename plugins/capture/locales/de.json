@@ -21,5 +21,6 @@
   "noTargets": "Kein Ziel: Lege in Flowplan eine Seite oder Datenbank an.",
   "skipped": "Einige Dateien wurden ausgelassen: nur Bilder und PDFs.",
   "tooMany": "Höchstens {count} Dateien auf einmal.",
-  "tooLarge": "{name} ist größer als {mb} MB."
+  "tooLarge": "{name} ist größer als {mb} MB.",
+  "chat": "Chat · eine Nachricht"
 }

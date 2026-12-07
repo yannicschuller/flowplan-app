@@ -7,15 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Rational
-import android.webkit.CookieManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
  * Calls for JavaScript (modules/flowplan-calls/src/index.ts, src/native/calls.ts): the rings and
  * what the person did with them (CallRings), the system's call (CallConnectionService), the
- * foreground service, picture in picture, Android 14's full-screen permission and the window's
- * session cookie for the call layer's own requests (src/calls/network.ts).
+ * foreground service, picture in picture, Android 14's full-screen permission, and the end of a
+ * ring the instance announced (onRingEnded). The app's call requests never use the web view's
+ * session cookie (src/calls/network.ts: a call token).
  */
 class FlowplanCallsModule : Module() {
   private val context: Context
@@ -24,7 +24,7 @@ class FlowplanCallsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FlowplanCalls")
 
-    Events("onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession")
+    Events("onRing", "onAnswer", "onDecline", "onEnd", "onMute", "onVoipToken", "onAudioSession", "onRingEnded")
 
     OnStartObserving {
       CallRings.listener = { event, body -> sendEvent(event, body) }
@@ -111,17 +111,9 @@ class FlowplanCallsModule : Module() {
     // notification without the telecom framework.
     Function("showRing") { ring: Map<String, Any?> ->
       val key = ring["key"] as? String ?: return@Function
-      CallNotifications.showIncoming(context, CallRings.Ring(key, ring["call"] as? String, ring["context"] as? String, ring["by"] as? String ?: "Flowplan", null, null, null, System.currentTimeMillis() / 1000))
+      CallNotifications.showIncoming(context, CallRings.Ring(key, ring["call"] as? String, ring["context"] as? String, ring["by"] as? String ?: "Flowplan", null, null, null, System.currentTimeMillis() / 1000, ring["ticket"] as? String))
     }
 
-    // The web view's cookies for exactly this origin (src/calls/network.ts native).
-    AsyncFunction("sessionCookies") { origin: String ->
-      try {
-        CookieManager.getInstance().getCookie(origin)
-      } catch (e: Exception) {
-        null
-      }
-    }
   }
 
   private fun params(width: Int, height: Int, auto: Boolean?): PictureInPictureParams.Builder {

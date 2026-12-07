@@ -528,9 +528,11 @@
   "pushHintInstallDistributor": "Aucune app de distribution UnifiedPush n’est installée. Installez-en une comme ntfy (F-Droid) pour recevoir des notifications sans les services Google.",
   "pushHintNoGoogle": "Cet appareil n’a pas les services Google. Choisissez UnifiedPush pour recevoir des notifications.",
   "shareChat": "Chat",
-  "shareChatGeneral": "Général",
-  "shareChatYou": "Notes pour vous",
   "shareChatSent": "Envoyé à {name}.",
   "shareChatNoSession": "Ouvrez Flowplan une fois et connectez-vous, puis partagez à nouveau.",
-  "shareChatFilesUnavailable": "Les fichiers ne peuvent pas être partagés dans le chat pour le moment – uniquement du texte et des liens."
+  "callElsewhereTitle": "Vous êtes déjà dans cet appel",
+  "callElsewhereBody": "Vous participez à cet appel sur un autre appareil.",
+  "callTransferHere": "Le transférer ici",
+  "callAddDevice": "Ajouter cet appareil",
+  "callElsewhereCancel": "Annuler"
 }

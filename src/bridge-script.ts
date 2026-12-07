@@ -123,7 +123,8 @@ export type PageMessage =
   // Calls (flowplan#955): the page hands its call to the app (with the top
   // frame's token), and the call layer's requests through the page answer
   // (page-proxy.ts checks the token again).
-  | { type: "callJoin"; kind: unknown; id: unknown; token: unknown }
+  // callToken: the instance's call token for the app (flowplan#955), not the bridge's token.
+  | { type: "callJoin"; kind: unknown; id: unknown; token: unknown; callToken?: unknown }
   | { type: "callProxy"; id: unknown; status: unknown; body: unknown; token: unknown }
   | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown };
 
@@ -257,7 +258,7 @@ export function bridgeScript(options: {
     edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),
     forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
       options.callToken
-        ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken }); return true; } }),`
+        ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken, callToken: typeof context.token === "string" ? context.token.slice(0, 100) : undefined }); return true; } }),`
         : ""
     }${
       options.scanner

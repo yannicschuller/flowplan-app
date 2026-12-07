@@ -528,9 +528,11 @@
   "pushHintInstallDistributor": "未安装 UnifiedPush 分发应用。请安装 ntfy（F-Droid）等应用，以便在没有 Google 服务时接收通知。",
   "pushHintNoGoogle": "此设备没有 Google 服务。请选择 UnifiedPush 以接收通知。",
   "shareChat": "聊天",
-  "shareChatGeneral": "常规",
-  "shareChatYou": "给自己的备注",
   "shareChatSent": "已发送到 {name}。",
   "shareChatNoSession": "请先打开 Flowplan 并登录，然后再次分享。",
-  "shareChatFilesUnavailable": "目前无法将文件分享到聊天 – 只能分享文本和链接。"
+  "callElsewhereTitle": "你已在此通话中",
+  "callElsewhereBody": "你正在另一台设备上参与此通话。",
+  "callTransferHere": "转到此设备",
+  "callAddDevice": "添加此设备",
+  "callElsewhereCancel": "取消"
 }

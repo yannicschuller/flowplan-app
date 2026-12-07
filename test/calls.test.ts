@@ -1,17 +1,18 @@
 // Calls in the app (flowplan#955): the state machine, rings, the checks of
 // what the server and the page say, the event stream, the two ways to the
-// instance (native with the window's cookie, the page proxy), the session
+// instance (native with a call token, the page proxy), the session
 // with fake network, media and transport, the WebRTC mesh with fake peer
 // connections, and the audio routes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { idle, next, RECONNECT_MS, showsCallScreen, systemEffects, type CallState } from "../src/calls/machine";
-import { fullScreenHint, parseRing, ringFresh, ringKey, ringLeft, RingMemory, ringWay, RING_SHOW_MS, RING_TTL_MS } from "../src/calls/ring";
+import { fullScreenHint, isTicket, parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, ringWay, RING_SHOW_MS, RING_TTL_MS } from "../src/calls/ring";
 import { callMode, contextKey, contextOfKey, contextPath, parseCallView, parseContext, parseJoined } from "../src/calls/types";
 import { parseSse } from "../src/calls/sse";
-import { allowedRequest, CallHttpError, nativeNetwork, type CallNetwork, type StreamHandlers } from "../src/calls/network";
+import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, type CallNetwork, type StreamHandlers } from "../src/calls/network";
 import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
-import { startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
+import { alreadyInCallOptions, startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
+import { identityUser, liveKitAccess, livekitTransport, type LkParticipant, type LkPublication, type LkRoom } from "../src/calls/livekit";
 import { meshTransport } from "../src/calls/mesh";
 import type { CallTransport, TransportPeer } from "../src/calls/transport";
 import { parseOutputs, routeAfterChange, routeMenu, startRoute } from "../src/calls/audio";
@@ -62,7 +63,7 @@ test("the join's answer is checked: ICE servers only stun/turn, me.id when the i
 test("a ring's push: the call, its context and the caller; an older instance's link; nothing else", () => {
   const now = 1_000_000;
   const ring = parseRing({ type: "call", call: CALL, context: `direct:${DM}`, by: "Anna\u0007", notificationId: "n1", origin: "https://f.example" }, now);
-  assert.deepEqual(ring, { call: CALL, context: { kind: "direct", id: DM }, candidates: [{ kind: "direct", id: DM }], by: "Anna", at: now, notificationId: "n1", origin: "https://f.example" });
+  assert.deepEqual(ring, { call: CALL, context: { kind: "direct", id: DM }, candidates: [{ kind: "direct", id: DM }], by: "Anna", at: now, notificationId: "n1", origin: "https://f.example", ticket: null });
   const old = parseRing({ type: "call", url: `/#chat/${DM}` }, now);
   assert.equal(old?.call, null);
   assert.deepEqual(old?.candidates, [{ kind: "direct", id: DM }, { kind: "channel", id: DM }]);
@@ -189,33 +190,39 @@ test("server-sent events: data lines as JSON, comments and junk dropped, chunks 
 
 // ---- the network ----
 
-test("only the call layer's paths, and /api/command only for chat.send", async () => {
+test("only the call layer's paths; natively with the call token and the device token, never a cookie", async () => {
   assert.ok(allowedRequest("POST", "/api/calls/join"));
+  assert.ok(allowedRequest("POST", "/api/calls/refresh"));
+  assert.ok(allowedRequest("POST", "/api/calls/token"));
   assert.ok(allowedRequest("GET", `/api/calls/stream?call=${CALL}&client=${A}`));
   assert.ok(!allowedRequest("POST", "/api/calls/../admin"));
   assert.ok(!allowedRequest("GET", "/api/calls/join"));
   assert.ok(!allowedRequest("POST", "/api/pages"));
-  assert.ok(allowedRequest("GET", `/api/chat/channels?workspace=${A}`));
+  assert.ok(!allowedRequest("POST", "/api/command"), "no chat through the call layer any more");
+  assert.ok(!allowedRequest("GET", `/api/chat/channels?workspace=${A}`));
+  const token = `fpc_${"a".repeat(40)}`;
+  assert.ok(isCallToken(token));
+  assert.ok(!isCallToken("fpc_short"));
   const calls: { url: string; init: { method: string; headers: Record<string, string>; body?: string } }[] = [];
   const network = nativeNetwork({
     origin: "https://f.example",
-    cookies: async () => "fp_session=abc",
+    credentials: () => ({ token, device: "fpd_device" }),
     fetch: async (url, init) => {
       calls.push({ url, init });
-      return url.endsWith("/leave") ? { status: 409, ok: false, json: async () => ({ error: "Du bist nicht mehr im Anruf." }) } : { status: 200, ok: true, json: async () => ({ ok: true }) };
+      return url.endsWith("/leave") ? { status: 409, ok: false, json: async () => ({ error: "Du bist nicht mehr im Anruf.", code: "x" }) } : { status: 200, ok: true, json: async () => ({ ok: true }) };
     },
     streamText: () => () => {},
   });
   assert.deepEqual(await network.post("/api/calls/join", { kind: "direct", id: DM }), { ok: true });
   assert.equal(calls[0].url, "https://f.example/api/calls/join");
-  assert.equal(calls[0].init.headers.Cookie, "fp_session=abc");
-  assert.equal(calls[0].init.headers.Origin, "https://f.example", "the Origin check of every change");
-  assert.equal(calls[0].init.headers.Authorization, undefined, "the call API refuses any Authorization");
-  await assert.rejects(network.post("/api/calls/leave", {}), (e: CallHttpError) => e.status === 409 && e.message === "Du bist nicht mehr im Anruf.");
-  await assert.rejects(network.post("/api/command", { action: "page.delete" }), (e: CallHttpError) => e.status === 400);
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${token}`);
+  assert.equal(calls[0].init.headers["Flowplan-Device"], "Bearer fpd_device");
+  assert.equal(calls[0].init.headers.Cookie, undefined, "never the web view's session");
+  await assert.rejects(network.post("/api/calls/leave", {}), (e: CallHttpError) => e.status === 409 && e.message === "Du bist nicht mehr im Anruf." && (e.body as { code?: string }).code === "x");
+  await assert.rejects(network.get("/api/bootstrap"), (e: CallHttpError) => e.status === 400, "a call token opens nothing but /api/calls/*");
   await assert.rejects(network.post("/api/pages", {}), (e: CallHttpError) => e.status === 400);
   assert.equal(calls.length, 2, "refused paths never leave the phone");
-  const signedOut = nativeNetwork({ origin: "https://f.example", cookies: async () => null, fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }), streamText: () => () => {} });
+  const signedOut = nativeNetwork({ origin: "https://f.example", credentials: () => null, fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }), streamText: () => () => {} });
   await assert.rejects(signedOut.post("/api/calls/join", {}), (e: CallHttpError) => e.status === 401);
 });
 
@@ -549,4 +556,182 @@ test("audio routes: a headset wins, video on the loudspeaker, voice at the ear",
   assert.equal(routeAfterChange("bluetooth", ["earpiece", "speaker"], false), "earpiece");
   assert.equal(routeAfterChange("speaker", ["earpiece", "speaker"], false), "speaker");
   assert.deepEqual(routeMenu(["speaker", "earpiece"]), ["earpiece", "speaker"]);
+});
+
+// ---- flowplan#955 follow-ups: tickets, the end of a ring, token refresh, elsewhere, LiveKit ----
+
+test("a ring's ticket and the end of a ring", () => {
+  const ticket = `fpa_${"b".repeat(40)}`;
+  const ring = parseRing({ type: "call", call: CALL, context: `direct:${DM}`, by: "Ben", ticket }, 1000);
+  assert.equal(ring?.ticket, ticket);
+  assert.equal(parseRing({ type: "call", call: CALL, context: `direct:${DM}`, ticket: "fpa_nope" }, 1000)?.ticket, null);
+  assert.ok(isTicket(ticket));
+  assert.deepEqual(parseRingEnd({ type: "call_end", call: CALL.toUpperCase(), reason: "answered" }), { call: CALL, reason: "answered" });
+  assert.deepEqual(parseRingEnd({ type: "call_end", call: CALL, reason: "weird" }), { call: CALL, reason: "ended" });
+  assert.equal(parseRingEnd({ type: "call", call: CALL }), null);
+  assert.equal(parseRingEnd({ type: "call_end", call: "x" }), null);
+});
+
+test("machine: a ring ended elsewhere stops ringing; a call answered here goes on", () => {
+  const ring = parseRing({ type: "call", call: CALL, context: `direct:${DM}`, by: "Ben" }, 1000)!;
+  const ringing = next(idle, { type: "ring", ring, now: 1000 });
+  const answeredElsewhere = next(ringing, { type: "ringEnded", key: CALL, reason: "answered", now: 1100 });
+  assert.equal(answeredElsewhere.phase, "ended");
+  assert.equal(answeredElsewhere.phase === "ended" && answeredElsewhere.reason, "replaced");
+  assert.deepEqual(systemEffects(ringing, answeredElsewhere).find((e) => e.kind === "reportEnded"), { kind: "reportEnded", key: CALL, reason: "answeredElsewhere" });
+  const cancelled = next(ringing, { type: "ringEnded", key: CALL, reason: "cancelled", now: 1100 });
+  assert.equal(cancelled.phase === "ended" && cancelled.reason, "remote");
+  assert.equal(next(ringing, { type: "ringEnded", key: "other", reason: "ended", now: 1100 }), ringing);
+  const joining = next(ringing, { type: "accept", now: 1050 });
+  assert.equal(next(joining, { type: "ringEnded", key: CALL, reason: "answered", now: 1100 }), joining, "the phone that answered keeps its call");
+});
+
+test("session: refreshes the call token while in the call; joins again when in the call elsewhere", async () => {
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const timers: (() => void)[] = [];
+  let first = true;
+  const network: CallNetwork = {
+    kind: "native",
+    async post(path, body) {
+      posts.push({ path, body });
+      if (path === "/api/calls/join") {
+        if (first) {
+          first = false;
+          throw new CallHttpError(409, "elsewhere", { error: "already_in_call", code: "already_in_call", options: ["transfer", "add", "BAD!"] });
+        }
+        return { right: "speak", call: state([{ id: A }]).call, me: { speaker: true, id: A, name: "Anna" }, ice: { iceServers: [], turn: false } };
+      }
+      if (path === "/api/calls/refresh") return { expiresAt: 1 };
+      return { ok: true };
+    },
+    async get() {
+      return {};
+    },
+    stream(_path, handlers) {
+      setImmediate(() => handlers.message({ type: "ready" }));
+      return () => {};
+    },
+  };
+  const asked: string[][] = [];
+  const refreshed: unknown[] = [];
+  startCallSession({ kind: "direct", id: DM }, null, {
+    network,
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => fakeTransport(),
+    uuid: () => C,
+    setTimeout: (fn, ms) => {
+      if (ms === 1234) timers.push(fn);
+      return 0;
+    },
+    clearTimeout: () => {},
+    refreshEveryMs: 1234,
+    onRefreshed: (answer) => refreshed.push(answer),
+    alreadyInCall: async (options) => {
+      asked.push(options);
+      return { mode: "transfer" };
+    },
+  });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual(asked, [["transfer", "add"]]);
+  const joins = posts.filter((p) => p.path === "/api/calls/join");
+  assert.equal(joins.length, 2);
+  assert.equal(joins[1].body.mode, "transfer");
+  assert.equal(timers.length, 1);
+  timers[0]();
+  for (let i = 0; i < 3; i++) await tick();
+  const refresh = posts.find((p) => p.path === "/api/calls/refresh");
+  assert.deepEqual(refresh?.body, { call: state([{ id: A }]).call.id, client: C });
+  assert.deepEqual(refreshed, [{ expiresAt: 1 }]);
+  assert.equal(timers.length, 2, "and again later");
+  assert.equal(alreadyInCallOptions(new CallHttpError(409, "x", { error: "full" })), null);
+  assert.equal(alreadyInCallOptions(new CallHttpError(403, "x", { code: "already_in_call" })), null);
+});
+
+function fakeRoom() {
+  const handlers = new Map<string, ((...args: unknown[]) => void)[]>();
+  const publishes: string[] = [];
+  const pub = (source: string, track: unknown): LkPublication => ({ kind: source === "microphone" ? "audio" : "video", source, isSubscribed: false, isMuted: false, track: { mediaStreamTrack: track as MediaStreamTrack }, setSubscribed(on) { this.isSubscribed = on; } });
+  const remote: LkParticipant = {
+    identity: `${B}:client-1`,
+    trackPublications: new Map([["m", pub("microphone", { id: "mic" })], ["s", pub("screen_share", { id: "screen" })]]),
+    getTrackPublication(source) {
+      return [...this.trackPublications.values()].find((p) => p.source === source);
+    },
+  };
+  const room: LkRoom & { fire(event: string): void; publishes: string[]; connects: string[] } = {
+    state: "disconnected",
+    remoteParticipants: new Map(),
+    publishes,
+    connects: [],
+    localParticipant: {
+      async publishTrack(_track, options) {
+        publishes.push(`+${options.source}`);
+      },
+      async unpublishTrack() {
+        publishes.push("-");
+      },
+    },
+    on(event, listener) {
+      handlers.set(event, [...(handlers.get(event) ?? []), listener]);
+      return room;
+    },
+    async connect(url, token) {
+      room.connects.push(`${url} ${token}`);
+      room.state = "connected";
+      room.remoteParticipants.set(B, remote);
+    },
+    async disconnect() {
+      room.state = "disconnected";
+    },
+    fire(event) {
+      for (const h of handlers.get(event) ?? []) h();
+    },
+  };
+  return room;
+}
+
+test("LiveKit transport: the join's access, publishes the sources while speaking, receives the screen, reconnects with a fresh token", async () => {
+  assert.deepEqual(liveKitAccess({ media: { kind: "livekit", url: "wss://lk.example", token: "t1" } }), { url: "wss://lk.example", token: "t1" });
+  assert.equal(liveKitAccess({ media: { kind: "mesh" } }), null);
+  assert.equal(liveKitAccess({ media: { kind: "livekit", url: "javascript:x", token: "t" } }), null);
+  assert.equal(identityUser(`${B}:c`), B);
+  const room = fakeRoom();
+  const transport = await livekitTransport(
+    { url: "wss://lk.example", token: "t1" },
+    { room: () => room, stream: (track) => ({ id: `stream-${(track as unknown as { id: string }).id}` }) as unknown as MediaStream, freshAccess: async () => ({ url: "wss://lk.example", token: "t2" }) },
+  );
+  assert.equal(transport.kind, "livekit");
+  const screen = fakeTrack("video");
+  await transport.setLocal({ audio: fakeTrack("audio"), camera: null, screen });
+  assert.deepEqual(room.publishes, [], "a listener publishes nothing");
+  transport.setPeers([], true);
+  await tick();
+  await tick();
+  assert.deepEqual(room.publishes.sort(), ["+microphone", "+screen_share"]);
+  const [remote] = transport.remote();
+  assert.equal(remote.userId, B);
+  assert.equal((remote.screen as unknown as { id: string }).id, "stream-screen");
+  assert.equal(remote.camera, null);
+  room.state = "disconnected";
+  room.fire("disconnected");
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual(room.connects, ["wss://lk.example t1", "wss://lk.example t2"]);
+  transport.close();
+});
+
+test("iOS screen sharing: the broadcast extension's target, plist keys and signing", async () => {
+  const { readFileSync } = await import("node:fs");
+  const plugin = (await import("../plugins/with-broadcast.js")) as unknown as { default?: unknown; TARGET: string; infoPlist: (group: string) => string; withAppKeys: (p: Record<string, unknown>, o: { appGroup: string; bundleIdentifier: string }) => Record<string, unknown> };
+  const mod = (plugin.default ?? plugin) as typeof plugin;
+  assert.equal(mod.TARGET, "FlowplanBroadcast");
+  const info = mod.infoPlist("group.app.flowplan.mobile");
+  assert.match(info, /com\.apple\.broadcast-services-upload/);
+  assert.match(info, /RPBroadcastProcessModeSampleBuffer/);
+  assert.match(info, /SampleHandler/);
+  assert.deepEqual(mod.withAppKeys({ A: 1 }, { appGroup: "group.x", bundleIdentifier: "x.broadcast" }), { A: 1, RTCAppGroupIdentifier: "group.x", RTCScreenSharingExtension: "x.broadcast" });
+  const fastfile = readFileSync(new URL("../fastlane/Fastfile", import.meta.url), "utf8");
+  assert.match(fastfile, /target: "FlowplanBroadcast", bundle_id: BROADCAST_ID/);
+  assert.match(fastfile, /"FlowplanBroadcast" => \[BROADCAST_ID, "IOS_BROADCAST_PROVISIONING_PROFILE"/);
+  const handler = readFileSync(new URL("../plugins/broadcast/SampleHandler.swift", import.meta.url), "utf8");
+  assert.match(handler, /rtc_SSFD/);
 });
