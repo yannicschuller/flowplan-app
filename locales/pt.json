@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Flowplan",
-    "NSCameraUsageDescription": "O Flowplan usa a câmara quando tira uma fotografia para uma página ou um quadro branco, ou digitaliza um documento.",
-    "NSMicrophoneUsageDescription": "O Flowplan usa o microfone quando grava uma nota de voz ou um vídeo para uma página.",
+    "NSCameraUsageDescription": "O Flowplan usa a câmara quando tira uma fotografia para uma página ou um quadro branco, digitaliza um documento ou liga o vídeo numa chamada.",
+    "NSMicrophoneUsageDescription": "O Flowplan usa o microfone quando grava uma nota de voz ou um vídeo para uma página, ou fala numa chamada.",
     "NSPhotoLibraryUsageDescription": "O Flowplan abre as suas fotografias quando escolhe imagens para adicionar a uma página.",
     "NSPhotoLibraryAddUsageDescription": "O Flowplan guarda imagens nas suas fotografias quando o pede.",
     "NSFaceIDUsageDescription": "O Flowplan usa o Face ID para desbloquear a app quando o bloqueio da app está ativado e para confirmar aprovações de fluxos de trabalho.",

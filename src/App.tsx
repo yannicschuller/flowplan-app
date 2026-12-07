@@ -46,7 +46,11 @@ import { PageWindow } from "./screens/PageWindow";
 import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
 import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
-import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
+import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
+import { calls, listenToRingTaps } from "./native/calls";
+import { CallBar, CallScreen } from "./screens/Call";
+import { shouldAskFullScreen } from "./screens/CallSettings";
+import { openFullScreenSettings } from "../modules/flowplan-calls/src";
 import { relayMismatch, widgetPushField } from "./push-relay";
 import { onLiveTokensChanged } from "./native/live-push";
 import { apply, leaveInstance, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
@@ -94,6 +98,28 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // Shared with the other windows (windows.ts).
   const [profiles, setProfiles] = useSharedState<ProfileState>("profiles", () => store.profiles());
   const server = activeProfile(profiles)?.server ?? null;
+  // Calls (flowplan#955): rings, the page's calls and the system's call UI
+  // belong to the active profile's instance – known before the rings that
+  // waited for JavaScript are taken.
+  useEffect(() => calls.setOrigin(server), [server]);
+  useEffect(() => {
+    calls.start();
+    const taps = listenToRingTaps();
+    // Android 14+: once calls were used, ask once for full-screen rings.
+    let asked = false;
+    const unsubscribe = calls.subscribe(() => {
+      if (asked || calls.snapshot().state.phase !== "active" || !shouldAskFullScreen()) return;
+      asked = true;
+      Alert.alert(t("callFullScreen"), t("callFullScreenText"), [
+        { text: t("callFullScreenLater"), style: "cancel", onPress: () => store.setFullScreenHintAt(Date.now()) },
+        { text: t("callFullScreenOpen"), onPress: () => openFullScreenSettings() },
+      ]);
+    });
+    return () => {
+      taps.remove();
+      unsubscribe();
+    };
+  }, []);
   const [setup, setSetup] = useState(!store.server());
   const [settings, setSettings] = useState(false);
   // The profile switcher (profile-picker.ts), when it was last closed, and
@@ -422,10 +448,13 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       void register();
     };
     const tokens = onDeviceTokenChanged(again);
+    // A new UnifiedPush endpoint or PushKit token (flowplan#955).
+    const address = onPushAddressChanged(again);
     onLiveTokensChanged(again);
     onApprovalKeyChanged(again);
     return () => {
       tokens.remove();
+      address.remove();
       onLiveTokensChanged(null);
       onApprovalKeyChanged(null);
     };
@@ -898,6 +927,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           }}
         />
       ) : null}
+      {/* Calls (flowplan#955): the call screen, and its bar while it runs behind the window. */}
+      {server ? <CallScreen /> : null}
+      {server && !locked && !covered ? <CallBar /> : null}
       {/* Android outside the stores: the update downloading in the app. */}
       {Platform.OS === "android" ? <UpdateProgress hidden={locked || covered} /> : null}
       {locked ? <Lock onUnlocked={() => setLocked(false)} /> : null}

@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Calls (flowplan#955): a self-managed call of Android's telecom framework, the call
+       notification (full screen when allowed), the foreground service that keeps microphone
+       and camera while the app is in the background. -->
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <uses-feature android:name="android.software.connectionservice" android:required="false" />
+
+  <application>
+    <service
+      android:name="app.flowplan.calls.CallConnectionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+      <intent-filter>
+        <action android:name="android.telecom.ConnectionService" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="app.flowplan.calls.CallForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="phoneCall|microphone|camera" />
+    <!-- Rings from the push services of modules/flowplan-push (FCM, UnifiedPush): this app only. -->
+    <receiver android:name="app.flowplan.calls.CallRingReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="app.flowplan.calls.RING" />
+      </intent-filter>
+    </receiver>
+    <!-- Decline and hang up from the notifications. -->
+    <receiver android:name="app.flowplan.calls.CallActionReceiver" android:exported="false" />
+  </application>
+</manifest>

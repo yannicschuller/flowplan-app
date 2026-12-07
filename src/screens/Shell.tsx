@@ -60,6 +60,8 @@ import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
 import { BACKGROUND, usePalette } from "../ui";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
+import { PageProxy } from "../calls/page-proxy";
+import { calls, callsAvailable, setPageProxy } from "../native/calls";
 import { printPage } from "../native/actions";
 import { Offline, type OfflineReason } from "./Offline";
 import { errorPageStep, httpErrorOnInstance, probePage, RELOAD_AGAIN_MS } from "../error-page";
@@ -288,6 +290,28 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   });
   // Only the top frame's bridge knows it (bridge-script.ts): made once per window.
   const [switcherToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
+  // Calls (flowplan#955): the token of calls.join and the page proxy, made
+  // once per window; the page proxy makes the call layer's requests through
+  // this page where the app cannot read its session (src/calls/network.ts).
+  const [callToken] = useState(() => (callsAvailable() ? base64Url(Crypto.getRandomBytes(24)) : ""));
+  const proxy = useMemo(
+    () =>
+      callToken
+        ? new PageProxy(callToken, (script) => {
+            if (!web.current) return false;
+            web.current.injectJavaScript(script);
+            return true;
+          })
+        : null,
+    [callToken],
+  );
+  useEffect(() => {
+    setPageProxy(proxy);
+    return () => {
+      proxy?.reset();
+      setPageProxy(null);
+    };
+  }, [proxy]);
   const windowsAvailable = useRef(features.windowsAvailable);
   windowsAvailable.current = features.windowsAvailable;
   useEffect(() => {
@@ -855,6 +879,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       if (stale) void handleStale(stale);
       return;
     }
+    if (message.type === "callProxy" || message.type === "callStream") {
+      proxy?.deliver(message);
+      return;
+    }
+    if (message.type === "callJoin") {
+      if (callToken && message.token === callToken) calls.joinFromPage({ kind: message.kind, id: message.id });
+      return;
+    }
     if (message.type === "edges") handleEdges(message);
     else if (message.type === "signedOut") signedOut.current?.();
     else if (message.type === "backState") {
@@ -1014,6 +1046,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             offline: !!copy,
             deviceKey,
             switcherToken,
+            callToken: callToken || undefined,
           })}
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly
@@ -1032,6 +1065,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             // Another document (not just another #route): it reports anew
             // whether back does something; until then the history counts.
             if (url.split("#")[0] !== pageUrl.current.split("#")[0]) {
+              // The call layer's requests through the old page are gone with it.
+              proxy?.reset();
               pageCanGoBack.current = null;
               setPageEdge(null);
               setPageForward(false);

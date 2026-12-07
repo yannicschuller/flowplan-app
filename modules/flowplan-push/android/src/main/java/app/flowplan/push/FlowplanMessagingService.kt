@@ -8,7 +8,8 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
  * the manifest). A message of the push relay – data-only, its content encrypted in `fp` – is
  * decrypted here (PushKeys, PushCrypto) and handed to expo-notifications as the message it would
  * have shown, so channels, the categories' buttons (Done, Tomorrow, Reply, Mark as read), taps and
- * the JavaScript handlers work as before. Everything else (new tokens, Expo's pushes for older
+ * the JavaScript handlers work as before. A ring of a call (`type: "call"`, flowplan#955) goes to
+ * the call service instead (PushRings). Everything else (new tokens, Expo's pushes for older
  * instances) goes to expo-notifications unchanged.
  */
 class FlowplanMessagingService : ExpoFirebaseMessagingService() {
@@ -18,6 +19,7 @@ class FlowplanMessagingService : ExpoFirebaseMessagingService() {
       super.onMessageReceived(remoteMessage)
       return
     }
+    if (PushRings.handle(applicationContext, remoteMessage.data["type"], payload)) return
     val message = PushContent.notification(applicationContext, remoteMessage, payload) ?: return
     super.onMessageReceived(message)
   }

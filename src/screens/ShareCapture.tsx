@@ -5,8 +5,10 @@
 // link and files, saved in one go with the instance's capture.share action
 // (android/share.ts). Files can also go to a space, a page of its own each
 // (Flowplan #569, capture/save with place "pages") – offered only by
-// instances that list spaces. After a share, "Done" goes back to the app
-// that shared.
+// instances that list spaces. With chat switched on (flowplan#955) the
+// conversations one may write in are targets too: the share becomes a
+// message there (src/native/chat-share.ts). After a share, "Done" goes back
+// to the app that shared.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -22,6 +24,8 @@ import { draftKey, type DraftKey } from "../idempotency";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
+import { loadShareChannels, sendToChat } from "../native/chat-share";
+import type { ShareChannel } from "../chat-share";
 
 export type ShareRequest = { kind: "share"; content: SharedContent } | { kind: "quick" };
 type Target = { id: string; name: string; detail: string; kind: string };
@@ -47,6 +51,8 @@ export function ShareCapture({
   const [targets, setTargets] = useState<Target[]>([]);
   // Spaces for "a page per file" (kind "space"); shown while there are files.
   const [spaces, setSpaces] = useState<Target[]>([]);
+  // Chat conversations (kind "chat"), while chat is on (flowplan#955).
+  const [chats, setChats] = useState<ShareChannel[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
@@ -64,6 +70,7 @@ export function ShareCapture({
     setInbox(null);
     setTargets([]);
     setSpaces([]);
+    setChats([]);
     setTarget(null);
     pagesMemory.current = { keys: new Map(), saved: new Map() };
     setPicking(false);
@@ -75,6 +82,7 @@ export function ShareCapture({
     const server = connection();
     if (!server) return setMessage(t("widgetSignIn"));
     let current = true;
+    void loadShareChannels(server).then((list) => current && setChats(list));
     void Promise.all([
       widgetData(server, [{ id: "capture", kind: "capture", config: {} }], { today: localDay(), zone: timeZone() }),
       widgetOptions(server, "capture"),
@@ -110,7 +118,8 @@ export function ShareCapture({
     };
   }, [request]);
 
-  const choices = useMemo(() => (draft.files.length ? [...targets, ...spaces] : targets), [targets, spaces, draft.files.length]);
+  const chatTargets = useMemo<Target[]>(() => chats.map((c) => ({ id: c.id, name: c.label, detail: [t("shareChat"), c.workspace].filter(Boolean).join(" · "), kind: "chat" })), [chats]);
+  const choices = useMemo(() => [...(draft.files.length ? [...targets, ...spaces] : targets), ...chatTargets], [targets, spaces, chatTargets, draft.files.length]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return choices.filter((item) => !q || `${item.name} ${item.detail}`.toLowerCase().includes(q)).slice(0, 50);
@@ -138,6 +147,23 @@ export function ShareCapture({
   const save = async () => {
     const server = connection();
     if (!server || !target || !hasContent(draft)) return;
+    if (target.kind === "chat") {
+      const channel = chats.find((c) => c.id === target.id);
+      if (!channel) return;
+      setBusy(true);
+      setDetail("");
+      setMessage(draft.files.length ? t("uploading") : "");
+      saveKey.current = draftKey(saveKey.current, JSON.stringify([target.id, draft.title, draft.text, draft.url, draft.files.map((file) => file.uri)]));
+      // The message's id doubles as the Idempotency-Key: Save again sends the same message.
+      const result = await sendToChat(server, channel, draft, saveKey.current.key);
+      setBusy(false);
+      if (result.ok) {
+        setSaved(result.path);
+        setMessage(t("shareChatSent", { name: channel.label }));
+        if (fromShare) clearShare();
+      } else setMessage(t("captureFailed", { error: result.error }));
+      return;
+    }
     if (target.kind === "space") {
       if (!draft.files.length) return;
       setBusy(true);
@@ -252,7 +278,7 @@ export function ShareCapture({
                     }}
                     style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
                   >
-                    <Text style={{ width: 26, color: p.muted }}>{item.kind === "database" ? "▦" : item.kind === "space" ? "▣" : "▤"}</Text>
+                    <Text style={{ width: 26, color: p.muted }}>{item.kind === "database" ? "▦" : item.kind === "space" ? "▣" : item.kind === "chat" ? "💬" : "▤"}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
                         {item.name || t("configDefault")}

@@ -44,7 +44,13 @@ export const LIMITS = { title: 200, body: 2000, id: 128, path: 2000, collapseId:
 
 // ios-widgets: the WidgetKit push token of iOS 26 (widget-push.ts); its
 // relay token only takes pushes of type "widgets" (PROTOCOL.md §6.11).
-export type RelayPlatform = "ios" | "android" | "ios-liveactivity" | "ios-widgets";
+// unifiedpush: Android without Google services – the "token" is the
+// endpoint the UnifiedPush distributor (ntfy …) handed the app (relay
+// PROTOCOL.md §6.12, src/unifiedpush.ts).
+export type RelayPlatform = "ios" | "android" | "ios-liveactivity" | "ios-widgets" | "unifiedpush";
+// The phone's push address as the registration needs it: APNs (with the
+// PushKit token for calls, PROTOCOL.md §6.12), FCM or a UnifiedPush endpoint.
+export type DevicePush = { platform: "ios" | "android" | "unifiedpush"; token: string; voipToken?: string | null };
 export type PushEnvironment = "production" | "sandbox";
 
 // The relay's address: an origin only, over HTTPS (HTTP only for local
@@ -96,7 +102,23 @@ export function parseRegistration(data: unknown, now = Date.now()): RelayRegistr
 export function isDeviceToken(platform: RelayPlatform, token: unknown): token is string {
   if (typeof token !== "string") return false;
   if (platform === "android") return /^[A-Za-z0-9_:.-]{20,4096}$/.test(token);
+  if (platform === "unifiedpush") return isUnifiedPushEndpoint(token);
   return /^(?:[0-9a-fA-F]{2}){32,100}$/.test(token);
+}
+
+// A UnifiedPush endpoint as the relay takes it (PROTOCOL.md §6.12): https,
+// at most 2048 visible ASCII characters, no credentials or fragment
+// (http only for a distributor on this very device in development).
+export function isUnifiedPushEndpoint(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 2048 || !/^[\x21-\x7e]+$/.test(value)) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password || url.hash) return false;
+  return url.protocol === "https:" || (url.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname));
 }
 
 export const isPublicKey = (value: unknown): value is string => typeof value === "string" && isBase64Url(value, 32);
@@ -107,6 +129,8 @@ export type RelayDevice = {
   environment?: PushEnvironment;
   bundleId: string;
   instance: string;
+  // iOS: the PushKit token, so rings of calls come as VoIP pushes (CallKit).
+  voipToken?: string | null;
 };
 
 // The body of POST {relay}/v1/devices, checked before it leaves the phone.
@@ -116,7 +140,9 @@ export function registrationBody(device: RelayDevice): Record<string, string> {
   if (!instance || instance !== device.instance) throw new RelayError("invalid");
   if (!/^[A-Za-z0-9.-]{1,155}$/.test(device.bundleId)) throw new RelayError("invalid");
   const body: Record<string, string> = { platform: device.platform, token: device.token, bundleId: device.bundleId, instance };
-  if (device.platform !== "android") body.environment = device.environment === "sandbox" ? "sandbox" : "production";
+  if (device.platform !== "android" && device.platform !== "unifiedpush") body.environment = device.environment === "sandbox" ? "sandbox" : "production";
+  // An older relay ignores the field (unknown fields are ignored).
+  if (device.platform === "ios" && device.voipToken && isDeviceToken("ios", device.voipToken)) body.voipToken = device.voipToken;
   return body;
 }
 
@@ -203,6 +229,9 @@ export type PushRecord = {
   expiresAt: string;
   registeredAt: number;
   publicKey: string;
+  // SHA-256 of the PushKit token registered with it (iOS; null: none) –
+  // a new one registers again.
+  voipHash?: string | null;
 };
 
 export function parseRecord(raw: string | null): PushRecord | null {
@@ -215,7 +244,7 @@ export function parseRecord(raw: string | null): PushRecord | null {
   }
   if (!value || value.v !== 1) return null;
   if (!relayOrigin(value.relay) || originOf(value.instance) !== value.instance) return null;
-  if (value.platform !== "ios" && value.platform !== "android" && value.platform !== "ios-liveactivity") return null;
+  if (value.platform !== "ios" && value.platform !== "android" && value.platform !== "ios-liveactivity" && value.platform !== "unifiedpush") return null;
   if (typeof value.tokenHash !== "string" || !/^[0-9a-f]{64}$/.test(value.tokenHash)) return null;
   if (!isRelayToken(value.relayToken) || typeof value.expiresAt !== "string" || !Number.isFinite(Date.parse(value.expiresAt))) return null;
   if (typeof value.registeredAt !== "number" || !Number.isFinite(value.registeredAt) || !isPublicKey(value.publicKey)) return null;
@@ -230,6 +259,7 @@ export function parseRecord(raw: string | null): PushRecord | null {
     expiresAt: value.expiresAt,
     registeredAt: value.registeredAt,
     publicKey: value.publicKey as string,
+    ...(typeof value.voipHash === "string" && /^[0-9a-f]{64}$/.test(value.voipHash) ? { voipHash: value.voipHash } : {}),
   };
 }
 
@@ -237,11 +267,14 @@ export function parseRecord(raw: string | null): PushRecord | null {
 // instance, environment or key – or when the relay's token runs out.
 export function needsRegistration(
   record: PushRecord | null,
-  want: { relay: string; instance: string; tokenHash: string; publicKey: string; environment: PushEnvironment | null },
+  want: { relay: string; instance: string; tokenHash: string; publicKey: string; environment: PushEnvironment | null; platform?: RelayPlatform; voipHash?: string | null },
   now = Date.now(),
 ): boolean {
   if (!record) return true;
   if (record.relay !== want.relay || record.instance !== want.instance || record.tokenHash !== want.tokenHash) return true;
+  // FCM ↔ UnifiedPush (src/unifiedpush.ts), or a new PushKit token.
+  if (want.platform && want.platform !== record.platform) return true;
+  if (want.voipHash !== undefined && (want.voipHash ?? null) !== (record.voipHash ?? null)) return true;
   if (record.publicKey !== want.publicKey || record.environment !== want.environment) return true;
   if (now - record.registeredAt >= RENEW_AFTER_MS || now < record.registeredAt) return true;
   return Date.parse(record.expiresAt) - now < 7 * 24 * 60 * 60 * 1000;
@@ -604,7 +637,7 @@ export type RegistrationDeps = {
   support: (instance: string) => Promise<"yes" | "no" | "unknown">;
   keysAvailable: () => boolean;
   publicKey: (profile: string, instance: string) => Promise<string | null>;
-  deviceToken: () => Promise<{ platform: "ios" | "android"; token: string } | null>;
+  deviceToken: () => Promise<DevicePush | null>;
   environment: () => PushEnvironment;
   sha256: (value: string) => Promise<string>;
   expoToken: () => Promise<string | null>;
@@ -661,14 +694,16 @@ export async function registrationFields(
   if (!device || !isDeviceToken(device.platform, device.token)) return reusable();
   const tokenHash = await deps.sha256(device.token);
   const environment = device.platform === "ios" ? deps.environment() : null;
-  if (record && !needsRegistration(record, { relay: deps.relay, instance: profile.server, tokenHash, publicKey, environment }, now))
+  const voipToken = device.platform === "ios" && device.voipToken && isDeviceToken("ios", device.voipToken) ? device.voipToken : null;
+  const voipHash = voipToken ? await deps.sha256(voipToken) : null;
+  if (record && !needsRegistration(record, { relay: deps.relay, instance: profile.server, tokenHash, publicKey, environment, platform: device.platform, voipHash }, now))
     return { pushToken: null, pending: false, ...fieldsOf(record, deps.live(profile.id), deps.liveLabels?.() ?? null) };
   if (!record && (support !== "yes" || !options.create)) return { ...none, pending: support === "yes" };
   let registration: RelayRegistration;
   try {
     registration = await registerWithRelay(
       deps.relay,
-      { platform: device.platform, token: device.token, environment: environment ?? undefined, bundleId: deps.bundleId, instance: profile.server },
+      { platform: device.platform, token: device.token, environment: environment ?? undefined, bundleId: deps.bundleId, instance: profile.server, voipToken },
       deps.http,
       now,
     );
@@ -695,6 +730,7 @@ export async function registrationFields(
     expiresAt: registration.expiresAt,
     registeredAt: now,
     publicKey,
+    ...(voipHash ? { voipHash } : {}),
   };
   deps.setRecord(profile.id, next);
   return { pushToken: null, pending: false, ...fieldsOf(next, deps.live(profile.id), deps.liveLabels?.() ?? null) };

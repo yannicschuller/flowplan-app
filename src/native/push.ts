@@ -23,14 +23,31 @@ import Constants from "expo-constants";
 import * as Application from "expo-application";
 import * as Notifications from "expo-notifications";
 import { sha256Hex } from "../sha256";
-import { apsEnvironment, deleteDeviceKey, devicePublicKey, keepDeviceKeys, pushKeysAvailable } from "../../modules/flowplan-push/src";
+import {
+  apsEnvironment,
+  deleteDeviceKey,
+  devicePublicKey,
+  googleServicesAvailable,
+  keepDeviceKeys,
+  onUnifiedPushEndpoint,
+  pushKeysAvailable,
+  registerUnifiedPush,
+  savedDistributor,
+  unifiedPushDistributors,
+  unifiedPushEndpoint,
+  unregisterUnifiedPush,
+} from "../../modules/flowplan-push/src";
+import { addCallsListener, voipToken } from "../../modules/flowplan-calls/src";
+import { choosePushService } from "../unifiedpush";
 import {
   DEFAULT_RELAY,
   instanceSupport,
   isDeviceToken,
+  isUnifiedPushEndpoint,
   leaveRelay,
   registrationFields,
   relayOrigin,
+  type DevicePush,
   type Http,
   type HttpAnswer,
   type PushEnvironment,
@@ -76,18 +93,47 @@ export function pushEnvironment(): PushEnvironment {
   return extra?.apsEnvironment === "development" ? "sandbox" : "production";
 }
 
-// The raw APNs / FCM token, when push is allowed; null without (Android
-// without google-services.json, simulators, no network).
-export async function devicePushToken(): Promise<{ platform: "ios" | "android"; token: string } | null> {
+// The phone's push address, when push is allowed; null without (Android
+// without google-services.json or a UnifiedPush distributor, simulators, no
+// network). iOS: the APNs token with the PushKit token for rings of calls
+// (relay PROTOCOL.md §6.12; modules/flowplan-calls). Android: the FCM token,
+// or the UnifiedPush endpoint the distributor handed out – as chosen in the
+// settings (src/unifiedpush.ts).
+export async function devicePushToken(): Promise<DevicePush | null> {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return null;
   if ((await pushPermission()) !== "granted") return null;
+  if (Platform.OS === "android") {
+    const choice = choosePushService({ setting: store.pushService(), googleServices: googleServicesAvailable(), distributors: unifiedPushDistributors(), saved: savedDistributor() });
+    if (choice.use === "unifiedpush") {
+      const endpoint = unifiedPushEndpoint();
+      // None yet: the distributor is asked; its endpoint registers again (onUnifiedPushEndpoint).
+      if (!endpoint || savedDistributor() !== choice.distributor) {
+        registerUnifiedPush(choice.distributor);
+        return endpoint && isUnifiedPushEndpoint(endpoint) ? { platform: "unifiedpush", token: endpoint } : null;
+      }
+      return isUnifiedPushEndpoint(endpoint) ? { platform: "unifiedpush", token: endpoint } : null;
+    }
+    // FCM (or nothing): a distributor chosen before lets go.
+    if (unifiedPushEndpoint()) unregisterUnifiedPush();
+    if (choice.use === "none") return null;
+  }
   try {
     const token = await Notifications.getDevicePushTokenAsync();
     const platform = Platform.OS;
-    return typeof token.data === "string" && isDeviceToken(platform, token.data) ? { platform, token: token.data } : null;
+    if (typeof token.data !== "string" || !isDeviceToken(platform, token.data)) return null;
+    const voip = platform === "ios" ? voipToken() : null;
+    return { platform, token: token.data, ...(voip && isDeviceToken("ios", voip) ? { voipToken: voip } : {}) };
   } catch {
     return null;
   }
+}
+
+// A new UnifiedPush endpoint (or none any more), or a new PushKit token:
+// the registration is renewed.
+export function onPushAddressChanged(listener: () => void) {
+  const endpoint = onUnifiedPushEndpoint(() => listener());
+  const voip = addCallsListener(({ event }) => event === "onVoipToken" && listener());
+  return { remove: () => (endpoint.remove(), voip.remove()) };
 }
 
 // Whether an instance sends through the relay, asked at most once an hour.

@@ -1,4 +1,5 @@
 Novidades nesta versão:
-• Remover perfis: no seletor de perfis, toque longamente noutro perfil (no iPhone também pode deslizar para a esquerda) para o remover. A app termina a sessão deste dispositivo nesse servidor e apaga o que guardou para esse perfil.
-• Android: deslizar a partir da margem direita avança quando “Deslizar a partir da margem esquerda” está definido como Voltar (servidor Flowplan 0.12.3 ou posterior).
+• Chamadas na app: entre nas chamadas de páginas, conversas do chat e reuniões diretamente na app – com o CallKit também no ecrã de bloqueio e em segundo plano, com silenciar, trocar de câmara, altifalante ou Bluetooth, levantar a mão, reações e imagem na imagem. As chamadas têm de estar ativadas na sua instância Flowplan.
+• As chamadas recebidas tocam como chamadas telefónicas, mesmo com a app fechada.
+• Responda a mensagens do chat diretamente a partir da notificação.
 • Pequenas melhorias e correções de erros

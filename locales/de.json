@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Flowplan",
-    "NSCameraUsageDescription": "Flowplan nutzt die Kamera, wenn du ein Foto für eine Seite oder ein Whiteboard aufnimmst oder ein Dokument scannst.",
-    "NSMicrophoneUsageDescription": "Flowplan nutzt das Mikrofon, wenn du eine Sprachnotiz oder ein Video für eine Seite aufnimmst.",
+    "NSCameraUsageDescription": "Flowplan nutzt die Kamera, wenn du ein Foto für eine Seite oder ein Whiteboard aufnimmst, ein Dokument scannst oder in einem Anruf dein Video einschaltest.",
+    "NSMicrophoneUsageDescription": "Flowplan nutzt das Mikrofon, wenn du eine Sprachnotiz oder ein Video für eine Seite aufnimmst oder in einem Anruf sprichst.",
     "NSPhotoLibraryUsageDescription": "Flowplan öffnet deine Fotos, wenn du Bilder für eine Seite auswählst.",
     "NSPhotoLibraryAddUsageDescription": "Flowplan sichert Bilder in deinen Fotos, wenn du es möchtest.",
     "NSFaceIDUsageDescription": "Flowplan nutzt Face ID, um die App zu entsperren, wenn die App-Sperre an ist, und um Freigaben von Workflows zu bestätigen.",

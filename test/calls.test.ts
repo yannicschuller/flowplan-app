@@ -1,0 +1,552 @@
+// Calls in the app (flowplan#955): the state machine, rings, the checks of
+// what the server and the page say, the event stream, the two ways to the
+// instance (native with the window's cookie, the page proxy), the session
+// with fake network, media and transport, the WebRTC mesh with fake peer
+// connections, and the audio routes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { idle, next, RECONNECT_MS, showsCallScreen, systemEffects, type CallState } from "../src/calls/machine";
+import { fullScreenHint, parseRing, ringFresh, ringKey, ringLeft, RingMemory, ringWay, RING_SHOW_MS, RING_TTL_MS } from "../src/calls/ring";
+import { callMode, contextKey, contextOfKey, contextPath, parseCallView, parseContext, parseJoined } from "../src/calls/types";
+import { parseSse } from "../src/calls/sse";
+import { allowedRequest, CallHttpError, nativeNetwork, type CallNetwork, type StreamHandlers } from "../src/calls/network";
+import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
+import { startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
+import { meshTransport } from "../src/calls/mesh";
+import type { CallTransport, TransportPeer } from "../src/calls/transport";
+import { parseOutputs, routeAfterChange, routeMenu, startRoute } from "../src/calls/audio";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const C = "33333333-3333-4333-8333-333333333333";
+const CALL = "44444444-4444-4444-8444-444444444444";
+const DM = "55555555-5555-4555-8555-555555555555";
+const tick = () => new Promise((r) => setImmediate(r));
+
+// ---- types ----
+
+test("contexts: only known kinds and uuids, keys both ways, the path beside the call", () => {
+  assert.deepEqual(parseContext({ kind: "direct", id: DM.toUpperCase() }), { kind: "direct", id: DM });
+  assert.equal(parseContext({ kind: "space", id: DM }), null);
+  assert.equal(parseContext({ kind: "page", id: "x" }), null);
+  assert.deepEqual(contextOfKey(`channel:${DM}`), { kind: "channel", id: DM });
+  assert.equal(contextOfKey(`channel:${DM}:x`), null);
+  assert.equal(contextKey({ kind: "page", id: A }), `page:${A}`);
+  assert.equal(contextPath({ kind: "page", id: A }), `/#page=${A}`);
+  assert.equal(contextPath({ kind: "direct", id: A }), `/#chat/${A}`);
+  assert.equal(contextPath({ kind: "meeting", id: A }), `/#meeting/${A}`);
+});
+
+test("the join's answer is checked: ICE servers only stun/turn, me.id when the instance says", () => {
+  const joined = parseJoined({
+    right: "speak",
+    call: { id: CALL, context: `direct:${DM}`, startedAt: 1, startedBy: A, people: [{ id: A, name: "Anna", speaker: true, hand: null, media: { mic: true, cam: false, screen: false, camStream: "bad stream!" }, joinedAt: 1 }, { id: "nope" }] },
+    me: { speaker: true, id: A, name: "Anna" },
+    ice: { iceServers: [{ urls: ["stun:stun.example.org:3478", "javascript:alert(1)"] }, { urls: "turn:turn.example.org", username: "u", credential: "c" }, { urls: [] }], turn: true },
+  });
+  assert.ok(joined);
+  assert.equal(joined.call.people.length, 1, "a person without a uuid is dropped");
+  assert.equal(joined.call.people[0].media.camStream, undefined);
+  assert.deepEqual(joined.ice.iceServers, [{ urls: ["stun:stun.example.org:3478"] }, { urls: ["turn:turn.example.org"], username: "u", credential: "c" }]);
+  assert.deepEqual(joined.me, { speaker: true, id: A, name: "Anna" });
+  assert.equal(parseJoined({ right: "admin", call: { id: CALL, context: "x", people: [] } }), null);
+  assert.equal(parseJoined({ right: "listen", call: { id: CALL, context: "x", people: [] }, me: { speaker: false } })?.me.id, null);
+  assert.equal(parseCallView({ id: "x", people: [] }), null);
+  assert.equal(callMode(3), "full");
+  assert.equal(callMode(4), "reduced");
+  assert.equal(callMode(7), "audio");
+});
+
+// ---- rings ----
+
+test("a ring's push: the call, its context and the caller; an older instance's link; nothing else", () => {
+  const now = 1_000_000;
+  const ring = parseRing({ type: "call", call: CALL, context: `direct:${DM}`, by: "Anna\u0007", notificationId: "n1", origin: "https://f.example" }, now);
+  assert.deepEqual(ring, { call: CALL, context: { kind: "direct", id: DM }, candidates: [{ kind: "direct", id: DM }], by: "Anna", at: now, notificationId: "n1", origin: "https://f.example" });
+  const old = parseRing({ type: "call", url: `/#chat/${DM}` }, now);
+  assert.equal(old?.call, null);
+  assert.deepEqual(old?.candidates, [{ kind: "direct", id: DM }, { kind: "channel", id: DM }]);
+  assert.equal(parseRing({ type: "comment", url: `/#chat/${DM}` }, now), null);
+  assert.equal(parseRing({ type: "call", url: "/#inbox" }, now), null);
+  assert.equal(parseRing({ type: "call", call: CALL, context: "space:x", url: "" }, now), null);
+  // sentAt (seconds) from the push itself.
+  assert.equal(parseRing({ type: "call", call: CALL, context: `direct:${DM}`, sentAt: 900 }, now)?.at, 900_000);
+  assert.equal(ringKey(ring!), CALL);
+  assert.equal(ringKey(old!), `conversation:${DM}`);
+});
+
+test("a ring rings at most 45 s and not at all after 60 s; repeats are not shown twice", () => {
+  const at = 5_000_000;
+  assert.ok(ringFresh({ at }, at + RING_TTL_MS - 1));
+  assert.ok(!ringFresh({ at }, at + RING_TTL_MS));
+  assert.equal(ringLeft({ at }, at), RING_SHOW_MS);
+  assert.equal(ringLeft({ at }, at + 50_000), 10_000);
+  const memory = new RingMemory(1000);
+  assert.ok(memory.remember("a", 0));
+  assert.ok(!memory.remember("a", 500));
+  assert.ok(memory.remember("a", 2000), "forgotten after a while");
+});
+
+test("how the phone rings, and when to lead to Android 14's full-screen setting", () => {
+  assert.equal(ringWay({ platform: "ios", foreground: true, fullScreenAllowed: false }), "callkit");
+  assert.equal(ringWay({ platform: "android", foreground: false, fullScreenAllowed: true }), "fullscreen");
+  assert.equal(ringWay({ platform: "android", foreground: false, fullScreenAllowed: false }), "headsUp");
+  assert.equal(ringWay({ platform: "android", foreground: true, fullScreenAllowed: true }), "headsUp");
+  const base = { platform: "android" as const, sdk: 34, allowed: false, dismissedAt: null, callsOn: true };
+  assert.ok(fullScreenHint(base));
+  assert.ok(!fullScreenHint({ ...base, sdk: 33 }), "Android 13 grants it with the manifest");
+  assert.ok(!fullScreenHint({ ...base, allowed: true }));
+  assert.ok(!fullScreenHint({ ...base, callsOn: false }), "only where calls are switched on");
+  assert.ok(!fullScreenHint({ ...base, dismissedAt: 1000 }, 1000 + 86_400_000));
+  assert.ok(fullScreenHint({ ...base, dismissedAt: 1000 }, 1000 + 8 * 86_400_000));
+  assert.ok(!fullScreenHint({ ...base, platform: "ios" }));
+});
+
+// ---- the state machine ----
+
+const ring = parseRing({ type: "call", call: CALL, context: `direct:${DM}`, by: "Anna" }, 0)!;
+
+test("machine: ring → accept → joined → lost → back → leave", () => {
+  let s: CallState = idle;
+  s = next(s, { type: "ring", ring, now: 1 });
+  assert.equal(s.phase, "ringing");
+  assert.deepEqual(systemEffects(idle, s), [{ kind: "reportIncoming", key: CALL, caller: "Anna", video: false }]);
+  assert.equal(next(s, { type: "ring", ring, now: 2 }), s, "the same ring again changes nothing");
+  const ringing = s;
+  s = next(s, { type: "accept", now: 3 });
+  assert.equal(s.phase, "joining");
+  assert.deepEqual(systemEffects(ringing, s), [{ kind: "foreground", on: true }], "CallKit reported the call already");
+  const joining = s;
+  s = next(s, { type: "joined", context: { kind: "direct", id: DM }, callId: CALL, now: 4 });
+  assert.equal(s.phase, "active");
+  assert.deepEqual(systemEffects(joining, s), [{ kind: "reportConnected", key: `direct:${DM}` }]);
+  s = next(s, { type: "lost", now: 5 });
+  assert.equal(s.phase, "reconnecting");
+  s = next(s, { type: "back", now: 6 });
+  assert.equal(s.phase, "active");
+  const active = s;
+  s = next(s, { type: "leave", now: 7 });
+  assert.deepEqual(s.phase === "ended" && s.reason, "left");
+  assert.deepEqual(systemEffects(active, s), [
+    { kind: "reportEnded", key: `direct:${DM}`, reason: "local" },
+    { kind: "foreground", on: false },
+  ]);
+  assert.ok(!showsCallScreen(s));
+  assert.equal(next(s, { type: "reset" }), idle);
+  assert.ok(RECONNECT_MS < 70_000, "gives up before the server drops the participant");
+});
+
+test("machine: declined, missed, and a call that ended before it was answered", () => {
+  const ringing = next(idle, { type: "ring", ring, now: 1 });
+  const declined = next(ringing, { type: "decline", now: 2 });
+  assert.equal(declined.phase === "ended" && declined.reason, "declined");
+  assert.deepEqual(systemEffects(ringing, declined), [{ kind: "reportEnded", key: CALL, reason: "declined" }]);
+  const missed = next(ringing, { type: "ringTimeout", key: CALL, now: 3 });
+  assert.equal(missed.phase === "ended" && missed.reason, "missed");
+  assert.deepEqual(systemEffects(ringing, missed)[0], { kind: "reportEnded", key: CALL, reason: "unanswered" });
+  assert.equal(next(ringing, { type: "ringTimeout", key: "other", now: 3 }), ringing, "another ring's timer");
+  const over = next(ringing, { type: "ended", reason: "remote", now: 4 });
+  assert.equal(over.phase === "ended" && over.reason, "missed");
+});
+
+test("machine: joining from the page reports an outgoing call; a second ring waits while in a call", () => {
+  const joining = next(idle, { type: "join", context: { kind: "page", id: A }, from: "page", now: 1 });
+  assert.deepEqual(systemEffects(idle, joining), [
+    { kind: "reportOutgoing", key: `page:${A}`, title: "" },
+    { kind: "foreground", on: true },
+  ]);
+  const active = next(joining, { type: "joined", context: { kind: "page", id: A }, callId: CALL, now: 2 });
+  const waiting = next(active, { type: "ring", ring, now: 3 });
+  assert.equal(waiting.phase === "active" && waiting.waiting?.call, CALL);
+  // Accepting the waiting one leaves the page's call.
+  const switched = next(waiting, { type: "accept", key: CALL, now: 4 });
+  assert.equal(switched.phase, "joining");
+  assert.deepEqual(systemEffects(waiting, switched), [{ kind: "reportEnded", key: `page:${A}`, reason: "local" }]);
+  // Declining it keeps the call.
+  const kept = next(waiting, { type: "decline", key: CALL, now: 4 });
+  assert.equal(kept.phase === "active" && kept.waiting, null);
+  // Joining the same call again changes nothing.
+  assert.equal(next(active, { type: "join", context: { kind: "page", id: A }, from: "page", now: 5 }), active);
+  // Taken on another device.
+  const replaced = next(active, { type: "ended", reason: "replaced", now: 6 });
+  assert.deepEqual(systemEffects(active, replaced)[0], { kind: "reportEnded", key: `page:${A}`, reason: "answeredElsewhere" });
+});
+
+// ---- the event stream ----
+
+test("server-sent events: data lines as JSON, comments and junk dropped, chunks joined", () => {
+  const got: Record<string, unknown>[] = [];
+  const feed = parseSse((d) => got.push(d));
+  feed('data: {"type":"ready"}\n\n: ping\n\ndata: {"type":"sig');
+  feed('nal","kind":"ice"}\r\n\r\ndata: [1,2]\n\ndata: nope\n\n');
+  assert.deepEqual(got, [{ type: "ready" }, { type: "signal", kind: "ice" }]);
+  const cumulative: Record<string, unknown>[] = [];
+  const whole = parseSse((d) => cumulative.push(d), { cumulative: true });
+  whole('data: {"a":1}\n\n');
+  whole('data: {"a":1}\n\ndata: {"b":2}\n\n');
+  assert.deepEqual(cumulative, [{ a: 1 }, { b: 2 }]);
+});
+
+// ---- the network ----
+
+test("only the call layer's paths, and /api/command only for chat.send", async () => {
+  assert.ok(allowedRequest("POST", "/api/calls/join"));
+  assert.ok(allowedRequest("GET", `/api/calls/stream?call=${CALL}&client=${A}`));
+  assert.ok(!allowedRequest("POST", "/api/calls/../admin"));
+  assert.ok(!allowedRequest("GET", "/api/calls/join"));
+  assert.ok(!allowedRequest("POST", "/api/pages"));
+  assert.ok(allowedRequest("GET", `/api/chat/channels?workspace=${A}`));
+  const calls: { url: string; init: { method: string; headers: Record<string, string>; body?: string } }[] = [];
+  const network = nativeNetwork({
+    origin: "https://f.example",
+    cookies: async () => "fp_session=abc",
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return url.endsWith("/leave") ? { status: 409, ok: false, json: async () => ({ error: "Du bist nicht mehr im Anruf." }) } : { status: 200, ok: true, json: async () => ({ ok: true }) };
+    },
+    streamText: () => () => {},
+  });
+  assert.deepEqual(await network.post("/api/calls/join", { kind: "direct", id: DM }), { ok: true });
+  assert.equal(calls[0].url, "https://f.example/api/calls/join");
+  assert.equal(calls[0].init.headers.Cookie, "fp_session=abc");
+  assert.equal(calls[0].init.headers.Origin, "https://f.example", "the Origin check of every change");
+  assert.equal(calls[0].init.headers.Authorization, undefined, "the call API refuses any Authorization");
+  await assert.rejects(network.post("/api/calls/leave", {}), (e: CallHttpError) => e.status === 409 && e.message === "Du bist nicht mehr im Anruf.");
+  await assert.rejects(network.post("/api/command", { action: "page.delete" }), (e: CallHttpError) => e.status === 400);
+  await assert.rejects(network.post("/api/pages", {}), (e: CallHttpError) => e.status === 400);
+  assert.equal(calls.length, 2, "refused paths never leave the phone");
+  const signedOut = nativeNetwork({ origin: "https://f.example", cookies: async () => null, fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }), streamText: () => () => {} });
+  await assert.rejects(signedOut.post("/api/calls/join", {}), (e: CallHttpError) => e.status === 401);
+});
+
+test("the page proxy: answers by id with the window's token, timeouts, streams, a page that went away", async () => {
+  const scripts: string[] = [];
+  const timers: (() => void)[] = [];
+  const proxy = new PageProxy("tok", (script) => (scripts.push(script), true), { set: (fn) => (timers.push(fn), timers.length), clear: () => {} });
+  assert.match(proxyScript("tok"), /window\.top !== window/, "only the top frame");
+  assert.ok(!requestScript("t", 1, "POST", "/api/calls/join", { x: "</script>" }).includes("</script>"));
+  const joined = proxy.request("POST", "/api/calls/join", { kind: "direct", id: DM });
+  assert.match(scripts[0], /__fpCalls\.req\("tok", 1, "POST", "\/api\/calls\/join"/);
+  assert.equal(proxy.deliver({ type: "callProxy", token: "other", id: 1, status: 200, body: {} }), false, "another token is ignored");
+  assert.ok(proxy.deliver({ type: "callProxy", token: "tok", id: 1, status: 200, body: { ok: 1 } }));
+  assert.deepEqual(await joined, { ok: 1 });
+  const refused = proxy.request("POST", "/api/calls/leave", {});
+  proxy.deliver({ type: "callProxy", token: "tok", id: 2, status: 403, body: { error: "Nur im Browser verfügbar." } });
+  await assert.rejects(refused, (e: CallHttpError) => e.status === 403 && /Browser/.test(e.message));
+  const slow = proxy.request("POST", "/api/calls/hand", {});
+  timers.at(-1)!();
+  await assert.rejects(slow, (e: CallHttpError) => e.message === "timeout");
+  await assert.rejects(proxy.request("POST", "/api/admin/users", {}), (e: CallHttpError) => e.status === 400);
+  const events: unknown[] = [];
+  let closed = "";
+  proxy.stream(`/api/calls/stream?call=${CALL}&client=${A}`, { message: (d) => events.push(d), closed: (r) => (closed = r) });
+  const id = Number(/open\("tok", (\d+)/.exec(scripts.at(-1)!)?.[1]);
+  proxy.deliver({ type: "callStream", token: "tok", id, event: "message", data: '{"type":"ready"}' });
+  proxy.deliver({ type: "callStream", token: "tok", id, event: "message", data: "not json" });
+  assert.deepEqual(events, [{ type: "ready" }]);
+  const pending = proxy.request("POST", "/api/calls/media", {});
+  proxy.reset();
+  assert.equal(closed, "error");
+  await assert.rejects(pending, (e: CallHttpError) => e.message === "pageGone");
+  assert.equal(parseProxyMessage({ type: "callStream", token: "tok", id: 1.5, event: "closed" }, "tok"), null);
+});
+
+// ---- the session ----
+
+type FakeTransport = CallTransport & { peers: TransportPeer[]; selfSpeaker: boolean; local: unknown; received: unknown[]; closed: boolean; restarted: number };
+function fakeTransport(): FakeTransport {
+  const t: FakeTransport = {
+    kind: "mesh",
+    streamIds: { camera: "cam1", screen: "scr1" },
+    peers: [],
+    selfSpeaker: false,
+    local: null,
+    received: [],
+    closed: false,
+    restarted: 0,
+    setPeers(peers, speaker) {
+      t.peers = peers;
+      t.selfSpeaker = speaker;
+    },
+    async setLocal(tracks) {
+      t.local = tracks;
+    },
+    setMode() {},
+    receive(from, signal) {
+      t.received.push({ from, ...signal });
+    },
+    remote: () => [],
+    onChange: () => () => {},
+    restartIce() {
+      t.restarted++;
+    },
+    close() {
+      t.closed = true;
+    },
+  };
+  return t;
+}
+function fakeTrack(kind: string) {
+  const track = { kind, stopped: false, stop: () => void (track.stopped = true), addEventListener() {} };
+  return track as unknown as MediaStreamTrack & { stopped: boolean };
+}
+const state = (people: { id: string; speaker?: boolean }[]) => ({
+  type: "state",
+  call: { id: CALL, context: `direct:${DM}`, startedAt: 1, startedBy: A, people: people.map((p) => ({ id: p.id, name: p.id === A ? "Anna" : "Ben", speaker: p.speaker ?? true, hand: null, media: { mic: false, cam: false, screen: false }, joinedAt: 1 })) },
+});
+
+function fakeNetwork() {
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const streams: { path: string; handlers: StreamHandlers; closed: boolean }[] = [];
+  const network: CallNetwork = {
+    kind: "native",
+    async post(path, body) {
+      posts.push({ path, body });
+      if (path === "/api/calls/join")
+        return { right: "speak", call: state([{ id: A }, { id: B }]).call, me: { speaker: true, id: A, name: "Anna" }, ice: { iceServers: [{ urls: "stun:s.example" }], turn: false } };
+      return { ok: true };
+    },
+    async get() {
+      return {};
+    },
+    stream(path, handlers) {
+      const entry = { path, handlers, closed: false };
+      streams.push(entry);
+      return () => void (entry.closed = true);
+    },
+  };
+  return { network, posts, streams };
+}
+
+test("session: joins, listens before connecting, publishes media, ends with the server", async () => {
+  const { network, posts, streams } = fakeNetwork();
+  const transport = fakeTransport();
+  const ends: string[] = [];
+  const joinedIds: string[] = [];
+  let uuid = 0;
+  const deps: SessionDeps = {
+    network,
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => Promise.reject(new Error("no screen")) },
+    transport: (options) => {
+      assert.equal(options.selfId, A);
+      assert.deepEqual(options.iceServers, [{ urls: ["stun:s.example"] }]);
+      return transport;
+    },
+    uuid: () => `0000000${++uuid}-0000-4000-8000-000000000000`,
+    onJoined: (id) => joinedIds.push(id),
+    onEnd: (reason) => ends.push(reason),
+    micOnJoin: true,
+  };
+  const session = startCallSession({ kind: "direct", id: DM }, null, deps);
+  await tick();
+  assert.equal(posts[0].path, "/api/calls/join");
+  assert.deepEqual(joinedIds, [CALL]);
+  assert.equal(session.snapshot().self.id, A, "who joined, from the answer");
+  assert.equal(streams.length, 1);
+  assert.match(streams[0].path, new RegExp(`^/api/calls/stream\\?call=${CALL}&client=`));
+  assert.equal(transport.peers.length, 0, "no connections before the stream listens");
+  streams[0].handlers.message({ type: "ready" });
+  await tick();
+  await tick();
+  assert.deepEqual(transport.peers.map((p) => p.id), [A, B]);
+  assert.equal(transport.selfSpeaker, true);
+  assert.equal(session.snapshot().mic, true, "an answered call starts with the microphone on");
+  assert.deepEqual(posts.find((p) => p.path === "/api/calls/media")?.body.media, { mic: true, cam: false, screen: false, camStream: "cam1", screenStream: "scr1" });
+  // Signalling goes to the transport.
+  streams[0].handlers.message({ type: "signal", from: B, kind: "offer", sdp: "v=0" });
+  assert.deepEqual(transport.received, [{ from: B, type: "signal", kind: "offer", sdp: "v=0" }]);
+  // Camera on and off; raising the hand; a reaction that is not allowed.
+  await session.setCam(true);
+  assert.equal(session.snapshot().cam, true);
+  await session.setCam(false);
+  await session.setHand(true);
+  assert.deepEqual(posts.at(-1), { path: "/api/calls/hand", body: { call: CALL, client: posts[0].body.client, up: true } });
+  const before = posts.length;
+  await session.react("💣");
+  assert.equal(posts.length, before, "only the server's reactions");
+  await session.react("👍");
+  assert.equal(posts.at(-1)?.body.emoji, "👍");
+  // A screen that cannot be shared leaves an error, not a crash.
+  await session.setScreen(true);
+  assert.equal(session.snapshot().error, "no screen");
+  // The call ends on the server.
+  streams[0].handlers.message({ type: "ended" });
+  assert.deepEqual(ends, ["remote"]);
+  assert.ok(transport.closed);
+  assert.equal(session.snapshot().status, "ended");
+});
+
+test("session: the stream drops and comes back (lost / back, new paths); losing the right to speak stops the microphone", async () => {
+  const { network, streams, posts } = fakeNetwork();
+  const transport = fakeTransport();
+  const timers: { fn: () => void; ms: number }[] = [];
+  const log: string[] = [];
+  const mic = fakeTrack("audio");
+  const session = startCallSession({ kind: "direct", id: DM }, { id: A, name: "Anna" }, {
+    network,
+    media: { microphone: async () => mic, camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => transport,
+    uuid: () => C,
+    setTimeout: (fn, ms) => (timers.push({ fn, ms }), timers.length),
+    clearTimeout: () => {},
+    onLost: () => log.push("lost"),
+    onBack: () => log.push("back"),
+  });
+  await tick();
+  streams[0].handlers.message({ type: "ready" });
+  await tick();
+  await session.setMic(true);
+  assert.equal(session.snapshot().mic, true);
+  streams[0].handlers.closed("error");
+  assert.deepEqual(log, ["lost"]);
+  assert.equal(session.snapshot().offline, true);
+  const retry = timers.find((t) => t.ms === streamRetryMs(1));
+  assert.ok(retry, "tries again after a second");
+  retry.fn();
+  assert.equal(streams.length, 2);
+  streams[1].handlers.message({ type: "ready" });
+  assert.deepEqual(log, ["lost", "back"]);
+  assert.equal(transport.restarted, 1, "missed signalling: new paths");
+  // Taken back: listening now – the microphone stops.
+  streams[1].handlers.message(state([{ id: A, speaker: false }, { id: B }]));
+  await tick();
+  await tick();
+  assert.equal(session.snapshot().speaker, false);
+  assert.equal(session.snapshot().mic, false);
+  assert.ok((mic as unknown as { stopped: boolean }).stopped);
+  await session.setMic(true);
+  assert.equal(session.snapshot().mic, false, "a listener cannot switch the microphone on");
+  await session.leave();
+  assert.equal(posts.at(-1)?.path, "/api/calls/leave");
+  assert.ok(streams[1].closed);
+  assert.equal(streamRetryMs(10), 15_000);
+});
+
+test("session: a failed join ends it with the reason", async () => {
+  const ends: [string, string | null][] = [];
+  startCallSession({ kind: "page", id: A }, null, {
+    network: {
+      kind: "page",
+      post: async () => Promise.reject(new CallHttpError(403, "Einen Anruf starten kann, wer hier kommentieren darf.")),
+      get: async () => ({}),
+      stream: () => () => {},
+    },
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => fakeTransport(),
+    uuid: () => C,
+    onEnd: (reason, error) => ends.push([reason, error]),
+  });
+  await tick();
+  assert.deepEqual(ends, [["failed", "Einen Anruf starten kann, wer hier kommentieren darf."]]);
+});
+
+// ---- the mesh ----
+
+type FakePc = RTCPeerConnection & { sent: string[]; candidates: unknown[]; closed: boolean; transceivers: { kind: string; direction: string; track: unknown }[] };
+function fakePeerConnection(): FakePc {
+  let local: RTCSessionDescriptionInit | null = null;
+  let remote: RTCSessionDescriptionInit | null = null;
+  const pc = {
+    sent: [] as string[],
+    candidates: [] as unknown[],
+    closed: false,
+    transceivers: [] as { kind: string; direction: string; track: unknown }[],
+    signalingState: "stable",
+    connectionState: "new",
+    get localDescription() {
+      return local;
+    },
+    get remoteDescription() {
+      return remote;
+    },
+    async setLocalDescription(d?: RTCSessionDescriptionInit) {
+      if (d?.type === "rollback") {
+        local = null;
+        pc.signalingState = "stable";
+        return;
+      }
+      local = remote?.type === "offer" ? { type: "answer", sdp: "answer-sdp" } : { type: "offer", sdp: "offer-sdp" };
+      pc.signalingState = local.type === "offer" ? "have-local-offer" : "stable";
+    },
+    async setRemoteDescription(d: RTCSessionDescriptionInit) {
+      remote = d;
+      pc.signalingState = d.type === "offer" ? "have-remote-offer" : "stable";
+    },
+    async addIceCandidate(c: unknown) {
+      pc.candidates.push(c);
+    },
+    addTransceiver(kind: string, init: { direction: string }) {
+      const t = { kind, direction: init.direction, track: null as unknown, sender: { track: null as unknown, async replaceTrack(track: unknown) { t.track = track; t.sender.track = track; }, getParameters: () => ({ encodings: [{}] }), setParameters: async () => {} } };
+      pc.transceivers.push(t);
+      return t;
+    },
+    restartIce() {},
+    close() {
+      pc.closed = true;
+    },
+    onnegotiationneeded: null as null | (() => void),
+    onicecandidate: null,
+    ontrack: null,
+    onconnectionstatechange: null,
+  };
+  return pc as unknown as FakePc;
+}
+let streamId = 0;
+const fakeStream = () => ({ id: `s${++streamId}`, addTrack() {} }) as unknown as MediaStream;
+
+test("mesh: a speaker gets three send slots per peer, answers offers, queues early candidates, drops who left", async () => {
+  const pcs: FakePc[] = [];
+  const sent: unknown[] = [];
+  const mesh = meshTransport({ selfId: A, iceServers: [], send: (s) => sent.push(s), connection: () => (pcs.push(fakePeerConnection()), pcs.at(-1)!), stream: fakeStream, setTimeout: () => 0, clearTimeout: () => {} });
+  mesh.setPeers([{ id: A, speaker: true }, { id: B, speaker: true }], true);
+  assert.equal(pcs.length, 1, "never a connection to oneself");
+  assert.deepEqual(pcs[0].transceivers.map((t) => `${t.kind}:${t.direction}`), ["audio:sendonly", "video:sendonly", "video:sendonly"]);
+  // A candidate before the offer waits; the offer is answered.
+  mesh.receive(B, { kind: "ice", candidate: { candidate: "candidate:1" } });
+  mesh.receive(B, { kind: "offer", sdp: "remote-offer" });
+  await tick();
+  await tick();
+  assert.deepEqual(pcs[0].candidates, [{ candidate: "candidate:1" }]);
+  assert.deepEqual(sent.at(-1), { kind: "answer", to: B, sdp: "answer-sdp" });
+  // Tracks are swapped in, not renegotiated.
+  const mic = fakeTrack("audio");
+  await mesh.setLocal({ audio: mic, camera: null, screen: null });
+  assert.equal(pcs[0].transceivers[0].track, mic);
+  // Taken back: the slots go inactive.
+  mesh.setPeers([{ id: B, speaker: true }], false);
+  assert.ok(pcs[0].transceivers.every((t) => t.direction === "inactive"));
+  // Left.
+  mesh.setPeers([], false);
+  assert.ok(pcs[0].closed);
+  mesh.receive(C, { kind: "bye" });
+  mesh.close();
+});
+
+test("mesh: on a collision the impolite side ignores the other's offer", async () => {
+  const pcs: FakePc[] = [];
+  const sent: unknown[] = [];
+  // A < B: A is impolite towards B.
+  const mesh = meshTransport({ selfId: A, iceServers: [], send: (s) => sent.push(s), connection: () => (pcs.push(fakePeerConnection()), pcs.at(-1)!), stream: fakeStream, setTimeout: () => 0, clearTimeout: () => {} });
+  mesh.setPeers([{ id: B, speaker: true }], true);
+  await pcs[0].onnegotiationneeded?.call(pcs[0], new Event("negotiationneeded"));
+  assert.deepEqual(sent.at(-1), { kind: "offer", to: B, sdp: "offer-sdp" });
+  mesh.receive(B, { kind: "offer", sdp: "their-offer" });
+  await tick();
+  assert.equal(pcs[0].remoteDescription, null, "ignored: its own offer stands");
+  mesh.close();
+  assert.deepEqual(sent.at(-1), { kind: "bye", to: B });
+});
+
+// ---- audio routes ----
+
+test("audio routes: a headset wins, video on the loudspeaker, voice at the ear", () => {
+  assert.deepEqual(parseOutputs(["speaker", "earpiece", "bluetooth", "hdmi"]), ["bluetooth", "earpiece", "speaker"]);
+  assert.equal(startRoute(["earpiece", "speaker", "bluetooth"], false), "bluetooth");
+  assert.equal(startRoute(["earpiece", "speaker", "headset"], true), "headset");
+  assert.equal(startRoute(["earpiece", "speaker"], true), "speaker");
+  assert.equal(startRoute(["earpiece", "speaker"], false), "earpiece");
+  assert.equal(startRoute(["speaker"], false), "speaker", "a tablet has no earpiece");
+  assert.equal(routeAfterChange("bluetooth", ["earpiece", "speaker"], false), "earpiece");
+  assert.equal(routeAfterChange("speaker", ["earpiece", "speaker"], false), "speaker");
+  assert.deepEqual(routeMenu(["speaker", "earpiece"]), ["earpiece", "speaker"]);
+});

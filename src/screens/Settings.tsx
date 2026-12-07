@@ -3,7 +3,8 @@
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
 // timer do, the App Store update check (iOS), the active profile's custom
-// HTTP headers ("Advanced", flowplan#860), and leaving the active profile's
+// HTTP headers ("Advanced", flowplan#860), the push service and calls
+// (Android, flowplan#955), and leaving the active profile's
 // instance. Opened from the quick actions, the offline page or
 // Flowplan's settings (window.FlowplanApp).
 import { useCallback, useEffect, useState } from "react";
@@ -32,6 +33,7 @@ import { copyLine, infoOfMarker, type CopyInfo } from "../offline-offer";
 import { offlineCopy } from "../offline/native";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
+import { CallsSection, PushServiceSection } from "./CallSettings";
 
 export function Settings({
   visible,
@@ -196,6 +198,9 @@ export function Settings({
               <Button title={push === "undetermined" ? t("allowNotifications") : t("systemSettings")} onPress={allowPush} style={{ marginTop: 12 }} />
             ) : null}
           </View>
+          {/* Android: FCM or UnifiedPush (flowplan#955); incoming calls full screen. */}
+          {signedIn ? <PushServiceSection onChanged={onPushChanged} /> : null}
+          <CallsSection />
 
           <Text style={heading}>{t("offlineCopyTitle")}</Text>
           <View style={section}>

@@ -13,6 +13,14 @@ type NativeModule = {
   keepOnly(profiles: string[]): void;
   environment(): string | null;
   isAvailable(): boolean;
+  // Android (flowplan#955): Google services, UnifiedPush distributors and the endpoint.
+  googleServices?(): boolean;
+  distributors?(): string[];
+  savedDistributor?(): string | null;
+  registerUnifiedPush?(distributor: string): boolean;
+  unregisterUnifiedPush?(): void;
+  unifiedPushEndpoint?(): string | null;
+  addListener?(event: "onUnifiedPushEndpoint", listener: (event: { endpoint: string | null; failed?: boolean }) => void): { remove(): void };
 };
 
 const native = requireOptionalNativeModule<NativeModule>("FlowplanPush");
@@ -60,5 +68,59 @@ export function apsEnvironment(): string | null {
     return native?.environment() ?? null;
   } catch {
     return null;
+  }
+}
+
+// ---- Android without Google services (flowplan#955, src/unifiedpush.ts) ----
+
+// Whether Google Play services are usable here (FCM). iOS: false (APNs).
+export function googleServicesAvailable(): boolean {
+  try {
+    return native?.googleServices?.() ?? false;
+  } catch {
+    return false;
+  }
+}
+// The UnifiedPush distributors installed (package names).
+export function unifiedPushDistributors(): string[] {
+  try {
+    const list = native?.distributors?.();
+    return Array.isArray(list) ? list.filter((d) => typeof d === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function savedDistributor(): string | null {
+  try {
+    return native?.savedDistributor?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+// Asks the distributor for an endpoint; it arrives as onUnifiedPushEndpoint.
+export function registerUnifiedPush(distributor: string): boolean {
+  try {
+    return native?.registerUnifiedPush?.(distributor) ?? false;
+  } catch {
+    return false;
+  }
+}
+export function unregisterUnifiedPush() {
+  try {
+    native?.unregisterUnifiedPush?.();
+  } catch {}
+}
+export function unifiedPushEndpoint(): string | null {
+  try {
+    return native?.unifiedPushEndpoint?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+export function onUnifiedPushEndpoint(listener: (event: { endpoint: string | null; failed?: boolean }) => void): { remove(): void } {
+  try {
+    return native?.addListener?.("onUnifiedPushEndpoint", listener) ?? { remove() {} };
+  } catch {
+    return { remove() {} };
   }
 }

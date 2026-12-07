@@ -16,5 +16,12 @@
   "myDayEvents": "Counter in the header of the \"My day\" widget, followed by the tasks and the habits done, e.g. \"2 appointments · 5 tasks · 1/3\".",
   "proxyLogin": "Setup and connection check (flowplan#860): the instance answered with the sign-in page of a proxy in front of it (Cloudflare Access, Pangolin). \"Erweitert\"/\"Advanced\" is the section of the setup screen (key advanced).",
   "customHeadersText": "Setup screen, \"Advanced\" section, and app settings: HTTP headers the app sends with its own requests (not the window) to one instance. CF-Access-Client-Id and CF-Access-Client-Secret are fixed header names and stay as they are; Cloudflare Access and Pangolin are product names.",
-  "customHeadersSignIn": "Under the header rows (setup and settings): the app's window signs in at the proxy itself (Cloudflare Access one-time PIN, Pangolin's login); passkey and SSO sign-in open the system's sign-in sheet (iOS ASWebAuthenticationSession, Android Custom Tab), which cannot send the custom headers."
+  "customHeadersSignIn": "Under the header rows (setup and settings): the app's window signs in at the proxy itself (Cloudflare Access one-time PIN, Pangolin's login); passkey and SSO sign-in open the system's sign-in sheet (iOS ASWebAuthenticationSession, Android Custom Tab), which cannot send the custom headers.",
+  "callEarpiece": "Audio output: the phone's earpiece (held at the ear).",
+  "callHangUp": "Leaves the call (the red button); the call goes on for the others.",
+  "callBar": "Bar over the window while a call runs behind it; {count} is the number of people.",
+  "pushServiceFcm": "Name of Google's push service; usually not translated.",
+  "pushServiceUnifiedPush": "Name of the open push standard; not translated.",
+  "callFullScreenText": "Android 14+ setting “Full-screen notifications” – use the system's own name of the setting.",
+  "shareChatYou": "A direct conversation with only yourself."
 }

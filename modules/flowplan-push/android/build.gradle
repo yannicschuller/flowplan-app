@@ -25,4 +25,10 @@ dependencies {
   // X25519 and HKDF-SHA256 on every Android version the app supports (26+);
   // AES-GCM and the Keystore are the platform's.
   implementation 'com.google.crypto.tink:tink-android:1.13.0'
+  // UnifiedPush (flowplan#955): phones without Google services get the relay's messages through
+  // a distributor (ntfy, NextPush …). The connector talks to the distributor app; nothing of
+  // Google's is needed for it.
+  implementation 'org.unifiedpush.android:connector:3.0.10'
+  // Whether Google services are there (FCM or UnifiedPush): GoogleApiAvailabilityLight.
+  implementation 'com.google.android.gms:play-services-basement:18.5.0'
 }

@@ -162,8 +162,8 @@ const config: ExpoConfig = {
       // the system picker, which needs no photo library permission – but the
       // picker library references the photo library API, so App Store
       // Connect requires its purpose string anyway (ITMS-90683).
-      NSCameraUsageDescription: "Flowplan uses the camera when you take a photo for a page or a whiteboard, or scan a document.",
-      NSMicrophoneUsageDescription: "Flowplan uses the microphone when you record a voice note or a video for a page.",
+      NSCameraUsageDescription: "Flowplan uses the camera when you take a photo for a page or a whiteboard, scan a document or turn on your video in a call.",
+      NSMicrophoneUsageDescription: "Flowplan uses the microphone when you record a voice note or a video for a page, or speak in a call.",
       NSPhotoLibraryUsageDescription: "Flowplan opens your photos when you choose pictures to add to a page.",
       NSPhotoLibraryAddUsageDescription: "Flowplan saves images to your photos when you ask it to.",
       NSFaceIDUsageDescription: "Flowplan uses Face ID to unlock the app when the app lock is on, and to confirm approvals of workflows.",
@@ -296,7 +296,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Flowplan uses the microphone when you record a voice note or a video for a page.",
+        microphonePermission: "Flowplan uses the microphone when you record a voice note or a video for a page, or speak in a call.",
         enableBackgroundRecording: true,
         enableBackgroundPlayback: false,
       },
@@ -305,8 +305,8 @@ const config: ExpoConfig = {
       "expo-image-picker",
       {
         photosPermission: "Flowplan opens your photos when you choose pictures to add to a page.",
-        cameraPermission: "Flowplan uses the camera when you take a photo for a page or a whiteboard, or scan a document.",
-        microphonePermission: "Flowplan uses the microphone when you record a voice note or a video for a page.",
+        cameraPermission: "Flowplan uses the camera when you take a photo for a page or a whiteboard, scan a document or turn on your video in a call.",
+        microphonePermission: "Flowplan uses the microphone when you record a voice note or a video for a page, or speak in a call.",
       },
     ],
     // iOS: the configurable widgets, controls and App Shortcuts in Swift,
@@ -489,6 +489,15 @@ const config: ExpoConfig = {
     // Android: the push relay's messages are decrypted by modules/flowplan-push
     // (the only FCM service).
     "./plugins/with-push-android",
+    // Calls (flowplan#955): WebRTC from LiveKit's React Native packages (the
+    // mesh now, LiveKit's media server later), with Android's audio in
+    // communication mode and the MediaProjection service for sharing the
+    // screen; the LiveKit pod source for iOS.
+    ["@livekit/react-native-expo-plugin", { android: { audioType: "communication", enableScreenShareService: true } }],
+    // iOS background modes voip and audio; Android picture in picture
+    // (plugins/with-calls.js). CallKit, PushKit, the ConnectionService and
+    // the call notification: modules/flowplan-calls.
+    "./plugins/with-calls",
   ].filter((plugin) => plugin !== false) as ExpoConfig["plugins"],
   extra: {
     appGroup: APP_GROUP,

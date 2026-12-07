@@ -1,0 +1,10 @@
+{
+  "name": "flowplan-calls",
+  "version": "1.0.0",
+  "description": "Calls in the Flowplan app: CallKit and PushKit, Android's self-managed ConnectionService, the call notification, the foreground service and picture in picture",
+  "private": true,
+  "main": "src/index.ts",
+  "license": "AGPL-3.0-only",
+  "author": "Flowplan",
+  "homepage": "https://flowplan.org"
+}

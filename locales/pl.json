@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Flowplan",
-    "NSCameraUsageDescription": "Flowplan używa aparatu, gdy robisz zdjęcie do strony lub tablicy albo skanujesz dokument.",
-    "NSMicrophoneUsageDescription": "Flowplan używa mikrofonu, gdy nagrywasz notatkę głosową lub wideo do strony.",
+    "NSCameraUsageDescription": "Flowplan używa aparatu, gdy robisz zdjęcie do strony lub tablicy, skanujesz dokument albo włączasz wideo w połączeniu.",
+    "NSMicrophoneUsageDescription": "Flowplan używa mikrofonu, gdy nagrywasz notatkę głosową lub wideo do strony albo mówisz w połączeniu.",
     "NSPhotoLibraryUsageDescription": "Flowplan otwiera Twoje zdjęcia, gdy wybierasz obrazy do dodania na stronę.",
     "NSPhotoLibraryAddUsageDescription": "Flowplan zapisuje obrazy w Twoich zdjęciach, gdy o to poprosisz.",
     "NSFaceIDUsageDescription": "Flowplan używa Face ID do odblokowania aplikacji, gdy blokada aplikacji jest włączona, oraz do potwierdzania zatwierdzeń w przepływach pracy.",

@@ -36,7 +36,11 @@
 //   carries this device's key for the instance (deviceKey, app-device.ts),
 //   which the password sign-in sends so it lasts as long as the app's; and
 //   it prints the page's print copy with the system's print dialog (print,
-//   #424: the web views ignore window.print(); src/print.ts);
+//   #424: the web views ignore window.print(); src/print.ts); and it takes
+//   the page's calls (calls.join, flowplan#955: the app runs them natively –
+//   CallKit, the microphone in the background, picture in picture – with
+//   the top frame's token; src/native/calls.ts), and makes the call layer's
+//   requests for it where the app cannot (src/calls/page-proxy.ts);
 // - on iOS the offline copy: window.FlowplanApp.offline, the caches the
 //   page's offline module fills, kept by the app, and the loader that runs
 //   the stored page without a connection (src/offline/loader.ts);
@@ -52,6 +56,7 @@
 //   screens follow it (src/motion.ts), reported when the workspace is there;
 // - no zooming into form fields on iOS (it zooms into text below 16px).
 import { offlineScript } from "./offline/loader";
+import { proxyScript } from "./calls/page-proxy";
 
 export type PageMessage =
   // insets: what the web view reports as env(safe-area-inset-*); safeAreas:
@@ -114,7 +119,13 @@ export type PageMessage =
   | { type: "motion"; value: unknown }
   // "Print / PDF" (#424): the page's lean print copy as one HTML document,
   // for the system's print dialog (print.ts printRequest checks it).
-  | { type: "print"; html: unknown; title?: unknown; paper?: unknown };
+  | { type: "print"; html: unknown; title?: unknown; paper?: unknown }
+  // Calls (flowplan#955): the page hands its call to the app (with the top
+  // frame's token), and the call layer's requests through the page answer
+  // (page-proxy.ts checks the token again).
+  | { type: "callJoin"; kind: unknown; id: unknown; token: unknown }
+  | { type: "callProxy"; id: unknown; status: unknown; body: unknown; token: unknown }
+  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown };
 
 export function parsePageMessage(data: string): PageMessage | null {
   try {
@@ -146,12 +157,19 @@ export function bridgeScript(options: {
   // The profile switcher's token (profile-picker.ts switcherRequest): made
   // once per window, known only to this frame's bridge.
   switcherToken?: string;
+  // Calls in the app (flowplan#955): the token of calls.join and the page
+  // proxy; none in builds without the native call module.
+  callToken?: string;
 }) {
   return `(() => {
   if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;
   const post = (message) => {
     try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (e) {}
-  };${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${options.offline ? offlineScript() : ""}${
+  };${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${
+    options.callToken
+      ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
+      : ""
+  }${options.offline ? offlineScript() : ""}${
     options.windows
       ? `
   // Whether this window can open another one now (windowsScript: the app
@@ -238,6 +256,10 @@ export function bridgeScript(options: {
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
     edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),
     forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
+      options.callToken
+        ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken }); return true; } }),`
+        : ""
+    }${
       options.scanner
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`

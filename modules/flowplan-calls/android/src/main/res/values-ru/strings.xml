@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calls (flowplan#955): the ring's and the running call's notifications. -->
+<resources>
+  <string name="flowplan_calls_app">Flowplan</string>
+  <string name="flowplan_calls_channel">Звонки</string>
+  <string name="flowplan_calls_channel_description">Входящие звонки во Flowplan</string>
+  <string name="flowplan_calls_ongoing_channel">Текущие звонки</string>
+  <string name="flowplan_calls_incoming">Входящий звонок</string>
+  <string name="flowplan_calls_ongoing">Идёт звонок — нажмите, чтобы вернуться</string>
+  <string name="flowplan_calls_accept">Принять</string>
+  <string name="flowplan_calls_decline">Отклонить</string>
+  <string name="flowplan_calls_hang_up">Завершить</string>
+</resources>

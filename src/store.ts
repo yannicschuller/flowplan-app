@@ -4,6 +4,7 @@
 // In the keychain / Keystore, readable after the first unlock so that
 // background refreshes work while the phone is locked.
 import * as SecureStore from "expo-secure-store";
+import { parsePushServiceSetting, type PushServiceSetting } from "./unifiedpush";
 import { getRandomBytes, randomUUID } from "expo-crypto";
 import {
   ACTIVE_ONLY_KEYS,
@@ -38,6 +39,10 @@ const KEYS = {
   updateCheck: "flowplan.updateCheck",
   storeCheck: "flowplan.storeCheck",
   storeUpdatesOff: "flowplan.storeUpdatesOff",
+  // Android (flowplan#955, src/unifiedpush.ts): "auto", "fcm" or "unifiedpush".
+  pushService: "flowplan.pushService",
+  // When the person said "Not now" to Android 14's full-screen setting.
+  fullScreenHintAt: "flowplan.fullScreenHintAt",
 } as const;
 
 function read(key: string) {
@@ -171,6 +176,16 @@ export const store = {
   setStoreCheck: (value: string) => write(KEYS.storeCheck, value),
   storeUpdates: () => read(KEYS.storeUpdatesOff) !== "1",
   setStoreUpdates: (on: boolean) => write(KEYS.storeUpdatesOff, on ? null : "1"),
+
+  // Android: which push service delivers (src/unifiedpush.ts; automatic
+  // unless chosen), and when the full-screen hint was put off (calls).
+  pushService: () => parsePushServiceSetting(read(KEYS.pushService)),
+  setPushService: (value: PushServiceSetting) => write(KEYS.pushService, value === "auto" ? null : value),
+  fullScreenHintAt: () => {
+    const value = Number(read(KEYS.fullScreenHintAt));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  },
+  setFullScreenHintAt: (at: number | null) => write(KEYS.fullScreenHintAt, at ? String(at) : null),
 
   // A profile's registration with the push relay (by id: also read while
   // leaving it). The device token itself is not kept, only its hash.

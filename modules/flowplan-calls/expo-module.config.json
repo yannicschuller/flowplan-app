@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["FlowplanCallsModule"],
+    "appDelegateSubscribers": ["FlowplanCallsAppDelegate"]
+  },
+  "android": {
+    "modules": ["app.flowplan.calls.FlowplanCallsModule"]
+  }
+}

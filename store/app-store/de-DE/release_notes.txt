@@ -1,3 +1,5 @@
 Neu in dieser Version:
-• Eigene HTTP-Header pro Instanz: Liegt deine Flowplan-Instanz hinter einem Proxy oder Zugangsschutz (zum Beispiel Cloudflare Access), trägst du die nötigen Header in den Einstellungen der Instanz ein. Die App meldet sich damit auch beim Proxy an.
+• Anrufe in der App: Tritt Anrufen von Seiten, Chat-Unterhaltungen und Besprechungen direkt in der App bei – mit CallKit auch auf dem Sperrbildschirm und im Hintergrund, mit Stummschalten, Kamerawechsel, Lautsprecher oder Bluetooth, Hand heben, Reaktionen und Bild im Bild. Dafür müssen Anrufe in deiner Flowplan-Instanz eingeschaltet sein.
+• Eingehende Anrufe klingeln wie Telefonanrufe, auch wenn die App geschlossen ist.
+• Antworte auf Chat-Nachrichten direkt aus der Benachrichtigung.
 • Kleinere Verbesserungen und Fehlerbehebungen

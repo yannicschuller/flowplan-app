@@ -1,3 +1,5 @@
 Nouveautés :
-• En-têtes HTTP personnalisés par instance : si votre instance Flowplan se trouve derrière un proxy ou une passerelle d’accès (par exemple Cloudflare Access), ajoutez les en-têtes nécessaires dans les réglages de l’instance. L’app se connecte aussi au proxy avec eux.
+• Appels dans l’app : rejoignez les appels des pages, des conversations du chat et des réunions directement dans l’app – sur l’écran verrouillé et en arrière-plan avec CallKit, avec coupure du micro, changement de caméra, haut-parleur ou Bluetooth, main levée, réactions et image dans l’image. Les appels doivent être activés sur votre instance Flowplan.
+• Les appels entrants sonnent comme des appels téléphoniques, même quand l’app est fermée.
+• Répondez aux messages du chat directement depuis la notification.
 • Améliorations et corrections de bugs

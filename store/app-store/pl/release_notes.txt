@@ -1,4 +1,5 @@
 Nowości w tej wersji:
-• Usuwanie profili: w przełączniku profili przytrzymaj inny profil (na iPhonie możesz też przesunąć w lewo), aby go usunąć. Aplikacja wylogowuje to urządzenie z serwera i usuwa dane zapisane dla tego profilu.
-• Android: przesunięcie od prawej krawędzi przechodzi dalej, gdy „Przesunięcie od lewej krawędzi” jest ustawione na Wstecz (serwer Flowplan 0.12.3 lub nowszy).
+• Połączenia w aplikacji: dołączaj do połączeń ze stron, rozmów na czacie i spotkań bezpośrednio w aplikacji – dzięki CallKit także na ekranie blokady i w tle, z wyciszaniem, przełączaniem kamery, głośnikiem lub Bluetooth, podnoszeniem ręki, reakcjami i obrazem w obrazie. Połączenia muszą być włączone w Twojej instancji Flowplan.
+• Połączenia przychodzące dzwonią jak rozmowy telefoniczne, także gdy aplikacja jest zamknięta.
+• Odpowiadaj na wiadomości z czatu prosto z powiadomienia.
 • Drobne ulepszenia i poprawki błędów

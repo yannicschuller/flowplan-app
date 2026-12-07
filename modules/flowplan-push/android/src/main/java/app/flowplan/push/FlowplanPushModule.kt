@@ -1,12 +1,17 @@
 package app.flowplan.push
 
 import android.content.Context
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailabilityLight
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import org.unifiedpush.android.connector.UnifiedPush
 
 /**
  * The device keys of the push relay for JavaScript (modules/flowplan-push/src/index.ts): only
- * public keys leave this module; decryption happens in FlowplanMessagingService.
+ * public keys leave this module; decryption happens in FlowplanMessagingService and
+ * UnifiedPushService. Also which push service this phone can use (flowplan#955): Google
+ * services for FCM, or a UnifiedPush distributor.
  */
 class FlowplanPushModule : Module() {
   private val context: Context
@@ -14,6 +19,18 @@ class FlowplanPushModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("FlowplanPush")
+
+    Events("onUnifiedPushEndpoint")
+
+    OnCreate {
+      UnifiedPushState.listener = { endpoint, failed ->
+        sendEvent("onUnifiedPushEndpoint", mapOf("endpoint" to endpoint, "failed" to failed))
+      }
+    }
+
+    OnDestroy {
+      UnifiedPushState.listener = null
+    }
 
     Function("isAvailable") {
       true
@@ -34,6 +51,53 @@ class FlowplanPushModule : Module() {
     // iOS only (the APNs environment); FCM has none.
     Function("environment") {
       null as String?
+    }
+
+    // Google Play services usable here (FCM needs them; GrapheneOS without sandboxed Play, /e/OS …
+    // have none).
+    Function("googleServices") {
+      try {
+        GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+      } catch (e: Throwable) {
+        false
+      }
+    }
+
+    // The UnifiedPush distributors installed (package names).
+    Function("distributors") {
+      try {
+        UnifiedPush.getDistributors(context)
+      } catch (e: Throwable) {
+        emptyList<String>()
+      }
+    }
+
+    Function("savedDistributor") {
+      try {
+        UnifiedPush.getSavedDistributor(context)
+      } catch (e: Throwable) {
+        null
+      }
+    }
+
+    // Asks the distributor for an endpoint; it answers in UnifiedPushService (onNewEndpoint).
+    Function("registerUnifiedPush") { distributor: String ->
+      if (distributor !in UnifiedPush.getDistributors(context)) return@Function false
+      UnifiedPush.saveDistributor(context, distributor)
+      UnifiedPush.register(context, UnifiedPush.INSTANCE_DEFAULT, "Flowplan", null)
+      true
+    }
+
+    Function("unregisterUnifiedPush") {
+      try {
+        UnifiedPush.unregister(context, UnifiedPush.INSTANCE_DEFAULT)
+      } catch (e: Throwable) {
+      }
+      UnifiedPushState.setEndpoint(context, null)
+    }
+
+    Function("unifiedPushEndpoint") {
+      UnifiedPushState.endpoint(context)
     }
   }
 }
