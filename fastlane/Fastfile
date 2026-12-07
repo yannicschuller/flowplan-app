@@ -42,10 +42,10 @@ APP_GROUP = "group.#{BUNDLE_ID}"
 # (plugins/with-capture.js: App Group, reads that keychain item) and the
 # Notification Service Extension (plugins/with-notification-service.js: App
 # Group, whose keychain holds the push relay's keys; no push capability of
-# its own). The document scanner and Spotlight need no capability. No Associated Domains, iCloud or Sign in with Apple. A new
+# its own). The document scanner and Spotlight need no capability. The app has Associated Domains for app.flowplan.org (Universal Links, flowplan#972); no iCloud or Sign in with Apple. A new
 # target or capability in app.config.ts belongs here too.
 IOS_TARGETS = [
-  { target: "Flowplan", bundle_id: BUNDLE_ID, name: "Flowplan", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS] },
+  { target: "Flowplan", bundle_id: BUNDLE_ID, name: "Flowplan", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS ASSOCIATED_DOMAINS] },
   { target: "ExpoWidgetsTarget", bundle_id: WIDGETS_ID, name: "Flowplan Widgets", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS] },
   { target: "FlowplanShare", bundle_id: SHARE_ID, name: "Flowplan Share", capabilities: %w[APP_GROUPS] },
   { target: "FlowplanNotifications", bundle_id: NOTIFICATIONS_ID, name: "Flowplan Notifications", capabilities: %w[APP_GROUPS] },
