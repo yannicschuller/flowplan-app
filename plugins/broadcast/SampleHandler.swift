@@ -67,14 +67,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
 enum FPBStrings {
   static var stopped: String {
-    let lang = Locale.preferredLanguages.first?.prefix(2) ?? "en"
-    switch lang {
+    let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+    switch preferred.prefix(2) {
     case "de": return "Bildschirmfreigabe beendet"
     case "fr": return "Partage d’écran arrêté"
     case "pl": return "Udostępnianie ekranu zakończone"
     case "pt": return "Partilha de ecrã terminada"
     case "ru": return "Демонстрация экрана остановлена"
-    case "zh": return "屏幕共享已停止"
+    // Simplified Chinese only; Traditional (zh-Hant) stays English, as the app.
+    case "zh" where preferred.hasPrefix("zh-hans"): return "屏幕共享已停止"
     default: return "Screen sharing stopped"
     }
   }
