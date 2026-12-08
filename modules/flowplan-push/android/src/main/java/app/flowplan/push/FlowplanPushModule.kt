@@ -5,6 +5,7 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailabilityLight
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import org.unifiedpush.android.connector.INSTANCE_DEFAULT
 import org.unifiedpush.android.connector.UnifiedPush
 
 /**
@@ -84,13 +85,13 @@ class FlowplanPushModule : Module() {
     Function("registerUnifiedPush") { distributor: String ->
       if (distributor !in UnifiedPush.getDistributors(context)) return@Function false
       UnifiedPush.saveDistributor(context, distributor)
-      UnifiedPush.register(context, UnifiedPush.INSTANCE_DEFAULT, "Flowplan", null)
+      UnifiedPush.register(context, INSTANCE_DEFAULT, "Flowplan", null)
       true
     }
 
     Function("unregisterUnifiedPush") {
       try {
-        UnifiedPush.unregister(context, UnifiedPush.INSTANCE_DEFAULT)
+        UnifiedPush.unregister(context, INSTANCE_DEFAULT)
       } catch (e: Throwable) {
       }
       UnifiedPushState.setEndpoint(context, null)

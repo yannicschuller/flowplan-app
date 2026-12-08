@@ -23,12 +23,18 @@ dependencies {
   // The version expo-notifications 58.1 uses.
   implementation 'com.google.firebase:firebase-messaging:25.0.1'
   // X25519 and HKDF-SHA256 on every Android version the app supports (26+);
-  // AES-GCM and the Keystore are the platform's.
-  implementation 'com.google.crypto.tink:tink-android:1.13.0'
+  // AES-GCM and the Keystore are the platform's. At least the Tink version the UnifiedPush
+  // connector is built against (1.17.0), since it uses this copy instead of its own (below).
+  implementation 'com.google.crypto.tink:tink-android:1.17.0'
   // UnifiedPush (flowplan#955): phones without Google services get the relay's messages through
   // a distributor (ntfy, NextPush …). The connector talks to the distributor app; nothing of
   // Google's is needed for it.
-  implementation 'org.unifiedpush.android:connector:3.0.10'
+  // The connector depends on the JVM build of Tink (com.google.crypto.tink:tink), which holds the
+  // same classes as tink-android: both on the classpath fail :app:checkReleaseDuplicateClasses.
+  // It gets tink-android above instead, as UnifiedPush's docs recommend for apps using it.
+  implementation('org.unifiedpush.android:connector:3.0.10') {
+    exclude group: 'com.google.crypto.tink', module: 'tink'
+  }
   // Whether Google services are there (FCM or UnifiedPush): GoogleApiAvailabilityLight.
   implementation 'com.google.android.gms:play-services-basement:18.5.0'
 }
