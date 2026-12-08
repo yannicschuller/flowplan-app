@@ -3,5 +3,6 @@ Neu in dieser Version:
 • Eingehende Anrufe klingeln wie Telefonanrufe, auch wenn die App geschlossen ist.
 • Antworte auf Chat-Nachrichten direkt aus der Benachrichtigung.
 • Widgets und Live-Aktivitäten zeigen Uhrzeiten jetzt im 24- oder 12-Stunden-Format deines Telefons.
+• Auch Flowplan selbst zeigt Uhrzeiten in der App jetzt im 24- oder 12-Stunden-Format deines Telefons, solange unter Einstellungen → Darstellung & Sprache bei „Uhrzeit“ Automatisch gewählt ist (mit einem aktuellen Flowplan-Server).
 • Links zu Flowplan-Seiten – etwa aus deinem Kalender – öffnen direkt in der App: auf app.flowplan.org von selbst, bei eigenen Instanzen über „In der App öffnen“ im Browser.
 • Kleinere Verbesserungen und Fehlerbehebungen

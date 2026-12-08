@@ -60,6 +60,9 @@ let hours24: boolean | null = null;
 export const setClock = (uses24: boolean | null | undefined) => {
   hours24 = typeof uses24 === "boolean" ? uses24 : null;
 };
+// What the device says (true: 24 hours, false: 12 hours, null: unknown) – the
+// app also hands it to the page (bridge-script.ts, flowplan#986).
+export const deviceHours24 = () => hours24;
 export const clockOptions = (): Intl.DateTimeFormatOptions =>
   hours24 === null ? { hour: "2-digit", minute: "2-digit" } : hours24 ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { hour: "numeric", minute: "2-digit", hourCycle: "h12" };
 // "14:05" or "2:05 PM": a time of day in the language and the device's clock;

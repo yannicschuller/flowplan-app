@@ -39,6 +39,7 @@ import {
   backProgressScript,
   backScript,
   bridgeScript,
+  clockScript,
   downloadScript,
   parsePageMessage,
   pencilScript,
@@ -49,7 +50,8 @@ import {
   windowsScript,
   type PageMessage,
 } from "../bridge-script";
-import { t } from "../i18n";
+import { deviceHours24, t } from "../i18n";
+import { applyDeviceClock } from "../native/device-locale";
 import { inkFailure, inkId, inkRequest, inkScript, InkRuns, type InkDetail } from "../ink-bridge";
 import { aiCall, aiFailure, aiScript, type AiDetail } from "../ai-bridge";
 import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationState, pageRendered } from "../navigation";
@@ -312,6 +314,20 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       setPageProxy(null);
     };
   }, [proxy]);
+  // The device's clock for the page's "Time format: Automatic" (flowplan#986):
+  // in the bridge from the start, and again back in the foreground, where
+  // the 24-hour setting may have changed meanwhile.
+  const [hours24, setHours24] = useState(deviceHours24);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      applyDeviceClock();
+      const now = deviceHours24();
+      setHours24(now);
+      run(clockScript(now));
+    });
+    return () => subscription.remove();
+  }, [run]);
   const windowsAvailable = useRef(features.windowsAvailable);
   windowsAvailable.current = features.windowsAvailable;
   useEffect(() => {
@@ -1047,6 +1063,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             deviceKey,
             switcherToken,
             callToken: callToken || undefined,
+            hours24,
           })}
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly

@@ -40,7 +40,12 @@
 //   the page's calls (calls.join, flowplan#955: the app runs them natively –
 //   CallKit, the microphone in the background, picture in picture – with
 //   the top frame's token; src/native/calls.ts), and makes the call layer's
-//   requests for it where the app cannot (src/calls/page-proxy.ts);
+//   requests for it where the app cannot (src/calls/page-proxy.ts); and it
+//   carries the device's clock (hours24, flowplan#986: true for 24 hours,
+//   false for 12, null unknown – Android's "Use 24-hour format", iOS's
+//   "24-Hour Time"), which the page's "Time format: Automatic" follows;
+//   a change (back in the foreground) comes as the event "flowplan:clock"
+//   with the new value (clockScript) – an instance from before ignores both;
 // - on iOS the offline copy: window.FlowplanApp.offline, the caches the
 //   page's offline module fills, kept by the app, and the loader that runs
 //   the stored page without a connection (src/offline/loader.ts);
@@ -161,12 +166,19 @@ export function bridgeScript(options: {
   // Calls in the app (flowplan#955): the token of calls.join and the page
   // proxy; none in builds without the native call module.
   callToken?: string;
+  // The device's clock (flowplan#986): true 24 hours, false 12, null unknown.
+  hours24?: boolean | null;
 }) {
   return `(() => {
   if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;
   const post = (message) => {
     try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (e) {}
-  };${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${
+  };
+  // The device's clock (flowplan#986); clockScript brings a change.
+  let hours24 = ${typeof options.hours24 === "boolean" ? String(options.hours24) : "null"};
+  try {
+    addEventListener("flowplan:clock", (event) => { hours24 = typeof event.detail === "boolean" ? event.detail : null; }, true);
+  } catch (e) {}${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
       : ""
@@ -256,7 +268,8 @@ export function bridgeScript(options: {
     }
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
     edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),
-    forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
+    forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),
+    get hours24() { return hours24; },${
       options.callToken
         ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken, callToken: typeof context.token === "string" ? context.token.slice(0, 100) : undefined }); return true; } }),`
         : ""
@@ -446,6 +459,13 @@ true;`;
 // Whether the window can open another one now (bridgeScript's openWindow).
 export function windowsScript(available: boolean) {
   return `window.dispatchEvent(new CustomEvent("flowplan:windows", { detail: ${available === true} })); true;`;
+}
+
+// The device's clock changed (flowplan#986: back in the foreground): the
+// bridge takes the new value first (its listener captures), then the page
+// shows its times again. Instances without the setting ignore the event.
+export function clockScript(hours24: boolean | null) {
+  return `window.dispatchEvent(new CustomEvent("flowplan:clock", { detail: ${typeof hours24 === "boolean" ? String(hours24) : "null"} })); true;`;
 }
 
 // Apple Pencil double-tap or squeeze (iPad) for the whiteboard and the image
