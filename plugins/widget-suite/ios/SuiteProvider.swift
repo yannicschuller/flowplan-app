@@ -24,9 +24,30 @@ enum FPState: Sendable {
   case signedOut
   case setup
   case gone
+  // No answer at all: no network, the instance down or a timeout.
   case offline
   // The instance does not know this kind of widget yet (older Flowplan).
   case outdated
+  // The instance answered, but refused the widget's settings (400, 422) –
+  // "Check the widget settings" with its own sentence (FPEntry.message).
+  case refused
+  // The instance answered with another error (5xx, 429 …): its status and
+  // sentence, so it is not mistaken for "not reachable" (flowplan#1018).
+  case serverError
+}
+
+/// Why a widget shows no content, from the instance's answer (status 0: no
+/// answer came).
+enum FPFailure {
+  static func state(kind: String, status: Int) -> FPState {
+    if FPNewKinds.all.contains(kind) && (status == 400 || status == 501) { return .outdated }
+    switch status {
+    case 403, 404: return .gone
+    case 400, 422: return .refused
+    case 1...: return .serverError
+    default: return .offline
+    }
+  }
 }
 
 struct FPEntry: TimelineEntry {
@@ -53,6 +74,10 @@ struct FPEntry: TimelineEntry {
   var request: String? = nil
   // The further answers of widgets that show several (kind → data).
   var extras: [String: FPJSON] = [:]
+  // A failed answer (.refused, .serverError): the instance's status and
+  // its own sentence.
+  var status: Int = 0
+  var message: String = ""
 
   var dataKind: String { request ?? kind }
 
@@ -141,8 +166,10 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
       return closed(.offline)
     case .answer(let result, let stale):
       if !result.ok {
-        if FPNewKinds.all.contains(request.kind) && (result.status == 400 || result.status == 501) { return closed(.outdated) }
-        return closed(result.status == 403 || result.status == 404 ? .gone : .offline)
+        var entry = closed(FPFailure.state(kind: request.kind, status: result.status))
+        entry.status = result.status
+        entry.message = result.error
+        return entry
       }
       var entry = FPEntry(date: Date(), kind: kind, state: .data, data: result.data, settings: settings, stale: stale, marks: FPActions.marks(), profile: profile)
       entry.palette = FPPalette.resolve(configuration.color, theme: result.theme, profile: profile)

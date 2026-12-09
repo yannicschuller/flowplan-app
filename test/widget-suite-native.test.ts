@@ -220,6 +220,30 @@ test("iOS: the widgets' session heals itself; a refusal counts for the refused t
   assert.doesNotMatch(suite, /lastSession/);
 });
 
+test("iOS (flowplan#1018): short ids on the wire; a refusal or an error of the instance is not 'Can't be reached'", () => {
+  const shared = readFileSync(join(root, "modules/flowplan-native/ios/WidgetShared.swift"), "utf8");
+  const data = shared.slice(shared.indexOf("static func data("), shared.indexOf("/// The widgets' settings and answers in the App Group."));
+  // The position in the batch is the id; the settings key (longer than 100
+  // characters with chosen calendars or databases) never goes on the wire.
+  assert.match(data, /\["id": String\(index\), "kind": request\.kind, "config": request\.config\]/);
+  assert.doesNotMatch(data, /"id": \$0\.key/);
+  assert.match(data, /results\[batch\[index\]\.key\] = FPResult/);
+  // An HTTP error for the whole request is kept per widget; only no answer
+  // at all leaves them "not reachable".
+  assert.match(shared, /catch FPError\.http\(let status, let error\) \{[\s\S]*?FPResult\(ok: false, status: status, error: error/);
+  // Failures are asked again soon.
+  assert.match(shared, /result\.ok \? maxAge : min\(maxAge, 300\)/);
+  const provider = readFileSync(join(root, "plugins/widget-suite/ios/SuiteProvider.swift"), "utf8");
+  assert.match(provider, /closed\(FPFailure\.state\(kind: request\.kind, status: result\.status\)\)/);
+  assert.match(provider, /case 400, 422: return \.refused/);
+  assert.match(provider, /case 1\.\.\.: return \.serverError/);
+  assert.match(provider, /default: return \.offline/);
+  assert.match(provider, /case \.unavailable:\s*return closed\(\.offline\)/);
+  const views = readFileSync(join(root, "plugins/widget-suite/ios/SuiteViews.swift"), "utf8");
+  assert.match(views, /case \.refused:\s*FPClosedView\([^\n]*L\("Check the widget settings"\), said: entry\.message\)/);
+  assert.match(views, /case \.serverError:\s*FPClosedView\([^\n]*FPFormat\.count\("The server answered with an error \(HTTP %d\)", entry\.status\), said: entry\.message\)/);
+});
+
 test("iOS: every widget button's intent logs first, and intent types have unique names", () => {
   const intents = readFileSync(join(root, "plugins/widget-suite/ios/SuiteIntents.swift"), "utf8");
   const names: string[] = [];

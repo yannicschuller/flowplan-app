@@ -260,6 +260,8 @@
   "widgetGone": "No longer available – edit the widget",
   "widgetOffline": "Can’t be reached right now",
   "widgetOutdated": "This widget needs a newer Flowplan on your instance",
+  "widgetRefused": "Check the widget settings",
+  "widgetServerError": "The server answered with an error (HTTP {status})",
   "configTitle": "Set up the widget",
   "configTarget": "Save to",
   "configDefault": "Default",

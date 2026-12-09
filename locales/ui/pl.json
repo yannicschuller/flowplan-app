@@ -260,6 +260,8 @@
   "widgetGone": "Już niedostępne – edytuj widżet",
   "widgetOffline": "Obecnie niedostępne",
   "widgetOutdated": "Ten widżet wymaga nowszego Flowplan na Twojej instancji",
+  "widgetRefused": "Sprawdź ustawienia widżetu",
+  "widgetServerError": "Serwer odpowiedział błędem (HTTP {status})",
   "configTitle": "Skonfiguruj widżet",
   "configTarget": "Zapisz w",
   "configDefault": "Domyślne",

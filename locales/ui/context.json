@@ -23,5 +23,7 @@
   "pushServiceFcm": "Name of Google's push service; usually not translated.",
   "pushServiceUnifiedPush": "Name of the open push standard; not translated.",
   "callFullScreenText": "Android 14+ setting “Full-screen notifications” – use the system's own name of the setting.",
-  "linkUnknown": "A link to a Flowplan page (\"Open in the app\" in a browser, or a Universal/App Link) points to an instance without a profile in the app; asked before adding it."
+  "linkUnknown": "A link to a Flowplan page (\"Open in the app\" in a browser, or a Universal/App Link) points to an instance without a profile in the app; asked before adding it.",
+  "widgetRefused": "Configurable widgets: the instance refused the widget's settings (its own sentence follows after a colon)",
+  "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status"
 }

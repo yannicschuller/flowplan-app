@@ -119,39 +119,54 @@ export async function widgetData(
   }
   const all = [...unique.values()];
   const results = new Map<string, WidgetResult>();
-  for (let start = 0; start < all.length; start += MAX_WIDGETS_PER_REQUEST) {
-    const batch = all.slice(start, start + MAX_WIDGETS_PER_REQUEST);
-    const answer = await call<{ widgets?: WidgetResult[] }>(
+  // On the wire a widget's id is its position in the batch ("0" … "15"),
+  // not its settings key: with chosen calendars or databases the key is
+  // longer than 100 characters, which instances up to 0.14.0 refuse – the
+  // whole request, 400 – so those widgets said they could not be reached
+  // (flowplan#1018).
+  const send = (batch: WidgetRequest[]) =>
+    call<{ widgets?: WidgetResult[] }>(
       connection,
       "/api/mobile/widgets/data",
-      { method: "POST", body: JSON.stringify({ today: day.today, zone: day.zone, lang: connection.lang, widgets: batch }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ today: day.today, zone: day.zone, lang: connection.lang, widgets: batch.map((w, i) => ({ id: String(i), kind: w.kind, config: w.config })) }),
+      },
       fetcher,
     );
+  // The answers of a batch, back under the widgets' keys.
+  const answersOf = (batch: WidgetRequest[], answer: { widgets?: WidgetResult[] }) => {
+    const out = new Map<string, WidgetResult>();
+    for (const result of answer.widgets ?? []) {
+      if (!result || typeof result.id !== "string" || !/^\d{1,2}$/.test(result.id)) continue;
+      const widget = batch[Number(result.id)];
+      if (widget) out.set(widget.id, { ...result, id: widget.id });
+    }
+    return out;
+  };
+  for (let start = 0; start < all.length; start += MAX_WIDGETS_PER_REQUEST) {
+    const batch = all.slice(start, start + MAX_WIDGETS_PER_REQUEST);
+    const answer = await send(batch);
     if (!answer.ok && "status" in answer && answer.status === 400 && batch.length > 1) {
       // An instance that does not know one of the kinds refuses the whole
       // request (e.g. "study" before its flashcards): each widget on its
-      // own, so only that one shows it cannot be reached.
+      // own, so only that one shows the instance's refusal.
       for (const widget of batch) {
-        const alone = await call<{ widgets?: WidgetResult[] }>(
-          connection,
-          "/api/mobile/widgets/data",
-          { method: "POST", body: JSON.stringify({ today: day.today, zone: day.zone, lang: connection.lang, widgets: [widget] }) },
-          fetcher,
-        );
+        const alone = await send([widget]);
         if (!alone.ok && "signedOut" in alone) return alone;
-        const result = alone.ok ? alone.value.widgets?.find((w) => w && w.id === widget.id) : null;
+        const result = alone.ok ? answersOf([widget], alone.value).get(widget.id) : null;
         results.set(widget.id, result ?? { id: widget.id, kind: widget.kind, ok: false, status: alone.ok ? 0 : alone.status, error: alone.ok ? "" : alone.error });
       }
       continue;
     }
     // The only widget is of a kind the instance does not know (an older
-    // Flowplan): that widget says so.
+    // Flowplan) or has settings it refuses: that widget says so.
     if (!answer.ok && "status" in answer && answer.status === 400) {
       results.set(batch[0].id, { id: batch[0].id, kind: batch[0].kind, ok: false, status: 400, error: answer.error });
       continue;
     }
     if (!answer.ok) return answer;
-    for (const result of answer.value.widgets ?? []) if (result && typeof result.id === "string") results.set(result.id, result);
+    for (const [key, result] of answersOf(batch, answer.value)) results.set(key, result);
   }
   // Back to the widgets that asked: each gets the answer for its settings.
   const out = new Map<string, WidgetResult>();

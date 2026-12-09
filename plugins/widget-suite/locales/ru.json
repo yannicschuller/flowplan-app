@@ -116,6 +116,8 @@
   "Edit the widget and choose a page": "Измените виджет и выберите страницу",
   "No longer available – edit the widget": "Больше недоступно – измените виджет",
   "Can’t be reached right now": "Сейчас недоступно",
+  "Check the widget settings": "Проверьте настройки виджета",
+  "The server answered with an error (HTTP %d)": "Сервер ответил ошибкой (HTTP %d)",
   "Couldn’t check off – open in Flowplan": "Не удалось отметить – откройте в Flowplan",
   "Didn’t work – open Flowplan": "Не получилось – откройте Flowplan",
   "Protected by the journal PIN – unlock it in Flowplan": "Защищено PIN-кодом дневника – разблокируйте его в Flowplan",

@@ -260,6 +260,8 @@
   "widgetGone": "已不可用 – 请编辑小组件",
   "widgetOffline": "暂时无法访问",
   "widgetOutdated": "此小组件需要你的实例更新到更新版本的 Flowplan",
+  "widgetRefused": "请检查小组件设置",
+  "widgetServerError": "服务器返回了错误（HTTP {status}）",
   "configTitle": "设置小组件",
   "configTarget": "保存到",
   "configDefault": "默认",

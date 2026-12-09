@@ -116,6 +116,8 @@
   "Edit the widget and choose a page": "Edit the widget and choose a page",
   "No longer available – edit the widget": "No longer available – edit the widget",
   "Can’t be reached right now": "Can’t be reached right now",
+  "Check the widget settings": "Check the widget settings",
+  "The server answered with an error (HTTP %d)": "The server answered with an error (HTTP %d)",
   "Couldn’t check off – open in Flowplan": "Couldn’t check off – open in Flowplan",
   "Didn’t work – open Flowplan": "Didn’t work – open Flowplan",
   "Protected by the journal PIN – unlock it in Flowplan": "Protected by the journal PIN – unlock it in Flowplan",

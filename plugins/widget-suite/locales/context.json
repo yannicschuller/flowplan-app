@@ -116,6 +116,8 @@
   "Edit the widget and choose a page": "What the widgets show",
   "No longer available – edit the widget": "What the widgets show",
   "Can’t be reached right now": "What the widgets show",
+  "Check the widget settings": "What the widgets show: the instance refused the widget's settings (its own sentence follows)",
+  "The server answered with an error (HTTP %d)": "What the widgets show: the instance answered with an error, %d is the HTTP status (its own sentence may follow)",
   "Couldn’t check off – open in Flowplan": "What the widgets show. A button the instance refused: shown at the item until the next refresh.",
   "Didn’t work – open Flowplan": "What the widgets show",
   "Protected by the journal PIN – unlock it in Flowplan": "What the widgets show",

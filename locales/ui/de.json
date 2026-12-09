@@ -260,6 +260,8 @@
   "widgetGone": "Nicht mehr verfügbar – Widget bearbeiten",
   "widgetOffline": "Gerade nicht erreichbar",
   "widgetOutdated": "Für dieses Widget braucht deine Instanz ein Flowplan-Update",
+  "widgetRefused": "Widget-Einstellungen prüfen",
+  "widgetServerError": "Der Server hat mit einem Fehler geantwortet (HTTP {status})",
   "configTitle": "Widget einrichten",
   "configTarget": "Speichern in",
   "configDefault": "Standard",

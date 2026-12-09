@@ -496,6 +496,16 @@ struct FPClosedView: View {
   }
 }
 
+/// A failed answer's text: ours, then the instance's own sentence (plain
+/// text, one line, short).
+enum FPFailureText {
+  static func message(_ base: String, said: String) -> String {
+    let text = said.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    if text.isEmpty { return base }
+    return base + ": " + String(text.prefix(120))
+  }
+}
+
 /// The big number of a widget.
 @available(iOS 17.0, *)
 struct FPBigNumber: View {
@@ -537,7 +547,7 @@ struct FPSuiteView: View {
 
   private var link: URL {
     switch entry.state {
-    case .signedOut, .offline, .gone, .setup, .outdated: return FPLink.page("/")
+    case .signedOut, .offline, .gone, .setup, .outdated, .refused, .serverError: return FPLink.page("/")
     default:
       switch entry.kind {
       case "event":
@@ -598,6 +608,10 @@ struct FPSuiteView: View {
       FPClosedView(kind: entry.kind, icon: "wifi.slash", title: FPKind.title(entry.kind), message: L("Can’t be reached right now"))
     case .outdated:
       FPClosedView(kind: entry.kind, icon: "arrow.up.circle", title: FPKind.title(entry.kind), message: L("This widget needs a newer Flowplan on your instance"))
+    case .refused:
+      FPClosedView(kind: entry.kind, icon: "slider.horizontal.3", title: FPKind.title(entry.kind), message: FPFailureText.message(L("Check the widget settings"), said: entry.message))
+    case .serverError:
+      FPClosedView(kind: entry.kind, icon: "exclamationmark.icloud", title: FPKind.title(entry.kind), message: FPFailureText.message(FPFormat.count("The server answered with an error (HTTP %d)", entry.status), said: entry.message))
     case .data, .sample:
       if entry.locked {
         FPClosedView(kind: entry.kind, icon: "lock.fill", title: entry.data["title"].string ?? FPKind.title(entry.kind), message: L("Protected by the journal PIN – unlock it in Flowplan"))

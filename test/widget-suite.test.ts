@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { configKey, DEFAULTS, kindOfWidget, needsSetup, normalizeConfig, serverConfig, SUITE_KINDS, SUITE_WIDGETS } from "../src/widgets/suite";
-import { widgetAction, widgetData, widgetOptions, type WidgetRequest } from "../src/widgets/api";
-import { captureLink, formatHours, pageLink, sampleConfig, sampleResult, suiteView } from "../src/widgets/present";
+import { widgetAction, widgetData, widgetOptions, type WidgetRequest, type WidgetResult } from "../src/widgets/api";
+import { captureLink, closedReason, formatHours, pageLink, sampleConfig, sampleResult, suiteView } from "../src/widgets/present";
 import { strings } from "../src/i18n";
 
 const PAGE = "3f2b8c1e-7d4a-4b6e-9a1c-2e5f6a7b8c9d";
@@ -111,6 +111,65 @@ test("one batched data request; equal settings asked once; split above 16", asyn
   const split = await widgetData(connection, many, { today: "2026-10-22", zone: "UTC" }, fetcher);
   assert.equal(calls.length - before, 2);
   assert.ok(split.ok && split.value.size === 20);
+});
+
+test("flowplan#1018: widgets with chosen calendars and databases work with instances that refuse ids over 100 characters", async () => {
+  const VIEW = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+  const HABITS = "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e";
+  const JOURNAL = "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f";
+  // An instance up to 0.14.0: an id over 100 characters fails the whole request.
+  const sentIds: string[] = [];
+  const { fetcher } = fakeFetch(({ init }) => {
+    const body = JSON.parse(String(init.body)) as { widgets: WidgetRequest[] };
+    sentIds.push(...body.widgets.map((w) => w.id));
+    if (body.widgets.some((w) => w.id.length > 100)) return { status: 400, body: { error: "Ungültige Anfrage." } };
+    return { status: 200, body: { widgets: body.widgets.map((w) => ({ id: w.id, kind: w.kind, ok: true, data: { title: w.kind, config: w.config } })) } };
+  });
+  // "My day" with two calendars and a habit database; "Journal and habits"
+  // with a journal and a habit database.
+  const widgets: WidgetRequest[] = [
+    { id: "myday", kind: "calendar", config: { sources: [{ pageId: PAGE, viewId: VIEW }, { pageId: ROW, viewId: VIEW }], range: "today", tasks: false, max: 10 } },
+    { id: "myday-tasks", kind: "tasks", config: { source: "mine", filter: "open", max: 10 } },
+    { id: "myday-journal", kind: "journal", config: { habitsId: HABITS } },
+    { id: "journal", kind: "journal", config: { journalId: JOURNAL, habitsId: HABITS } },
+  ];
+  assert.ok(configKey("calendar", widgets[0].config).length > 100 && configKey("journal", widgets[3].config).length > 100);
+  const result = await widgetData(connection, widgets, { today: "2026-12-09", zone: "Europe/Berlin" }, fetcher);
+  assert.ok(result.ok);
+  assert.deepEqual(sentIds, ["0", "1", "2", "3"]);
+  for (const widget of widgets) {
+    const got: WidgetResult | undefined = result.ok ? result.value.get(widget.id) : undefined;
+    assert.ok(got?.ok, widget.id);
+    // Each answer is the one for that widget's settings.
+    assert.deepEqual(got.data.config, widget.config, widget.id);
+  }
+  // An answer under an id the request did not have is ignored.
+  const stray = fakeFetch(() => ({ status: 200, body: { widgets: [{ id: "7", kind: "tasks", ok: true, data: {} }, { id: "calendar:{}", kind: "tasks", ok: true, data: {} }] } }));
+  const none = await widgetData(connection, [{ id: "a", kind: "tasks", config: {} }], { today: "2026-12-09", zone: "UTC" }, stray.fetcher);
+  assert.ok(none.ok && none.value.size === 0);
+});
+
+test("flowplan#1018: a refusal or an error of the instance is not 'Can't be reached'", () => {
+  const tasks = normalizeConfig("tasks", {});
+  const view = (status: number, error = "") => suiteView("tasks", tasks, { id: "x", kind: "tasks", ok: false, status, error }, { locale: "de", today: "2026-12-09", signedIn: true, now: Date.parse("2026-12-09T10:00:00Z") });
+  const refused = view(400, "Ungültige Einstellung.");
+  assert.ok(refused.state === "closed" && refused.reason === "refused");
+  assert.equal(refused.message, "Widget-Einstellungen prüfen: Ungültige Einstellung.");
+  const plain = view(422);
+  assert.ok(plain.state === "closed" && plain.reason === "refused" && plain.message === "Widget-Einstellungen prüfen");
+  const failed = view(500, "Fehler");
+  assert.ok(failed.state === "closed" && failed.reason === "serverError");
+  assert.equal(failed.message, "Der Server hat mit einem Fehler geantwortet (HTTP 500): Fehler");
+  // No answer at all: really not reachable.
+  const offline = view(0);
+  assert.ok(offline.state === "closed" && offline.reason === "offline" && offline.message === "Gerade nicht erreichbar");
+  assert.equal(closedReason("tasks", 404), "gone");
+  assert.equal(closedReason("tasks", 403), "forbidden");
+  assert.equal(closedReason("tasks", 503), "serverError");
+  assert.equal(closedReason("event", 400), "outdated");
+  // The instance's sentence stays one short line.
+  const long = view(400, `a\n${"b".repeat(300)}`);
+  assert.ok(long.state === "closed" && long.message.length <= "Widget-Einstellungen prüfen: ".length + 120 && !long.message.includes("\n"));
 });
 
 test("401 means signed out; errors carry the instance's sentence", async () => {

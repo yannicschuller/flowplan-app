@@ -260,6 +260,8 @@
   "widgetGone": "Больше недоступно – измените виджет",
   "widgetOffline": "Сейчас недоступно",
   "widgetOutdated": "Этому виджету нужен более новый Flowplan на вашем экземпляре",
+  "widgetRefused": "Проверьте настройки виджета",
+  "widgetServerError": "Сервер ответил ошибкой (HTTP {status})",
   "configTitle": "Настройка виджета",
   "configTarget": "Сохранять в",
   "configDefault": "По умолчанию",

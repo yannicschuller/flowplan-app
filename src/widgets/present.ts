@@ -38,8 +38,26 @@ export function themeOf(result: WidgetResult | null | undefined): WidgetTheme | 
 }
 
 // Why a widget shows no content. outdated: the instance does not know this
-// kind of widget yet (an older Flowplan).
-export type Closed = "signedOut" | "setup" | "gone" | "offline" | "locked" | "encrypted" | "forbidden" | "outdated";
+// kind of widget yet (an older Flowplan). offline: no answer at all (no
+// network, the instance down); refused: the instance answered that it
+// cannot take the widget's settings (400, 422), serverError: it answered
+// with another error – both with the instance's own sentence, so a problem
+// on the server is not mistaken for "not reachable" (flowplan#1018).
+export type Closed = "signedOut" | "setup" | "gone" | "offline" | "locked" | "encrypted" | "forbidden" | "outdated" | "refused" | "serverError";
+
+// How a failed answer reads: the instance's status (0: none came) → why the
+// widget is closed.
+export function closedReason(kind: SuiteKind, status: number): Closed {
+  // An instance from before this kind refuses it (400; 501 where it has no
+  // such widget at all).
+  if (NEWER_KINDS.includes(kind) && (status === 400 || status === 501)) return "outdated";
+  if (status === 404) return "gone";
+  if (status === 403) return "forbidden";
+  if (status === 423) return "locked";
+  if (status === 400 || status === 422) return "refused";
+  if (status > 0) return "serverError";
+  return "offline";
+}
 
 // updated: the quiet footer – when the answer came from the instance
 // ("Updated 14:05"; Android cannot count "12 min ago" on without drawing
@@ -251,7 +269,9 @@ const TITLES: Record<SuiteKind, Parameters<typeof t>[0]> = {
 };
 export const kindTitle = (kind: SuiteKind, locale: Locale) => t(TITLES[kind], {}, locale);
 
-export function closedView(kind: SuiteKind, reason: Closed, locale: Locale, title = "", url = "/"): ClosedView {
+// `answer`: the instance's failed answer – its sentence goes with "Check the
+// widget settings", its status with "The server answered with an error".
+export function closedView(kind: SuiteKind, reason: Closed, locale: Locale, title = "", url = "/", answer?: { status: number; error: string }): ClosedView {
   const messages: Record<Closed, Parameters<typeof t>[0]> = {
     signedOut: "widgetSignIn",
     setup: "widgetSetup",
@@ -261,13 +281,19 @@ export function closedView(kind: SuiteKind, reason: Closed, locale: Locale, titl
     locked: "widgetLocked",
     encrypted: "widgetEncrypted",
     outdated: "widgetOutdated",
+    refused: "widgetRefused",
+    serverError: "widgetServerError",
   };
+  let message = t(messages[reason], { status: answer?.status ?? 0 }, locale);
+  // The instance's own sentence (plain text, one line, short).
+  const said = (answer?.error ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if ((reason === "refused" || reason === "serverError") && said) message = `${message}: ${said}`;
   return {
     kind,
     state: "closed",
     reason,
     title: title || kindTitle(kind, locale),
-    message: t(messages[reason], {}, locale),
+    message,
     url: reason === "signedOut" ? appLink("/") : pageLink(url),
   };
 }
@@ -412,22 +438,7 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
   if (needsSetup(kind, config as SuiteConfig[SuiteKind]))
     return closedView(kind, "setup", locale);
   if (!result) return closedView(kind, "offline", locale);
-  if (!result.ok)
-    return closedView(
-      kind,
-      // An instance from before this kind refuses it (400; 404 where it has no
-      // such widget at all).
-      NEWER_KINDS.includes(kind) && (result.status === 400 || result.status === 501)
-        ? "outdated"
-        : result.status === 404
-          ? "gone"
-          : result.status === 403
-            ? "forbidden"
-            : result.status === 423
-              ? "locked"
-              : "offline",
-      locale,
-    );
+  if (!result.ok) return closedView(kind, closedReason(kind, result.status), locale, "", "/", result);
   const d = result.data;
   // "My day" shows the calendar's answer under its own name.
   const title = kind === "myday" ? kindTitle(kind, locale) : str(d.title) || kindTitle(kind, locale);

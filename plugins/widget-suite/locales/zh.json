@@ -116,6 +116,8 @@
   "Edit the widget and choose a page": "编辑小组件并选择一个页面",
   "No longer available – edit the widget": "已不可用 – 请编辑小组件",
   "Can’t be reached right now": "暂时无法访问",
+  "Check the widget settings": "请检查小组件设置",
+  "The server answered with an error (HTTP %d)": "服务器返回了错误（HTTP %d）",
   "Couldn’t check off – open in Flowplan": "无法勾选 – 请在 Flowplan 中打开",
   "Didn’t work – open Flowplan": "操作失败 – 请打开 Flowplan",
   "Protected by the journal PIN – unlock it in Flowplan": "受日记 PIN 保护 – 请在 Flowplan 中解锁",

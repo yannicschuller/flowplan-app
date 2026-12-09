@@ -387,17 +387,23 @@ enum FPAPI {
     }
   }
 
-  /// One batched request (at most 16 widgets).
+  /// One batched request (at most 16 widgets). On the wire a widget's id is
+  /// its position in the batch ("0" … "15"), not its settings key: with
+  /// chosen calendars or databases the key is longer than 100 characters,
+  /// which instances up to 0.14.0 refuse – the whole request, 400 – so those
+  /// widgets said they could not be reached (flowplan#1018). The answers
+  /// come back under the keys.
   static func data(_ requests: [FPRequest], session: FPSession) async throws -> [String: FPResult] {
-    let widgets = requests.prefix(FPShared.maxPerRequest).map { ["id": $0.key, "kind": $0.kind, "config": $0.config] as [String: Any] }
+    let batch = Array(requests.prefix(FPShared.maxPerRequest))
+    let widgets = batch.enumerated().map { index, request in ["id": String(index), "kind": request.kind, "config": request.config] as [String: Any] }
     guard !widgets.isEmpty else { return [:] }
     let body: [String: Any] = ["today": today(), "zone": TimeZone.current.identifier, "lang": session.lang, "widgets": widgets]
     let answer = try await call("/api/mobile/widgets/data", body: body, session: session)
     var results: [String: FPResult] = [:]
     let now = Date()
     for widget in answer["widgets"].array {
-      guard let id = widget["id"].string else { continue }
-      results[id] = FPResult(ok: widget["ok"].bool, status: widget["status"].int ?? 200, error: widget["error"].text, data: widget["data"], at: now, theme: widget["theme"])
+      guard let id = widget["id"].string, let index = Int(id), String(index) == id, batch.indices.contains(index) else { continue }
+      results[batch[index].key] = FPResult(ok: widget["ok"].bool, status: widget["status"].int ?? 200, error: widget["error"].text, data: widget["data"], at: now, theme: widget["theme"])
     }
     return results
   }
@@ -585,7 +591,9 @@ actor FPRefresher {
   }
 
   private func isFresh(_ result: FPResult, maxAge: TimeInterval) -> Bool {
-    result.at > FPStore.invalidatedAt && Date().timeIntervalSince(result.at) < maxAge
+    // A refusal or error is asked again after five minutes at most.
+    let age: TimeInterval = result.ok ? maxAge : min(maxAge, 300)
+    return result.at > FPStore.invalidatedAt && Date().timeIntervalSince(result.at) < age
   }
 
   private static func fetchAll(first: FPRequest, session: FPSession) async {
@@ -604,10 +612,18 @@ actor FPRefresher {
         // own, so only that one shows it cannot be reached.
         results = await oneByOne(batch, session: session)
       } catch FPError.http(400, let error) where batch.count == 1 {
-        // The only widget is of a kind the instance does not know: it says
-        // so (an older Flowplan).
+        // The only widget is of a kind the instance does not know (an older
+        // Flowplan) or has settings it refuses: it says so.
         results = [batch[0].key: FPResult(ok: false, status: 400, error: error, data: FPJSON(nil), at: Date())]
+      } catch FPError.http(let status, let error) {
+        // The instance answered, with an error for the whole request (5xx,
+        // 429 …): each widget shows that answer – not "Can't be reached" –
+        // unless it has a good answer to keep showing (FPStore.save).
+        let now = Date()
+        results = Dictionary(batch.map { ($0.key, FPResult(ok: false, status: status, error: error, data: FPJSON(nil), at: now)) }, uniquingKeysWith: { first, _ in first })
       } catch {
+        // No answer at all (FPError.network): the widgets show what they
+        // have, or "Can't be reached right now".
         return
       }
       FPStore.save(results, profile: session.profile)

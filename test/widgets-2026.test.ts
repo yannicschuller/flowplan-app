@@ -239,7 +239,8 @@ test("an older instance refuses the new kinds: those widgets ask for an update, 
     assert.ok(view.state === "closed" && view.reason === "outdated", kind);
   }
   const old = suiteView("tasks", normalizeConfig("tasks", {}), { id: "1", kind: "tasks", ok: false, status: 400, error: "" }, options);
-  assert.ok(old.state === "closed" && old.reason === "offline");
+  // A known kind the instance refuses: its settings, not "offline" (flowplan#1018).
+  assert.ok(old.state === "closed" && old.reason === "refused");
   // The batch with a new kind is refused, each widget is asked alone.
   const asked: string[] = [];
   const fetcher = async (_url: string, init: { body?: string | FormData }) => {

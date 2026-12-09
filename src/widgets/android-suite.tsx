@@ -238,6 +238,8 @@ const CLOSED_GLYPHS: Record<ClosedView["reason"], string> = {
   locked: "🔒",
   encrypted: "🔒",
   outdated: "↑",
+  refused: "⚙",
+  serverError: "!",
 };
 
 // Every widget: its content and the footer (not on quick capture).

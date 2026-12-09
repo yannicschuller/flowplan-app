@@ -260,6 +260,8 @@
   "widgetGone": "Plus disponible – modifiez le widget",
   "widgetOffline": "Injoignable pour le moment",
   "widgetOutdated": "Ce widget nécessite une version plus récente de Flowplan sur votre instance",
+  "widgetRefused": "Vérifiez les réglages du widget",
+  "widgetServerError": "Le serveur a répondu par une erreur (HTTP {status})",
   "configTitle": "Configurer le widget",
   "configTarget": "Enregistrer dans",
   "configDefault": "Par défaut",
