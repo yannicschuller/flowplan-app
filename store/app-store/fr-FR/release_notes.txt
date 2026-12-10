@@ -1,12 +1,6 @@
 Nouveautés :
-• Appels dans l’app : rejoignez les appels des pages, des conversations du chat et des réunions directement dans l’app – sur l’écran verrouillé et en arrière-plan avec CallKit, avec coupure du micro, changement de caméra, haut-parleur ou Bluetooth, main levée, réactions et image dans l’image. Les appels doivent être activés sur votre instance Flowplan.
-• Les appels entrants sonnent comme des appels téléphoniques, même quand l’app est fermée.
-• Répondez aux messages du chat directement depuis la notification.
-• Les widgets et les activités en direct affichent désormais l’heure au format 24 h ou 12 h de votre téléphone.
-• Flowplan lui-même affiche désormais aussi l’heure dans l’app au format 24 h ou 12 h de votre téléphone, tant que « Format de l’heure » est sur Automatique dans Paramètres → Apparence et langue (avec un serveur Flowplan à jour).
-• Les liens vers des pages Flowplan – depuis votre calendrier, par exemple – s’ouvrent directement dans l’app : d’eux-mêmes sur app.flowplan.org, pour vos propres instances via « Ouvrir dans l’app » dans le navigateur.
 • Android : les nouvelles notes et tâches, la saisie rapide, le partage vers Flowplan, la numérisation, les notes vocales et les réglages des widgets ne passent plus sous la barre d’état.
 • La saisie rapide est partout la même fenêtre – depuis le widget comme dans l’app. Elle comprend « demain 15h », « chaque lundi » et « !1h » et affiche date, répétition et rappel en puces ; « Enregistrer dans » a une recherche et retient la dernière cible (avec un serveur Flowplan à jour).
 • Sans connexion, une saisie rapide reste sur votre téléphone et part d’elle-même dès que vous êtes de nouveau en ligne – dans l’ordre, et jamais en double. Si sa cible n’existe plus, choisissez-en une autre ou supprimez-la.
 • Android : la vignette « Saisie rapide » des réglages rapides et le raccourci d’app du même nom ouvrent désormais la même fenêtre que dans l’app.
-• Améliorations et corrections de bugs
+• Les widgets qui ne fonctionnaient pas ou affichaient « inaccessible » se chargent à nouveau ; si votre serveur refuse un widget, il l’indique désormais clairement.

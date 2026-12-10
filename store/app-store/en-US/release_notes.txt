@@ -1,12 +1,6 @@
 What's new:
-• Calls in the app: join the calls of pages, chat conversations and meetings right in the app – on the lock screen and in the background with CallKit, with mute, switching the camera, speaker or Bluetooth, raising your hand, reactions and picture in picture. Needs calls switched on in your Flowplan instance.
-• Incoming calls ring like phone calls, also when the app is closed.
-• Reply to chat messages straight from the notification.
-• Widgets and Live Activities now show times in your phone's 24-hour or 12-hour format.
-• Flowplan itself now shows times in the app in your phone's 24-hour or 12-hour format too, while “Time format” under Settings → Appearance & language is set to Automatic (with a current Flowplan server).
-• Links to Flowplan pages – from your calendar, say – open straight in the app: by themselves on app.flowplan.org, for your own instances through “Open in the app” in the browser.
 • Android: new notes and tasks, quick capture, sharing into Flowplan, scanning, voice notes and the widget settings no longer sit under the status bar.
 • Quick capture is the same dialog everywhere – from the widget and inside the app. It understands “tomorrow 3pm”, “every Monday” and “!1h” and shows date, repeat and reminder as chips; “Save to” has a search and remembers the last target (with a current Flowplan server).
 • Without a connection, a quick capture stays on your phone and is sent by itself once you’re online again – in order, and never twice. If its target is gone, pick another one or discard it.
 • Android: the “Quick capture” Quick Settings tile and app shortcut now open the same dialog as inside the app.
-• Minor improvements and bug fixes
+• Widgets that didn't work or said “not reachable” load again; when your server refuses a widget, it now says so clearly.

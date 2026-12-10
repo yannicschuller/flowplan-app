@@ -1,12 +1,6 @@
 Nowości w tej wersji:
-• Połączenia w aplikacji: dołączaj do połączeń ze stron, rozmów na czacie i spotkań bezpośrednio w aplikacji – dzięki CallKit także na ekranie blokady i w tle, z wyciszaniem, przełączaniem kamery, głośnikiem lub Bluetooth, podnoszeniem ręki, reakcjami i obrazem w obrazie. Połączenia muszą być włączone w Twojej instancji Flowplan.
-• Połączenia przychodzące dzwonią jak rozmowy telefoniczne, także gdy aplikacja jest zamknięta.
-• Odpowiadaj na wiadomości z czatu prosto z powiadomienia.
-• Widżety i aktywności na żywo pokazują teraz godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie.
-• Sam Flowplan pokazuje teraz w aplikacji godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie, gdy w Ustawienia → Wygląd i język opcja „Format czasu” ma wartość Automatyczny (z aktualnym serwerem Flowplan).
-• Linki do stron Flowplan – na przykład z kalendarza – otwierają się bezpośrednio w aplikacji: same na app.flowplan.org, a dla własnych instancji przez „Otwórz w aplikacji” w przeglądarce.
 • Android: nowe notatki i zadania, szybkie przechwytywanie, udostępnianie do Flowplan, skanowanie, notatki głosowe i ustawienia widżetów nie są już zasłaniane przez pasek stanu.
 • Szybkie zapisywanie to wszędzie to samo okno – z widżetu i w aplikacji. Rozumie „jutro 15:00”, „w każdy poniedziałek” i „!1h” oraz pokazuje datę, powtarzanie i przypomnienie jako etykiety; „Zapisz w” ma wyszukiwanie i pamięta ostatni cel (z aktualnym serwerem Flowplan).
 • Bez połączenia szybko zapisany wpis zostaje w telefonie i zostanie wysłany sam, gdy znów będziesz online – po kolei i nigdy podwójnie. Jeśli jego cel już nie istnieje, wybierz inny albo go odrzuć.
 • Android: kafelek szybkich ustawień „Szybkie przechwytywanie” i skrót aplikacji o tej samej nazwie otwierają teraz to samo okno co w aplikacji.
-• Drobne ulepszenia i poprawki błędów
+• Widżety, które nie działały lub pokazywały „niedostępny”, znów się ładują; gdy serwer odrzuci widżet, jasno to teraz pokazuje.

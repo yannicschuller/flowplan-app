@@ -1,12 +1,6 @@
 Novidades nesta versão:
-• Chamadas na app: entre nas chamadas de páginas, conversas do chat e reuniões diretamente na app – com o CallKit também no ecrã de bloqueio e em segundo plano, com silenciar, trocar de câmara, altifalante ou Bluetooth, levantar a mão, reações e imagem na imagem. As chamadas têm de estar ativadas na sua instância Flowplan.
-• As chamadas recebidas tocam como chamadas telefónicas, mesmo com a app fechada.
-• Responda a mensagens do chat diretamente a partir da notificação.
-• Os widgets e as atividades em direto mostram agora as horas no formato de 24 ou 12 horas do seu telemóvel.
-• O próprio Flowplan mostra agora também as horas na app no formato de 24 ou 12 horas do seu telemóvel, enquanto “Formato da hora” estiver em Automático em Definições → Aspeto e idioma (com um servidor Flowplan atualizado).
-• As ligações para páginas do Flowplan – por exemplo, do seu calendário – abrem diretamente na app: sozinhas em app.flowplan.org e, nas suas próprias instâncias, através de “Abrir na aplicação” no navegador.
 • Android: as novas notas e tarefas, a captura rápida, a partilha para o Flowplan, a digitalização, as notas de voz e as definições dos widgets já não ficam por baixo da barra de estado.
 • A captura rápida é a mesma janela em todo o lado – a partir do widget e dentro da app. Entende “amanhã 15h”, “todas as segundas” e “!1h” e mostra data, repetição e lembrete como etiquetas; “Guardar em” tem pesquisa e lembra o último destino (com um servidor Flowplan atualizado).
 • Sem ligação, uma captura rápida fica no seu telemóvel e é enviada sozinha assim que voltar a estar online – por ordem e nunca em duplicado. Se o destino já não existir, escolha outro ou descarte-a.
 • Android: o bloco “Captura rápida” das definições rápidas e o atalho da app com o mesmo nome abrem agora a mesma janela que dentro da app.
-• Pequenas melhorias e correções de erros
+• Os widgets que não funcionavam ou indicavam “inacessível” voltam a carregar; quando o servidor recusa um widget, isso é agora indicado claramente.

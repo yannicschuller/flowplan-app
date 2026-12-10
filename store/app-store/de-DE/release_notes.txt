@@ -1,12 +1,6 @@
 Neu in dieser Version:
-• Anrufe in der App: Tritt Anrufen von Seiten, Chat-Unterhaltungen und Besprechungen direkt in der App bei – mit CallKit auch auf dem Sperrbildschirm und im Hintergrund, mit Stummschalten, Kamerawechsel, Lautsprecher oder Bluetooth, Hand heben, Reaktionen und Bild im Bild. Dafür müssen Anrufe in deiner Flowplan-Instanz eingeschaltet sein.
-• Eingehende Anrufe klingeln wie Telefonanrufe, auch wenn die App geschlossen ist.
-• Antworte auf Chat-Nachrichten direkt aus der Benachrichtigung.
-• Widgets und Live-Aktivitäten zeigen Uhrzeiten jetzt im 24- oder 12-Stunden-Format deines Telefons.
-• Auch Flowplan selbst zeigt Uhrzeiten in der App jetzt im 24- oder 12-Stunden-Format deines Telefons, solange unter Einstellungen → Darstellung & Sprache bei „Uhrzeit“ Automatisch gewählt ist (mit einem aktuellen Flowplan-Server).
-• Links zu Flowplan-Seiten – etwa aus deinem Kalender – öffnen direkt in der App: auf app.flowplan.org von selbst, bei eigenen Instanzen über „In der App öffnen“ im Browser.
 • Android: Neue Notizen und Aufgaben, Schnell erfassen, Teilen in Flowplan, Scannen, Sprachnotizen und die Widget-Einstellungen liegen nicht mehr unter der Statusleiste.
 • Schnell erfassen ist überall derselbe Dialog – aus dem Widget wie in der App. Er versteht „morgen 15 Uhr“, „jeden Montag“ und „!1h“ und zeigt Datum, Wiederholung und Erinnerung als Chips; „Speichern in“ hat eine Suche und merkt sich das letzte Ziel (mit einem aktuellen Flowplan-Server).
 • Ohne Verbindung bleibt ein schnell erfasster Eintrag auf deinem Telefon und wird von selbst gesendet, sobald du wieder online bist – der Reihe nach und nie doppelt. Gibt es das Ziel nicht mehr, wählst du ein anderes oder verwirfst ihn.
 • Android: Die Schnelleinstellungs-Kachel „Schnell erfassen“ und die gleichnamige App-Verknüpfung öffnen jetzt denselben Dialog wie in der App.
-• Kleinere Verbesserungen und Fehlerbehebungen
+• Widgets, die nicht funktionierten oder „nicht erreichbar“ meldeten, laden wieder; lehnt dein Server ein Widget ab, sagt es das jetzt klar.
