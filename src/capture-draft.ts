@@ -5,7 +5,10 @@
 // Flowplan) – the same parser the save runs again with `parse`
 // (capture.note / capture.task), so what the chips say is what is saved,
 // also when the capture arrives later. Instances from before #1042 answer
-// 404: no chips, and they save the title as typed. The words of the chips
+// 404: no chips, and they save the title as typed. With the sheet's target
+// (flowplan#1034) the instance also reads quick capture's #tag, @person,
+// !priority and >record as that target takes them (🏷️, 👤, ❗, 🔗 chips);
+// instances before that ignore the target and send the three alone. The words of the chips
 // are the app's own (seven languages); the instance sends values. Pure
 // apart from fetch, so the tests run it with a fake one.
 import { call, type ApiResult, type Connection } from "./widgets/api";
@@ -24,8 +27,14 @@ export type CaptureDraft = {
   repeat: RepeatRule | null;
   // Local wall time "YYYY-MM-DDTHH:MM", minutes before the due time.
   reminder: { at: string; offset: number } | null;
-  chips: { kind: "date" | "repeat" | "reminder"; raw: string }[];
+  chips: DraftChip[];
 };
+// The target's chips carry what goes in: `label` the option, the person's
+// name or the record's title, `field` the property's name.
+export type TargetChipKind = "tag" | "person" | "priority" | "relation";
+export type DraftChip = { kind: "date" | "repeat" | "reminder"; raw: string } | { kind: TargetChipKind; raw: string; label: string; field?: string };
+const TARGET_KINDS: string[] = ["tag", "person", "priority", "relation"];
+const UUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -58,10 +67,21 @@ export function parseDraft(value: unknown): CaptureDraft | null {
           }
         : null,
     reminder: reminder && typeof reminder.at === "string" && WALL.test(reminder.at) && int(reminder.offset, 0, 7 * 1440) ? { at: reminder.at, offset: reminder.offset as number } : null,
+    // Kinds this app does not know (a newer instance) are left out.
     chips: Array.isArray(v.chips)
       ? (v.chips as Record<string, unknown>[])
-          .filter((c) => c && ["date", "repeat", "reminder"].includes(c.kind as string) && typeof c.raw === "string")
-          .map((c) => ({ kind: c.kind as "date" | "repeat" | "reminder", raw: (c.raw as string).slice(0, 100) }))
+          .filter((c) => c && typeof c.raw === "string" && (["date", "repeat", "reminder"].includes(c.kind as string) || (TARGET_KINDS.includes(c.kind as string) && typeof c.label === "string" && c.label.trim() !== "")))
+          .slice(0, 30)
+          .map((c): DraftChip =>
+            TARGET_KINDS.includes(c.kind as string)
+              ? {
+                  kind: c.kind as TargetChipKind,
+                  raw: (c.raw as string).slice(0, 100),
+                  label: (c.label as string).trim().slice(0, 120),
+                  ...(typeof c.field === "string" && c.field.trim() ? { field: c.field.trim().slice(0, 100) } : {}),
+                }
+              : { kind: c.kind as "date" | "repeat" | "reminder", raw: (c.raw as string).slice(0, 100) },
+          )
       : [],
   };
 }
@@ -70,11 +90,14 @@ type Fetch = Parameters<typeof call>[3];
 const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 
 // What the instance reads in the title; nothing is saved.
-export async function captureParse(connection: Connection, text: string, today: string, fetcher: Fetch = defaultFetch): Promise<ApiResult<CaptureDraft>> {
+// `targetId`: where the sheet saves (flowplan#1034) – its #tag, @person,
+// !priority and >record chips.
+export async function captureParse(connection: Connection, text: string, today: string, fetcher: Fetch = defaultFetch, targetId?: string | null): Promise<ApiResult<CaptureDraft>> {
+  const target = targetId && UUID_ID.test(targetId) ? { targetId } : {};
   const result = await call<unknown>(
     connection,
     "/api/mobile/capture/parse",
-    { method: "POST", body: JSON.stringify({ text: text.slice(0, MAX_PARSE_TEXT), today, locale: connection.lang }) },
+    { method: "POST", body: JSON.stringify({ text: text.slice(0, MAX_PARSE_TEXT), today, locale: connection.lang, ...target }) },
     fetcher,
   );
   if (!result.ok) return result;
@@ -115,9 +138,17 @@ export function repeatLabel(rule: RepeatRule, lang: Locale) {
   return rule.done ? t("repeatAfterDone", { rule: text }, lang) : text;
 }
 
-export type Chip = { kind: "date" | "repeat" | "reminder"; label: string };
+// `spoken`: the words for screen readers where the label is an emoji and a value.
+export type Chip = { kind: DraftChip["kind"]; label: string; spoken?: string };
+const TARGET_CHIPS: Record<TargetChipKind, { icon: string; words: "captureChipTag" | "captureChipPerson" | "captureChipPriority" | "captureChipRelation" }> = {
+  tag: { icon: "🏷️", words: "captureChipTag" },
+  person: { icon: "👤", words: "captureChipPerson" },
+  priority: { icon: "❗", words: "captureChipPriority" },
+  relation: { icon: "🔗", words: "captureChipRelation" },
+};
 
-// The chips in the order of My tasks: 📅, 🔁, 🔔.
+// The chips in the order of My tasks: 📅, 🔁, 🔔 – then what goes into the
+// target (flowplan#1034) as typed: 🏷️ tag, 👤 person, ❗ priority, 🔗 record.
 export function draftChips(draft: CaptureDraft | null, today: string, lang: Locale): Chip[] {
   if (!draft) return [];
   const chips: Chip[] = [];
@@ -130,6 +161,13 @@ export function draftChips(draft: CaptureDraft | null, today: string, lang: Loca
     const [day, time] = draft.reminder.at.split("T");
     const at = clockTime(localDate(day, time), lang);
     chips.push({ kind: "reminder", label: `🔔 ${day === today ? at : `${dueLabel(day, today, lang)} ${at}`}` });
+  }
+  for (const chip of draft.chips) {
+    if (!(chip.kind in TARGET_CHIPS) || !("label" in chip)) continue;
+    const { icon, words } = TARGET_CHIPS[chip.kind as TargetChipKind];
+    // A record of one of several relations: which one (">Projekt: …").
+    const value = chip.kind === "relation" && chip.field ? `${chip.field}: ${chip.label}` : chip.label;
+    chips.push({ kind: chip.kind, label: `${icon} ${value}`, spoken: t(words, { value }, lang) });
   }
   return chips;
 }

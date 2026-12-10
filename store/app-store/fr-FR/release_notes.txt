@@ -1,6 +1,2 @@
 Nouveautés :
-• Android : les nouvelles notes et tâches, la saisie rapide, le partage vers Flowplan, la numérisation, les notes vocales et les réglages des widgets ne passent plus sous la barre d’état.
-• La saisie rapide est partout la même fenêtre – depuis le widget comme dans l’app. Elle comprend « demain 15h », « chaque lundi » et « !1h » et affiche date, répétition et rappel en puces ; « Enregistrer dans » a une recherche et retient la dernière cible (avec un serveur Flowplan à jour).
-• Sans connexion, une saisie rapide reste sur votre téléphone et part d’elle-même dès que vous êtes de nouveau en ligne – dans l’ordre, et jamais en double. Si sa cible n’existe plus, choisissez-en une autre ou supprimez-la.
-• Android : la vignette « Saisie rapide » des réglages rapides et le raccourci d’app du même nom ouvrent désormais la même fenêtre que dans l’app.
-• Les widgets qui ne fonctionnaient pas ou affichaient « inaccessible » se chargent à nouveau ; si votre serveur refuse un widget, il l’indique désormais clairement.
+• La capture rapide comprend aussi #étiquette, @personne, !priorité et >fiche – comme l’app de bureau. Ils s’affichent en puces sous le titre et sont enregistrés dans les propriétés de la base ; dans un document, @personne attribue la tâche (avec un serveur Flowplan à jour).

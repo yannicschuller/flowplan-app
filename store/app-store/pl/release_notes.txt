@@ -1,6 +1,2 @@
 Nowości w tej wersji:
-• Android: nowe notatki i zadania, szybkie przechwytywanie, udostępnianie do Flowplan, skanowanie, notatki głosowe i ustawienia widżetów nie są już zasłaniane przez pasek stanu.
-• Szybkie zapisywanie to wszędzie to samo okno – z widżetu i w aplikacji. Rozumie „jutro 15:00”, „w każdy poniedziałek” i „!1h” oraz pokazuje datę, powtarzanie i przypomnienie jako etykiety; „Zapisz w” ma wyszukiwanie i pamięta ostatni cel (z aktualnym serwerem Flowplan).
-• Bez połączenia szybko zapisany wpis zostaje w telefonie i zostanie wysłany sam, gdy znów będziesz online – po kolei i nigdy podwójnie. Jeśli jego cel już nie istnieje, wybierz inny albo go odrzuć.
-• Android: kafelek szybkich ustawień „Szybkie przechwytywanie” i skrót aplikacji o tej samej nazwie otwierają teraz to samo okno co w aplikacji.
-• Widżety, które nie działały lub pokazywały „niedostępny”, znów się ładują; gdy serwer odrzuci widżet, jasno to teraz pokazuje.
+• Szybkie przechwytywanie rozumie teraz także #tag, @osobę, !priorytet i >wpis – jak aplikacja na komputer. Pojawiają się jako chipy pod tytułem i trafiają przy zapisie do właściwości bazy danych; w dokumencie @osoba otrzymuje zadanie (z aktualnym serwerem Flowplan).

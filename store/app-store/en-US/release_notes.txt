@@ -1,6 +1,2 @@
 What's new:
-• Android: new notes and tasks, quick capture, sharing into Flowplan, scanning, voice notes and the widget settings no longer sit under the status bar.
-• Quick capture is the same dialog everywhere – from the widget and inside the app. It understands “tomorrow 3pm”, “every Monday” and “!1h” and shows date, repeat and reminder as chips; “Save to” has a search and remembers the last target (with a current Flowplan server).
-• Without a connection, a quick capture stays on your phone and is sent by itself once you’re online again – in order, and never twice. If its target is gone, pick another one or discard it.
-• Android: the “Quick capture” Quick Settings tile and app shortcut now open the same dialog as inside the app.
-• Widgets that didn't work or said “not reachable” load again; when your server refuses a widget, it now says so clearly.
+• Quick capture now also understands #tag, @person, !priority and >record – like the desktop app. They show as chips under the title and are saved into the database’s properties; in a document, @person assigns the task (with a current Flowplan server).

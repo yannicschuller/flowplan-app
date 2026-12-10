@@ -27,7 +27,7 @@
   "widgetRefused": "Configurable widgets: the instance refused the widget's settings (its own sentence follows after a colon)",
   "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status",
   "configShowDetails": "Switch in the settings of the tasks widget (flowplan#1033): under each task, the record it belongs to (e.g. \"Projects › Website relaunch\" – a linked record or relation) and up to two of its tags. \"Relationen\"/\"relations\" are Flowplan's relation properties of databases; same words as on iOS (plugins/widget-suite/locales \"Show tags and relations\").",
-  "captureShorthand": "Capture sheet (flowplan#1042): accessibility label of the chips under the title – the date (📅), repeat (🔁) and reminder (🔔) Flowplan read from what was typed.",
+  "captureShorthand": "Capture sheet (flowplan#1042): accessibility label of the chips under the title – the date (📅), repeat (🔁) and reminder (🔔) – and, for the chosen target (flowplan#1034), tag (🏷️), person (👤), priority (❗) and linked record (🔗) – Flowplan read from what was typed.",
   "repeatEvery": "Chip 🔁 of the capture sheet: a weekly repeat on some days. {days} are the system's short weekday names, e.g. \"Mon, Fri\" – the same words as Flowplan's “Repeat” of tasks.",
   "repeatOnDay": "Chip 🔁: {rule} is \"Monthly\" or \"Every 2 months\", {day} the day of the month (1–30).",
   "captureQueued": "Capture sheet (flowplan#1042): Save without a connection – the note, task, photo or voice memo is kept on the phone and sent by itself once the app is online again.",
@@ -36,5 +36,9 @@
   "captureNotSent": "Capture sheet: a waiting capture the server refused (target gone, no permission); {target} is the page or database, {error} the server's own sentence.",
   "captureElsewhere": "Button under a refused capture: choose another page or database (“Save to”) and send it again.",
   "captureDiscard": "Button under a refused capture: delete it from the phone (it was never saved in Flowplan).",
-  "captureDiscardAsk": "Confirmation before captureDiscard."
+  "captureDiscardAsk": "Confirmation before captureDiscard.",
+  "captureChipTag": "Capture sheet (flowplan#1034): accessibility label of a chip under the title, shown as an emoji and the value – #tag in the title: the option of the target database it goes into ({value}, the database's own word).",
+  "captureChipPerson": "Capture sheet (flowplan#1034): accessibility label of a chip under the title, shown as an emoji and the value – @person in the title: who the record or task is assigned to ({value}, a name).",
+  "captureChipPriority": "Capture sheet (flowplan#1034): accessibility label of a chip under the title, shown as an emoji and the value – !priority in the title: the priority option it sets ({value}, the database's own option such as High).",
+  "captureChipRelation": "Capture sheet (flowplan#1034): accessibility label of a chip under the title, shown as an emoji and the value – >record in the title: the record of a related database it links ({value}, its title)."
 }

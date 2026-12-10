@@ -12,7 +12,9 @@
 // chips under it, read by the instance as My tasks reads it
 // (src/capture-draft.ts), and Save has the instance read it again; offline
 // or with an instance from before, the title goes as typed. A date in the
-// text turns "Due today" off. "Save to" chooses among the instance's
+// text turns "Due today" off. With the target, the instance also reads
+// "#tag @person !priority >record" as it takes them (flowplan#1034): 🏷️, 👤,
+// ❗ and 🔗 chips, like the desktop app's capture. "Save to" chooses among the instance's
 // capture targets with a search, and the sheet opens at the last one again.
 //
 // Without a connection Save keeps the capture on the device (src/capture-
@@ -186,12 +188,13 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       return;
     }
     const timer = setTimeout(() => {
-      void captureParse(server, title, localDay()).then((result) => {
+      // The target too (flowplan#1034): its #tag, @person, !priority, >record.
+      void captureParse(server, title, localDay(), undefined, target?.id).then((result) => {
         if (run === parseRun.current) setDraft(result.ok && result.value.chips.length ? result.value : null);
       });
     }, PARSE_DELAY);
     return () => clearTimeout(timer);
-  }, [request, title, mode]);
+  }, [request, title, mode, target?.id]);
 
   // A date in the text turns "Due today" off; gone again, the switch comes back.
   const named = !!draft?.due;
@@ -448,9 +451,9 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
                 returnKeyType="next"
               />
               {chips.length ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.label).join(", ")}`} accessibilityLiveRegion="polite">
-                  {chips.map((chip) => (
-                    <View key={chip.kind} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}`} accessibilityLiveRegion="polite">
+                  {chips.map((chip, index) => (
+                    <View key={`${chip.kind}-${index}`} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
                       <Text style={[styles.small, { color: p.text }]}>{chip.label}</Text>
                     </View>
                   ))}
