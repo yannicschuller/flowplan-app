@@ -797,13 +797,65 @@ struct FPTaskList {
   }
 }
 
-/// One task in one line: checkbox, text, the due day on the right.
+/// The second line of a task (flowplan#1033): what it belongs to – the
+/// instance's `context`, "Projects › Website relaunch" – and up to two of its
+/// tags as "#tag", shortened so the tags stay. Empty when the instance sends
+/// neither (an older instance, or "Show tags and relations" off). The same
+/// as Android's (src/widgets/task-detail.ts).
+enum FPTaskDetail {
+  static let chars = 40
+  private static let tagChars = 16
+  private static let minBase = 12
+
+  private static func clean(_ value: String) -> String {
+    value.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+  }
+  static func clip(_ value: String, _ max: Int) -> String {
+    guard value.count > max else { return value }
+    let kept = String(value.prefix(Swift.max(1, max - 1)))
+    return kept.trimmingCharacters(in: .whitespaces) + "…"
+  }
+  private static func join(_ base: String, _ tags: [String]) -> String {
+    [base, tags.joined(separator: " ")].filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+
+  static func line(_ item: FPJSON, max: Int = chars) -> String {
+    let context = item["context"]
+    let title = clean(context["title"].text)
+    let database = clean(context["database"].text)
+    guard !title.isEmpty || !item["tags"].array.isEmpty else { return "" }
+    let tags: [String] = item["tags"].array
+      .map { clean($0.text).trimmingCharacters(in: CharacterSet(charactersIn: "#")) }
+      .filter { !$0.isEmpty }
+      .prefix(2)
+      .map { "#" + clip($0, tagChars) }
+    let bases: [String] = title.isEmpty ? [clean(item["page"].text)] : [database.isEmpty ? title : "\(database) › \(title)", title]
+    for base in bases {
+      let line = join(base, tags)
+      if line.count <= max { return line }
+    }
+    let base = bases.last ?? ""
+    for shown in [tags, Array(tags.prefix(1))] where !shown.isEmpty {
+      let tagText = shown.joined(separator: " ")
+      if base.isEmpty { return clip(tagText, max) }
+      let room = max - tagText.count - 3
+      if room >= minBase { return join(clip(base, room), shown) }
+    }
+    return clip(base.isEmpty ? tags.joined(separator: " ") : base, max)
+  }
+}
+
+/// One task in one line: checkbox, text, the due day on the right – with
+/// `detail`, its context and tags in a second line below the text.
 @available(iOS 17.0, *)
 struct FPTaskRow: View {
   let item: FPJSON
   let marks: FPMarks
   let now: Date
   var showsDue = true
+  var detail = ""
+  // Two lines take a tall row; FPTaskRows gives every row the same height.
+  var rowHeight: CGFloat = FPGrid.row
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
   @Environment(\.fpProfile) private var profile
@@ -856,6 +908,18 @@ struct FPTaskRow: View {
         HStack(spacing: 6) {
           if failed {
             FPHint(text: L("Couldn’t check off – open in Flowplan"))
+          } else if !detail.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+              Text(item["text"].text)
+                .strikethrough(done)
+                .font(.subheadline)
+                .foregroundStyle(textStyle)
+                .lineLimit(1)
+              Text(detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
           } else {
             Text(item["text"].text)
               .strikethrough(done)
@@ -874,14 +938,16 @@ struct FPTaskRow: View {
       }
       .accessibilityElement(children: .combine)
     }
-    .frame(height: FPGrid.row)
+    .frame(height: rowHeight)
     .opacity(done ? 0.6 : 1)
     .invalidatableContent()
   }
 }
 
 /// Tasks in the grid: as many rows as fit, grouped (Overdue, Today, Later)
-/// where there is room for the headings.
+/// where there is room for the headings. With `details` (not in the small
+/// size) a task shows its context and tags below its text; then every row
+/// is a tall one, so fewer fit.
 @available(iOS 17.0, *)
 struct FPTaskRows: View {
   let items: [FPJSON]
@@ -889,19 +955,22 @@ struct FPTaskRows: View {
   let now: Date
   let height: CGFloat
   let grouped: Bool
+  var details = false
 
   var body: some View {
     let groups: [Int] = items.map { FPWhen.group($0["due"].string, now: now) }
+    let lines: [String] = items.map { details ? FPTaskDetail.line($0) : "" }
+    let row: CGFloat = lines.contains { !$0.isEmpty } ? FPGrid.tallRow : FPGrid.row
     // Headings only when the tasks fall into more than one group.
     let headings: Bool = grouped && Set(groups).count > 1
-    let shown: Int = FPGrid.fit(groups, height: height, headings: headings)
+    let shown: Int = FPGrid.fit(groups, height: height, row: row, headings: headings)
     VStack(alignment: .leading, spacing: FPGrid.gap) {
       ForEach(0..<shown, id: \.self) { index in
         if headings && (index == 0 || groups[index - 1] != groups[index]) {
           FPGroupHeading(title: FPWhen.groupTitle(groups[index]), late: groups[index] == 0)
         }
         // Under "Today" the day says nothing new.
-        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1))
+        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1), detail: lines[index], rowHeight: row)
       }
     }
   }
@@ -962,7 +1031,7 @@ struct FPTasksView: View {
         if list.items.isEmpty {
           FPEmpty(icon: "checkmark.circle", text: L("All done"), action: (L("New task"), FPLink.capture("task", target: nil)))
         } else {
-          FPTaskRows(items: list.items, marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge)
+          FPTaskRows(items: list.items, marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge, details: family != .systemSmall)
         }
       }
     }

@@ -230,6 +230,7 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
           {config.source === "view" && database ? <Choice title={t("configView")} items={views} value={str(config.viewId)} onChange={(v) => set({ viewId: v || undefined })} /> : null}
           {config.source === "page" ? <Choice title={t("configPage")} items={list(o.pages).map(pageItem)} value={pageId} onChange={(v) => set({ pageId: v })} /> : null}
           <Choice title={t("configFilter")} items={named(o.filters)} value={str(config.filter)} onChange={(v) => set({ filter: v })} />
+          <Toggle title={t("configShowDetails")} value={config.details !== false} onChange={(on) => set({ details: on ? undefined : false })} />
         </>
       );
       break;

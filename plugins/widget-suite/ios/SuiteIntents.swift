@@ -168,6 +168,9 @@ struct FPTasksConfiguration: FPSuiteConfiguration {
   // Kept so widgets already set up keep their settings.
   @Parameter(title: "Number of items", default: 10, inclusiveRange: (1, 10))
   var count: Int
+  // Under each task the record it belongs to and its tags (flowplan#1033).
+  @Parameter(title: "Show tags and relations", default: true)
+  var details: Bool
 
   static var parameterSummary: some ParameterSummary {
     When(\FPTasksConfiguration.$source, .equalTo, .view) {
@@ -176,6 +179,7 @@ struct FPTasksConfiguration: FPSuiteConfiguration {
         \.$database
         \.$view
         \.$filter
+        \.$details
         \.$profile
         \.$color
       }
@@ -185,6 +189,7 @@ struct FPTasksConfiguration: FPSuiteConfiguration {
           \.$source
           \.$page
           \.$filter
+          \.$details
           \.$profile
           \.$color
         }
@@ -192,6 +197,7 @@ struct FPTasksConfiguration: FPSuiteConfiguration {
         Summary {
           \.$source
           \.$filter
+          \.$details
           \.$profile
           \.$color
         }
@@ -202,6 +208,8 @@ struct FPTasksConfiguration: FPSuiteConfiguration {
   // Always the instance's most (ten): a large widget fills its rows.
   var request: FPRequest {
     var config: [String: Any] = ["source": "mine", "filter": filter.rawValue, "max": 10]
+    // Sent only when off, as on Android: widgets from before keep their key.
+    if !details { config["details"] = false }
     if source == .view, let database {
       config["source"] = "view"
       config["pageId"] = database.id

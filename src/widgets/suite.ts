@@ -73,7 +73,9 @@ export type CaptureButton = (typeof CAPTURE_BUTTONS)[number];
 // views and properties: short strings). Everything optional has a default.
 export type SuiteConfig = {
   capture: { targetId?: string; buttons: CaptureButton[] };
-  tasks: { source: "mine" | "view" | "page"; pageId?: string; viewId?: string; filter: "today" | "overdue" | "open"; max: number };
+  // details: "Show tags and relations" (flowplan#1033), on unless false –
+  // kept only when off, so the settings of widgets from before stay the same.
+  tasks: { source: "mine" | "view" | "page"; pageId?: string; viewId?: string; filter: "today" | "overdue" | "open"; max: number; details?: false };
   calendar: { sources: { pageId: string; viewId?: string }[]; range: "today" | "3days" | "week"; tasks: boolean; max: number };
   // "recent": what was opened last (the "reading" answer: books with how
   // far you got).
@@ -178,6 +180,7 @@ export function normalizeConfig<K extends SuiteKind>(kind: K, raw: unknown): Sui
         viewId: source === "view" && pageId ? shortId(r.viewId) : undefined,
         filter: oneOf(r.filter, ["today", "overdue", "open"] as const, "open"),
         max: count(r.max, 1, 10, 10),
+        details: bool(r.details, true) ? undefined : false,
       });
       break;
     }

@@ -9,6 +9,7 @@ import { appLink, safePath } from "../navigation";
 import { dueLabel, widgetProps } from "../summary";
 import { formatWhen } from "../admin";
 import type { WidgetResult } from "./api";
+import { taskDetail } from "./task-detail";
 import { CAPTURE_BUTTONS, DEFAULTS, needsSetup, NEWER_KINDS, parseTheme, type CaptureButton, type InstanceKind, type SuiteConfig, type SuiteKind, type WidgetTheme } from "./suite";
 
 // The paths of an answer are paths on the instance; anything else opens
@@ -369,7 +370,8 @@ function tasksOf(d: Data, today: string, locale: Locale, marks: ReturnType<typeo
     const row: TaskRow = {
       group: !due ? 2 : due < today ? 0 : due === today ? 1 : 2,
       text: str(item.text),
-      detail: str(item.page),
+      // The page, or what the task belongs to and its tags (flowplan#1033).
+      detail: taskDetail({ page: item.page, context: item.context, tags: item.tags }),
       due: dueLabel(due, today, locale),
       late: !!due && due < today,
       url: pageLink(item.url),
