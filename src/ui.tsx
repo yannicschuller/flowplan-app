@@ -1,10 +1,11 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
-import React from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
+import { sheetPadding } from "./safe-areas";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const palettes = {
@@ -73,11 +74,14 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 }
 
 // The content of a page sheet (settings, capture, scan, voice note), clear
-// of the system's areas on every side: a sheet measures its own (its own
-// provider) – it is not the window. On an iPad and an open iPhone Duo it
-// floats in the middle without them; in landscape and on the closed iPhone
-// Duo its sides have them (the camera, the status bar along the side).
-export function SheetBody({ children, style, edges = ["bottom", "left", "right"] }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
+// of the system's areas: a sheet measures its own (its own provider) – it is
+// not the window. On an iPad and an open iPhone Duo it floats in the middle
+// without them; in landscape and on the closed iPhone Duo its sides have
+// them (the camera, the status bar along the side). Android shows it full
+// screen, edge to edge: there also the status bar, the camera cutout and the
+// keyboard (sheetPadding in safe-areas.ts, #1041 in Flowplan). `edges`
+// replaces the platform's (settings draws its own top bar).
+export function SheetBody({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
   return (
     <SafeAreaProvider>
       <SheetInsets style={style} edges={edges}>
@@ -87,10 +91,27 @@ export function SheetBody({ children, style, edges = ["bottom", "left", "right"]
   );
 }
 
-function SheetInsets({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges: Edge[] }) {
+function SheetInsets({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
   const insets = useSafeAreaInsets();
-  const side = (edge: Edge) => (edges.includes(edge) ? insets[edge] : 0);
-  return <View style={[{ flex: 1, paddingBottom: side("bottom"), paddingLeft: side("left"), paddingRight: side("right") }, style]}>{children}</View>;
+  const keyboard = useAndroidKeyboard();
+  const pad = sheetPadding({ platform: Platform.OS, edges, insets, keyboard });
+  return <View style={[{ flex: 1, paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: pad.left, paddingRight: pad.right }, style]}>{children}</View>;
+}
+
+// Android: the keyboard's height while it is open – an edge-to-edge window
+// does not shrink for it; 0 elsewhere.
+export function useAndroidKeyboard() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const show = Keyboard.addListener("keyboardDidShow", (event) => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
 }
 
 export const styles = StyleSheet.create({

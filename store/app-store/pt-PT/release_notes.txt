@@ -5,4 +5,5 @@ Novidades nesta versão:
 • Os widgets e as atividades em direto mostram agora as horas no formato de 24 ou 12 horas do seu telemóvel.
 • O próprio Flowplan mostra agora também as horas na app no formato de 24 ou 12 horas do seu telemóvel, enquanto “Formato da hora” estiver em Automático em Definições → Aspeto e idioma (com um servidor Flowplan atualizado).
 • As ligações para páginas do Flowplan – por exemplo, do seu calendário – abrem diretamente na app: sozinhas em app.flowplan.org e, nas suas próprias instâncias, através de “Abrir na aplicação” no navegador.
+• Android: as novas notas e tarefas, a captura rápida, a partilha para o Flowplan, a digitalização, as notas de voz e as definições dos widgets já não ficam por baixo da barra de estado.
 • Pequenas melhorias e correções de erros

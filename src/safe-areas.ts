@@ -67,3 +67,26 @@ export function safeAreaMode(input: {
   }
   return edges.every((edge) => measured[edge] >= native[edge] - TOLERANCE) ? "page" : "app";
 }
+
+// The padding of the app's own sheets (ui.tsx SheetBody: capture, sharing
+// and quick capture, scan, voice note) and of the widget settings (#1041 in
+// Flowplan). iOS presents a page sheet below the status bar: only its sides
+// and the home indicator are its own. Android ignores the page sheet – every
+// Modal, and the widget settings' activity, fills the screen edge to edge
+// (React Native 0.88, enforced from Android 15) – so the content keeps clear
+// of the status bar and the camera cutout itself, and of the keyboard, which
+// no longer shrinks an edge-to-edge window.
+export type SheetEdge = (typeof EDGES)[number];
+
+export function sheetEdges(platform: string): SheetEdge[] {
+  return platform === "android" ? ["top", "right", "bottom", "left"] : ["right", "bottom", "left"];
+}
+
+export function sheetPadding(input: { platform: string; edges?: readonly SheetEdge[]; insets: Insets; keyboard: number }): Insets {
+  const edges = input.edges ?? sheetEdges(input.platform);
+  const side = (edge: SheetEdge) => (edges.includes(edge) ? input.insets[edge] : 0);
+  // As in the main window (Shell.tsx): the open keyboard takes the
+  // navigation bar's place.
+  const keyboard = input.platform === "android" && edges.includes("bottom") ? Math.max(0, input.keyboard) : 0;
+  return { top: side("top"), right: side("right"), bottom: Math.max(side("bottom"), keyboard), left: side("left") };
+}

@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import type { WidgetConfigurationScreenProps } from "react-native-android-widget";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { sheetPadding } from "../safe-areas";
 import { t } from "../i18n";
 import { applyDeviceLocale } from "../native/device-locale";
 import { connectionFor, readConfigs, saveWidgetConfig, widgetBinding } from "../native/suite";
@@ -115,9 +117,20 @@ function Count({ title, value, min, max, onChange }: { title: string; value: num
   );
 }
 
-export function WidgetConfigScreen({ widgetInfo, setResult }: WidgetConfigurationScreenProps) {
+// Its own activity, edge to edge like the app (Android 15): clear of the
+// status bar, the camera cutout and the navigation bar (#1041 in Flowplan).
+export function WidgetConfigScreen(props: WidgetConfigurationScreenProps) {
+  return (
+    <SafeAreaProvider>
+      <WidgetConfigContent {...props} />
+    </SafeAreaProvider>
+  );
+}
+
+function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScreenProps) {
   applyDeviceLocale();
   const p = usePalette();
+  const pad = sheetPadding({ platform: "android", insets: useSafeAreaInsets(), keyboard: 0 });
   const kind = kindOfWidget(widgetInfo.widgetName);
   const profiles = store.profiles();
   const [binding] = useState(() => widgetBinding(widgetInfo.widgetId));
@@ -463,8 +476,8 @@ export function WidgetConfigScreen({ widgetInfo, setResult }: WidgetConfiguratio
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+    <View style={{ flex: 1, backgroundColor: p.background, paddingTop: pad.top, paddingLeft: pad.left, paddingRight: pad.right }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 + pad.bottom }}>
         <Text style={[styles.title, { color: p.text, textAlign: "left" }]} accessibilityRole="header">
           {t("configTitle")}
         </Text>

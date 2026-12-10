@@ -5,4 +5,5 @@ Nowości w tej wersji:
 • Widżety i aktywności na żywo pokazują teraz godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie.
 • Sam Flowplan pokazuje teraz w aplikacji godziny w formacie 24- lub 12-godzinnym ustawionym w telefonie, gdy w Ustawienia → Wygląd i język opcja „Format czasu” ma wartość Automatyczny (z aktualnym serwerem Flowplan).
 • Linki do stron Flowplan – na przykład z kalendarza – otwierają się bezpośrednio w aplikacji: same na app.flowplan.org, a dla własnych instancji przez „Otwórz w aplikacji” w przeglądarce.
+• Android: nowe notatki i zadania, szybkie przechwytywanie, udostępnianie do Flowplan, skanowanie, notatki głosowe i ustawienia widżetów nie są już zasłaniane przez pasek stanu.
 • Drobne ulepszenia i poprawki błędów

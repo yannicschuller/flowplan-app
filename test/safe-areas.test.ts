@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { bridgeScript, parsePageMessage, safeAreasScript } from "../src/bridge-script";
-import { parseInsets, safeAreaMode, type Insets, type SafeAreaMode } from "../src/safe-areas";
+import { readFileSync } from "node:fs";
+import { parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
 
 const server = "https://flowplan.example.com";
 const none: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -174,4 +175,36 @@ test("iOS bridge: unchanged – no measuring, no attribute", () => {
   assert.match(bridgeScript({ server, platform: "android", version: "1" }), /data-app-safe-areas/);
   assert.equal(safeAreasScript("page"), 'window.dispatchEvent(new CustomEvent("flowplan:safe-areas", { detail: "page" })); true;');
   assert.match(safeAreasScript("x" as "app"), /detail: "app"/);
+});
+
+// #1041 in Flowplan: Android shows the app's sheets full screen, edge to edge.
+test("sheets: Android keeps clear of the status bar, the cutout and the keyboard; iOS as before", () => {
+  // The capture screen's title and "Done" sit below the status bar.
+  assert.deepEqual(sheetPadding({ platform: "android", insets: phone, keyboard: 0 }), { top: 37, right: 0, bottom: 24, left: 0 });
+  // The keyboard takes the navigation bar's place.
+  assert.deepEqual(sheetPadding({ platform: "android", insets: phone, keyboard: 300 }), { top: 37, right: 0, bottom: 300, left: 0 });
+  // Landscape with the cutout at the side.
+  const landscape = { top: 24, right: 0, bottom: 0, left: 48 };
+  assert.deepEqual(sheetPadding({ platform: "android", insets: landscape, keyboard: 0 }), landscape);
+  // iOS: a page sheet below the status bar – no top, no keyboard padding.
+  assert.deepEqual(sheetPadding({ platform: "ios", insets: { top: 59, right: 0, bottom: 34, left: 0 }, keyboard: 300 }), { top: 0, right: 0, bottom: 34, left: 0 });
+  // Edges given (settings draws its own top bar): only those.
+  assert.deepEqual(sheetPadding({ platform: "android", edges: ["left", "right"], insets: phone, keyboard: 300 }), none);
+});
+
+test("sheets: the full-screen sheets and the widget settings take the Android insets", () => {
+  const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+  const ui = read("ui.tsx");
+  assert.match(ui, /sheetPadding\(\{ platform: Platform\.OS, edges, insets, keyboard \}\)/);
+  assert.match(ui, /paddingTop: pad\.top/);
+  // Opened outside the page, with the platform's edges.
+  for (const screen of ["Capture", "ShareCapture", "VoiceNote", "Scan"]) {
+    assert.match(read(`screens/${screen}.tsx`), /<SheetBody style=\{\{ backgroundColor: p\.background \}\}>/, screen);
+  }
+  // Settings draws its own top bar on Android.
+  assert.match(read("screens/Settings.tsx"), /Platform\.OS === "android" \? insets\.top/);
+  // The widget settings are an activity of their own.
+  const config = read("screens/WidgetConfig.tsx");
+  assert.match(config, /<SafeAreaProvider>\s*<WidgetConfigContent/);
+  assert.match(config, /paddingTop: pad\.top/);
 });
