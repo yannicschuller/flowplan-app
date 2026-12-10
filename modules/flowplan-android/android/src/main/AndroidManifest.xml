@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
-    <!-- "Quick capture" in Quick Settings: the compact capture screen
+    <!-- "Quick capture" in Quick Settings: the capture sheet for a note
          (flowplan://quick-capture); "New note" is modules/flowplan-native's. -->
     <service
       android:name="app.flowplan.androidshell.QuickCaptureTileService"

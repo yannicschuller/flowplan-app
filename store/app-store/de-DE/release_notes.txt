@@ -7,4 +7,6 @@ Neu in dieser Version:
 • Links zu Flowplan-Seiten – etwa aus deinem Kalender – öffnen direkt in der App: auf app.flowplan.org von selbst, bei eigenen Instanzen über „In der App öffnen“ im Browser.
 • Android: Neue Notizen und Aufgaben, Schnell erfassen, Teilen in Flowplan, Scannen, Sprachnotizen und die Widget-Einstellungen liegen nicht mehr unter der Statusleiste.
 • Schnell erfassen ist überall derselbe Dialog – aus dem Widget wie in der App. Er versteht „morgen 15 Uhr“, „jeden Montag“ und „!1h“ und zeigt Datum, Wiederholung und Erinnerung als Chips; „Speichern in“ hat eine Suche und merkt sich das letzte Ziel (mit einem aktuellen Flowplan-Server).
+• Ohne Verbindung bleibt ein schnell erfasster Eintrag auf deinem Telefon und wird von selbst gesendet, sobald du wieder online bist – der Reihe nach und nie doppelt. Gibt es das Ziel nicht mehr, wählst du ein anderes oder verwirfst ihn.
+• Android: Die Schnelleinstellungs-Kachel „Schnell erfassen“ und die gleichnamige App-Verknüpfung öffnen jetzt denselben Dialog wie in der App.
 • Kleinere Verbesserungen und Fehlerbehebungen

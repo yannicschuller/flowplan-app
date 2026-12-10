@@ -57,6 +57,7 @@ import { onLiveTokensChanged } from "./native/live-push";
 import { apply, leaveInstance, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
 import { clearSuiteAnswers, connection, forgetSuiteProfile, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
+import { forgetCaptureQueue, startCaptureQueue } from "./native/capture-queue";
 import { wipeOfflineCopy, wipeOrphanCopies } from "./offline/native";
 import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities, runAppAction } from "./native/activities";
 import { widgetAction } from "./widgets/api";
@@ -266,7 +267,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const linked = openLinkTarget(link, store.profiles(), LINK_HOSTS);
       if (linked) return openLinked.current(linked);
       shortcutLinkOpened(link);
-      if (link === "flowplan://quick-capture") return setShareRequest({ kind: "quick" });
+      // Android's "Quick capture" tile and app shortcut: the capture sheet,
+      // a note like the page's quick capture (flowplan#1042); sharing from
+      // other apps stays on ShareCapture.
+      if (link === "flowplan://quick-capture") return setCapture({ mode: "note" });
       // Capture (widgets, controls, Siri), steps of the app (focus, stop),
       // a meeting's note – each checked before anything happens.
       const request = captureRequest(link);
@@ -700,6 +704,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     signedOut();
     store.forgetInstance(current.id);
     void clearSuiteAnswers(current.id);
+    // Captures still waiting on this phone go with the instance.
+    void forgetCaptureQueue(current.id);
     pendingPath.current = null;
     void leaveInstance(current.server, token);
   };
@@ -821,6 +827,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     // The offline copy of the instance's content goes with the profile, and
     // what was remembered of it (motion, the offer).
     void wipeOfflineCopy(id);
+    void forgetCaptureQueue(id);
     store.forgetLasting(id);
     void refreshSuite({ force: true });
   };
@@ -890,6 +897,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void sendFocusRule(connection(), store.profiles().active);
   };
   useEffect(() => syncIntentProfiles(profiles), [profiles]);
+  // Captures saved without a connection (flowplan#1042): sent now, back in
+  // the foreground and when the network comes back.
+  useEffect(() => startCaptureQueue(), []);
   // Pinned certificates follow the profiles (certs/review.ts).
   useEffect(() => syncCertificatePins(profiles.profiles.map((profile) => profile.server)), [profiles]);
   useEffect(() => {

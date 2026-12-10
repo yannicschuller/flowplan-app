@@ -14,8 +14,14 @@
 // or with an instance from before, the title goes as typed. A date in the
 // text turns "Due today" off. "Save to" chooses among the instance's
 // capture targets with a search, and the sheet opens at the last one again.
+//
+// Without a connection Save keeps the capture on the device (src/capture-
+// queue.ts) with its Idempotency-Key, day and time zone; it is sent, in
+// order, once the app is online (src/native/capture-queue.ts). The sheet
+// shows how many wait, and the refused ones with "Save elsewhere" and
+// "Discard". "Save to" opens offline with the targets loaded last.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
@@ -33,6 +39,8 @@ import { detailOf } from "../upload";
 import { captureTargets, matchesTarget, targetChoices, type CaptureTarget } from "../capture";
 import { captureParse, draftChips, dueSwitch, PARSE_DELAY, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
+import { failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
+import { cachedTargets, cacheTargets, captureQueue, knownOffline } from "../native/capture-queue";
 
 type Target = { id: string; name: string; kind?: string };
 type Choice = CaptureTarget & { inbox?: boolean };
@@ -67,6 +75,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // a change (flowplan#946).
   const saveKey = useRef<DraftKey | null>(null);
   const mode = request?.mode ?? "note";
+  // The captures waiting on this device (this profile's), the one this
+  // sheet kept (its key and target), and the refused one getting another
+  // target.
+  const [queue, setQueue] = useState<QueuedCapture[]>([]);
+  const queued = useRef<{ key: string; name: string } | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const profile = request ? store.profiles().active : null;
 
   // The target: the widget's; else where the sheet saved last (at once, also
   // offline), else the person's capture default. The choices load alongside.
@@ -83,24 +99,39 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setChoices(null);
     setPicking(false);
     setQuery("");
+    setMoving(null);
+    queued.current = null;
     started.current = false;
     const remembered = request.target ? null : store.captureTarget();
     setTarget(remembered);
     const target = connection();
     if (!target) return setMessage(t("widgetSignIn"));
+    const profile = store.profiles().active;
+    // "Save to" as loaded last: the list opens offline too.
+    const cache = profile ? cachedTargets(profile) : { choices: [], fallback: null };
+    if (cache.choices.length) setChoices(cache.choices);
     let current = true;
     if (!remembered)
       void widgetData(target, [{ id: "capture", kind: "capture", config: request.target ? { targetId: request.target } : {} }], { today: localDay(), zone: timeZone() }).then((result) => {
         if (!current) return;
         const answer = result.ok ? result.value.get("capture") : null;
         const data = answer?.ok ? (answer.data.target as { id?: string; name?: string; kind?: string } | null) : null;
-        if (data?.id) setTarget((chosen) => chosen ?? { id: data.id!, name: data.name || "", ...(data.kind ? { kind: data.kind } : {}) });
+        if (data?.id) {
+          const found = { id: data.id, name: data.name || "", kind: data.kind || "" };
+          setTarget((chosen) => chosen ?? { id: found.id, name: found.name, ...(found.kind ? { kind: found.kind } : {}) });
+          if (profile && !request.target) cacheTargets(profile, { ...cachedTargets(profile), fallback: found });
+          return;
+        }
+        // Offline: the widget's target or the capture default as known from before.
+        const known = result.ok ? null : request.target ? cache.choices.find((choice) => choice.id === request.target) : (cache.fallback ?? cache.choices[0]);
+        if (known) setTarget((chosen) => chosen ?? { id: known.id, name: known.name, ...(known.kind ? { kind: known.kind } : {}) });
         else setMessage(result.ok ? t("captureNoTarget") : t("widgetOffline"));
       });
     void captureTargets(target).then((result) => {
       if (!current || !result.ok) return;
       const list = targetChoices(result.value);
       setChoices(list);
+      if (profile) cacheTargets(profile, { ...cachedTargets(profile), choices: list });
       // The remembered target, with its current name and kind – or, gone
       // since, the first choice.
       if (remembered) {
@@ -112,6 +143,39 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       current = false;
     };
   }, [request]);
+
+  // The captures waiting on this device; the one kept here arrived: "Saved to".
+  useEffect(() => {
+    if (!profile) return setQueue([]);
+    let current = true;
+    void captureQueue.items(profile).then((items) => current && setQueue(items));
+    const remove = captureQueue.onChange((changed, items, sent) => {
+      if (changed !== profile) return;
+      setQueue(items);
+      const arrived = queued.current && sent.find((each) => each.key === queued.current?.key);
+      if (arrived && queued.current) {
+        const name = queued.current.name;
+        queued.current = null;
+        setDetail("");
+        setSaved(arrived.url || null);
+        setMessage(t("captureSaved", { target: name }));
+      }
+      // Refused on the way (e.g. the target is gone): shown below with its choices.
+      const refused = queued.current && items.find((each) => each.key === queued.current?.key && each.failed);
+      if (refused) {
+        queued.current = null;
+        setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
+      }
+    });
+    return () => {
+      current = false;
+      remove();
+    };
+  }, [profile]);
+  const waiting = waitingOf(queue);
+  const failed = failedOf(queue);
+  const queueNow = useRef(queue);
+  queueNow.current = queue;
 
   // The title's shorthand, a moment after the last keystroke.
   useEffect(() => {
@@ -139,6 +203,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const chips = useMemo(() => (applies ? draftChips(draft, localDay(), locale()) : []), [applies, draft]);
   const shown = useMemo(() => (choices ?? []).filter((choice) => matchesTarget(choice, query)).slice(0, 60), [choices, query]);
   const choose = (choice: Choice) => {
+    // "Save elsewhere" for a refused capture: it waits again, and goes.
+    if (moving) {
+      const key = moving;
+      setMoving(null);
+      setQuery("");
+      if (profile) void captureQueue.retarget(profile, key, { id: choice.id, name: choice.name, kind: choice.kind || "" }).then(() => sendNow());
+      return;
+    }
     const next = { id: choice.id, name: choice.name, kind: choice.kind };
     setTarget(next);
     store.setCaptureTarget({ id: next.id, name: next.name, kind: next.kind || "" });
@@ -151,6 +223,40 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setMessage(t("captureSaved", { target: name }));
     void refreshSuite({ force: true });
   }, []);
+
+  // Keeps the capture on this device (flowplan#1042) with the key Save
+  // sent and the day, zone and language of now; false when it cannot wait
+  // (the queue is full).
+  const keep = async (item: Omit<QueuedCapture, "key" | "at" | "target" | "today" | "zone" | "locale">, key: string) => {
+    if (!profile || !target) return false;
+    const kept = await captureQueue
+      .add(profile, { ...item, key, at: Date.now(), target: { id: target.id, name: target.name, kind: target.kind || "" }, today: localDay(), zone: timeZone(), locale: locale() })
+      .catch(() => false);
+    if (!kept) return false;
+    queued.current = { key, name: target.name };
+    if (!request?.target) store.setCaptureTarget({ id: target.id, name: target.name, kind: target.kind || "" });
+    setSaved(null);
+    setDetail("");
+    setMessage(t("captureQueued"));
+    // Older captures still wait: this one goes after them, now if it can.
+    if (!knownOffline()) void captureQueue.flush(profile);
+    return true;
+  };
+  // Without a connection, or behind captures still waiting: into the queue at once.
+  const keepFirst = () => knownOffline() || waitingOf(queueNow.current).length > 0;
+
+  const sendNow = async () => {
+    if (!profile) return;
+    setSending(true);
+    await captureQueue.flush(profile).catch(() => {});
+    setSending(false);
+  };
+
+  const discard = (item: QueuedCapture) =>
+    Alert.alert(t("captureDiscardAsk"), item.title.trim() || undefined, [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("captureDiscard"), style: "destructive", onPress: () => void (profile && captureQueue.discard(profile, item.key)) },
+    ]);
 
   const save = async () => {
     const target_ = connection();
@@ -168,7 +274,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       shorthand: { locale: locale(), zone: timeZone() },
     });
     saveKey.current = draftKey(saveKey.current, capture.fingerprint);
+    const item = { mode: mode === "task" ? ("task" as const) : ("note" as const), title, text, dueToday };
+    if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
     const result = await widgetAction<{ url?: string }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
+    // No answer: kept on the device, sent when online.
+    if (!result.ok && queueable(result) && (await keep(item, saveKey.current.key))) return setBusy(false);
     setBusy(false);
     if (result.ok) {
       saveKey.current = null;
@@ -189,7 +299,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setDetail("");
     const input = { targetId: target.id, type, title: title.trim() || undefined, file };
     saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input]));
+    const item = { mode: type, title: title.trim(), text: "", dueToday: false, file };
+    if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
     const result = await uploadCapture(target_, input, undefined, saveKey.current.key);
+    if (!result.ok && queueable(result) && (await keep(item, saveKey.current.key))) return setBusy(false);
     setBusy(false);
     if (result.ok) {
       saveKey.current = null;
@@ -253,6 +366,46 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     onClose();
   };
 
+  // "Save to": the targets with a search (also for "Save elsewhere").
+  const targetList = (current: string | undefined) => (
+    <View style={{ marginTop: 10 }}>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t("scanSearch")}
+        placeholderTextColor={p.muted}
+        style={[...input, { marginBottom: 10 }]}
+        accessibilityLabel={t("scanSearch")}
+        autoCorrect={false}
+        autoFocus
+        clearButtonMode="while-editing"
+      />
+      <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
+        {shown.map((choice, index) => (
+          <Pressable
+            key={choice.inbox ? "inbox" : choice.id}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: current === choice.id }}
+            onPress={() => choose(choice)}
+            style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
+                {choice.inbox ? `${t("scanInbox")} · ${choice.name}` : choice.name}
+              </Text>
+              {choice.space || choice.workspace ? (
+                <Text style={[styles.small, { color: p.muted }]} numberOfLines={1}>
+                  {[choice.space, choice.workspace].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
+            </View>
+            {current === choice.id ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+
   const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[mode];
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
@@ -267,7 +420,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
           </View>
           {target ? (
             <Pressable
-              onPress={() => choices?.length && setPicking((open) => !open)}
+              onPress={() => {
+                if (!choices?.length) return;
+                setMoving(null);
+                setPicking((open) => !open);
+              }}
               disabled={!choices?.length}
               accessibilityRole="button"
               accessibilityState={{ expanded: picking, disabled: !choices?.length }}
@@ -277,44 +434,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target.name}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
             </Pressable>
           ) : null}
-          {picking && choices?.length ? (
-            <View style={{ marginTop: 10 }}>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t("scanSearch")}
-                placeholderTextColor={p.muted}
-                style={[...input, { marginBottom: 10 }]}
-                accessibilityLabel={t("scanSearch")}
-                autoCorrect={false}
-                autoFocus
-                clearButtonMode="while-editing"
-              />
-              <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
-                {shown.map((choice, index) => (
-                  <Pressable
-                    key={choice.inbox ? "inbox" : choice.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: target?.id === choice.id }}
-                    onPress={() => choose(choice)}
-                    style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
-                        {choice.inbox ? `${t("scanInbox")} · ${choice.name}` : choice.name}
-                      </Text>
-                      {choice.space || choice.workspace ? (
-                        <Text style={[styles.small, { color: p.muted }]} numberOfLines={1}>
-                          {[choice.space, choice.workspace].filter(Boolean).join(" · ")}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {target?.id === choice.id ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ) : null}
+          {picking && !moving && choices?.length ? targetList(target?.id) : null}
           {mode === "note" || mode === "task" ? (
             <>
               <TextInput
@@ -395,6 +515,37 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               style={{ marginTop: 12 }}
             />
           ) : null}
+          {waiting.length ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
+              <Text style={[styles.small, { color: p.muted, flex: 1 }]} accessibilityLiveRegion="polite">
+                {t("captureWaiting", { n: waiting.length })}
+              </Text>
+              <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+            </View>
+          ) : null}
+          {failed.map((item) => (
+            <View key={item.key} style={{ marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: p.card }}>
+              <Text style={[styles.text, { color: p.text }]} numberOfLines={2}>
+                {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
+              </Text>
+              <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
+                {t("captureNotSent", { target: item.target.name, error: item.failed?.error || t("widgetServerError", { status: item.failed?.status ?? 0 }) })}
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+                <Button
+                  title={t("captureElsewhere")}
+                  kind="secondary"
+                  disabled={!choices?.length}
+                  onPress={() => {
+                    setQuery("");
+                    setMoving((key) => (key === item.key ? null : item.key));
+                  }}
+                />
+                <Button title={t("captureDiscard")} kind="danger" onPress={() => discard(item)} />
+              </View>
+              {moving === item.key && choices?.length ? targetList(item.target.id) : null}
+            </View>
+          ))}
         </ScrollView>
       </SheetBody>
     </Modal>

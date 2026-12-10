@@ -7,7 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** Quick Settings: "Quick capture" opens the compact capture screen (flowplan://quick-capture). */
+/** Quick Settings: "Quick capture" opens the capture sheet for a note (flowplan://quick-capture, flowplan#1042). */
 class QuickCaptureTileService : TileService() {
   override fun onStartListening() {
     super.onStartListening()

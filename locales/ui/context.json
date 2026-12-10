@@ -28,5 +28,12 @@
   "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status",
   "captureShorthand": "Capture sheet (flowplan#1042): accessibility label of the chips under the title – the date (📅), repeat (🔁) and reminder (🔔) Flowplan read from what was typed.",
   "repeatEvery": "Chip 🔁 of the capture sheet: a weekly repeat on some days. {days} are the system's short weekday names, e.g. \"Mon, Fri\" – the same words as Flowplan's “Repeat” of tasks.",
-  "repeatOnDay": "Chip 🔁: {rule} is \"Monthly\" or \"Every 2 months\", {day} the day of the month (1–30)."
+  "repeatOnDay": "Chip 🔁: {rule} is \"Monthly\" or \"Every 2 months\", {day} the day of the month (1–30).",
+  "captureQueued": "Capture sheet (flowplan#1042): Save without a connection – the note, task, photo or voice memo is kept on the phone and sent by itself once the app is online again.",
+  "captureWaiting": "Capture sheet: how many captures wait on the phone to be sent; {n} is the number (no plural forms).",
+  "captureSendNow": "Capture sheet: button next to captureWaiting – try to send the waiting captures right away.",
+  "captureNotSent": "Capture sheet: a waiting capture the server refused (target gone, no permission); {target} is the page or database, {error} the server's own sentence.",
+  "captureElsewhere": "Button under a refused capture: choose another page or database (“Save to”) and send it again.",
+  "captureDiscard": "Button under a refused capture: delete it from the phone (it was never saved in Flowplan).",
+  "captureDiscardAsk": "Confirmation before captureDiscard."
 }

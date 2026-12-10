@@ -7,4 +7,6 @@ What's new:
 • Links to Flowplan pages – from your calendar, say – open straight in the app: by themselves on app.flowplan.org, for your own instances through “Open in the app” in the browser.
 • Android: new notes and tasks, quick capture, sharing into Flowplan, scanning, voice notes and the widget settings no longer sit under the status bar.
 • Quick capture is the same dialog everywhere – from the widget and inside the app. It understands “tomorrow 3pm”, “every Monday” and “!1h” and shows date, repeat and reminder as chips; “Save to” has a search and remembers the last target (with a current Flowplan server).
+• Without a connection, a quick capture stays on your phone and is sent by itself once you’re online again – in order, and never twice. If its target is gone, pick another one or discard it.
+• Android: the “Quick capture” Quick Settings tile and app shortcut now open the same dialog as inside the app.
 • Minor improvements and bug fixes
