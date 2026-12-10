@@ -1,2 +1,3 @@
 Nouveautés :
 • La capture rapide comprend aussi #étiquette, @personne, !priorité et >fiche – comme l’app de bureau. Ils s’affichent en puces sous le titre et sont enregistrés dans les propriétés de la base ; dans un document, @personne attribue la tâche (avec un serveur Flowplan à jour).
+• Widget « Mes tâches » : chaque tâche indique désormais à quoi elle appartient (par ex. « Projets › Refonte du site ») et jusqu’à deux tags – désactivable avec « Afficher tags et relations » (avec un serveur Flowplan à jour).

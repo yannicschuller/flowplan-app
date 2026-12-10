@@ -1,2 +1,3 @@
 Neu in dieser Version:
 • Schnell erfassen versteht jetzt auch #Schlagwort, @Person, !Priorität und >Eintrag – wie die Desktop-App. Sie erscheinen als Chips unter dem Titel und landen beim Speichern in den Eigenschaften der Datenbank; in einem Dokument weist @Person die Aufgabe zu (mit einem aktuellen Flowplan-Server).
+• „Meine Aufgaben“-Widget: Unter jeder Aufgabe steht jetzt, wozu sie gehört (z. B. „Projekte › Website-Relaunch“), dazu bis zu zwei Tags – abschaltbar mit „Tags und Relationen zeigen“ (mit einem aktuellen Flowplan-Server).

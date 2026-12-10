@@ -1,2 +1,3 @@
 Novidades nesta versão:
 • A captura rápida entende agora também #etiqueta, @pessoa, !prioridade e >registo – como a app para computador. Aparecem como chips sob o título e são guardados nas propriedades da base de dados; num documento, @pessoa atribui a tarefa (com um servidor Flowplan atual).
+• Widget “As minhas tarefas”: cada tarefa mostra agora a que pertence (p. ex. “Projetos › Novo site”) e até duas etiquetas – desativa com “Mostrar etiquetas e relações” (com um servidor Flowplan atualizado).

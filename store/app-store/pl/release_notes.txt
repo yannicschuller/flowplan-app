@@ -1,2 +1,3 @@
 Nowości w tej wersji:
 • Szybkie przechwytywanie rozumie teraz także #tag, @osobę, !priorytet i >wpis – jak aplikacja na komputer. Pojawiają się jako chipy pod tytułem i trafiają przy zapisie do właściwości bazy danych; w dokumencie @osoba otrzymuje zadanie (z aktualnym serwerem Flowplan).
+• Widżet „Moje zadania”: pod każdym zadaniem widać teraz, do czego należy (np. „Projekty › Nowa strona”), oraz do dwóch tagów – można to wyłączyć opcją „Pokaż tagi i relacje” (z aktualnym serwerem Flowplan).
