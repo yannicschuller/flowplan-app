@@ -25,5 +25,8 @@
   "callFullScreenText": "Android 14+ setting “Full-screen notifications” – use the system's own name of the setting.",
   "linkUnknown": "A link to a Flowplan page (\"Open in the app\" in a browser, or a Universal/App Link) points to an instance without a profile in the app; asked before adding it.",
   "widgetRefused": "Configurable widgets: the instance refused the widget's settings (its own sentence follows after a colon)",
-  "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status"
+  "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status",
+  "captureShorthand": "Capture sheet (flowplan#1042): accessibility label of the chips under the title – the date (📅), repeat (🔁) and reminder (🔔) Flowplan read from what was typed.",
+  "repeatEvery": "Chip 🔁 of the capture sheet: a weekly repeat on some days. {days} are the system's short weekday names, e.g. \"Mon, Fri\" – the same words as Flowplan's “Repeat” of tasks.",
+  "repeatOnDay": "Chip 🔁: {rule} is \"Monthly\" or \"Every 2 months\", {day} the day of the month (1–30)."
 }

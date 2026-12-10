@@ -30,6 +30,7 @@ import { parseMotion, type Motion } from "./motion";
 import { parseCopyInfo, type CopyInfo } from "./offline-offer";
 import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } from "./certs/pins";
 import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
+import { parseRememberedTarget, serializeTarget, type RememberedTarget } from "./capture-draft";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const KEYS = {
@@ -234,6 +235,16 @@ export const store = {
   // Android: what the page last reported of its copy (the service worker's).
   offlineInfo: (id: string): CopyInfo | null => parseCopyInfo(read(lastingKey(id, "offlineInfo"))),
   setOfflineInfo: (id: string, info: CopyInfo) => write(lastingKey(id, "offlineInfo"), JSON.stringify(info)),
+  // Where the active profile's capture sheet saved last (flowplan#1042,
+  // capture-draft.ts): it opens there again, also offline.
+  captureTarget(): RememberedTarget | null {
+    const id = activeProfile(state())?.id;
+    return id ? parseRememberedTarget(read(lastingKey(id, "captureTarget"))) : null;
+  },
+  setCaptureTarget(target: RememberedTarget) {
+    const id = activeProfile(state())?.id;
+    if (id) write(lastingKey(id, "captureTarget"), serializeTarget(target));
+  },
   // The custom HTTP headers for a profile's instance (custom-headers.ts,
   // flowplan#860): in the keychain / Keystore, never logged.
   customHeaders: (id: string): CustomHeader[] => headersOf(id),

@@ -6,4 +6,5 @@ Nouveautés :
 • Flowplan lui-même affiche désormais aussi l’heure dans l’app au format 24 h ou 12 h de votre téléphone, tant que « Format de l’heure » est sur Automatique dans Paramètres → Apparence et langue (avec un serveur Flowplan à jour).
 • Les liens vers des pages Flowplan – depuis votre calendrier, par exemple – s’ouvrent directement dans l’app : d’eux-mêmes sur app.flowplan.org, pour vos propres instances via « Ouvrir dans l’app » dans le navigateur.
 • Android : les nouvelles notes et tâches, la saisie rapide, le partage vers Flowplan, la numérisation, les notes vocales et les réglages des widgets ne passent plus sous la barre d’état.
+• La saisie rapide est partout la même fenêtre – depuis le widget comme dans l’app. Elle comprend « demain 15h », « chaque lundi » et « !1h » et affiche date, répétition et rappel en puces ; « Enregistrer dans » a une recherche et retient la dernière cible (avec un serveur Flowplan à jour).
 • Améliorations et corrections de bugs

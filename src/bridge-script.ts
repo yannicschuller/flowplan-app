@@ -8,6 +8,8 @@
 //   (openWindow is there only while the window can open one); on iPhone,
 //   iPad and Android it opens the document scanner for the page
 //   (screens/Scan.tsx; Android without Play services offers a file instead),
+//   opens the app's own capture sheet for the page's quick capture
+//   (quickCapture, flowplan#1042: the same sheet as the widgets'),
 //   opens an address of the instance in the browser (a configuration
 //   profile installs only from Safari) and has the app record a voice
 //   note (src/voice-bridge.ts; lib/native-app.ts in Flowplan); where the
@@ -94,6 +96,10 @@ export type PageMessage =
   // "Scan document" in the page: its page (and record), checked again by
   // the app (capture.ts pageScanRequest).
   | { type: "scanDocument"; pageId: string; rowId?: string }
+  // Quick capture in the page (⌘⇧N, the palette, the start page, #capture):
+  // the app's own capture sheet instead of the page's dialog (flowplan#1042,
+  // screens/Capture.tsx; lib/native-app.ts nativeQuickCapture in Flowplan).
+  | { type: "quickCapture" }
   | { type: "openInBrowser"; url: string }
   // "Mit Passkey anmelden" / "Mit SSO anmelden" (#109): the sign-in through
   // the system's sheet, without the detour of a navigation the app has to
@@ -279,6 +285,7 @@ export function bridgeScript(options: {
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
         : ""
     }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}
+    quickCapture: () => post({ type: "quickCapture" }),
     openInBrowser: (url) => post({ type: "openInBrowser", url: String(url) }),
     signIn: (via) => post({ type: "signIn", via: via === "sso" ? "sso" : null }),
     addPasskey: (url) => post({ type: "addPasskey", url: String(url) }),

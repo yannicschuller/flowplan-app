@@ -610,6 +610,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           if (request) setScan(request);
           return;
         }
+        // The page's quick capture: the same sheet as the widgets'
+        // (flowplan#1042), a note like the page's own dialog.
+        case "quickCapture":
+          setCapture({ mode: "note" });
+          return;
         // A configuration profile (CalDAV) installs only from Safari; only
         // addresses of the instance.
         case "openInBrowser":

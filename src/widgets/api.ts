@@ -203,9 +203,22 @@ export function widgetAction<T = Record<string, unknown>>(
 }
 
 // What the capture screen's Save sends for a note or task: the first line
-// as the title when only one field is filled in, the rest as text.
-export function captureRequest(input: { mode: "note" | "task"; targetId: string; title: string; text: string; dueToday: boolean; today: string }) {
-  const { mode, targetId, title, text } = input;
+// as the title when only one field is filled in, the rest as text. With
+// `shorthand` (flowplan#1042) the instance reads the title's "tomorrow
+// 3pm", "every Monday", "!1h" as the sheet's chips showed them
+// (src/capture-draft.ts), with this device's day, language and time zone –
+// the title goes as typed, so a capture saved later is read the same way;
+// instances from before ignore it and keep the title as typed.
+export function captureRequest(input: {
+  mode: "note" | "task";
+  targetId: string;
+  title: string;
+  text: string;
+  dueToday: boolean;
+  today: string;
+  shorthand?: { locale?: string; zone?: string };
+}) {
+  const { mode, targetId, title, text, shorthand } = input;
   const lines = (title.trim() || text.trim()).split("\n");
   const action: ActionName = mode === "task" ? "capture.task" : "capture.note";
   const body: Record<string, unknown> = {
@@ -213,6 +226,14 @@ export function captureRequest(input: { mode: "note" | "task"; targetId: string;
     title: lines[0].slice(0, 300),
     ...(title.trim() && text.trim() ? { text } : lines.length > 1 ? { text: lines.slice(1).join("\n") } : {}),
     ...(mode === "task" && input.dueToday ? { due: input.today } : {}),
+    ...(shorthand
+      ? {
+          parse: true,
+          today: input.today,
+          ...(shorthand.locale === "de" || shorthand.locale === "en" || shorthand.locale === "fr" ? { locale: shorthand.locale } : {}),
+          ...(shorthand.zone ? { zone: shorthand.zone.slice(0, 100) } : {}),
+        }
+      : {}),
   };
   // The draft's fingerprint for its Idempotency-Key (src/idempotency.ts
   // draftKey): Save again after a failure sends the first attempt's key

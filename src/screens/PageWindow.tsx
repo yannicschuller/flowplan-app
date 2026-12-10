@@ -60,6 +60,8 @@ export function PageWindow({ url }: { url: string | null }) {
     else if (message.type === "refresh" && store.deviceToken()) void refresh();
     // The profiles are the main window's (like flowplan:// links).
     else if (message.type === "openProfiles") void Linking.openURL("flowplan://change-server").catch(() => {});
+    // Quick capture: the capture sheet is the main window's (flowplan#1042).
+    else if (message.type === "quickCapture") void Linking.openURL("flowplan://capture?mode=note").catch(() => {});
   };
 
   if (!server || !profile) return <View style={{ flex: 1, backgroundColor: palette.background }} />;

@@ -117,8 +117,9 @@ export function profileKey(id: string, key: ProfileKey) {
 // accent: the instance's accent as its widgets last saw it (the default of
 // the profile's colour dot, profileColor). headers: the custom HTTP headers
 // for its instance (custom-headers.ts, flowplan#860) – they stay across
-// switches and sign-outs.
-export const LASTING_KEYS = ["motion", "offlineOffer", "offlineInfo", "accent", "headers"] as const;
+// switches and sign-outs. captureTarget: where the capture sheet saved last
+// (capture-draft.ts, flowplan#1042).
+export const LASTING_KEYS = ["motion", "offlineOffer", "offlineInfo", "accent", "headers", "captureTarget"] as const;
 export type LastingKey = (typeof LASTING_KEYS)[number];
 export function lastingKey(id: string, key: LastingKey) {
   if (!ID.test(id)) throw new ProfileError("invalid");
