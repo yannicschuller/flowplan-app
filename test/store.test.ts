@@ -65,6 +65,9 @@ test("App Store texts of every language stay within App Store Connect's limits",
     assert.ok(chars(at("promotional_text")) <= 170, `${locale} promotional text: ${chars(at("promotional_text"))} > 170`);
     assert.ok(chars(at("description")) <= 4000, `${locale} description: ${chars(at("description"))} > 4000`);
     assert.ok(chars(at("release_notes")) <= 4000, `${locale} release notes: ${chars(at("release_notes"))} > 4000`);
+    // The App Store shows these on iPhone and iPad: changes only Android
+    // gets belong in the GitHub release / Play changelogs, not here.
+    assert.doesNotMatch(at("release_notes"), /android/i, `${locale} release notes mention Android`);
     for (const file of ["support_url", "marketing_url", "privacy_url"]) assert.match(at(file), /^https:\/\/\S+$/, `${locale}/${file}.txt`);
     for (const file of ["name", "subtitle", "keywords", "promotional_text", "description", "release_notes"])
       assert.doesNotMatch(at(file), COMPETITORS, `${locale}/${file}.txt names another app`);
