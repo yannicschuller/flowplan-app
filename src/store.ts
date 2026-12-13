@@ -44,6 +44,8 @@ const KEYS = {
   pushService: "flowplan.pushService",
   // When the person said "Not now" to Android 14's full-screen setting.
   fullScreenHintAt: "flowplan.fullScreenHintAt",
+  // The capture sheets' text field left open on this device (flowplan#1119, src/capture-text.ts).
+  captureTextOpen: "flowplan.captureTextOpen",
 } as const;
 
 function read(key: string) {
@@ -172,6 +174,10 @@ export const store = {
 
   appLock: () => read(KEYS.appLock) === "1",
   setAppLock: (on: boolean) => write(KEYS.appLock, on ? "1" : null),
+
+  // Whether the capture sheets open with their text field (flowplan#1119).
+  captureTextOpen: () => read(KEYS.captureTextOpen) === "1",
+  setCaptureTextOpen: (open: boolean) => write(KEYS.captureTextOpen, open ? "1" : null),
 
   pushAsked: () => read(KEYS.pushAsked) === "1",
   setPushAsked: () => write(KEYS.pushAsked, "1"),

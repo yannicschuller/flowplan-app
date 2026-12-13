@@ -11,6 +11,7 @@
 // to the app that shared.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { CaptureText } from "./CaptureText";
 import * as ImagePicker from "expo-image-picker";
 import { clearShare, leaveApp, type SharedContent, type SharedFile } from "../../modules/flowplan-android/src";
 import { t } from "../i18n";
@@ -309,15 +310,8 @@ export function ShareCapture({
                 accessibilityLabel={t("captureTitleField")}
                 returnKeyType="next"
               />
-              <TextInput
-                value={draft.text}
-                onChangeText={(text) => set({ text })}
-                placeholder={t("captureTextField")}
-                placeholderTextColor={p.muted}
-                multiline
-                style={[...input, { marginTop: 10, minHeight: 96, textAlignVertical: "top" }]}
-                accessibilityLabel={t("captureTextField")}
-              />
+              {/* flowplan#1119: folded under "+ Text" unless open on this device or shared text fills it. */}
+              <CaptureText value={draft.text} onChangeText={(text) => set({ text })} style={input} minHeight={96} />
               {draft.url || fromShare ? (
                 <TextInput
                   value={draft.url}

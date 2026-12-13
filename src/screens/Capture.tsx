@@ -22,6 +22,9 @@
 // order, once the app is online (src/native/capture-queue.ts). The sheet
 // shows how many wait, and the refused ones with "Save elsewhere" and
 // "Discard". "Save to" opens offline with the targets loaded last.
+//
+// flowplan#1119: the text field is folded into "+ Text" under the title
+// until opened (src/screens/CaptureText.tsx); the device remembers it open.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
@@ -41,6 +44,7 @@ import { detailOf } from "../upload";
 import { captureTargets, matchesTarget, targetChoices, type CaptureTarget } from "../capture";
 import { captureParse, draftChips, dueSwitch, PARSE_DELAY, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
+import { CaptureText } from "./CaptureText";
 import { failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
 import { cachedTargets, cacheTargets, captureQueue, knownOffline } from "../native/capture-queue";
 
@@ -459,15 +463,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
                   ))}
                 </View>
               ) : null}
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder={t("captureTextField")}
-                placeholderTextColor={p.muted}
-                multiline
-                style={[...input, { marginTop: 12, minHeight: 120, textAlignVertical: "top" }]}
-                accessibilityLabel={t("captureTextField")}
-              />
+              <CaptureText value={text} onChangeText={setText} style={input} minHeight={120} reset={request} />
               {mode === "task" ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
