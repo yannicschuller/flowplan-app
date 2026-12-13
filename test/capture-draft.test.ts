@@ -7,7 +7,7 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { captureParse, draftChips, dueSwitch, parseDraft, parseRememberedTarget, repeatLabel, serializeTarget, shorthandApplies, type CaptureDraft } from "../src/capture-draft";
+import { captureKind, captureParse, draftChips, dueSwitch, parseDraft, parserMissing, parseRememberedTarget, repeatLabel, serializeTarget, shorthandApplies, type CaptureDraft } from "../src/capture-draft";
 import { captureRequest } from "../src/widgets/api";
 import { bridgeScript, parsePageMessage } from "../src/bridge-script";
 import { LASTING_KEYS } from "../src/profiles";
@@ -139,4 +139,32 @@ test("the page's quick capture opens the app's sheet (window.FlowplanApp.quickCa
   assert.deepEqual(parsePageMessage(JSON.stringify({ type: "quickCapture" })), { type: "quickCapture" });
   const app = readFileSync(join(import.meta.dirname, "..", "src/App.tsx"), "utf8");
   assert.match(app, /case "quickCapture":\s*\n\s*setCapture\(\{ mode: "note" \}\);/);
+});
+
+// flowplan#1120: "As a task" instead of "Due today", as on the desktop.
+test("“As a task”: the switch decides note or task where the instance reads the shorthand", () => {
+  assert.equal(captureKind("task", true, true), "task");
+  assert.equal(captureKind("task", false, true), "note");
+  assert.equal(captureKind("note", true, true), "task");
+  assert.equal(captureKind("note", false, true), "note");
+  // Without the parser (before flowplan#1042): the sheet's mode, "Due today" stays.
+  assert.equal(captureKind("task", false, false), "task");
+  assert.equal(captureKind("note", true, false), "note");
+  assert.equal(parserMissing({ ok: false, status: 404, error: "" }), true);
+  assert.equal(parserMissing({ ok: false, status: 0, error: "" }), false);
+  assert.equal(parserMissing({ ok: false, status: 500, error: "" }), false);
+  assert.equal(parserMissing({ ok: false, signedOut: true }), false);
+  assert.equal(parserMissing({ ok: true, value: null }), false);
+});
+
+test("“As a task”: the sheet shows it, sends no “due today” with a parser, and keeps “Due today” for older instances", () => {
+  const code = readFileSync(join(__dirname, "..", "src/screens/Capture.tsx"), "utf8");
+  assert.match(code, /t\("captureAsTask"\)/);
+  assert.match(code, /const today = !parses && kind === "task" && dueToday;/);
+  assert.match(code, /\) : mode === "task" \? \(\s*<View[^>]*>\s*<Text[^>]*>\{t\("captureDueToday"\)\}/);
+  // A task without a date in the title is saved without one.
+  const plain = captureRequest({ mode: "task", targetId: "t", title: "Anna anrufen", text: "", dueToday: false, today: "2026-12-13", shorthand: { locale: "de", zone: "Europe/Berlin" } });
+  assert.equal(plain.action, "capture.task");
+  assert.equal("due" in plain.body, false);
+  assert.equal(plain.body.parse, true);
 });

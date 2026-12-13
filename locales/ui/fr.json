@@ -319,6 +319,7 @@
   "captureTextAdd": "Ajouter du texte",
   "captureTextHide": "Masquer le champ de texte",
   "captureDueToday": "Pour aujourd’hui",
+  "captureAsTask": "Comme tâche",
   "captureShorthand": "Lu dans le titre",
   "captureChipTag": "Étiquette {value}",
   "captureChipPerson": "Attribué à {value}",

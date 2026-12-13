@@ -11,8 +11,13 @@
 // title's shorthand ("tomorrow 3pm", "every Monday", "!1h") shows as 📅/🔁/🔔
 // chips under it, read by the instance as My tasks reads it
 // (src/capture-draft.ts), and Save has the instance read it again; offline
-// or with an instance from before, the title goes as typed. A date in the
-// text turns "Due today" off. With the target, the instance also reads
+// or with an instance from before, the title goes as typed.
+//
+// flowplan#1120: as the desktop app's capture, a switch "As a task" (on in
+// the task sheet, off in the note sheet; switching it changes what is
+// saved) instead of "Due today" – the date comes from the title's
+// shorthand. An instance without the parser (404, before flowplan#1042)
+// keeps "Due today" in the task sheet, which a date in the text turns off. With the target, the instance also reads
 // "#tag @person !priority >record" as it takes them (flowplan#1034): 🏷️, 👤,
 // ❗ and 🔗 chips, like the desktop app's capture. "Save to" chooses among the instance's
 // capture targets with a search, and the sheet opens at the last one again.
@@ -42,7 +47,7 @@ import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
 import { captureTargets, matchesTarget, targetChoices, type CaptureTarget } from "../capture";
-import { captureParse, draftChips, dueSwitch, PARSE_DELAY, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
+import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
 import { failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
@@ -61,6 +66,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // "Due today", and whether a date in the text turned it off (capture-draft.ts dueSwitch).
   const [due, setDue] = useState<DueSwitch>({ on: false, auto: false });
   const dueToday = due.on;
+  // "As a task" (flowplan#1120), and whether the instance reads the
+  // shorthand (else the old "Due today").
+  const [asTask, setAsTask] = useState(false);
+  const [parses, setParses] = useState(true);
   // The title's shorthand as the instance read it (null: none, or not asked).
   const [draft, setDraft] = useState<CaptureDraft | null>(null);
   const parseRun = useRef(0);
@@ -81,6 +90,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // a change (flowplan#946).
   const saveKey = useRef<DraftKey | null>(null);
   const mode = request?.mode ?? "note";
+  // What a typed capture is saved as: the switch, or the sheet's mode.
+  const kind = mode === "note" || mode === "task" ? captureKind(mode, asTask, parses) : mode;
   // The captures waiting on this device (this profile's), the one this
   // sheet kept (its key and target), and the refused one getting another
   // target.
@@ -101,6 +112,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setSaved(null);
     saveKey.current = null;
     setDue({ on: request.mode === "task", auto: false });
+    setAsTask(request.mode === "task");
+    setParses(true);
     setDraft(null);
     setChoices(null);
     setPicking(false);
@@ -117,6 +130,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     const cache = profile ? cachedTargets(profile) : { choices: [], fallback: null };
     if (cache.choices.length) setChoices(cache.choices);
     let current = true;
+    // Whether the instance reads the shorthand (flowplan#1120): asked once.
+    if (request.mode === "note" || request.mode === "task")
+      void captureParse(target, "-", localDay()).then((result) => {
+        if (current && parserMissing(result)) setParses(false);
+      });
     if (!remembered)
       void widgetData(target, [{ id: "capture", kind: "capture", config: request.target ? { targetId: request.target } : {} }], { today: localDay(), zone: timeZone() }).then((result) => {
         if (!current) return;
@@ -194,6 +212,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     const timer = setTimeout(() => {
       // The target too (flowplan#1034): its #tag, @person, !priority, >record.
       void captureParse(server, title, localDay(), undefined, target?.id).then((result) => {
+        if (parserMissing(result)) setParses(false);
         if (run === parseRun.current) setDraft(result.ok && result.value.chips.length ? result.value : null);
       });
     }, PARSE_DELAY);
@@ -206,7 +225,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (request) setDue((state) => dueSwitch(state, named, request.mode === "task"));
   }, [named, request]);
 
-  const applies = (mode === "note" || mode === "task") && shorthandApplies(mode, target?.kind);
+  const applies = (kind === "note" || kind === "task") && shorthandApplies(kind, target?.kind);
   const chips = useMemo(() => (applies ? draftChips(draft, localDay(), locale()) : []), [applies, draft]);
   const shown = useMemo(() => (choices ?? []).filter((choice) => matchesTarget(choice, query)).slice(0, 60), [choices, query]);
   const choose = (choice: Choice) => {
@@ -270,18 +289,20 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (!target_ || !target || !(title.trim() || text.trim())) return;
     setBusy(true);
     setDetail("");
+    // "Due today" only where the instance has no parser (flowplan#1120).
+    const today = !parses && kind === "task" && dueToday;
     const capture = captureRequest({
-      mode: mode === "task" ? "task" : "note",
+      mode: kind === "task" ? "task" : "note",
       targetId: target.id,
       title,
       text,
-      dueToday,
+      dueToday: today,
       today: localDay(),
       // The instance reads the title's shorthand again (flowplan#1042).
       shorthand: { locale: locale(), zone: timeZone() },
     });
     saveKey.current = draftKey(saveKey.current, capture.fingerprint);
-    const item = { mode: mode === "task" ? ("task" as const) : ("note" as const), title, text, dueToday };
+    const item = { mode: kind === "task" ? ("task" as const) : ("note" as const), title, text, dueToday: today };
     if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
     const result = await widgetAction<{ url?: string }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
     // No answer: kept on the device, sent when online.
@@ -413,7 +434,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     </View>
   );
 
-  const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[mode];
+  const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[kind];
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
@@ -464,7 +485,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
                 </View>
               ) : null}
               <CaptureText value={text} onChangeText={setText} style={input} minHeight={120} reset={request} />
-              {mode === "task" ? (
+              {parses ? (
+                <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
+                  <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
+                  <Switch value={asTask} onValueChange={setAsTask} accessibilityLabel={t("captureAsTask")} />
+                </View>
+              ) : mode === "task" ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
                   <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} accessibilityLabel={t("captureDueToday")} />

@@ -319,6 +319,7 @@
   "captureTextAdd": "Text hinzufügen",
   "captureTextHide": "Textfeld ausblenden",
   "captureDueToday": "Heute fällig",
+  "captureAsTask": "Als Aufgabe",
   "captureShorthand": "Aus dem Titel gelesen",
   "captureChipTag": "Schlagwort {value}",
   "captureChipPerson": "Zuständig: {value}",

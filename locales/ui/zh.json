@@ -319,6 +319,7 @@
   "captureTextAdd": "添加正文",
   "captureTextHide": "隐藏正文字段",
   "captureDueToday": "今天到期",
+  "captureAsTask": "作为任务",
   "captureShorthand": "从标题识别",
   "captureChipTag": "标签 {value}",
   "captureChipPerson": "负责人：{value}",

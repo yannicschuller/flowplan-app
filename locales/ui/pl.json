@@ -319,6 +319,7 @@
   "captureTextAdd": "Dodaj tekst",
   "captureTextHide": "Ukryj pole tekstowe",
   "captureDueToday": "Termin na dziś",
+  "captureAsTask": "Jako zadanie",
   "captureShorthand": "Odczytano z tytułu",
   "captureChipTag": "Tag {value}",
   "captureChipPerson": "Przypisane do: {value}",

@@ -319,6 +319,7 @@
   "captureTextAdd": "Добавить текст",
   "captureTextHide": "Скрыть текстовое поле",
   "captureDueToday": "Срок сегодня",
+  "captureAsTask": "Как задачу",
   "captureShorthand": "Распознано в заголовке",
   "captureChipTag": "Тег {value}",
   "captureChipPerson": "Ответственный: {value}",

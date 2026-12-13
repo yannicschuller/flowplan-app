@@ -319,6 +319,7 @@
   "captureTextAdd": "Add text",
   "captureTextHide": "Hide text field",
   "captureDueToday": "Due today",
+  "captureAsTask": "As a task",
   "captureShorthand": "Read from the title",
   "captureChipTag": "Tag {value}",
   "captureChipPerson": "Assigned to {value}",

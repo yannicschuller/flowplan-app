@@ -28,6 +28,7 @@
   "widgetServerError": "Configurable widgets: the instance answered with an error; {status} is the HTTP status",
   "configShowDetails": "Switch in the settings of the tasks widget (flowplan#1033): under each task, the record it belongs to (e.g. \"Projects › Website relaunch\" – a linked record or relation) and up to two of its tags. \"Relationen\"/\"relations\" are Flowplan's relation properties of databases; same words as on iOS (plugins/widget-suite/locales \"Show tags and relations\").",
   "captureShorthand": "Capture sheet (flowplan#1042): accessibility label of the chips under the title – the date (📅), repeat (🔁) and reminder (🔔) – and, for the chosen target (flowplan#1034), tag (🏷️), person (👤), priority (❗) and linked record (🔗) – Flowplan read from what was typed.",
+  "captureAsTask": "Capture sheet (flowplan#1120): the switch that saves the capture as a task (off: as a note), as the desktop app's quick capture says it. It sets no due date by itself – a date only comes from the title (\"heute\", \"tomorrow 3pm\"). Do not add \"for today\".",
   "captureTextLabel": "Capture sheets (flowplan#1119): the control under the title that unfolds the optional text field, shown as “+ Text” (folded) or “– Text” (open and empty); with text in the field it is only its heading. Short: one word.",
   "captureTextAdd": "Capture sheets (flowplan#1119): accessibility label of “+ Text” – opens the optional text field.",
   "captureTextHide": "Capture sheets (flowplan#1119): accessibility label of “– Text” – folds the empty text field away again.",

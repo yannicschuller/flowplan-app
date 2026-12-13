@@ -185,6 +185,21 @@ export function dueSwitch(state: DueSwitch, named: boolean, initial: boolean): D
   return state;
 }
 
+// ---- "As a task" (flowplan#1120) ----
+
+// As the desktop app's quick capture: a switch "As a task" instead of "Due
+// today" – on for the task sheet, off for the note sheet, and switching it
+// changes what is saved (capture.task / capture.note). The date comes from
+// the title's shorthand only ("today", "Friday 3pm", "!30m"), read by the
+// instance. An instance from before flowplan#1042 has no parser (POST
+// /api/mobile/capture/parse answers 404): there the task sheet keeps "Due
+// today" and the note sheet stays a note.
+export const parserMissing = (result: ApiResult<unknown>) => !result.ok && "status" in result && result.status === 404;
+export function captureKind(mode: "note" | "task", asTask: boolean, parses: boolean): "note" | "task" {
+  if (!parses) return mode;
+  return asTask ? "task" : "note";
+}
+
 // ---- The last target ----
 
 // Where the sheet saved last (per profile, src/store.ts): it opens there
