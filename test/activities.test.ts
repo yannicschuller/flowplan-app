@@ -76,6 +76,23 @@ test("choices switch activities off; all props are free of null", () => {
   assert.equal(recordingActivity(now, "de")!.stopLabel, "Aufnahme beenden");
 });
 
+test("meeting now: only timed entries within one day – no all-day or multi-day clock (flowplan#1124)", () => {
+  const base = { title: "Offsite", calendar: "Team", url: `/#page=${PAGE}`, pageId: PAGE, rowId: ROW, date: "2026-10-22", start: "s", end: "e", note: null, canCreateNote: false };
+  const at = (startMs: number, endMs: number) => meetingActivity({ now: { ...base, startMs, endMs } }, "en", now);
+  // From an older instance: a timed entry over two days ("45:50:35" left).
+  assert.equal(at(now - 2 * 3_600_000, now + (45 * 3_600_000 + 50 * 60_000 + 35_000)), undefined);
+  // Exactly 24 hours (an all-day entry kept as times) is no meeting either.
+  assert.equal(at(now - 12 * 3_600_000, now + 12 * 3_600_000), undefined);
+  // Past midnight on the phone, though only an hour.
+  const late = new Date(2026, 9, 22, 23, 30).getTime();
+  assert.equal(meetingActivity({ now: { ...base, startMs: late, endMs: late + 3_600_000 } }, "en", late + 60_000), undefined);
+  // Marked all-day.
+  assert.equal(meetingActivity({ now: { ...base, timed: false, startMs: now - 60_000, endMs: now + 60_000 } }, "en", now), undefined);
+  // An hour within the day stays.
+  const day = new Date(2026, 9, 22, 9, 0).getTime();
+  assert.ok(meetingActivity({ now: { ...base, startMs: day, endMs: day + 3_600_000 } }, "en", day + 60_000));
+});
+
 test("app links are checked: capture, steps of the app, meeting notes", () => {
   assert.deepEqual(captureRequest(`flowplan://capture?mode=voice&target=${PAGE.toUpperCase()}&record=1`), { mode: "voice", target: PAGE, record: true });
   assert.deepEqual(captureRequest("flowplan://capture?mode=note&target=../../x"), { mode: "note" });

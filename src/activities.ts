@@ -96,14 +96,23 @@ export function liveActivityLabels(locale: Locale, timeZone: string): LiveActivi
   };
 }
 
+// A meeting is a timed entry within one day (flowplan#1124): not all-day,
+// shorter than 24 hours and not past midnight on the phone. Instances from
+// 0.14.3 on send only such entries (meetingLike in lib/mobile-widgets.ts);
+// older ones sent any timed entry, and a multi-day one counted down
+// "45:50:35" on Android. So the clock never shows more than a day.
+const DAY_MS = 24 * 3_600_000;
+const phoneDay = (ms: number) => new Date(ms).toDateString();
+export const meetingLike = (start: number, end: number) => end > start && end - start < DAY_MS && phoneDay(start) === phoneDay(end - 1);
+
 // The meeting that runs now; "Open notes" opens its note or creates it
 // (flowplan://meeting, App.tsx → meeting.note).
 export function meetingActivity(data: Data, locale: Locale, now = Date.now()): MeetingProps | undefined {
   const meeting = (data?.now ?? null) as Data;
-  if (!meeting) return undefined;
+  if (!meeting || meeting.timed === false || meeting.allDay === true) return undefined;
   const start = num(meeting.startMs),
     end = num(meeting.endMs);
-  if (start === null || end === null || end <= now) return undefined;
+  if (start === null || end === null || end <= now || !meetingLike(start, end)) return undefined;
   const note = (meeting.note ?? null) as Data;
   const query = new URLSearchParams({
     pageId: str(meeting.pageId),
