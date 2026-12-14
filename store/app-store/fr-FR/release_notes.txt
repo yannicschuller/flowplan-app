@@ -1,3 +1,4 @@
 Nouveautés :
-• La capture rapide comprend aussi #étiquette, @personne, !priorité et >fiche – comme l’app de bureau. Ils s’affichent en puces sous le titre et sont enregistrés dans les propriétés de la base ; dans un document, @personne attribue la tâche (avec un serveur Flowplan à jour).
-• Widget « Mes tâches » : chaque tâche indique désormais à quoi elle appartient (par ex. « Projets › Refonte du site ») et jusqu’à deux tags – désactivable avec « Afficher tags et relations » (avec un serveur Flowplan à jour).
+• Capture rapide : le champ de texte facultatif se replie sous « + Texte » et s’ouvre d’un toucher, ce qui laisse plus de place au titre.
+• Le bouton « À faire aujourd’hui » devient « En tant que tâche », comme dans l’app de bureau.
+• Activité en direct des réunions : seuls les événements avec une heure, sur une seule journée, s’affichent – plus d’événements sur plusieurs jours ni sur toute la journée.

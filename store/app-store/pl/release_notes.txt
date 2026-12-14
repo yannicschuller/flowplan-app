@@ -1,3 +1,4 @@
 Nowości w tej wersji:
-• Szybkie przechwytywanie rozumie teraz także #tag, @osobę, !priorytet i >wpis – jak aplikacja na komputer. Pojawiają się jako chipy pod tytułem i trafiają przy zapisie do właściwości bazy danych; w dokumencie @osoba otrzymuje zadanie (z aktualnym serwerem Flowplan).
-• Widżet „Moje zadania”: pod każdym zadaniem widać teraz, do czego należy (np. „Projekty › Nowa strona”), oraz do dwóch tagów – można to wyłączyć opcją „Pokaż tagi i relacje” (z aktualnym serwerem Flowplan).
+• Szybkie przechwytywanie: opcjonalne pole tekstowe chowa się pod „+ Tekst” i otwiera jednym dotknięciem – więcej miejsca na tytuł.
+• Przełącznik „Termin dziś” nazywa się teraz „Jako zadanie”, jak w aplikacji na komputer.
+• Aktywność na żywo dla spotkań: widoczne są tylko wydarzenia z godziną w obrębie jednego dnia – bez wielodniowych i całodniowych.

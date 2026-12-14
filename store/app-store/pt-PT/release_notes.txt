@@ -1,3 +1,4 @@
 Novidades nesta versão:
-• A captura rápida entende agora também #etiqueta, @pessoa, !prioridade e >registo – como a app para computador. Aparecem como chips sob o título e são guardados nas propriedades da base de dados; num documento, @pessoa atribui a tarefa (com um servidor Flowplan atual).
-• Widget “As minhas tarefas”: cada tarefa mostra agora a que pertence (p. ex. “Projetos › Novo site”) e até duas etiquetas – desativa com “Mostrar etiquetas e relações” (com um servidor Flowplan atualizado).
+• Captura rápida: o campo de texto opcional recolhe-se em «+ Texto» e abre com um toque, deixando mais espaço para o título.
+• O interruptor «Para hoje» passa a chamar-se «Como tarefa», como na app para computador.
+• Atividade em direto das reuniões: só aparecem eventos com hora dentro de um dia, sem eventos de vários dias ou de dia inteiro.

@@ -1,3 +1,4 @@
 Neu in dieser Version:
-• Schnell erfassen versteht jetzt auch #Schlagwort, @Person, !Priorität und >Eintrag – wie die Desktop-App. Sie erscheinen als Chips unter dem Titel und landen beim Speichern in den Eigenschaften der Datenbank; in einem Dokument weist @Person die Aufgabe zu (mit einem aktuellen Flowplan-Server).
-• „Meine Aufgaben“-Widget: Unter jeder Aufgabe steht jetzt, wozu sie gehört (z. B. „Projekte › Website-Relaunch“), dazu bis zu zwei Tags – abschaltbar mit „Tags und Relationen zeigen“ (mit einem aktuellen Flowplan-Server).
+• Schnell erfassen: Das optionale Textfeld klappt unter „+ Text“ ein und öffnet sich mit einem Tipp – mehr Platz für den Titel.
+• Der Schalter „Heute fällig“ heißt jetzt „Als Aufgabe“, wie in der Desktop-App.
+• Live-Aktivität für Meetings: Es erscheinen nur noch Termine mit Uhrzeit an einem Tag – keine mehrtägigen oder ganztägigen mehr.

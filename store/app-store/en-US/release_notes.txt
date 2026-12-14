@@ -1,3 +1,4 @@
 What's new:
-• Quick capture now also understands #tag, @person, !priority and >record – like the desktop app. They show as chips under the title and are saved into the database’s properties; in a document, @person assigns the task (with a current Flowplan server).
-• “My tasks” widget: each task now shows what it belongs to (e.g. “Projects › Website relaunch”) and up to two tags – switch it off with “Show tags and relations” (with a current Flowplan server).
+• Quick capture: the optional text field folds away under “+ Text” and opens with one tap, leaving more room for the title.
+• The “Due today” switch is now “As a task”, as in the desktop app.
+• Meeting Live Activity: only timed events within one day show up, no more multi-day or all-day events.
