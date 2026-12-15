@@ -1113,7 +1113,7 @@
           "fr": "Docs · Bases de données · Tableaux blancs",
           "zh-Hans": "文档 · 数据库 · 白板"
         },
-        "screenshot": "/screenshots/apple/iphone/{locale}/home.png",
+        "screenshot": "/screenshots/apple/iphone/{locale}/tasklist.png",
         "typography": {
           "labelScale": 1.3,
           "headlineScale": 1.42,
@@ -1146,8 +1146,8 @@
         },
         "imageElements": [
           {
-            "id": "ipad-whiteboard",
-            "src": "/screenshots/apple/ipad/{locale}/whiteboard.png",
+            "id": "ipad-document",
+            "src": "/screenshots/apple/ipad/{locale}/cursors.png",
             "frame": "ipad",
             "transform": {
               "x": 274,
@@ -1158,8 +1158,8 @@
             }
           },
           {
-            "id": "ipad-table",
-            "src": "/screenshots/apple/ipad/{locale}/table.png",
+            "id": "ipad-calendar",
+            "src": "/screenshots/apple/ipad/{locale}/calendar.png",
             "frame": "ipad",
             "transform": {
               "x": 3360,
@@ -1167,6 +1167,18 @@
               "width": 1610,
               "height": 2100,
               "zIndex": 2
+            }
+          },
+          {
+            "id": "iphone-call",
+            "src": "/screenshots/apple/iphone/{locale}/chat.png",
+            "frame": "iphone",
+            "transform": {
+              "x": 60,
+              "y": 1500,
+              "width": 686,
+              "height": 1400,
+              "zIndex": 3
             }
           }
         ]
