@@ -87,7 +87,7 @@ struct FPCountdown: View {
       Text(L("Now")).font(font).foregroundStyle(palette.accent(scheme)).widgetAccentable()
     } else if !event.allDay {
       let key: LocalizedStringKey = "in \(Text(event.start, style: .relative))"
-      Text(key).font(font).monospacedDigit().foregroundStyle(palette.accent(scheme)).widgetAccentable().lineLimit(1)
+      Text(key).font(font).monospacedDigit().foregroundStyle(palette.accent(scheme)).widgetAccentable().lineLimit(1).minimumScaleFactor(0.6)
     }
   }
 }
@@ -98,6 +98,41 @@ struct FPCountdown: View {
 struct FPEventView: View {
   let entry: FPEntry
   @FPFamily private var family
+
+  /// The next appointment, and below it those after it.
+  @ViewBuilder private func eventBlock(_ next: FPEvent, more: [FPEvent]) -> some View {
+    VStack(alignment: .leading, spacing: FPGrid.section) {
+      HStack(alignment: .top, spacing: 10) {
+        VStack(alignment: .leading, spacing: 3) {
+          FPCountdown(event: next, now: entry.date, font: .subheadline.weight(.bold))
+          FPLinkView(url: FPLink.page(next.url)) {
+            Text(next.title).font(.headline).lineLimit(family.isLarge ? 2 : 1)
+          }
+          Text([next.when, next.location.isEmpty ? next.calendar : next.location].filter { !$0.isEmpty }.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+        Spacer(minLength: 4)
+        if let join = next.join { FPJoinButton(url: join) }
+      }
+      if !more.isEmpty {
+        Divider()
+        ForEach(Array(more.enumerated()), id: \.offset) { _, event in
+          FPLinkView(url: FPLink.page(event.url)) {
+            HStack(spacing: 8) {
+              RoundedRectangle(cornerRadius: 2).fill(.secondary).frame(width: 3, height: 26).accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 0) {
+                Text(event.title).font(.subheadline).lineLimit(1)
+                Text(event.when).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+              }
+            }
+          }
+          .accessibilityElement(children: .combine)
+        }
+      }
+    }
+  }
 
   var body: some View {
     let events = FPEvent.list(entry.data, now: entry.date)
@@ -126,36 +161,13 @@ struct FPEventView: View {
         }
       default:
         FPCard(FPHeader(icon: "calendar.badge.clock", title: title)) { height in
-          VStack(alignment: .leading, spacing: FPGrid.section) {
-            HStack(alignment: .top, spacing: 10) {
-              VStack(alignment: .leading, spacing: 3) {
-                FPCountdown(event: next, now: entry.date, font: .subheadline.weight(.bold))
-                FPLinkView(url: FPLink.page(next.url)) {
-                  Text(next.title).font(.headline).lineLimit(2)
-                }
-                Text([next.when, next.location.isEmpty ? next.calendar : next.location].filter { !$0.isEmpty }.joined(separator: " · "))
-                  .font(.caption)
-                  .foregroundStyle(.secondary)
-                  .lineLimit(1)
-              }
-              Spacer(minLength: 4)
-              if let join = next.join { FPJoinButton(url: join) }
-            }
-            if events.count > 1 {
-              Divider()
-              ForEach(Array(events.dropFirst().prefix(max(1, FPGrid.rows(height - 70, row: FPGrid.tallRow))).enumerated()), id: \.offset) { _, event in
-                FPLinkView(url: FPLink.page(event.url)) {
-                  HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 2).fill(.secondary).frame(width: 3, height: 26).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                      Text(event.title).font(.subheadline).lineLimit(1)
-                      Text(event.when).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                  }
-                }
-                .accessibilityElement(children: .combine)
-              }
-            }
+          // The appointments after the next one only as far as they fit
+          // whole: never over the footer (in the medium size often none).
+          let most: Int = min(events.count - 1, FPGrid.rows(height, row: FPGrid.tallRow))
+          ViewThatFits(in: .vertical) {
+            eventBlock(next, more: Array(events.dropFirst().prefix(most)))
+            eventBlock(next, more: Array(events.dropFirst().prefix(min(most, 1))))
+            eventBlock(next, more: [])
           }
         }
       }
@@ -441,9 +453,10 @@ struct FPFigureView: View {
         FPHeader(icon: "chart.line.uptrend.xyaxis", title: figure.title)
         Spacer(minLength: 0)
         FPBigNumber(value: figure.value, size: 36)
+        // The change first, as in the bigger sizes.
         HStack(spacing: 6) {
-          if !figure.label.isEmpty { Text(figure.label).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
           change(figure, font: .caption.weight(.semibold))
+          if !figure.label.isEmpty { Text(figure.label).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
         }
       }
       .accessibilityElement(children: .combine)
@@ -458,13 +471,18 @@ struct FPFigureView: View {
                 Text([figure.label, figure.period].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
               }
             }
+            // The number and its line whole; the chart takes the rest.
+            .layoutPriority(1)
             .accessibilityElement(children: .combine)
             if family == .systemMedium {
               FPTrendChart(values: figure.series, estimated: figure.estimated).frame(maxWidth: .infinity, maxHeight: min(64, height))
             }
           }
           if family != .systemMedium {
-            FPTrendChart(values: figure.series, estimated: figure.estimated).frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Room above the footer: the area ends on the bottom line.
+            FPTrendChart(values: figure.series, estimated: figure.estimated)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .padding(.vertical, FPGrid.section)
           }
           if figure.estimated > 0, family.isLarge {
             Text(L("History partly estimated")).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
@@ -570,6 +588,8 @@ struct FPDeadlineView: View {
 struct FPMyDayView: View {
   let entry: FPEntry
   @FPFamily private var family
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.fpPalette) private var palette
 
   /// Today's appointments still to come (or running), all-day ones first.
   private var events: [FPJSON] {
@@ -593,7 +613,7 @@ struct FPMyDayView: View {
     let shown = Array(events.prefix(rows))
     VStack(alignment: .leading, spacing: FPGrid.gap) {
       ForEach(0..<shown.count, id: \.self) { index in
-        FPCalendarRow(item: shown[index], compact: family != .systemLarge)
+        FPCalendarRow(item: shown[index], compact: false)
       }
     }
   }
@@ -607,15 +627,57 @@ struct FPMyDayView: View {
     }
   }
 
-  /// The habits as one row of checkboxes (at most four).
-  @ViewBuilder private var habitRow: some View {
-    HStack(spacing: 6) {
-      ForEach(Array(habitItems.prefix(family.isLarge ? 4 : 3).enumerated()), id: \.offset) { _, item in
-        FPHabitRow(habits: habits, item: item, marks: entry.marks)
-          .frame(maxWidth: .infinity, alignment: .leading)
+  /// Habits in the large sizes: checkboxes in columns wide enough for their
+  /// names (two, four in the extra large size), at most two rows.
+  private var habitColumns: Int { family == .systemExtraLarge ? 4 : 2 }
+  private var habitLines: Int { min(2, (habitItems.count + habitColumns - 1) / habitColumns) }
+
+  @ViewBuilder private var habitGrid: some View {
+    let columns: Int = habitColumns
+    let shown: [FPJSON] = Array(habitItems.prefix(columns * habitLines))
+    VStack(alignment: .leading, spacing: FPGrid.gap) {
+      ForEach(0..<habitLines, id: \.self) { line in
+        HStack(spacing: 12) {
+          ForEach(0..<columns, id: \.self) { column in
+            let index: Int = line * columns + column
+            if index < shown.count {
+              FPHabitRow(habits: habits, item: shown[index], marks: entry.marks)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+              Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            }
+          }
+        }
       }
     }
-    .frame(height: FPGrid.row)
+  }
+
+  /// Habits in the medium size: their name and one dot per habit, filled
+  /// when done – checked off in the journal widget or in Flowplan.
+  @ViewBuilder private var habitDots: some View {
+    let done: Int = FPHabits.done(habits, marks: entry.marks)
+    let total: Int = habits["total"].int ?? habitItems.count
+    let name: String = habits["name"].string ?? L("Habits")
+    FPLinkView(url: FPLink.page(habits["url"].string ?? "/#home")) {
+      HStack(spacing: 8) {
+        Text(name)
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+        HStack(spacing: 4) {
+          ForEach(0..<min(total, 12), id: \.self) { index in
+            Circle()
+              .fill(index < done ? AnyShapeStyle(palette.accent(scheme)) : AnyShapeStyle(.quaternary))
+              .frame(width: 8, height: 8)
+          }
+        }
+        .widgetAccentable()
+        Spacer(minLength: 0)
+      }
+      .frame(height: FPGrid.row)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(name): \(done)/\(total)")
   }
 
   /// "2 appointments · 5 tasks · 1/3 habits".
@@ -692,33 +754,23 @@ struct FPMyDayView: View {
       if events.isEmpty && tasks.isEmpty && habitItems.isEmpty {
         FPEmpty(icon: "sun.max", text: L("Nothing left for today"), action: (L("New task"), FPLink.capture("task", target: nil)))
       } else if family == .systemMedium {
-        // Two columns: appointments | tasks; the habits below.
+        // One column, each row in the full width: the next appointments,
+        // then the tasks due (the time and the checkbox tell them apart),
+        // the habits as one line of dots at the bottom.
         let space: CGFloat = height - (habitItems.isEmpty ? 0 : FPGrid.row + FPGrid.section)
-        let rows: Int = FPGrid.rows(space - FPGrid.heading - FPGrid.gap)
-        VStack(alignment: .leading, spacing: FPGrid.section) {
-          HStack(alignment: .top, spacing: 12) {
-            if !events.isEmpty {
-              VStack(alignment: .leading, spacing: FPGrid.gap) {
-                FPGroupHeading(title: L("Appointments"))
-                eventRows(rows)
-              }
-              .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if !tasks.isEmpty {
-              VStack(alignment: .leading, spacing: FPGrid.gap) {
-                FPGroupHeading(title: L("Due"))
-                taskRows(rows)
-              }
-              .frame(maxWidth: .infinity, alignment: .leading)
-            }
-          }
+        let rows: Int = FPGrid.rows(space)
+        let eventCount: Int = min(events.count, tasks.isEmpty ? rows : max(1, rows / 2))
+        let taskCount: Int = min(tasks.count, max(0, rows - eventCount))
+        VStack(alignment: .leading, spacing: FPGrid.gap) {
+          if eventCount > 0 { eventRows(eventCount) }
+          if taskCount > 0 { taskRows(taskCount) }
           Spacer(minLength: 0)
-          if !habitItems.isEmpty { habitRow }
+          if !habitItems.isEmpty { habitDots }
         }
       } else {
         // One column: appointments (up to four), the tasks in the room left,
         // the habits at the bottom.
-        let habitHeight: CGFloat = habitItems.isEmpty ? 0 : FPGrid.heading + FPGrid.gap + FPGrid.row + FPGrid.section
+        let habitHeight: CGFloat = habitItems.isEmpty ? 0 : FPGrid.heading + FPGrid.gap + CGFloat(habitLines) * (FPGrid.row + FPGrid.gap) + FPGrid.section
         let headings: CGFloat = (events.isEmpty ? 0 : FPGrid.heading + FPGrid.gap) + (tasks.isEmpty ? 0 : FPGrid.heading + FPGrid.gap + FPGrid.section)
         let total: Int = FPGrid.rows(height - habitHeight - headings)
         let eventCount: Int = min(events.count, tasks.isEmpty ? total : min(4, max(1, total / 2)))
@@ -735,7 +787,7 @@ struct FPMyDayView: View {
           Spacer(minLength: 0)
           if !habitItems.isEmpty {
             FPGroupHeading(title: habits["name"].string ?? L("Habits"))
-            habitRow
+            habitGrid
           }
         }
       }
@@ -1016,15 +1068,25 @@ struct FPStatusView: View {
               Circle().fill(toneColor(s.tone)).frame(width: 8, height: 8).accessibilityHidden(true)
             }
             Text(s.value)
-              .font(.system(family == .systemSmall ? .title : .largeTitle, design: .rounded, weight: .bold))
+              .font(.system(family == .systemSmall ? .title2 : .largeTitle, design: .rounded, weight: .bold))
               .foregroundStyle(attention ? AnyShapeStyle(toneColor(s.tone)) : AnyShapeStyle(.primary))
               .lineLimit(1)
               .minimumScaleFactor(0.5)
           }
-          Text(family == .systemSmall && !s.detail.isEmpty ? "\(s.label) · \(s.detail)" : s.label)
+          Text(s.label)
             .font(.caption)
             .foregroundStyle(.secondary)
-            .lineLimit(2)
+            .lineLimit(1)
+          // Small: the detail (version, "41 GB / 128 GB") on a line of its
+          // own instead of in the header.
+          if family == .systemSmall, !s.detail.isEmpty {
+            Text(s.detail)
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+              .monospacedDigit()
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
+          }
           if let share = s.share {
             ProgressView(value: share)
               .tint(attention ? toneColor(s.tone) : palette.accent(scheme))

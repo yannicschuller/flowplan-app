@@ -241,7 +241,8 @@ struct FPLinkView<Label: View>: View {
   }
 
   var body: some View {
-    Link(destination: FPLink.with(url, profile: profile)) { label() }
+    // A link centres its lines; in a widget they start on the left.
+    Link(destination: FPLink.with(url, profile: profile)) { label().multilineTextAlignment(.leading) }
   }
 }
 
@@ -400,7 +401,7 @@ struct FPHeader: View {
     self.trailing = trailingText
   }
 
-  var body: some View {
+  @ViewBuilder private func row(trailing: Text?) -> some View {
     HStack(spacing: 5) {
       Image(systemName: icon)
         .font(.caption.weight(.semibold))
@@ -411,6 +412,7 @@ struct FPHeader: View {
         .font(.caption.weight(.semibold))
         .foregroundStyle(palette.accent(scheme))
         .lineLimit(1)
+        .minimumScaleFactor(0.85)
         .widgetAccentable()
       if let badge {
         Circle()
@@ -425,8 +427,16 @@ struct FPHeader: View {
           .foregroundStyle(.secondary)
           .monospacedDigit()
           .lineLimit(1)
-          .minimumScaleFactor(0.8)
       }
+    }
+  }
+
+  var body: some View {
+    // Title and counter both whole, or the title alone: never two cut-off
+    // halves ("Inbo… 3 unr…") in a small widget.
+    ViewThatFits(in: .horizontal) {
+      row(trailing: trailing)
+      row(trailing: nil)
     }
     .frame(height: 16)
     .accessibilityElement(children: .combine)
@@ -823,6 +833,10 @@ struct FPCaptureView: View {
     default: return L("Note")
     }
   }
+  /// The label where the full one does not fit (four buttons side by side).
+  static func shortLabel(_ button: String) -> String {
+    button == "voice" ? L("Voice") : label(button)
+  }
 
   var body: some View {
     let first = buttons.first ?? "note"
@@ -858,8 +872,15 @@ struct FPCaptureView: View {
                   .font(.title3.weight(.semibold))
                   .foregroundStyle(palette.accent(scheme))
                   .widgetAccentable()
-                Text(Self.label(button)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                ViewThatFits(in: .horizontal) {
+                  Text(Self.label(button))
+                  Text(Self.shortLabel(button))
+                }
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
               }
+              .padding(.horizontal, 4)
               .frame(maxWidth: .infinity, minHeight: 64)
               .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -992,6 +1013,9 @@ struct FPTaskRow: View {
   let now: Date
   var showsDue = true
   var detail = ""
+  // Small widget: no due label (it would leave the text two letters); an
+  // overdue task's text in the warning colour instead.
+  var compact = false
   // Two lines take a tall row; FPTaskRows gives every row the same height.
   var rowHeight: CGFloat = FPGrid.row
   @Environment(\.colorScheme) private var scheme
@@ -1039,7 +1063,7 @@ struct FPTaskRow: View {
     let id: String = FPTaskList.id(item)
     let done: Bool = marks.isPending(id)
     let failed: Bool = !done && marks.hasFailed(id)
-    let textStyle: HierarchicalShapeStyle = done ? .secondary : .primary
+    let textStyle: AnyShapeStyle = done ? AnyShapeStyle(.secondary) : compact && due.late ? AnyShapeStyle(FPStyle.late) : AnyShapeStyle(.primary)
     HStack(spacing: 2) {
       check(done: done)
       FPLinkView(url: FPLink.page(item["url"].string)) {
@@ -1066,7 +1090,7 @@ struct FPTaskRow: View {
               .lineLimit(1)
           }
           Spacer(minLength: 2)
-          if showsDue, !due.label.isEmpty {
+          if showsDue, !compact, !due.label.isEmpty {
             Text(due.label)
               .font(.caption2.weight(.medium))
               .foregroundStyle(due.late ? AnyShapeStyle(FPStyle.late) : AnyShapeStyle(.secondary))
@@ -1094,6 +1118,7 @@ struct FPTaskRows: View {
   let height: CGFloat
   let grouped: Bool
   var details = false
+  var compact = false
 
   var body: some View {
     let groups: [Int] = items.map { FPWhen.group($0["due"].string, now: now) }
@@ -1108,7 +1133,7 @@ struct FPTaskRows: View {
           FPGroupHeading(title: FPWhen.groupTitle(groups[index]), late: groups[index] == 0)
         }
         // Under "Today" the day says nothing new.
-        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1), detail: lines[index], rowHeight: row)
+        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1), detail: lines[index], compact: compact, rowHeight: row)
       }
     }
   }
@@ -1170,7 +1195,7 @@ struct FPTasksView: View {
           FPEmpty(icon: "checkmark.circle", text: L("All done"), action: (L("New task"), FPLink.capture("task", target: nil)))
         } else {
           // At most "Number of items" (flowplan#1147).
-          FPTaskRows(items: Array(list.items.prefix(entry.settings.max)), marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge, details: family != .systemSmall)
+          FPTaskRows(items: Array(list.items.prefix(entry.settings.max)), marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge, details: family != .systemSmall, compact: family == .systemSmall)
         }
       }
     }
@@ -1489,7 +1514,7 @@ struct FPJournalView: View {
           .foregroundStyle(palette.accent(scheme))
           .widgetAccentable()
           .accessibilityHidden(true)
-        Text(name).font(.headline).lineLimit(1)
+        Text(name).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
         Text(journalLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
       }
     }
@@ -1557,11 +1582,22 @@ struct FPJournalView: View {
           }
         }
       }
-    default:
+    case .systemMedium:
+      // Side by side, half each: the journal's name gets the room it needs.
       FPCard(FPHeader(icon: "book.closed", title: entry.data["title"].string ?? L("Journal"), trailing: counter)) { height in
         HStack(alignment: .top, spacing: 14) {
-          if hasJournal { journal.frame(maxWidth: hasHabits ? 120 : .infinity, alignment: .leading) }
-          if hasHabits { habits(height) }
+          if hasJournal { journal.frame(maxWidth: .infinity, alignment: .leading) }
+          if hasHabits { habits(height).frame(maxWidth: .infinity, alignment: .leading) }
+        }
+      }
+    default:
+      // Large: the journal on top, the habits below in the full width.
+      FPCard(FPHeader(icon: "book.closed", title: entry.data["title"].string ?? L("Journal"), trailing: counter)) { height in
+        VStack(alignment: .leading, spacing: FPGrid.section * 2) {
+          if hasJournal { journal.frame(maxWidth: .infinity, alignment: .leading) }
+          if hasHabits {
+            habits(hasJournal ? height - 96 : height)
+          }
         }
       }
     }
