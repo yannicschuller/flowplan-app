@@ -130,7 +130,7 @@ struct FPEventView: View {
             HStack(alignment: .top, spacing: 10) {
               VStack(alignment: .leading, spacing: 3) {
                 FPCountdown(event: next, now: entry.date, font: .subheadline.weight(.bold))
-                Link(destination: FPLink.page(next.url)) {
+                FPLinkView(url: FPLink.page(next.url)) {
                   Text(next.title).font(.headline).lineLimit(2)
                 }
                 Text([next.when, next.location.isEmpty ? next.calendar : next.location].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -144,7 +144,7 @@ struct FPEventView: View {
             if events.count > 1 {
               Divider()
               ForEach(Array(events.dropFirst().prefix(max(1, FPGrid.rows(height - 70, row: FPGrid.tallRow))).enumerated()), id: \.offset) { _, event in
-                Link(destination: FPLink.page(event.url)) {
+                FPLinkView(url: FPLink.page(event.url)) {
                   HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 2).fill(.secondary).frame(width: 3, height: 26).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
@@ -209,7 +209,7 @@ struct FPPagesView: View {
     let values: String = item["values"].array.compactMap(\.string).filter { !$0.isEmpty }.prefix(2).joined(separator: " · ")
     let detail: String = closed.isEmpty ? (values.isEmpty ? item["detail"].text : values) : ""
     let opened: Date? = closed.isEmpty ? item["lastOpened"].date : nil
-    return Link(destination: FPLink.page(item["url"].string)) {
+    return FPLinkView(url: FPLink.page(item["url"].string)) {
       HStack(spacing: 8) {
         Image(systemName: closed.isEmpty ? Self.icon(item["kind"].text) : "lock.fill")
           .font(.subheadline)
@@ -246,10 +246,35 @@ struct FPPagesView: View {
   }
 
   var body: some View {
-    let items = entry.data["items"].array
+    let items = Array(entry.data["items"].array.prefix(entry.settings.max))
     let title: String = entry.data["title"].string ?? (recent ? L("Recently opened") : L("Favorites"))
     let icon: String = recent ? "clock.arrow.circlepath" : favorites ? "star" : "tablecells"
     let tall: Bool = family != .systemSmall
+    switch family {
+    case .accessoryInline:
+      // Lock screen (flowplan#1147): the first page.
+      Label(items.first?["title"].string ?? title, systemImage: icon)
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        Image(systemName: icon).font(.title3).widgetAccentable()
+      }
+      .accessibilityLabel(title)
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(title, systemImage: icon).font(.caption).lineLimit(1).widgetAccentable()
+        ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, item in
+          Text(item["title"].text).font(.headline).lineLimit(1)
+        }
+        if items.isEmpty { Text(L("Nothing here yet")).font(.caption2).lineLimit(1) }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    default:
+      cards(items: items, title: title, icon: icon, tall: tall)
+    }
+  }
+
+  @ViewBuilder private func cards(items: [FPJSON], title: String, icon: String, tall: Bool) -> some View {
     FPCard(FPHeader(icon: icon, title: title)) { height in
       if items.isEmpty {
         FPEmpty(icon: recent ? "clock" : "star", text: recent ? L("Nothing opened lately") : favorites ? L("No favorites yet – star a page in Flowplan") : L("Nothing here yet"))
@@ -458,9 +483,40 @@ struct FPDeadlineView: View {
   @Environment(\.widgetFamily) private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
+  @Environment(\.fpProfile) private var profile
+
+  /// "Done" was tapped (until the instance's next answer).
+  private var tapped: Bool {
+    guard let target = entry.settings.deadline else { return false }
+    return entry.marks.isPending(FPActions.deadlineID(pageId: target["pageId"] ?? "", rowId: target["rowId"] ?? "", taskKey: target["taskKey"] ?? ""))
+  }
+
+  /// "Done" (deadline.done, flowplan#1147): while it is open and the instance
+  /// lets the person change it.
+  @ViewBuilder private var doneButton: some View {
+    if let target = entry.settings.deadline, let pageId = target["pageId"], !entry.data["done"].bool, !tapped,
+       entry.data["completable"].bool {
+      let failed: Bool = entry.marks.hasFailed(FPActions.deadlineID(pageId: pageId, rowId: target["rowId"] ?? "", taskKey: target["taskKey"] ?? ""))
+      VStack(alignment: .leading, spacing: 2) {
+        Button(intent: FPDeadlineDoneIntent(pageId: pageId, rowId: target["rowId"] ?? "", taskKey: target["taskKey"] ?? "", index: Int(target["index"] ?? "") ?? -1, profile: profile)) {
+          Label(L("Done"), systemImage: "checkmark")
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 28)
+            .foregroundStyle(palette.accent(scheme))
+            .background(.fill.tertiary, in: Capsule())
+            .widgetAccentable()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Mark as done"))
+        if failed { FPHint(text: L("Couldn’t check off – open in Flowplan")) }
+      }
+    }
+  }
 
   @ViewBuilder private func countdown(_ font: Font) -> some View {
-    let done: Bool = entry.data["done"].bool
+    let done: Bool = entry.data["done"].bool || tapped
     if done {
       Label(L("Done"), systemImage: "checkmark.circle.fill").font(font).foregroundStyle(FPStyle.good).lineLimit(1)
     } else if let due = FPDeadline.dueDate(entry.data) {
@@ -502,8 +558,8 @@ struct FPDeadlineView: View {
         Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
         countdown(family == .systemSmall ? .title3.weight(.bold) : .title2.weight(.bold))
         if !dueLine.isEmpty { Text(dueLine).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+        if family != .systemSmall { doneButton }
       }
-      .accessibilityElement(children: .combine)
     }
   }
 }
@@ -574,7 +630,63 @@ struct FPMyDayView: View {
     return parts.joined(separator: " · ")
   }
 
+  /// Lock screen and the small size (flowplan#1147): the next appointment,
+  /// how many tasks are due and the habits done.
+  @ViewBuilder private var compact: some View {
+    let open: Int = tasks.filter { !entry.marks.isPending(FPTaskList.id($0)) }.count
+    let next: FPJSON? = events.first
+    let habitsDone: String = habitItems.isEmpty ? "" : "\(FPHabits.done(habits, marks: entry.marks))/\(habits["total"].int ?? habitItems.count)"
+    switch family {
+    case .accessoryInline:
+      if let next, next["timed"].bool, let start = next["start"].date {
+        Text("\(start, style: .time) \(next["title"].text)")
+      } else {
+        Label(counter.isEmpty ? L("Nothing left for today") : counter, systemImage: "sun.max")
+      }
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        VStack(spacing: 0) {
+          Image(systemName: "sun.max").font(.caption2)
+          Text(String(open)).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
+        }
+      }
+      .accessibilityLabel(counter.isEmpty ? L("Nothing left for today") : counter)
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(L("My day"), systemImage: "sun.max").font(.caption).lineLimit(1).widgetAccentable()
+        if let next {
+          Text(next["title"].text).font(.headline).lineLimit(1)
+        }
+        Text(counter.isEmpty ? L("Nothing left for today") : counter).font(.caption2).lineLimit(1)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    default:
+      VStack(alignment: .leading, spacing: 4) {
+        FPHeader(icon: "sun.max", title: L("My day"), trailing: habitsDone)
+        Spacer(minLength: 0)
+        if let next {
+          FPCalendarRow(item: next, compact: true)
+        }
+        if open > 0 {
+          Text(FPFormat.count("%d tasks", open)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+        }
+        if next == nil && open == 0 {
+          Label(L("Nothing left for today"), systemImage: "sun.max").font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(2)
+        }
+      }
+    }
+  }
+
   var body: some View {
+    if family == .systemSmall || family.isAccessory {
+      compact
+    } else {
+      full
+    }
+  }
+
+  @ViewBuilder private var full: some View {
     let header = FPHeader(icon: "sun.max", title: L("My day"), trailing: family == .systemSmall ? "" : counter)
     FPCard(header) { height in
       if events.isEmpty && tasks.isEmpty && habitItems.isEmpty {
@@ -626,6 +738,303 @@ struct FPMyDayView: View {
             habitRow
           }
         }
+      }
+    }
+  }
+}
+
+// MARK: - Inbox (flowplan#1147)
+
+/// The inbox, or only mentions: the newest first, "read" per item (medium
+/// and up) and for all in the header; read here: read until the next answer.
+@available(iOS 17.0, *)
+struct FPInboxView: View {
+  let entry: FPEntry
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.fpPalette) private var palette
+  @Environment(\.fpProfile) private var profile
+
+  private var allRead: Bool { entry.marks.isPending(FPActions.inboxID(nil)) }
+  private func read(_ item: FPJSON) -> Bool {
+    item["read"].bool || allRead || entry.marks.isPending(FPActions.inboxID(item["id"].text))
+  }
+  private var items: [FPJSON] { Array(entry.data["items"].array.prefix(entry.settings.max)) }
+  private var unread: Int {
+    if allRead { return 0 }
+    let counted: Int = entry.data["unread"].int ?? entry.data["items"].array.filter { !$0["read"].bool }.count
+    let justRead: Int = entry.data["items"].array.filter { !$0["read"].bool && entry.marks.isPending(FPActions.inboxID($0["id"].text)) }.count
+    return max(0, counted - justRead)
+  }
+  private var mentions: Bool { entry.settings.show == "mentions" || entry.data["filter"].string == "mentions" }
+
+  private func row(_ item: FPJSON) -> some View {
+    let isRead: Bool = read(item)
+    let at: Date? = item["at"].date
+    return HStack(spacing: 6) {
+      Circle()
+        .fill(isRead ? AnyShapeStyle(Color.clear) : AnyShapeStyle(palette.accent(scheme)))
+        .frame(width: 6, height: 6)
+        .widgetAccentable()
+      FPLinkView(url: FPLink.page(item["link"].string ?? item["url"].string ?? "/#inbox")) {
+        HStack(spacing: 6) {
+          VStack(alignment: .leading, spacing: 0) {
+            Text(item["title"].text).font(.subheadline).foregroundStyle(isRead ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary).lineLimit(1)
+            let detail: String = [item["text"].text, at.map { FPWhen.moment($0, now: entry.date) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            if !detail.isEmpty { Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+          }
+          Spacer(minLength: 2)
+        }
+      }
+      .accessibilityElement(children: .combine)
+      if !isRead && family != .systemSmall {
+        Button(intent: FPInboxReadIntent(id: item["id"].text, profile: profile)) {
+          Image(systemName: "envelope.open")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(width: 28, height: FPGrid.tallRow)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Mark as read"))
+      }
+    }
+    .frame(height: FPGrid.tallRow)
+    .invalidatableContent()
+  }
+
+  var body: some View {
+    let title: String = entry.data["title"].string ?? L("Inbox")
+    let failed: Bool = entry.data["items"].array.contains { entry.marks.hasFailed(FPActions.inboxID($0["id"].text)) } || entry.marks.hasFailed(FPActions.inboxID(nil))
+    switch family {
+    case .accessoryInline:
+      Label(unread > 0 ? FPFormat.count("%d unread", unread) : L("All read"), systemImage: "tray")
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        VStack(spacing: 0) {
+          Image(systemName: "tray").font(.caption2)
+          Text(String(unread)).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
+        }
+      }
+      .accessibilityLabel(unread > 0 ? FPFormat.count("%d unread", unread) : L("All read"))
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(unread > 0 ? FPFormat.count("%d unread", unread) : L("All read"), systemImage: "tray").font(.caption).lineLimit(1).widgetAccentable()
+        ForEach(Array(items.filter { !read($0) }.prefix(2).enumerated()), id: \.offset) { _, item in
+          Text(item["title"].text).font(.headline).lineLimit(1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    default:
+      FPCard(FPHeader(icon: "tray", title: title, trailing: unread > 0 ? FPFormat.count("%d unread", unread) : "")) { height in
+        if items.isEmpty {
+          FPEmpty(icon: "tray", text: mentions ? L("No new mentions") : L("Nothing new in your inbox"))
+        } else {
+          VStack(alignment: .leading, spacing: FPGrid.gap) {
+            if failed { FPHint(text: L("Didn’t work – open Flowplan")) }
+            ForEach(0..<min(items.count, FPGrid.rows(height - (failed ? 16 : 0), row: FPGrid.tallRow)), id: \.self) { index in
+              row(items[index])
+            }
+            if unread > 0 && family != .systemSmall {
+              Button(intent: FPInboxReadAllIntent(filter: mentions ? "mentions" : "all", profile: profile)) {
+                Label(L("Mark all read"), systemImage: "checkmark.circle")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(palette.accent(scheme))
+                  .widgetAccentable()
+              }
+              .buttonStyle(.plain)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// MARK: - Instance status (administrators; flowplan#1147)
+
+/// One thing of the instance's state, big; in the status palette's colour
+/// where it needs attention. Read defensively, as Android's statusOf
+/// (src/widgets/present.ts): the part named like the setting, or the same
+/// fields at the top of the answer.
+@available(iOS 17.0, *)
+struct FPStatusView: View {
+  let entry: FPEntry
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.fpPalette) private var palette
+
+  private struct Shown {
+    var value: String
+    var label: String
+    var tone: String
+    var detail: String = ""
+    var share: Double? = nil
+    var series: [Double] = []
+  }
+
+  /// The setting (FPStatusConfiguration: "health" … or "live:<metric>"),
+  /// else what the answer says.
+  private var setting: (show: String, metric: String) {
+    let raw: String = entry.settings.show.isEmpty ? (entry.data["show"].string ?? "health") : entry.settings.show
+    let parts = raw.split(separator: ":", maxSplits: 1).map(String.init)
+    let metric: String = parts.count > 1 ? parts[1] : (entry.data["metric"].string ?? "activeNow")
+    return (parts.first ?? "health", metric)
+  }
+  private var show: String { setting.show }
+
+  private static func bytes(_ value: Double) -> String {
+    ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .file)
+  }
+
+  /// The answer (lib/mobile-widget-kinds.ts in Flowplan): { title, show,
+  /// state: "ok" | "notice" | "problem", at, url } and the fields of what it
+  /// shows – the same reading as Android's statusOf (src/widgets/present.ts).
+  private var shown: Shown {
+    let data = entry.data
+    let state: String = data["state"].text
+    let stateTone: String = state == "problem" ? "late" : state == "notice" ? "warn" : state == "ok" ? "good" : ""
+    switch show {
+    case "errors":
+      let count: Int = data["errorsHour"].int ?? 0
+      return Shown(value: String(count), label: L("Errors (1 h)"), tone: stateTone.isEmpty ? (count >= 10 ? "late" : count > 0 ? "warn" : "good") : stateTone)
+    case "backup":
+      let at: Date? = data["lastAt"].date
+      let failed: Bool = data["failed"].bool
+      let off: Bool = data["enabled"].raw != nil && !data["enabled"].bool
+      let old: Bool = at.map { entry.date.timeIntervalSince($0) > 2 * 86_400 } ?? true
+      let tone: String = !stateTone.isEmpty ? stateTone : failed ? "late" : (off || old) ? "warn" : "good"
+      let value: String = at.map { FPWhen.moment($0, now: entry.date) } ?? L("No backup yet")
+      let detail: String = failed ? L("Backup failed") : off ? L("Scheduled backup off") : ""
+      return Shown(value: value, label: L("Last backup"), tone: tone, detail: detail)
+    case "disk", "database", "quota":
+      let used: Double? = data["used"].double
+      let total: Double? = data["total"].double
+      let shares: Bool = data["unit"].string == "share"
+      var share: Double? = nil
+      if let used, let total, total > 0 { share = min(1, max(0, used / total)) }
+      let label: String = show == "disk" ? L("Disk used") : show == "database" ? L("Database and files") : L("Fullest workspace")
+      var value = "–"
+      if let share {
+        value = share.formatted(.percent.precision(.fractionLength(0)))
+      } else if !shares, let used {
+        value = Self.bytes(used)
+      }
+      var detail = ""
+      if !shares, let used, let total, total > 0 { detail = "\(Self.bytes(used)) / \(Self.bytes(total))" }
+      var tone: String = stateTone
+      if tone.isEmpty, let share { tone = share >= 0.9 ? "late" : share >= 0.75 ? "warn" : "good" }
+      return Shown(value: value, label: label, tone: tone, detail: detail, share: share)
+    case "live":
+      let metric: String = setting.metric
+      let value: Double? = data["value"].double
+      let formatted: String
+      if let value {
+        formatted = metric == "errorRate" && value <= 1 ? value.formatted(.percent.precision(.fractionLength(0...1))) : value.formatted(.number.precision(.fractionLength(0...1)))
+      } else {
+        formatted = "–"
+      }
+      let label: String
+      switch metric {
+      case "requestsPerMinute": label = L("Requests/min")
+      case "errorRate": label = L("Error rate (1 h)")
+      case "errorsHour": label = L("Errors (1 h)")
+      case "signinsToday": label = L("Sign-ins today")
+      default: label = L("Active now")
+      }
+      // Oldest first; gaps (null) left out.
+      let series: [Double] = data["series"].array.compactMap(\.double).suffix(24).map { $0 }
+      return Shown(value: formatted, label: label, tone: stateTone == "late" || stateTone == "warn" ? stateTone : "", series: series)
+    default:
+      let problems: Int = data["problems"].array.count
+      let notices: Int = data["notices"].array.count
+      if stateTone == "late" {
+        return Shown(value: problems > 1 ? FPFormat.count("%d problems", problems) : L("1 problem"), label: L("Health"), tone: "late", detail: data["version"].text)
+      }
+      if stateTone == "warn" {
+        return Shown(value: notices > 1 ? FPFormat.count("%d notices", notices) : L("1 notice"), label: L("Health"), tone: "warn", detail: data["version"].text)
+      }
+      return Shown(value: stateTone.isEmpty ? "–" : L("All fine"), label: L("Health"), tone: stateTone, detail: data["version"].text)
+    }
+  }
+
+  private func toneColor(_ tone: String) -> Color {
+    switch tone {
+    case "late": return FPStyle.late
+    case "warn": return FPStyle.warn
+    case "good": return FPStyle.good
+    default: return palette.accent(scheme)
+    }
+  }
+
+  private var icon: String {
+    switch show {
+    case "live": return "waveform.path.ecg"
+    case "disk", "database", "quota": return "internaldrive"
+    case "backup": return "clock.arrow.circlepath"
+    default: return "server.rack"
+    }
+  }
+
+  var body: some View {
+    let s = shown
+    let title: String = entry.data["title"].string ?? L("Instance status")
+    let attention: Bool = s.tone == "late" || s.tone == "warn"
+    switch family {
+    case .accessoryInline:
+      Label("\(s.label): \(s.value)", systemImage: icon)
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        if let share = s.share {
+          Gauge(value: share) { Image(systemName: icon) }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .widgetAccentable()
+        } else {
+          VStack(spacing: 0) {
+            Image(systemName: attention ? "exclamationmark.triangle.fill" : icon).font(.caption2)
+            Text(s.value).font(.system(.footnote, design: .rounded, weight: .semibold)).minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
+          }
+          .padding(4)
+        }
+      }
+      .accessibilityLabel("\(s.label): \(s.value)")
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(s.label, systemImage: icon).font(.caption).lineLimit(1)
+        Text(s.value).font(.headline).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
+        if !s.detail.isEmpty { Text(s.detail).font(.caption2).lineLimit(1) }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    default:
+      FPCard(FPHeader(icon: icon, title: title, trailing: family == .systemSmall ? "" : s.detail)) { height in
+        VStack(alignment: .leading, spacing: 4) {
+          Spacer(minLength: 0)
+          HStack(spacing: 6) {
+            if !s.tone.isEmpty {
+              Circle().fill(toneColor(s.tone)).frame(width: 8, height: 8).accessibilityHidden(true)
+            }
+            Text(s.value)
+              .font(.system(family == .systemSmall ? .title : .largeTitle, design: .rounded, weight: .bold))
+              .foregroundStyle(attention ? AnyShapeStyle(toneColor(s.tone)) : AnyShapeStyle(.primary))
+              .lineLimit(1)
+              .minimumScaleFactor(0.5)
+          }
+          Text(family == .systemSmall && !s.detail.isEmpty ? "\(s.label) · \(s.detail)" : s.label)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+          if let share = s.share {
+            ProgressView(value: share)
+              .tint(attention ? toneColor(s.tone) : palette.accent(scheme))
+              .widgetAccentable()
+          }
+          if family != .systemSmall, s.series.count > 1 {
+            FPTrendChart(values: s.series, estimated: 0).frame(maxWidth: .infinity, maxHeight: min(56, height / 2))
+          }
+        }
+        .accessibilityElement(children: .combine)
       }
     }
   }

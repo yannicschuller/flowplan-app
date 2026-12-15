@@ -572,5 +572,18 @@
   "linkUnknownTitle": "Add instance?",
   "linkUnknown": "The link goes to {host}. The app has no profile for it yet – add the instance and sign in, or open the link in the browser.",
   "linkAddInstance": "Add",
-  "linkInBrowser": "Open in browser"
+  "linkInBrowser": "Open in browser",
+  "markDone": "Done",
+  "inboxEmpty": "Nothing new in your inbox",
+  "suiteInbox": "Inbox",
+  "suiteStatus": "Instance status",
+  "colorInstance": "Instance color",
+  "configLoadFailed": "Couldn’t load the choices from your instance",
+  "configLastOpened": "Last opened",
+  "configLastOpenedHint": "Follows the profile you opened last",
+  "configPinnedViewHint": "Choose a database and one of its views: the widget shows its records and opens it with a tap – quick access to a view.",
+  "configStatusHint": "For administrators of the instance only.",
+  "configMetric": "Metric",
+  "inboxAll": "Everything in the inbox",
+  "inboxMentions": "Mentions only"
 }

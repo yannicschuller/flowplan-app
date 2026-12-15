@@ -92,12 +92,15 @@ test("each widget shows its profile (none chosen or gone: the active one) in its
   assert.equal(widgetProfileId(state, undefined), "work");
   assert.equal(widgetProfileId(state, "gone"), "work");
   let bindings = parseBindings(null);
-  assert.deepEqual(bindingFor(bindings, 7), { color: "accent" });
+  // The default (flowplan#1147): the instance's colour.
+  assert.deepEqual(bindingFor(bindings, 7), { color: "instance" });
   bindings = setBinding(bindings, 7, { profile: "home", color: "profile" });
   bindings = setBinding(bindings, 8, { profile: "../x", color: "rainbow" as never });
   bindings = parseBindings(JSON.stringify(bindings));
   assert.deepEqual(bindingFor(bindings, 7), { profile: "home", color: "profile" });
-  assert.deepEqual(bindingFor(bindings, 8), { color: "accent" });
+  assert.deepEqual(bindingFor(bindings, 8), { color: "instance" });
+  // A colour chosen before stays – also the old default.
+  assert.deepEqual(bindingFor(parseBindings(JSON.stringify({ 9: { color: "accent" } })), 9), { color: "accent" });
   // A removed profile: its widgets show the active one, colours stay.
   assert.deepEqual(bindingFor(forgetProfileBindings(bindings, "home"), 7), { color: "profile" });
   assert.deepEqual(Object.keys(removeBinding(bindings, 7)), ["8"]);
@@ -334,7 +337,7 @@ test("iOS: widget push, profile and colours are wired into the extension", () =>
   const intents = suite("SuiteIntents.swift");
   // Every configuration has a profile and colours (and lists them).
   assert.equal((intents.match(/@Parameter\(title: "Profile"\)\n {2}var profile: FPProfileEntity\?/g) ?? []).length, IOS_KINDS.length);
-  assert.equal((intents.match(/@Parameter\(title: "Colors", default: \.accent\)/g) ?? []).length, IOS_KINDS.length);
+  assert.equal((intents.match(/@Parameter\(title: "Colors", default: \.instance\)/g) ?? []).length, IOS_KINDS.length);
   for (const summary of intents.match(/Summary \{[^}]*\}/g) ?? []) assert.match(summary, /\\\.\$profile\s+\\\.\$color/, summary);
   // Buttons act with the widget's profile.
   for (const intent of ["FPCompleteTaskIntent", "FPCheckHabitIntent", "FPStartTimerIntent", "FPStopTimerIntent"])

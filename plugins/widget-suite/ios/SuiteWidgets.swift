@@ -94,7 +94,8 @@ struct FPCaptureWidget: Widget {
 
 @available(iOS 17.0, *)
 struct FPTasksWidget: Widget {
-  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+  // systemExtraLarge: the iPad's widest (flowplan#1147).
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
 
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "FlowplanTaskList", intent: FPTasksConfiguration.self, provider: FPProvider<FPTasksConfiguration>()) { entry in
@@ -109,7 +110,7 @@ struct FPTasksWidget: Widget {
 
 @available(iOS 17.0, *)
 struct FPCalendarWidget: Widget {
-  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
 
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "FlowplanAgenda", intent: FPCalendarConfiguration.self, provider: FPProvider<FPCalendarConfiguration>()) { entry in
@@ -124,14 +125,15 @@ struct FPCalendarWidget: Widget {
 
 @available(iOS 17.0, *)
 struct FPPinnedWidget: Widget {
-  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+  // Lock screen and the iPad's widest too (flowplan#1147).
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
 
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "FlowplanPinned", intent: FPPinnedConfiguration.self, provider: FPProvider<FPPinnedConfiguration>()) { entry in
       FPSuiteView(entry: entry)
     }
     .configurationDisplayName("Pages")
-    .description("Your favorites, what you opened last, or one page or database view.")
+    .description("Your favorites, what you opened last, or one page – or a database view, for quick access.")
     .supportedFamilies(Self.families)
     .fpPlatform(FPPlaces(), families: Self.families)
   }
@@ -154,7 +156,7 @@ struct FPCounterWidget: Widget {
 
 @available(iOS 17.0, *)
 struct FPJournalWidget: Widget {
-  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
 
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "FlowplanJournal", intent: FPJournalConfiguration.self, provider: FPProvider<FPJournalConfiguration>()) { entry in
@@ -265,7 +267,9 @@ struct FPDeadlineWidget: Widget {
 
 @available(iOS 17.0, *)
 struct FPMyDayWidget: Widget {
-  static let families: [WidgetFamily] = [.systemMedium, .systemLarge]
+  // Small and the lock screen too (flowplan#1147): the next appointment,
+  // the tasks due and the habits done.
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
 
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "FlowplanMyDay", intent: FPMyDayConfiguration.self, provider: FPProvider<FPMyDayConfiguration>()) { entry in
@@ -273,6 +277,40 @@ struct FPMyDayWidget: Widget {
     }
     .configurationDisplayName("My day")
     .description("Today's appointments, what is due and your habits – check off right here.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
+// flowplan#1147: the inbox (all, or only mentions) and – for
+// administrators – the instance's state, rebuilt from the old expo-widgets
+// widgets FlowplanInbox and FlowplanInstance/Live/Storage (src/widgets/ios.tsx,
+// kept for the screens they are on, marked "old").
+@available(iOS 17.0, *)
+struct FPInboxWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanInboxList", intent: FPInboxConfiguration.self, provider: FPProvider<FPInboxConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Inbox")
+    .description("Your inbox or only mentions – mark as read right here.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
+@available(iOS 17.0, *)
+struct FPStatusWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanAdminStatus", intent: FPStatusConfiguration.self, provider: FPProvider<FPStatusConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Instance status")
+    .description("For administrators: health, errors, backup, storage or a live number of the instance.")
     .supportedFamilies(Self.families)
     .fpPlatform(FPPlaces(), families: Self.families)
   }
@@ -345,6 +383,8 @@ struct FlowplanSuiteWidgets: WidgetBundle {
       FPTimeWidget()
       FPStudyWidget()
       FPDeadlineWidget()
+      FPInboxWidget()
+      FPStatusWidget()
       FPCaptureWidget()
       // The old ones, for the screens they are on (see the top).
       FPCounterWidget()

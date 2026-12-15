@@ -572,5 +572,18 @@
   "linkUnknownTitle": "Dodać instancję?",
   "linkUnknown": "Link prowadzi do {host}. Aplikacja nie ma jeszcze dla niej profilu – dodaj instancję i zaloguj się albo otwórz link w przeglądarce.",
   "linkAddInstance": "Dodaj",
-  "linkInBrowser": "Otwórz w przeglądarce"
+  "linkInBrowser": "Otwórz w przeglądarce",
+  "markDone": "Gotowe",
+  "inboxEmpty": "Nic nowego w skrzynce odbiorczej",
+  "suiteInbox": "Skrzynka odbiorcza",
+  "suiteStatus": "Stan instancji",
+  "colorInstance": "Kolor instancji",
+  "configLoadFailed": "Nie udało się wczytać opcji z Twojej instancji",
+  "configLastOpened": "Ostatnio otwarty",
+  "configLastOpenedHint": "Podąża za profilem, który otwarto ostatnio",
+  "configPinnedViewHint": "Wybierz bazę danych i jeden z jej widoków: widżet pokazuje jej rekordy i otwiera ją jednym dotknięciem – szybki dostęp do widoku.",
+  "configStatusHint": "Tylko dla administratorów instancji.",
+  "configMetric": "Wskaźnik",
+  "inboxAll": "Wszystko w skrzynce odbiorczej",
+  "inboxMentions": "Tylko wzmianki"
 }

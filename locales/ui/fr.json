@@ -572,5 +572,18 @@
   "linkUnknownTitle": "Ajouter l’instance ?",
   "linkUnknown": "Le lien mène à {host}. L’app n’a pas encore de profil pour cette instance – ajoutez-la et connectez-vous, ou ouvrez le lien dans le navigateur.",
   "linkAddInstance": "Ajouter",
-  "linkInBrowser": "Ouvrir dans le navigateur"
+  "linkInBrowser": "Ouvrir dans le navigateur",
+  "markDone": "Terminé",
+  "inboxEmpty": "Rien de nouveau dans votre boîte de réception",
+  "suiteInbox": "Boîte de réception",
+  "suiteStatus": "État de l’instance",
+  "colorInstance": "Couleur de l’instance",
+  "configLoadFailed": "Impossible de charger les choix depuis votre instance",
+  "configLastOpened": "Dernier ouvert",
+  "configLastOpenedHint": "Suit le profil que vous avez ouvert en dernier",
+  "configPinnedViewHint": "Choisissez une base de données et l’une de ses vues : le widget affiche ses entrées et l’ouvre d’un toucher, un accès rapide à une vue.",
+  "configStatusHint": "Réservé aux administrateurs de l’instance.",
+  "configMetric": "Indicateur",
+  "inboxAll": "Tout dans la boîte de réception",
+  "inboxMentions": "Mentions uniquement"
 }

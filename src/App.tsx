@@ -20,7 +20,7 @@ import { t } from "./i18n";
 import { applyDeviceClock, applyDeviceLocale } from "./native/device-locale";
 import { infoOfStatus, OFFLINE_SETTINGS_PATH, parseOfflineStatus, shouldOffer, type OfflineStatus } from "./offline-offer";
 import { reportMotion, setMotionProfile } from "./native/motion";
-import { captureRequest, doLink, meetingLink, pathOfAppLink, type CaptureRequest } from "./navigation";
+import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import type { CustomHeader } from "./custom-headers";
@@ -256,6 +256,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     ]);
   };
 
+  // switchTo (below) for the links into the app, always the current one.
+  const switchToRef = useRef((_id: string) => {});
   const appLink = useCallback(
     (link: string) => {
       if (link.startsWith("flowplan://sign-in")) return shell.current?.signInLink(link);
@@ -267,6 +269,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const linked = openLinkTarget(link, store.profiles(), LINK_HOSTS);
       if (linked) return openLinked.current(linked);
       shortcutLinkOpened(link);
+      // A widget's link names its profile (flowplan#1147): that profile
+      // first, so the page opens in the widget's instance. A profile that is
+      // gone: the active one, as before.
+      const profile = profileOfLink(link);
+      const switched = !!profile && profile !== store.profiles().active && store.profiles().profiles.some((p) => p.id === profile);
+      if (switched) switchToRef.current(profile);
       // Android's "Quick capture" tile and app shortcut: the capture sheet,
       // a note like the page's quick capture (flowplan#1042); sharing from
       // other apps stays on ShareCapture.
@@ -290,7 +298,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         return;
       }
       const path = pathOfAppLink(link);
-      if (path) open(path);
+      // After a switch the page of the other instance is still loading: the
+      // path waits for it (onPageLoaded).
+      if (path && switched) pendingPath.current = path;
+      else if (path) open(path);
     },
     [open],
   );
@@ -722,6 +733,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     syncButtonSession();
     void refreshSuite({ force: true });
   };
+
+  switchToRef.current = switchTo;
 
   // The colour dot of a profile (Manage profiles); null: derived again.
   const colorProfile = (id: string, color: ProfileColor | null) => {

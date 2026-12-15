@@ -189,7 +189,11 @@ export type ActionName =
   | "focus.stop"
   | "mention.read"
   | "mention.readAll"
-  | "meeting.note";
+  | "meeting.note"
+  // flowplan#1147: the inbox widget's "read", the deadline's "Done".
+  | "inbox.read"
+  | "inbox.readAll"
+  | "deadline.done";
 
 // One Idempotency-Key per tap (pass the tap's key to send it again later).
 export function widgetAction<T = Record<string, unknown>>(
