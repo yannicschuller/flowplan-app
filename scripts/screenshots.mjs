@@ -1,15 +1,16 @@
 // Store screenshots from the real Flowplan web UI, in German, English,
-// French and Simplified Chinese: starts a Flowplan development server per language (fresh data,
-// the demo workspace in that language), adds a little more made-up content,
-// and drives the pages with Playwright in the screen sizes of the store
-// devices. Saves each page area (between status bar and home indicator)
-// with the colours at its edges, like the app paints them. Two native
-// screens – the home screen with widgets and the app settings with profiles
-// – come from scripts/store-mockups.mjs. scripts/store-images.mjs then puts
-// everything into frames with captions.
+// French and Simplified Chinese: starts a Flowplan development server per
+// language (fresh data, the demo workspace in that language), adds a little
+// more made-up content and three made-up people who work along in their own
+// browsers (live cursors, a comment, a chat and a call –
+// scripts/store-flowplan.mjs), and drives the pages with Playwright in the
+// screen sizes of the store devices. Saves each page area (between status
+// bar and home indicator) with the colours at its edges, like the app paints
+// them. scripts/store-captures.mjs then makes whole device screens of them
+// for the store editor (tools/store-editor).
 //
 //   npm run screenshots                               (all languages and devices)
-//   npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots 01-home
+//   npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots home
 //
 // Needs the Flowplan repository next to this one (--flowplan ../flowplan)
 // with its dependencies installed. Writes store/.cache/raw/<de|en|fr|zh>/<device>/.
@@ -20,8 +21,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEVICES } from "./devices.mjs";
-import { acceptLanguage, hideOnLoad, LOCALE_TAGS, recent, userAgent, withFlowplan } from "./store-flowplan.mjs";
-import { settingsScreen, widgetsScreen } from "./store-mockups.mjs";
+import { acceptLanguage, hideOnLoad, LOCALE_TAGS, othersAtWork, recent, seedChat, sessionsFor, typeQuickTask, userAgent, withFlowplan } from "./store-flowplan.mjs";
+
+// The App Store's screens come from the 6.9" iPhone and the 13" iPad; the
+// store editor (tools/store-editor) exports the 6.5" size from the 6.9" one.
+const STORE_DEVICES = ["iphone-69", "ipad-13"];
 
 const { values: args } = parseArgs({
   options: {
@@ -62,11 +66,12 @@ async function tidySidebar(page) {
 }
 const tab = (page, name) => page.getByRole("button", { name, exact: true }).first().click();
 
-// Every shot: a page of the web app (hash) with steps, or a native screen.
-function shots(locale, ids, dataDir) {
+// Every shot: a page of the web app (hash) with steps. The names are the
+// file names the store editor (tools/store-editor) picks up.
+function shots(locale, ids, dataDir, channelId) {
   return [
     [
-      "01-home",
+      "home",
       {
         hash: "",
         before: () => recent(dataDir, ids),
@@ -80,20 +85,30 @@ function shots(locale, ids, dataDir) {
         },
       },
     ],
-    ["02-widgets", { native: (device) => widgetsScreen(device, locale) }],
-    ["03-board", { hash: `#page=${ids.projects}`, steps: (page) => tab(page, "Board") }],
-    ["04-document", { hash: `#page=${ids.kickoff}` }],
+    // My tasks with a task being added: date and reminder chips below the field.
+    ["tasks", { hash: "#tasks", steps: async (page) => { await typeQuickTask(page, locale); await page.waitForTimeout(1500); }, keepFocus: true }],
+    // The kick-off document while Mara writes and Jonas reads, with Aylin's comment.
+    // Phones: the live cursors; wide screens also Aylin's comment, opened by
+    // a click on the commented words (on a phone its sheet would cover them).
     [
-      "05-plan",
+      "together",
       {
-        // Wide screens: the projects as timeline; phones: the journal.
-        hash: (device) => `#page=${wide(device) ? ids.projects : ids.journal}`,
-        steps: (page, device) => (wide(device) ? tab(page, "Timeline") : null),
+        hash: `#page=${ids.kickoff}`,
+        steps: async (page, device) => {
+          await page.waitForTimeout(1500);
+          if (!wide(device)) return;
+          await page.locator("[data-comment-thread]").first().click();
+          await page.waitForTimeout(1500);
+        },
+        keepFocus: true,
       },
     ],
-    ["06-inbox", { hash: "#inbox" }],
+    // The channel while Mara and Jonas are in a call.
+    ["chat", { hash: `#chat/${channelId}`, steps: (page) => page.waitForTimeout(1500) }],
+    ["board", { hash: `#page=${ids.projects}`, steps: (page) => tab(page, "Board") }],
+    ["inbox", { hash: "#inbox" }],
     [
-      "07-whiteboard",
+      "whiteboard",
       {
         hash: `#page=${ids.whiteboard}`,
         steps: async (page, device) => {
@@ -108,7 +123,14 @@ function shots(locale, ids, dataDir) {
         },
       },
     ],
-    ["08-profiles", { native: (device) => settingsScreen(device, locale) }],
+    [
+      "plan",
+      {
+        // Wide screens: the projects as timeline; phones: the journal.
+        hash: (device) => `#page=${wide(device) ? ids.projects : ids.journal}`,
+        steps: (page, device) => (wide(device) ? tab(page, "Timeline") : null),
+      },
+    ],
   ].filter(([name]) => !args.shots || args.shots.split(",").includes(name));
 }
 
@@ -138,11 +160,12 @@ async function shoot(browser, base, state, locale, key, name, shot) {
     await page.waitForTimeout(4000);
     if (wide(device)) await tidySidebar(page);
     if (shot.steps) await shot.steps(page, device);
-    // From the top of the page, nothing focused (no keyboard bar, no handles).
-    await page.evaluate(() => {
-      document.activeElement?.blur?.();
+    // From the top of the page, nothing focused (no keyboard bar, no handles)
+    // – unless the shot shows something being typed.
+    await page.evaluate((keep) => {
+      if (!keep) document.activeElement?.blur?.();
       for (const el of document.querySelectorAll("*")) if (el.scrollTop > 0) el.scrollTop = 0;
-    });
+    }, !!shot.keepFocus);
     await page.mouse.move(1, 1);
     await page.waitForTimeout(1500);
   }
@@ -154,12 +177,21 @@ async function shoot(browser, base, state, locale, key, name, shot) {
   console.log(`${locale} ${key} ${name}`);
 }
 
-const browser = await chromium.launch(args.chromium ? { executablePath: args.chromium, args: ["--no-sandbox"] } : {});
+// Fake camera and microphone: the made-up people join a call, cameras off.
+const media = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"];
+const browser = await chromium.launch(args.chromium ? { executablePath: args.chromium, args: ["--no-sandbox", ...media] } : { args: media });
 for (const locale of args.locales.split(",")) {
   const options = { flowplan, port: args.port, distDir: ".next/store-screenshots", locale, browser, keep: args.keep };
   await withFlowplan(options, async ({ base, state, ids, dataDir }) => {
-    const only = args.only ? args.only.split(",") : Object.keys(DEVICES);
-    for (const key of only) for (const [name, shot] of shots(locale, ids, dataDir)) await shoot(browser, base, state, locale, key, name, shot);
+    const only = args.only ? args.only.split(",") : STORE_DEVICES;
+    const sessions = sessionsFor(dataDir, ids, state);
+    const channelId = await seedChat(browser, base, ids, sessions, locale);
+    const others = await othersAtWork(browser, base, ids, sessions, locale, channelId);
+    try {
+      for (const key of only) for (const [name, shot] of shots(locale, ids, dataDir, channelId)) await shoot(browser, base, state, locale, key, name, shot);
+    } finally {
+      await others.stop();
+    }
   });
 }
 await browser.close();

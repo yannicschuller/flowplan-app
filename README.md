@@ -406,15 +406,16 @@ Everything for the store listings is in [`store/`](store), in the layout fastlan
 - texts in German, English, French, Polish, European Portuguese, Russian and Simplified Chinese (App Store `pl`, `pt-PT`, `ru`, `zh-Hans`; Google Play `pl-PL`, `pt-PT`, `ru-RU`, `zh-CN`);
 - screenshots for every required device;
 - the feature graphic, icons and preview video;
-- the App Store's product page header and search results image (iOS 27);
+- the App Store's universal creative asset (product page header and search results, iOS 27);
 - privacy answers and the submission checklist.
 
 The screenshots and the video are made from the real Flowplan UI with Playwright against a local Flowplan server (store/README.md → Screenshots):
 
 ```sh
 npm run screenshots                    # all languages; starts a Flowplan dev server from ../flowplan
-npm run store:images                   # device frames and captions, PNG for both stores
-npm run store:creative                 # App Store header and search results image, from those screenshots
+npm run store:captures                 # whole device screens and the widget home screen for the store editor
+npm run store:editor                   # the store editor (tools/store-editor) on http://127.0.0.1:3300
+npm run store:export                   # App Store screenshots and creative asset, exported by the editor
 npm run preview                        # App Store preview videos and GIFs, all languages; needs ffmpeg
 ```
 

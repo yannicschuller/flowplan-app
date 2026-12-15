@@ -85,3 +85,28 @@ export const CAPTIONS = {
     zh: ["数据由你掌控。", "app.flowplan.org 或自行托管，支持多个账户"],
   },
 };
+
+// ---- The App Store deck (tools/store-editor) ----
+// Its copy lives in the editor's project file; the preview video's cards
+// use the same headlines, in the same fonts: Inter Tight, the *emphasised*
+// word in Instrument Serif italic and the accent (Chinese: colour only).
+const brandFont = (file) => `data:font/woff2;base64,${readFileSync(`${root}tools/store-editor/public/fonts/brand/${file}`).toString("base64")}`;
+export const BRAND_FONTS = `
+  @font-face{font-family:"Inter Tight";src:url(${brandFont("inter-tight-latin-wght-normal.woff2")}) format("woff2");font-weight:100 900}
+  @font-face{font-family:"Inter Tight";src:url(${brandFont("inter-tight-latin-ext-wght-normal.woff2")}) format("woff2");font-weight:100 900;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+20A0-20C0,U+A720-A7FF}
+  @font-face{font-family:"Instrument Serif";font-style:italic;src:url(${brandFont("instrument-serif-latin-400-italic.woff2")}) format("woff2")}`;
+export const BRAND = { ink: "#17172b", accent: "#4146e6", muted: "#5b5d7a", paper: "#f6f4ef" };
+// The editor's language codes.
+export const DECK_LOCALE = { de: "de", en: "en", fr: "fr", zh: "zh-Hans" };
+export function deckSlides(device = "iphone") {
+  const project = JSON.parse(readFileSync(`${root}tools/store-editor/app-store-screenshots.json`, "utf8"));
+  return project.slidesByDevice[device];
+}
+// A slide's label and headline as HTML (line breaks kept, *word* as <em>).
+export function deckCopy(slide, short) {
+  const pick = (field) => field[DECK_LOCALE[short]] ?? field.en ?? "";
+  return {
+    label: esc(pick(slide.label)),
+    headline: esc(pick(slide.headline)).replace(/\*([^*\n]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>"),
+  };
+}

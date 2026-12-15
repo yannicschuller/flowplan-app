@@ -329,6 +329,9 @@ platform :ios do
   # holds a hash of the file, and a placement that already shows it is kept.
   # A placement with another image is replaced (the old image stays in the
   # Asset Library). The assets go to App Review with the version.
+  # The store set now has one universal 5244×2950 asset per language
+  # (creative/<locale>/universal.png, tools/store-editor), which this lane does
+  # not send: it is uploaded by hand (store/README.md → Creative assets).
   CREATIVE = {
     "header" => "PRODUCT_PAGE_HEADER_ASSET",
     "search-results" => "APP_STORE_SEARCH_RESULTS_ASSET",

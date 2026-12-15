@@ -14,13 +14,13 @@ So texts and images can be uploaded with one command or copied into App Store Co
 | Categories, copyright, age rating | `app-store/{primary,secondary}_category.txt`, `copyright.txt`, `app_rating_config.json` |
 | Notes and name for App Review | `app-store/review_information/` (demo account and contact: environment, see below) |
 | iPhone 6.9" (1320×2868), iPhone 6.5" (1284×2778), iPad 13" (2064×2752) | `app-store/screenshots/<locale>/NN-name-<device>.png` (8 each, see [Screenshots](#screenshots)) |
-| Product page header 3840×1646 (21:9) and search results image 3840×2560 (3:2), iOS 27 | `app-store/creative/<locale>/{header,search-results}.png` (see [Creative assets](#creative-assets)) |
-| App preview video, 886×1920, about 23 s, 30 fps, H.264 with a silent AAC track | `app-store/preview/<locale>/flowplan-preview-iphone.mp4` (see [Preview video](#preview-video)) |
+| Universal creative asset 5244×2950 (16:9) for the product page header and search results, iOS 27 | `app-store/creative/<locale>/universal.png` (see [Creative assets](#creative-assets)) |
+| App preview video, 886×1920, about 24 s, 30 fps, H.264 with a silent AAC track | `app-store/preview/<locale>/flowplan-preview-iphone.mp4` (see [Preview video](#preview-video)) |
 | Play title, short and full description, release notes | `google-play/<locale>/*.txt`, `changelogs/<versionCode>.txt` |
 | Phone (1080×1920), 7" tablet (1200×1920), 10" tablet (1600×2560) | `google-play/<locale>/images/{phone,sevenInch,tenInch}Screenshots/N.png` |
 | Feature graphic 1024×500, icon 512×512 | `google-play/<locale>/images/featureGraphic.png`, `icon.png` |
 | App icon 1024×1024 (App Store, no transparency) and 512×512 (Play) | `icons/` |
-| Preview GIFs (README, website) | `preview/flowplan-{de,en,fr}.gif` (Chinese: none yet, see [Preview video](#preview-video)) |
+| Preview GIFs (README, website) | `preview/flowplan-{de,en,fr,zh}.gif` (see [Preview video](#preview-video)) |
 
 All icon sizes inside the apps are generated with `npm run icons`: the iOS asset catalog and the Android mipmaps, including adaptive icons and splash screens. Screenshots, video and GIFs are generated too (below and the main README).
 
@@ -28,7 +28,7 @@ All icon sizes inside the apps are generated with `npm run icons`: the iOS asset
 
 ## Languages without screenshots
 
-Polish, European Portuguese and Russian have their texts (name, subtitle, keywords, promotional text, description, release notes; Play title, descriptions and changelogs) but no screenshots, creative assets or Play images of their own yet (`TEXT_ONLY` in [`test/store.test.ts`](../test/store.test.ts)). Until they exist, App Store Connect and Play Console show the primary language's (en-US) screenshots for these localizations; `fastlane ios metadata` uploads their texts and leaves their screenshots alone. To give them their own, extend the screenshot scripts' languages (`scripts/store-style.mjs`, `scripts/store-flowplan.mjs`, `--locales`), run `npm run screenshots`, `npm run store:images` and `npm run store:creative`, and take the locale out of `TEXT_ONLY`.
+Polish, European Portuguese and Russian have their texts (name, subtitle, keywords, promotional text, description, release notes; Play title, descriptions and changelogs) but no screenshots, creative assets or Play images of their own yet (`TEXT_ONLY` in [`test/store.test.ts`](../test/store.test.ts)). Until they exist, App Store Connect and Play Console show the primary language's (en-US) screenshots for these localizations; `fastlane ios metadata` uploads their texts and leaves their screenshots alone. To give them their own, extend the screenshot scripts' languages (`scripts/store-style.mjs`, `scripts/store-flowplan.mjs`, `--locales`), add the language to the editor's deck (`tools/store-editor`, More → Languages), run `npm run screenshots`, `npm run store:captures` and `npm run store:export`, and take the locale out of `TEXT_ONLY`.
 
 - **App Store Connect** names them *Polish* (*Polnisch*), *Portuguese (Portugal)* (*Portugiesisch (Portugal)*) and *Russian* (*Russisch*). `fastlane ios metadata` creates the localizations of the version; check afterwards under the version that all three are there.
 - **Play Console** names them *Polish – pl-PL*, *Portuguese (Portugal) – pt-PT* and *Russian – ru-RU* (*Manage translations*).
@@ -40,39 +40,43 @@ The listing has a Simplified Chinese localization: `app-store/zh-Hans/` (App Sto
 - **App Store.** `fastlane ios metadata` (or iOS setup with *listing*) creates the `zh-Hans` localization of the version and its texts and screenshots like any other language; `fastlane ios creative` places `creative/zh-Hans/`. Which localization a storefront shows depends on the storefront's languages and the device's language – check App Store Connect Help → *App Store localizations*: where a storefront (e.g. Taiwan, Hong Kong, Macao) lists only Traditional Chinese, readers there may see the English listing until a `zh-Hant` localization exists.
 - **Mainland China stays excluded.** An app in the App Store of China mainland needs an ICP filing number, which Flowplan does not have. Availability is set **by hand**, fastlane does not touch it: App Store Connect → the app → *Pricing and Availability* (*Preise und Verfügbarkeit*) → *Country or Region Availability* → *Edit* → untick **China mainland** (*China (Festland)*) → *Done* → *Save*. Check it again when "all countries or regions" is chosen anew (One-click setup → What stays in the browser, step 6). Taiwan, Hong Kong, Macao, Singapore and every other country stay on.
 - **Google Play** is not offered in mainland China, so nothing is excluded there. `fastlane android metadata` uploads `google-play/zh-CN/` (Play Console → *Grow users → Store presence → Main store listing → Manage translations* shows it); Play shows it to people whose device language is Simplified Chinese.
-- **Not in Chinese yet:** the App Store preview video and the preview GIF (`npm run preview -- --locales zh` makes them – see [Preview video](#preview-video); upload the video by hand) and Play's promo video (`google-play/zh-CN/video.txt` is empty like the others).
+- **Preview video:** `app-store/preview/zh-Hans/flowplan-preview-iphone.mp4` and `preview/flowplan-zh.gif` exist (see [Preview video](#preview-video)); upload the video by hand. Not in Chinese yet: Play's promo video (`google-play/zh-CN/video.txt` is empty like the others).
 
 ## Screenshots
 
-Eight frames per device and language, the same order everywhere: a headline of a few words (Instrument Serif, ending in Flowplan's orange dot) and one line below it on the warm paper background, with the screen in a device frame.
+Eight per device and language, the same order everywhere, designed and exported with the **store editor** in `tools/store-editor` (the MIT-licensed [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) editor with Flowplan's theme: the paper and ultramarine of flowplan.org, headlines in Inter Tight with one *emphasised* word in Instrument Serif italic; its deck is `tools/store-editor/app-store-screenshots.json`). The 6.9″ iPhone deck is exported at 1320×2868 and 1284×2778 (6.5″), the iPad deck at 2064×2752.
 
-| Frame | Shows |
+| Screen | Shows |
 | --- | --- |
-| `01-home` | Start page: greeting, recently edited pages |
-| `02-widgets` | Home screen with the widgets (tasks to check off, today, time this week with a running timer, journal and habits, quick capture; on iPad also counter and favorites) and the timer as Live Activity |
-| `03-board` | The projects database as board |
-| `04-document` | A kick-off document with a callout, tasks with mentions and a table |
-| `05-plan` | Phones: the journal (streaks, "On this day"); wide screens: the projects as timeline |
-| `06-inbox` | Inbox with mentions, a comment and an assigned task |
-| `07-whiteboard` | Whiteboard with notes, a flow and a mind map |
-| `08-profiles` | App settings: two profiles (app.flowplan.org and a self-hosted instance), app lock, Live Activities |
+| `01-home` | Start page – everything in one place, on your own server |
+| `02-tasks` | My tasks while a task is typed with "morgen 10:00 !1h": the date and reminder chips, magnified |
+| `03-together` | The kick-off document with Mara's and Jonas's live cursors (iPad: with Aylin's comment open); on iPhone behind it the channel with a running call |
+| `04-glance` | German: the home screen with the widgets in two instances' colours (real renders, below); other languages: the inbox |
+| `05-board` | The projects database as board |
+| `06-whiteboard` | Whiteboard with notes, a flow and a mind map |
+| `07-plan` | Phones: the journal; iPad: the projects as timeline |
+| `08-servers` | Closer: one app, several servers (app.flowplan.org and two example.org/.net hosts) |
 
-The app's screens are the real Flowplan web app (its demo workspace, in the listing's language, plus a few made-up pages, people and notifications – no real persons or companies). The widgets and the settings are native and cannot be driven by Playwright; [`scripts/store-mockups.mjs`](../scripts/store-mockups.mjs) draws them after `plugins/widget-suite/ios/SuiteViews.swift` (with the widget gallery's sample data and texts) and `src/screens/Settings.tsx`.
+Everything on the screens is the real Flowplan web app – its demo workspace in the listing's language plus a few made-up pages, people, messages, a call and notifications (`scripts/store-flowplan.mjs`: `seed`, `seedChat`, `othersAtWork`; no real persons or companies). The made-up people get their own sessions in the throwaway data directory and act in their own browsers: they type, comment through the editor and join a call (cameras off, Chromium's fake devices).
 
-To make them again, with the Flowplan repository next to this one and its dependencies installed (and, for the Chinese images, a font with Simplified Chinese glyphs: Instrument Serif and Sans have none, so the pages are set with `lang="zh-Hans"` and the system's CJK fonts take over – PingFang SC and Songti SC on macOS, on Linux `fonts-noto-cjk` (Noto Sans/Serif CJK SC); without one, Chromium falls back to whatever CJK font it finds or draws boxes):
+The widgets are the real renders of the widget screenshot CI (`tools/widget-snapshots` on `ci/widget-screenshots`: the shipped SwiftUI views drawn in a simulator, flowplan-app#13), fetched from the branch `widget-screenshots` (`scripts/store-widgets.mjs`, `WIDGET_RENDERS`) and placed on a drawn wallpaper. The CI renders German sample content only, so only the German set has the widgets screen; when it renders other languages, point `WIDGET_RENDERS` at them and drop `GLANCE` in `scripts/store-captures.mjs`.
+
+To make them again, with the Flowplan repository next to this one and its dependencies installed (and, for the Chinese images, a font with Simplified Chinese glyphs: on Linux `fonts-noto-cjk`, on macOS PingFang SC):
 
 ```sh
-npm run screenshots          # starts a Flowplan dev server per language, writes store/.cache/raw/
-npm run store:images         # frames, captions, PNG for both stores and the feature graphic
-npm run store:images -- --contact /tmp/review   # also contact-<locale>.png, all frames side by side
-npm test                     # sizes, alpha, counts
+npm run screenshots            # starts a Flowplan dev server per language, writes store/.cache/raw/
+npm run store:captures         # whole device screens + widget home screen → tools/store-editor/public/screenshots/apple/
+npm run store:editor           # the editor on http://127.0.0.1:3300 – change copy and layout there (it saves the deck)
+npm run store:export           # in a second terminal: its "Export bundle → All devices", written to app-store/screenshots and app-store/creative
+npm run store:export -- --contact /tmp/review   # also one contact sheet per device and language
+npm test                       # sizes, alpha, counts
 ```
 
-`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots 02-widgets` redoes a part (then run `store:images` again; `npm run store:images -- --locales fr` and `npm run store:creative -- --locales fr` redo only that language). Captions are in `scripts/store-images.mjs` (`CAPTIONS`), the made-up content in `scripts/screenshots.mjs` (`seed`). Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp), about 150–250 KB each.
+`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp). Google Play's images (`npm run store:images`) are still the earlier set and were not made again.
 
 ## Preview video
 
-One App Store preview per language (`app-store/preview/<locale>/flowplan-preview-iphone.mp4`), in the style of the screenshots: for each scene a short card with the screenshot's headline, then the real screen in motion – start page, widgets (a task and a habit checked off, the timer running), projects board, the kick-off document, whiteboard, switching profiles – joined by cross-fades, ending on the app icon. 886×1920 (the size for 6.9″ and 6.5″ iPhones), 30 fps, H.264 with a silent AAC track, about 23 s (Apple: 15–30 s), about 3 MB.
+One App Store preview per language (`app-store/preview/<locale>/flowplan-preview-iphone.mp4`), in the order and with the headlines of the screenshots (read from the editor's deck): for each scene a short card, then the real screen in motion – the start page; My tasks with a task and its "!1h" reminder typed; the kick-off document while Mara writes in it; in German the home screen with the widgets (the real renders), in the other languages the inbox; the projects board; the whiteboard – joined by cross-fades, ending on the app icon. 886×1920 (the size for 6.9″ and 6.5″ iPhones), 30 fps, H.264 with a silent AAC track, about 24 s (Apple: 15–30 s).
 
 ```sh
 npm run preview                                  # all languages; needs ffmpeg and ../flowplan
@@ -83,35 +87,20 @@ It also writes `preview/flowplan-<de|en|fr|zh>.gif`. fastlane does not upload vi
 
 ## Creative assets
 
-Since iOS 27 and iPadOS 27 (App Store Connect since 5 October 2026) a product page can have a **header** and its own **search results** image – in App Store Connect the version's tab *Header and Search Results* (German: *Kopfzeile und Suchergebnisse*), and the new *Asset Library* where all images and videos of the app live. Both are optional; without a search results image the App Store shows the screenshots there as before.
+Since iOS 27 and iPadOS 27 (App Store Connect since 5 October 2026) a product page can have a **header** and its own **search results** image – in App Store Connect the version's tab *Header and Search Results* (German: *Kopfzeile und Suchergebnisse*), and the *Asset Library* where all images and videos of the app live. Both are optional; without a search results image the App Store shows the screenshots there as before.
 
-| File | Placement | Size | Shows |
-| --- | --- | --- | --- |
-| `app-store/creative/<locale>/header.png` | Product page header | 3840×1646 (21:9) | A line in Instrument Serif in the middle, the iPad with the projects board on the left, iPhones with the start page and a document on the right |
-| `app-store/creative/<locale>/search-results.png` | Search results | 3840×2560 (3:2) | Icon and name, the line "Notes, tasks and projects in one app.", the iPad with the board between iPhones with the start page and the widgets |
+Flowplan has one **universal** asset per language, `app-store/creative/<locale>/universal.png`, 5244×2950 (16:9), from the editor's *Creative: universal* deck: the line "Dein Arbeitsplatz. *Dein* Server." (per language) and the iPhone with the start page inside Apple's art safe area (x 1921–3323, y 660–1622 – what the iPhone in portrait shows), Flowplan's paper around it; no hostnames (creative assets may show no URLs). Check the crops in App Store Connect's *Preview*.
 
-Apple's rules (App Store Connect Help → *Creative assets specifications*, developer.apple.com → *App Store asset best practices*):
+Apple's rules (App Store Connect Help → *Creative assets specifications*): header 21:9 at 3840×1646 or a universal 16:9 PNG at 5244×2950 that serves both placements; no alpha channel; one file per language; no prices, URLs, awards, other platforms' logos or Apple badges; text short and localized.
 
-- Header: 21:9 at exactly 3840×1646, JPEG or PNG – or a "universal" 16:9 PNG at 5244×2950 that can serve both placements. Search results: 3:2 from 1920×1280 to 3840×2560, JPEG or PNG. **No alpha channel or transparency.** Videos are possible too (5–30 s, 30/60 fps, muted, looping); there are none yet.
-- One file per language, no light/dark variants. Assets must suit a 4+ rating and follow guideline 2.3: no prices, URLs, awards, other platforms' logos or Apple badges; text short and localized.
-- The iPhone in portrait shows only a centred part (Apple's templates; about 1646×661 of the header and 2168×1030 of the search image). The line and the main device stay in there; the devices at the sides are only seen on iPad and in landscape. `npm run store:creative -- --guides /tmp/review` writes copies with that area drawn in.
-
-```sh
-npm run store:images         # first: the creative assets are cut from the finished screenshots
-npm run store:creative       # header.png and search-results.png per language
-npm test                     # sizes, 3:2, no alpha
-```
-
-The lines are in `scripts/creative-assets.mjs` (`TEXT`); a line that is too long is set smaller until it fits.
-
-**Upload.** `fastlane ios creative`, or **Actions → iOS setup** with *creative* on (after the listing, before a submit). It uses the App Store Connect API's Asset Library (API 4.5.1; fastlane 2.241 has no action for it): it reads the specifications and placement groups from `appAssetLibraryRefData`, uploads each image once (category *Creative assets*, named `Flowplan <asset> <locale> <hash>`), waits for processing and places it as `PRODUCT_PAGE_HEADER_ASSET` / `APP_STORE_SEARCH_RESULTS_ASSET` on the language of the version in preparation, in every placement group (iPhone, iPad) the file fits. Running it again keeps what is already placed; a changed file replaces the placement, the old image stays in the Asset Library. The assets go to App Review with the version. If a placement cannot be made (the version is already in review or approved), the run names the image and ends red with the step below.
+**Upload: by hand.** `fastlane ios creative` (and iOS setup with *creative*) only places `header.png` and `search-results.png`; it does not send `universal.png`. Until it does, upload the universal asset in App Store Connect as below and use it for both placements.
 
 **By hand** (App Store Connect; German labels where known, Apple's English ones from its help in brackets), for each language:
 
 1. *Apps* → Flowplan → in the sidebar the iOS version in preparation.
 2. Top right, choose the language (*Deutsch*, *Englisch (USA)*, *Französisch*, *Chinesisch (vereinfacht)*).
-3. Under the product page information the tab **Kopfzeile und Suchergebnisse** (*Header and Search Results*) → **Kopfzeile** (*Header*): drag `app-store/creative/<locale>/header.png` into the field – or, if the run already uploaded it, *Browse Assets* and choose `Flowplan header <locale> …` → Save.
-4. **Suchergebnisse** (*Search Results*): the same with `search-results.png`. Leave *Use header asset in search results* off – it only works with a universal 16:9 asset.
+3. Under the product page information the tab **Kopfzeile und Suchergebnisse** (*Header and Search Results*) → **Kopfzeile** (*Header*): drag `app-store/creative/<locale>/universal.png` into the field → Save.
+4. **Suchergebnisse** (*Search Results*): turn on *Use header asset in search results* (it works with the universal 16:9 asset).
 5. *Preview* shows both on iPhone and iPad, in both orientations; check that the line is not cut off.
 6. Submit the version as usual. Approved assets can later be swapped on the live version without a new version: same tab → *Browse Assets* → choose → *Next* → *Publish*. Or upload and submit them on their own: sidebar *Asset Library* → **+** → *Upload Creative Assets*, then *Edit* → select → *Add for Review*.
 
@@ -343,11 +332,7 @@ Apple and Google, however, count the data that the developer's own service recei
 
 ### Screenshots of the widgets
 
-The store set has a drawn home screen with the widgets (`02-widgets`, above). Screenshots from a simulator or device are optional; they help with guideline 4.2:
-
-1. Sign in on a simulator (iPhone 6.9″, iPad 13″) or the Pixel emulator with an account that has tasks with due dates, a journal with a habits database, a recent timer and a form with responses (seed them by hand; the screenshot script does not create them).
-2. Add from the gallery, from top left: *Tasks* (medium, filter *Due today*), *Today* (small: the next appointment), *Key figure* (small, source *Database*, the roadmap database), *My day* (medium), *Time this week* (small) and on the lock screen *Tasks* (rectangular) and *Key figure* (circular). Start focus from Control Center for the Dynamic Island.
-3. Light and dark, German, English, French and Simplified Chinese. To use one instead of the drawn frame, save it (the whole screen, at the device's size in points times its scale) as `store/.cache/raw/<de|en|fr|zh>/<device>/02-widgets.png` with `{"full": true}` in `02-widgets.json`, then run `npm run store:images`.
+The German store set shows the widgets as rendered by the widget screenshot CI (the shipped SwiftUI views in a simulator, see [Screenshots](#screenshots)); only the wallpaper around them is drawn. Simulator or device screenshots of the other languages would let `04-glance` show the widgets everywhere: save one as `tools/store-editor/public/screenshots/apple/<iphone|ipad>/<en|fr|zh-Hans>/glance.png` (the whole screen at the device's pixel size) and run `npm run store:export`.
 
 ### What the review notes say
 

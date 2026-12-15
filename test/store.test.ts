@@ -14,7 +14,7 @@ const STORE = join(__dirname, "..", "store");
 const APP_STORE = ["de-DE", "en-US", "fr-FR", "pl", "pt-PT", "ru", "zh-Hans"];
 const PLAY = ["de-DE", "en-US", "fr-FR", "pl-PL", "pt-PT", "ru-RU", "zh-CN"];
 // Listings that have their texts but no pictures of their own yet: until
-// npm run screenshots / store:images / store:creative make them, both stores
+// npm run screenshots / store:captures / store:export make them, both stores
 // show the primary language's (en-US) screenshots for them (store/README.md
 // → Languages without screenshots).
 const TEXT_ONLY = new Set(["pl", "pt-PT", "ru", "pl-PL", "ru-RU"]);
@@ -110,20 +110,17 @@ test("App Store screenshots: every device and language, exact sizes, PNG without
   }
 });
 
-test("App Store creative assets: header 3840×1646 (21:9) and search results 3:2, every language, PNG without alpha", () => {
-  // App Store Connect Help → Creative assets specifications (scripts/creative-assets.mjs).
+test("App Store creative asset: one universal 5244×2950 (16:9) per language, PNG without alpha", () => {
+  // App Store Connect Help → Creative assets specifications: a universal
+  // asset serves the product page header and the search results
+  // (tools/store-editor, npm run store:export).
   for (const locale of SHOTS) {
     const dir = join(STORE, "app-store", "creative", locale);
-    assert.deepEqual(readdirSync(dir).filter((f) => !f.startsWith(".")).sort(), ["header.png", "search-results.png"], `${locale} creative assets`);
-    const header = png(join(dir, "header.png"));
-    assert.deepEqual([header.width, header.height], [3840, 1646], `${locale} header size`);
-    const search = png(join(dir, "search-results.png"));
-    assert.equal(search.width * 2, search.height * 3, `${locale} search results: not 3:2`);
-    assert.ok(search.width >= 1920 && search.width <= 3840, `${locale} search results: ${search.width} px wide`);
-    for (const [name, image] of [["header", header], ["search-results", search]] as const) {
-      assert.equal(image.alpha, false, `${locale}/${name}.png has an alpha channel`);
-      assert.equal(image.depth, 8, `${locale}/${name}.png bit depth`);
-    }
+    assert.deepEqual(readdirSync(dir).filter((f) => !f.startsWith(".")).sort(), ["universal.png"], `${locale} creative assets`);
+    const image = png(join(dir, "universal.png"));
+    assert.deepEqual([image.width, image.height], [5244, 2950], `${locale} universal size`);
+    assert.equal(image.alpha, false, `${locale}/universal.png has an alpha channel`);
+    assert.equal(image.depth, 8, `${locale}/universal.png bit depth`);
   }
 });
 

@@ -1,10 +1,14 @@
 // The App Store preview video (and a GIF for the README and the website),
-// in the style of the store screenshots: for each scene a short card with the
-// screenshot's headline on Flowplan's paper, then the real screen in motion –
-// the start page, the widgets (a task checked off, the timer running), the
-// projects board, a document, the whiteboard and the profiles – joined by
-// cross-fades. 886×1920 (the App Store's size for 6.9" and 6.5" iPhones),
-// 30 fps, H.264 with a silent AAC track, 15–30 s.
+// in the style of the store screenshots (tools/store-editor): for each scene
+// a short card with the screenshot's headline on Flowplan's paper, then the
+// real screen in motion, in the order of the screenshots – the start page;
+// My tasks, a task typed with its date and "!1h" reminder; the kick-off
+// document while Mara writes in it live; the home screen with the widgets
+// (the real renders of the widget screenshot CI, German only – the other
+// languages show the inbox instead, as the screenshots do); the projects
+// board; the whiteboard – joined by cross-fades, ending on the app icon.
+// 886×1920 (the App Store's size for 6.9" and 6.5" iPhones), 30 fps, H.264
+// with a silent AAC track, 15–30 s.
 //
 //   npm run preview                         (German, English, French, Chinese)
 //   npm run preview -- --locales fr
@@ -21,9 +25,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { homeIndicator, statusBar } from "./frame.mjs";
-import { CAPTIONS, FONTS, PAPER, STORE_LOCALES, headline, htmlLang } from "./store-style.mjs";
-import { acceptLanguage, hideOnLoad, LOCALE_TAGS, recent, userAgent, withFlowplan } from "./store-flowplan.mjs";
-import { settingsScreen, widgetsScreen } from "./store-mockups.mjs";
+import { BRAND, BRAND_FONTS, PAPER, STORE_LOCALES, deckCopy, deckSlides, htmlLang } from "./store-style.mjs";
+import { acceptLanguage, hideOnLoad, LOCALE_TAGS, othersAtWork, recent, seedChat, sessionsFor, typeQuickTask, userAgent, withFlowplan } from "./store-flowplan.mjs";
+import { homeScreen, widgets } from "./store-widgets.mjs";
 
 const { values: args } = parseArgs({
   options: {
@@ -48,30 +52,33 @@ const ffmpeg = (...options) => execFileSync("ffmpeg", ["-y", "-loglevel", "error
 
 // ---- Cards ----
 
-const cardStyle = `${FONTS}
+const cardStyle = `${BRAND_FONTS}
   html,body{margin:0;width:${SIZE[0]}px;height:${SIZE[1]}px;overflow:hidden}
-  body{background:${PAPER};color:#1d1c22;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Instrument Sans",system-ui,sans-serif;padding-bottom:120px;box-sizing:border-box}
-  .dot{color:#f0663a}
-  p{font-weight:500;color:#5e5a66;text-align:center;text-wrap:balance;line-height:1.3}`;
+  body{background:${PAPER};color:${BRAND.ink};display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Inter Tight","PingFang SC","Noto Sans CJK SC",sans-serif;padding-bottom:120px;box-sizing:border-box;text-align:center}
+  .label{font-size:26px;font-weight:650;letter-spacing:.14em;color:${BRAND.accent};margin:0 0 28px}
+  h1{margin:0 56px;font-weight:750;font-size:96px;line-height:1;letter-spacing:-.02em;text-wrap:balance}
+  h1 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;font-size:1.1em;letter-spacing:-.01em;color:${BRAND.accent}}
+  :lang(zh-Hans) h1{line-height:1.2}:lang(zh-Hans) h1 em{font-family:inherit;font-style:normal;font-weight:inherit;font-size:1em}
+  p{font-weight:500;color:${BRAND.muted};text-wrap:balance;line-height:1.3}`;
 
-function card([title, subtitle], lang) {
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${cardStyle}
-    h1{margin:0 60px;font:400 82px/1.05 "Instrument Serif",Georgia,serif;letter-spacing:-.012em;text-align:center;text-wrap:balance}
-    p{margin:26px 80px 0;font-size:34px}
-  </style></head><body><h1>${headline(title)}</h1><p>${esc(subtitle)}</p></body></html>`;
+// The headline card of a screenshot of the deck (its label and headline).
+function card(slide, short) {
+  const { label, headline } = deckCopy(slide, short);
+  return `<!doctype html><html lang="${htmlLang(short)}"><head><meta charset="utf-8"><style>${cardStyle}</style></head><body><div class="label">${label}</div><h1>${headline}</h1></body></html>`;
 }
 
-function endCard(tagline, icon, lang) {
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${cardStyle}
-    img{width:200px;height:200px;border-radius:46px;box-shadow:0 18px 50px rgba(44,40,92,.2)}
-    h1{margin:44px 0 0;font:400 108px/1 "Instrument Serif",Georgia,serif}
-    p{margin:24px 90px 0;font-size:34px}
-  </style></head><body><img src="${icon}"><h1>Flowplan<span class="dot">.</span></h1><p>${esc(tagline)}</p></body></html>`;
+function endCard(slide, short, icon) {
+  const { headline } = deckCopy(slide, short);
+  return `<!doctype html><html lang="${htmlLang(short)}"><head><meta charset="utf-8"><style>${cardStyle}
+    img{width:200px;height:200px;border-radius:46px;box-shadow:0 18px 50px rgba(44,40,92,.2);margin-bottom:56px}
+    h1{font-size:84px}
+    p{margin:40px 90px 0;font-size:34px}
+  </style></head><body><img src="${icon}"><h1>${headline}</h1><p>${TAGLINE[short]}</p></body></html>`;
 }
 const TAGLINE = {
   de: "Für iPhone und iPad – mit app.flowplan.org oder deinem eigenen Server.",
   en: "For iPhone and iPad – with app.flowplan.org or your own server.",
-  fr: "Pour iPhone et iPad – avec app.flowplan.org ou ton propre serveur.",
+  fr: "Pour iPhone et iPad – avec app.flowplan.org ou votre propre serveur.",
   zh: "适用于 iPhone 和 iPad——使用 app.flowplan.org 或你自己的服务器。",
 };
 
@@ -202,98 +209,89 @@ async function scenes(browser, locale, { base, state, ids, dataDir }, work) {
     return clip;
   };
   const clips = [];
+  // The deck's slides, by the name at the end of their id (iphone-01-home …).
+  const slides = Object.fromEntries(deckSlides("iphone").map((slide) => [slide.id.replace(/^iphone-\d+-/, ""), slide]));
   const scene = async (name, make) => {
-    clips.push(await still(browser, work, `${name}-card`, card(CAPTIONS[name][locale], htmlLang(locale)), CARD));
+    clips.push(await still(browser, work, `${name}-card`, card(slides[name], locale), CARD));
     clips.push(await make());
     console.log(`${locale} ${name}`);
   };
-
-  recent(dataDir, ids);
-  await scene("01-home", () =>
-    web("01-home", "", 3.2, async (page) => {
-      await page.waitForTimeout(700);
-      await smooth(page, "page", { top: 330 });
-      await page.waitForTimeout(1300);
-      await smooth(page, "page", { top: -330 });
-    }),
-  );
-  await scene("02-widgets", () =>
-    native("02-widgets", widgetsScreen(device, locale), 3.6, async (page) => {
-      // The timer runs; a task and a habit are checked off right on the home screen.
-      await page.evaluate(() => {
-        let seconds = 47 * 60 + 12;
-        setInterval(() => {
-          seconds++;
-          const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-          document.querySelectorAll(".timer strong, .island .t").forEach((el) => (el.textContent = text));
-        }, 1000);
-      });
-      await page.waitForTimeout(800);
-      const check = async (row) => {
-        const box = await page.locator(`${row} svg`).first().boundingBox();
+  // The others at work: Mara and Jonas in the kick-off document, Aylin's
+  // comment, a call in the channel (scripts/store-flowplan.mjs).
+  const sessions = sessionsFor(dataDir, ids, state);
+  const channelId = await seedChat(browser, base, ids, sessions, locale);
+  const others = await othersAtWork(browser, base, ids, sessions, locale, channelId);
+  try {
+    recent(dataDir, ids);
+    await scene("home", () =>
+      web("01-home", "", 3.0, async (page) => {
+        await page.waitForTimeout(700);
+        await smooth(page, "page", { top: 330 });
+        await page.waitForTimeout(1200);
+        await smooth(page, "page", { top: -330 });
+      }),
+    );
+    await scene("tasks", () =>
+      web("02-tasks", "#tasks", 5.0, async (page) => {
+        // A task with its date and reminder, typed: the chips appear below the field.
+        await typeQuickTask(page, locale, 25);
+      }),
+    );
+    await scene("together", () =>
+      web("03-together", `#page=${ids.kickoff}`, 3.6, async () => {
+        // Mara writes on, live.
+        await others.mara.keyboard.type(TYPING_ON[locale], { delay: 60 });
+      }),
+    );
+    if (locale === "de") {
+      const w = await widgets();
+      await scene("glance", () =>
+        native("04-widgets", homeScreen(device, w, "de"), 3.0, async (page) => {
+          // A slow push in towards the widgets.
+          await page.evaluate(() => {
+            document.body.style.transition = "transform 3s cubic-bezier(.2,.8,.2,1)";
+            document.body.style.transformOrigin = "50% 40%";
+            requestAnimationFrame(() => (document.body.style.transform = "scale(1.06)"));
+          });
+        }),
+      );
+    } else {
+      // No widget renders in this language: the inbox, as in the screenshots.
+      await scene("glance", () => web("04-inbox", "#inbox", 2.6, (page) => page.waitForTimeout(400)));
+    }
+    await scene("board", () =>
+      web("05-board", `#page=${ids.projects}`, 3.2, async (page) => {
+        const tab = page.getByRole("button", { name: "Board", exact: true }).first();
+        const box = await tab.boundingBox();
         await touch(page, box.x + box.width / 2, box.y + box.height / 2);
-        await page.evaluate((row) => {
-          const target = document.querySelector(row);
-          const svg = target.querySelector("svg");
-          svg.outerHTML = `<svg width="${svg.getAttribute("width")}" height="${svg.getAttribute("height")}" viewBox="0 0 24 24" style="flex:none"><circle cx="12" cy="12" r="10" fill="#4146e6"/><path d="m7.6 12.3 3 3 5.8-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-          target.classList.add("done");
-        }, row);
-      };
-      await check(".task:not(.done)");
-      await page.waitForTimeout(1100);
-      await check(".habit:last-child");
-    }),
-  );
-  await scene("03-board", () =>
-    web("03-board", `#page=${ids.projects}`, 3.4, async (page) => {
-      const tab = page.getByRole("button", { name: "Board", exact: true }).first();
-      const box = await tab.boundingBox();
-      await touch(page, box.x + box.width / 2, box.y + box.height / 2);
-      await tab.click();
-      await page.waitForTimeout(1300);
-      await smooth(page, "board", { left: 190 });
-    }),
-  );
-  await scene("04-document", () =>
-    web("04-document", `#page=${ids.kickoff}`, 3.4, async (page) => {
-      await page.waitForTimeout(800);
-      await smooth(page, "page", { top: 520 });
-    }),
-  );
-  await scene("07-whiteboard", () =>
-    web("07-whiteboard", `#page=${ids.whiteboard}`, 3.2, async (page) => {
-      await page.waitForTimeout(500);
-      // A slow zoom towards the notes.
-      for (let i = 0; i < 18; i++) {
-        await page.evaluate(() => {
-          const el = document.querySelector("svg.wb-canvas");
-          const r = el.getBoundingClientRect();
-          el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -3, ctrlKey: true, clientX: r.left + r.width * 0.22, clientY: r.top + r.height * 0.45 }));
-        });
-        await page.waitForTimeout(40);
-      }
-    }),
-  );
-  await scene("08-profiles", () =>
-    native("08-profiles", settingsScreen(device, locale), 3.0, async (page) => {
-      await page.waitForTimeout(900);
-      const box = await page.locator(".profile").nth(1).boundingBox();
-      await touch(page, box.x + box.width * 0.3, box.y + box.height / 2);
-      // Switching: the check and "active" move to the other profile.
-      await page.evaluate(() => {
-        const [a, b] = document.querySelectorAll(".profile");
-        const small = a.querySelector("small");
-        const [server, active] = small.textContent.split(" · ");
-        small.textContent = server;
-        b.querySelector("small").textContent += ` · ${active}`;
-        b.insertBefore(a.querySelector(".check"), b.querySelector(".link"));
-      });
-    }),
-  );
+        await tab.click();
+        await page.waitForTimeout(1200);
+        await smooth(page, "board", { left: 190 });
+      }),
+    );
+    await scene("whiteboard", () =>
+      web("06-whiteboard", `#page=${ids.whiteboard}`, 3.0, async (page) => {
+        await page.waitForTimeout(500);
+        // A slow zoom towards the notes.
+        for (let i = 0; i < 18; i++) {
+          await page.evaluate(() => {
+            const el = document.querySelector("svg.wb-canvas");
+            const r = el.getBoundingClientRect();
+            el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -3, ctrlKey: true, clientX: r.left + r.width * 0.22, clientY: r.top + r.height * 0.45 }));
+          });
+          await page.waitForTimeout(40);
+        }
+      }),
+    );
+  } finally {
+    await others.stop();
+  }
   const icon = `data:image/png;base64,${readFileSync(`${root}store/icons/app-store-1024.png`).toString("base64")}`;
-  clips.push(await still(browser, work, "end", endCard(TAGLINE[locale], icon, htmlLang(locale)), 1.8));
+  clips.push(await still(browser, work, "end", endCard(slides.servers, locale, icon), 2.0));
   return clips;
 }
+// What Mara types on while the document is recorded.
+const TYPING_ON = { de: " Und schnell.", en: " And fast.", fr: " Et rapide.", zh: "还要快。" };
 
 // Cross-fades all clips into one video with a silent sound track (the App
 // Store wants one).
@@ -320,7 +318,9 @@ function join(clips, out) {
   return total;
 }
 
-const browser = await chromium.launch(args.chromium ? { executablePath: args.chromium, args: ["--no-sandbox"] } : {});
+// Fake camera and microphone: the made-up people join a call, cameras off.
+const media = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"];
+const browser = await chromium.launch(args.chromium ? { executablePath: args.chromium, args: ["--no-sandbox", ...media] } : { args: media });
 for (const locale of args.locales.split(",")) {
   const work = `${root}store/.cache/video-${locale}`;
   rmSync(work, { recursive: true, force: true });
