@@ -72,7 +72,7 @@ npm run store:export -- --contact /tmp/review   # also one contact sheet per dev
 npm test                       # sizes, alpha, counts
 ```
 
-`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp). Google Play's images (`npm run store:images`) are still the earlier set and were not made again.
+`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan; for the creative asset also tasklist, cursors, calendar), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp). Google Play's images (`npm run store:images`) are still the earlier set and were not made again.
 
 ## Preview video
 
@@ -93,7 +93,13 @@ By hand, if the run cannot (e.g. the version is already in review): in App Store
 
 Since iOS 27 and iPadOS 27 (App Store Connect since 5 October 2026) a product page can have a **header** and its own **search results** image – in App Store Connect the version's tab *Header and Search Results* (German: *Kopfzeile und Suchergebnisse*), and the *Asset Library* where all images and videos of the app live. Both are optional; without a search results image the App Store shows the screenshots there as before.
 
-Flowplan has one **universal** asset per language, `app-store/creative/<locale>/universal.png`, 5244×2950 (16:9), from the editor's *Creative: universal* deck: the line "Dein Arbeitsplatz. *Dein* Server." (per language) and the iPhone with the start page inside Apple's art safe area (x 1921–3323, y 660–1622 – what the iPhone in portrait shows), Flowplan's paper around it; no hostnames (creative assets may show no URLs). Check the crops in App Store Connect's *Preview*.
+Flowplan has one **universal** asset per language, `app-store/creative/<locale>/universal.png`, 5244×2950 (16:9), from the editor's *Creative: universal* deck ("several devices"):
+
+- **Inside Apple's art safe area** (x 1921–3323, y 660–1622 – what the iPhone in portrait shows, and what the search results card shows): the line "Dein Arbeitsplatz. *Dein* Server." (per language, as large as the safe area allows), under it the sub line "Docs · Datenbanken · Whiteboards" (en "Docs · Databases · Whiteboards", fr "Docs · Bases de données · Tableaux blancs", zh-Hans "文档 · 数据库 · 白板"; the slide's `subline`), and the iPhone with My tasks (the quick task "Angebot senden morgen 10:00 !1h" just added: its reminder under *Meine Erinnerungen*, the due dates in the list), the full height of the safe area. Nothing else reaches into it.
+- **Around it**, outside the safe area and cut off in the wider crops: on the left an iPad with the kick-off document and Mara's and Jonas's live cursors (no comment open), and in front of it a second iPhone with the channel and its running call; on the right an iPad with the projects database as calendar. Real captures like the screenshots (shots `tasklist`, `cursors`, `calendar`, plus the phones' `chat`: `npm run screenshots -- --only iphone-69,ipad-13 --shots tasklist,cursors,calendar`, then `store:captures`), drawn as framed image elements (`frame: "ipad"`, `frame: "iphone"`).
+- **Background:** a calm gradient from Flowplan's paper to a light ultramarine (`backgroundGradient` of the slide, only this screen); the dark text stays well above 4.5:1 on it.
+
+No hostnames (creative assets may show no URLs). To check a change, look at the safe area at full size and at about 700 px wide (a search results card on a phone is about 350 pt wide), and the whole asset; then check the crops in App Store Connect's *Preview*.
 
 Apple's rules (App Store Connect Help → *Creative assets specifications*): header 21:9 at 3840×1646 or a universal 16:9 PNG at 5244×2950 that serves both placements; no alpha channel; one file per language; no prices, URLs, awards, other platforms' logos or Apple badges; text short and localized.
 

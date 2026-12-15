@@ -65,6 +65,8 @@ async function tidySidebar(page) {
   await page.waitForTimeout(400);
 }
 const tab = (page, name) => page.getByRole("button", { name, exact: true }).first().click();
+// The demo database's calendar view, as lib/demo-content.ts names it per language.
+const CALENDAR = { de: "Kalender", en: "Calendar", fr: "Calendrier", zh: "日历" };
 
 // Every shot: a page of the web app (hash) with steps. The names are the
 // file names the store editor (tools/store-editor) picks up.
@@ -105,6 +107,23 @@ function shots(locale, ids, dataDir, channelId) {
     ],
     // The channel while Mara and Jonas are in a call.
     ["chat", { hash: `#chat/${channelId}`, steps: (page) => page.waitForTimeout(1500) }],
+    // The creative asset's devices (tools/store-editor, Creative: universal):
+    // My tasks once the quick task is added (its reminder and due dates in
+    // the list), the kick-off document with Mara's and Jonas's live cursors
+    // and no comment open, and the projects database as calendar.
+    [
+      "tasklist",
+      {
+        hash: "#tasks",
+        steps: async (page) => {
+          await typeQuickTask(page, locale);
+          await page.keyboard.press("Enter");
+          await page.waitForTimeout(2000);
+        },
+      },
+    ],
+    ["cursors", { hash: `#page=${ids.kickoff}`, steps: (page) => page.waitForTimeout(3000), keepFocus: true }],
+    ["calendar", { hash: `#page=${ids.projects}`, steps: (page) => tab(page, CALENDAR[locale]) }],
     ["board", { hash: `#page=${ids.projects}`, steps: (page) => tab(page, "Board") }],
     ["inbox", { hash: "#inbox" }],
     [

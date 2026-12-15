@@ -33,6 +33,7 @@ type Props = {
   onActiveSlideChange: (id: string) => void;
   onLabelChange: (slideId: string, v: string) => void;
   onHeadlineChange: (slideId: string, v: string) => void;
+  onSublineChange: (slideId: string, v: string) => void;
   onTextElementTextChange: (slideId: string, id: string, v: string) => void;
   onElementChange: (slideId: string, id: ElementId, t: ElementTransform) => void;
   onRemoveElement: (id: ElementId) => void;
@@ -62,6 +63,7 @@ export function PreviewStage({
   onActiveSlideChange,
   onLabelChange,
   onHeadlineChange,
+  onSublineChange,
   onTextElementTextChange,
   onElementChange,
   onSelectElement,
@@ -231,13 +233,14 @@ export function PreviewStage({
     () => ({
       onLabelChange,
       onHeadlineChange,
+      onSublineChange,
       onTextElementTextChange,
       onElementChange,
       onSelectElement,
       onRemoveElement,
       onSelectScreen: handleCanvasActiveSlideChange,
     }),
-    [onLabelChange, onHeadlineChange, onTextElementTextChange, onElementChange, onSelectElement, onRemoveElement, handleCanvasActiveSlideChange],
+    [onLabelChange, onHeadlineChange, onSublineChange, onTextElementTextChange, onElementChange, onSelectElement, onRemoveElement, handleCanvasActiveSlideChange],
   );
 
   return (

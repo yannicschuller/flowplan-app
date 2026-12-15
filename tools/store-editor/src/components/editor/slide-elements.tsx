@@ -16,8 +16,8 @@ import { useImageCache } from "@/lib/image-cache";
 import { pickText, resolveScreenshot } from "@/lib/locale";
 import { slideColors } from "@/lib/contrast";
 import { defaultTextElementFontSize, slideFontScales } from "@/lib/typography";
-import { duoCompanion, isDuoDevice, staysStraight } from "@/lib/devices";
-import { duoGeometry } from "@/lib/frame-assets";
+import { duoCompanion, isCreative, isDuoDevice, staysStraight } from "@/lib/devices";
+import { duoGeometry, frameLayout } from "@/lib/frame-assets";
 import { SCREEN_WIDTH_FRACTION, elementZ, getSlideGeometry, elementRects, type Rect } from "@/lib/layouts";
 import { frameComponent } from "./device-frames";
 import { EditableText } from "./editable-text";
@@ -28,6 +28,7 @@ import { CalloutLoupe, DeviceDepth } from "./scene-layers";
 export type EditHandlers = {
   onLabelChange?: (v: string) => void;
   onHeadlineChange?: (v: string) => void;
+  onSublineChange?: (v: string) => void;
   onTextElementTextChange?: (id: string, v: string) => void;
   onElementChange?: (id: ElementId, t: ElementTransform) => void;
   onRemoveElement?: (id: ElementId) => void;
@@ -65,7 +66,8 @@ function Caption({
   screen: string;
 }) {
   const { fg, accent } = slideColors(theme, { inverted, backgroundColor: slide.backgroundColor });
-  const { labelScale, headlineScale } = slideFontScales(slide);
+  const { labelScale, headlineScale, sublineScale } = slideFontScales(slide);
+  const subline = slide.subline ? pickText(slide.subline, locale) : "";
   // Scale typography off the *shorter* dimension so landscape layouts don't
   // produce headlines so tall they overlap the device frame.
   const unit = typeUnit ?? Math.min(cW, cH);
@@ -109,6 +111,27 @@ function Caption({
           color: fg,
         }}
       />
+      {slide.subline && (subline || editable) && (
+        <EditableText
+          value={subline}
+          editable={editable}
+          multiline
+          onChange={edit?.onSublineChange}
+          onFocus={onFocus}
+          label={`Subline${screen}`}
+          placeholder="Subline"
+          style={{
+            fontSize: unit * 0.04 * sublineScale * scene.headlineScale,
+            fontWeight: 600,
+            lineHeight: 1.2,
+            letterSpacing: -unit * 0.0004 * sublineScale,
+            marginTop: unit * 0.05 * sublineScale,
+            color: fg,
+            // Quieter than the headline, still well above 4.5:1 on light and dark screens.
+            opacity: 0.78,
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -227,7 +250,8 @@ export const SlideElements = React.memo(function SlideElements({
         onSelect={() => edit?.onSelectElement?.("caption")}
         allowOverflow={allowCrossScreen}
       >
-        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "flex-start" }}>
+        {/* Creatives centre the copy in its box, so a two-line headline sits as level with the device as a three-line one. */}
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isCreative(device) ? "center" : "flex-start" }}>
           {inner}
         </div>
       </Movable>
@@ -395,6 +419,10 @@ export const SlideElements = React.memo(function SlideElements({
     const rect = imageElement.transform;
     const rotation = rect.rotation ?? 0;
     const zIndex = elementZ(slide, elementId);
+    // A framed image is another device: a screenshot in that device's frame,
+    // with the deck's depth (shadow, glow), never stretched.
+    const framed = imageElement.frame;
+    const FramedDevice = framed ? frameComponent(framed, "portrait") : null;
     return (
       <Movable
         key={imageElement.id}
@@ -419,9 +447,20 @@ export const SlideElements = React.memo(function SlideElements({
         onRemove={() => edit?.onRemoveElement?.(elementId)}
         selected={selectedElementId === elementId}
         onSelect={() => edit?.onSelectElement?.(elementId)}
-        allowOverflow={allowCrossScreen}
+        allowOverflow={allowCrossScreen || !!framed}
+        lockAspectRatio={framed ? frameLayout(framed, "portrait").aspect : undefined}
       >
-        <ImageElementCanvas element={imageElement} editable={editable} />
+        {framed && FramedDevice ? (
+          <DeviceDepth scene={scene} cW={cW} accent={theme.accent}>
+            <FramedDevice
+              src={resolveScreenshot(imageElement.src, locale)}
+              hideEmpty={hideEmpty}
+              style={{ width: "100%", height: "100%" }}
+            />
+          </DeviceDepth>
+        ) : (
+          <ImageElementCanvas element={imageElement} editable={editable} />
+        )}
       </Movable>
     );
   }
