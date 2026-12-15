@@ -4,6 +4,8 @@
 // and colours, then what it shows – the options come from that profile's
 // instance (GET /api/mobile/widgets/options, with that profile's device
 // token); the widget works with its defaults even when nothing is chosen.
+// When the instance cannot be asked, the screen says so with "Try again"
+// instead of showing empty lists (flowplan#1147).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import type { WidgetConfigurationScreenProps } from "react-native-android-widget";
@@ -14,12 +16,14 @@ import { applyDeviceLocale } from "../native/device-locale";
 import { connectionFor, readConfigs, saveWidgetConfig, widgetBinding } from "../native/suite";
 import { store } from "../store";
 import { widgetOptions } from "../widgets/api";
-import { CAPTURE_BUTTONS, kindOfWidget, MAX_STUDY_DECKS, normalizeConfig, widgetProfileId, WIDGET_COLORS, type ServerKind, type WidgetColor } from "../widgets/suite";
+import { CAPTURE_BUTTONS, kindOfWidget, LIVE_METRICS, MAX_PROPERTIES, MAX_STUDY_DECKS, normalizeConfig, STATUS_SHOW, widgetProfileId, WIDGET_COLORS, type ServerKind, type WidgetColor } from "../widgets/suite";
+import { profileAccent } from "../native/suite";
 import { configFor } from "../widgets/widget-config";
 import { Button, styles, usePalette } from "../ui";
 
 type Json = Record<string, unknown>;
-type Item = { value: string; label: string; detail?: string };
+// dot: a colour shown in front (a profile's).
+type Item = { value: string; label: string; detail?: string; dot?: string };
 const list = (value: unknown) => (Array.isArray(value) ? (value as Json[]) : []);
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -46,6 +50,7 @@ function Choice({ title, items, value, onChange }: { title: string; items: Item[
             onPress={() => onChange(item.value)}
             style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
           >
+            {item.dot ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: item.dot, marginRight: 10 }} /> : null}
             <View style={{ flex: 1 }}>
               <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
                 {item.label}
@@ -143,13 +148,21 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
   const [options, setOptions] = useState<Json | null>(null);
   const [database, setDatabase] = useState<Json | null>(null);
   const [busy, setBusy] = useState(false);
+  // The options could not be loaded (no answer, or an error of the
+  // instance): said, with "Try again" (attempt starts the requests again).
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const failure = (answer: { ok: false; status?: number; error?: string } | { ok: false; signedOut: true }) =>
+    setFailed("signedOut" in answer ? t("widgetSignIn") : answer.status ? `${t("configLoadFailed")} (HTTP ${answer.status}${answer.error ? `: ${answer.error.slice(0, 80)}` : ""})` : t("configLoadFailed"));
   const set = (patch: Json) => setConfigState((current) => ({ ...current, ...patch }));
   // The database whose views and properties are offered.
   const pageId = str(config.pageId);
   // "Key figure" of a database takes the counter's options, "My day" the
   // calendars of "Today" (and the habit databases of the journal, below).
   const figureDatabase = kind === "metric" && config.source === "database";
-  const optionKind = (kind === "myday" ? "calendar" : kind === "time" ? "time" : figureDatabase ? "counter" : kind) as ServerKind | null;
+  // The inbox and the instance's state have nothing to choose from the
+  // instance.
+  const optionKind = (kind === "inbox" || kind === "status" ? null : kind === "myday" ? "calendar" : kind === "time" ? "time" : figureDatabase ? "counter" : kind) as ServerKind | null;
   const needsDatabase = (kind === "tasks" && config.source === "view") || (kind === "pinned" && config.mode === "page") || kind === "counter" || figureDatabase;
 
   // Another profile: its settings for this widget, its instance's options.
@@ -162,24 +175,30 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
   useEffect(() => {
     if (!kind) return;
     setOptions(null);
-    if (!target || !optionKind) return;
-    void widgetOptions(target, optionKind).then((answer) => setOptions(answer.ok ? answer.value : {}));
+    setFailed(null);
+    if (!target) return;
+    if (!optionKind) return setOptions({});
+    void widgetOptions(target, optionKind).then((answer) => {
+      if (answer.ok) return setOptions(answer.value);
+      failure(answer);
+      setOptions({});
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, profile, optionKind]);
+  }, [kind, profile, optionKind, attempt]);
   // "My day": the habit databases, from the journal's options.
   const [habitOptions, setHabitOptions] = useState<Json[]>([]);
   useEffect(() => {
     setHabitOptions([]);
     if (kind !== "myday" || !target) return;
-    void widgetOptions(target, "journal").then((answer) => answer.ok && setHabitOptions(list(answer.value.habits)));
+    void widgetOptions(target, "journal").then((answer) => (answer.ok ? setHabitOptions(list(answer.value.habits)) : failure(answer)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, profile]);
+  }, [kind, profile, attempt]);
   useEffect(() => {
     setDatabase(null);
     if (!kind || !target || !pageId || !needsDatabase || !optionKind) return;
-    void widgetOptions(target, optionKind, pageId).then((answer) => answer.ok && setDatabase((answer.value.database as Json) ?? null));
+    void widgetOptions(target, optionKind, pageId).then((answer) => (answer.ok ? setDatabase((answer.value.database as Json) ?? null) : failure(answer)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, pageId, needsDatabase, profile]);
+  }, [kind, pageId, needsDatabase, profile, attempt]);
   const dashboardId = str(config.dashboardId);
   // The records of the chosen database (deadline: ?kind=deadline&pageId=…).
   const [records, setRecords] = useState<Json[]>([]);
@@ -187,9 +206,9 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
   useEffect(() => {
     setRecords([]);
     if (!target || !deadlineDatabase) return;
-    void widgetOptions(target, "deadline", deadlineDatabase).then((answer) => answer.ok && setRecords(list(answer.value.records)));
+    void widgetOptions(target, "deadline", deadlineDatabase).then((answer) => (answer.ok ? setRecords(list(answer.value.records)) : failure(answer)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deadlineDatabase, profile]);
+  }, [deadlineDatabase, profile, attempt]);
 
   const views = useMemo(() => [{ value: "", label: t("configAllRecords") }, ...named(database?.views)], [database]);
   const properties = useMemo(() => list(database?.properties), [database]);
@@ -231,6 +250,7 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
           {config.source === "page" ? <Choice title={t("configPage")} items={list(o.pages).map(pageItem)} value={pageId} onChange={(v) => set({ pageId: v })} /> : null}
           <Choice title={t("configFilter")} items={named(o.filters)} value={str(config.filter)} onChange={(v) => set({ filter: v })} />
           <Toggle title={t("configShowDetails")} value={config.details !== false} onChange={(on) => set({ details: on ? undefined : false })} />
+          <Count title={t("configCount")} value={Number(config.max) || 10} min={1} max={10} onChange={(max) => set({ max })} />
         </>
       );
       break;
@@ -274,8 +294,10 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
           {config.mode === "page" ? <Choice title={t("configPage")} items={list(o.pages).map(pageItem)} value={pageId} onChange={(v) => set({ pageId: v, viewId: undefined, properties: [] })} /> : null}
           {config.mode === "page" && database ? <Choice title={t("configView")} items={views} value={str(config.viewId)} onChange={(v) => set({ viewId: v || undefined })} /> : null}
           {config.mode === "page" && database ? (
-            <Many title={t("configProperties")} items={named(properties)} values={(config.properties as string[]) ?? []} max={2} onChange={(values) => set({ properties: values })} />
+            <Many title={t("configProperties")} items={named(properties)} values={(config.properties as string[]) ?? []} max={MAX_PROPERTIES} onChange={(values) => set({ properties: values })} />
           ) : null}
+          {config.mode === "page" ? <Text style={[styles.small, { color: p.muted, marginTop: 8 }]}>{t("configPinnedViewHint")}</Text> : null}
+          <Count title={t("configCount")} value={Number(config.max) || 10} min={1} max={10} onChange={(max) => set({ max })} />
         </>
       );
       break;
@@ -373,6 +395,44 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
         </>
       );
       break;
+    case "inbox":
+      fields = (
+        <>
+          <Choice
+            title={t("configShow")}
+            items={[
+              { value: "all", label: t("inboxAll") },
+              { value: "mentions", label: t("inboxMentions") },
+            ]}
+            value={str(config.filter) || "all"}
+            onChange={(v) => set({ filter: v })}
+          />
+          <Count title={t("configCount")} value={Number(config.max) || 5} min={1} max={10} onChange={(max) => set({ max })} />
+        </>
+      );
+      break;
+    case "status": {
+      const labels = {
+        health: "adminHealth",
+        backup: "adminLastBackup",
+        disk: "adminDiskUsed",
+        database: "adminDatabaseFiles",
+        quota: "adminFullestShort",
+        errors: "adminErrorsHour",
+        live: "adminLive",
+      } as const;
+      const metrics = { activeNow: "adminActiveNow", requestsPerMinute: "adminRequestsMinute", errorRate: "adminErrorRate", errorsHour: "adminErrorsHour", signinsToday: "adminSigninsToday" } as const;
+      fields = (
+        <>
+          <Choice title={t("configShow")} items={STATUS_SHOW.map((value) => ({ value, label: t(labels[value]) }))} value={str(config.show) || "health"} onChange={(v) => set({ show: v, metric: v === "live" ? "activeNow" : undefined })} />
+          {config.show === "live" ? (
+            <Choice title={t("configMetric")} items={LIVE_METRICS.map((value) => ({ value, label: t(metrics[value]) }))} value={str(config.metric) || "activeNow"} onChange={(v) => set({ metric: v })} />
+          ) : null}
+          <Text style={[styles.small, { color: p.muted, marginTop: 8 }]}>{t("configStatusHint")}</Text>
+        </>
+      );
+      break;
+    }
     case "forms":
       fields = (
         <>
@@ -483,11 +543,14 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
           {t("configTitle")}
         </Text>
         {profiles.profiles.length > 1 ? (
+          // First the instance, when there is more than one: "Last opened"
+          // (the default – follows the profile opened last), then each
+          // profile with its colour dot.
           <Choice
             title={t("configProfile")}
             items={[
-              { value: "", label: t("configActiveProfile") },
-              ...profiles.profiles.map((entry) => ({ value: entry.id, label: entry.name, detail: entry.id === profiles.active ? t("active") : undefined })),
+              { value: "", label: t("configLastOpened"), detail: t("configLastOpenedHint") },
+              ...profiles.profiles.map((entry) => ({ value: entry.id, label: entry.name, detail: entry.id === profiles.active ? t("active") : undefined, dot: profileAccent(profiles, entry.id).light })),
             ]}
             value={chosenProfile}
             onChange={setChosenProfile}
@@ -497,11 +560,17 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
           title={t("configColor")}
           items={WIDGET_COLORS.map((value) => ({
             value,
-            label: t(({ accent: "colorAccent", profile: "colorProfile", system: "colorSystem", flowplan: "colorFlowplan" } as const)[value]),
+            label: t(({ instance: "colorInstance", accent: "colorAccent", profile: "colorProfile", system: "colorSystem", flowplan: "colorFlowplan" } as const)[value]),
           }))}
           value={color}
           onChange={(v) => setColor(v as WidgetColor)}
         />
+        {failed ? (
+          <View style={{ marginTop: 22 }} accessibilityLiveRegion="polite">
+            <Text style={[styles.text, { color: p.muted }]}>{failed}</Text>
+            <Button title={t("retry")} kind="secondary" onPress={() => setAttempt((n) => n + 1)} style={{ marginTop: 12, alignSelf: "flex-start" }} />
+          </View>
+        ) : null}
         {!target ? (
           <Text style={[styles.text, { color: p.muted, marginTop: 22 }]}>{t("widgetSignIn")}</Text>
         ) : options === null ? (

@@ -89,14 +89,15 @@ test("every language has its .lproj: the app's and the extensions' localizations
 });
 
 test("the overview is not called a tasks widget and points to the one that checks off", () => {
+  // The overview is an old widget now (flowplan#1147), marked so.
   const expected: Record<string, [string, string]> = {
-    de: ["Übersicht", "Aufgaben"],
-    en: ["Overview", "Tasks"],
-    fr: ["Aperçu", "Tâches"],
-    pl: ["Przegląd", "Zadania"],
-    pt: ["Visão geral", "Tarefas"],
-    ru: ["Обзор", "Задачи"],
-    zh: ["概览", "任务"],
+    de: ["Übersicht (alt)", "Aufgaben"],
+    en: ["Overview (old)", "Tasks"],
+    fr: ["Aperçu (ancien)", "Tâches"],
+    pl: ["Przegląd (stary)", "Zadania"],
+    pt: ["Visão geral (antigo)", "Tarefas"],
+    ru: ["Обзор (старый)", "Задачи"],
+    zh: ["概览（旧版）", "任务"],
   };
   assert.deepEqual(Object.keys(expected), [...LANGS]);
   LANGS.forEach((lang, i) => {

@@ -422,6 +422,11 @@ enum FPStore {
   // The instance's accent as its answers last said (the app's default for
   // the profile's colour dot).
   static func accentKey(_ profile: String) -> String { "flowplan.suite.accent.\(profile)" }
+  // The whole look the answers last brought (workspace accent and the
+  // instance's branding, flowplan#1147): a widget whose answer failed, or that
+  // is signed out, keeps its colours instead of turning Flowplan blue. Only
+  // colours – it stays when the answers go.
+  private static func themeKey(_ profile: String) -> String { "flowplan.suite.theme.\(profile)" }
   private static func legacySignedOutKey(_ profile: String) -> String { "flowplan.suite.signedOut.\(profile)" }
   // Settings a widget has not asked for in three days are no longer shown.
   private static let keep: TimeInterval = 3 * 86_400
@@ -484,11 +489,21 @@ enum FPStore {
       all[key] = ["ok": result.ok, "status": result.status, "error": result.error, "data": result.data.raw ?? NSNull(), "theme": result.theme.raw ?? NSNull(), "at": result.at.timeIntervalSince1970]
       if let accent = result.theme["accent"].string, accent.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil {
         defaults.set(accent.lowercased(), forKey: accentKey(profile))
+        if let raw = result.theme.raw, let data = try? JSONSerialization.data(withJSONObject: raw), let text = String(data: data, encoding: .utf8) {
+          defaults.set(text, forKey: themeKey(profile))
+        }
       }
     }
     if let data = try? JSONSerialization.data(withJSONObject: all), let text = String(data: data, encoding: .utf8) {
       defaults.set(text, forKey: cacheKey(profile))
     }
+  }
+
+  /// The look a profile's answers last brought (FPJSON(nil): none yet).
+  static func lastTheme(profile: String?) -> FPJSON {
+    guard let profile = profile ?? FPKeychain.load()?.profile,
+          let text = FPShared.defaults?.string(forKey: themeKey(profile)) else { return FPJSON(nil) }
+    return FPJSON(data: text.data(using: .utf8))
   }
 
   /// Everything shown is old: the next look asks the instance again.
@@ -698,6 +713,10 @@ enum FPActions {
   }
   static func habitID(pageId: String, fieldId: String) -> String { "habit:" + pageId + ":" + fieldId }
   static func readID(_ notificationId: String?) -> String { "read:" + (notificationId ?? "all") }
+  /// The inbox widget's items and the deadline (flowplan#1147; the same ids
+  /// as Android's, src/widgets/present.ts).
+  static func inboxID(_ id: String?) -> String { "inbox:" + ((id?.isEmpty ?? true) ? "all" : id!) }
+  static func deadlineID(pageId: String, rowId: String, taskKey: String) -> String { "deadline:" + pageId + ":" + rowId + ":" + taskKey }
   static let timerStartID = "timer:start"
   static let timerStopID = "timer:stop"
 

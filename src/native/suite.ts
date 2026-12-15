@@ -26,6 +26,7 @@ import { renderSuite, SUITE_CLICKS } from "../widgets/android-suite";
 import { kindTitle, sampleConfig, sampleExtras, sampleResult, suiteView, themeOf } from "../widgets/present";
 import {
   extraRequests,
+  FLOWPLAN_ACCENT,
   needsSetup,
   OFFERED_KINDS,
   serverRequest,
@@ -37,9 +38,11 @@ import {
   widgetProfileId,
   widgetProfilesFor,
   widgetSessionFor,
+  parseTheme,
   type Accent,
   type SuiteKind,
   type WidgetColor,
+  type WidgetTheme,
 } from "../widgets/suite";
 import {
   bindingFor,
@@ -126,6 +129,20 @@ const configFile = () => new File(Paths.document, "widget-settings.json");
 const bindingsFile = () => new File(Paths.document, "widget-bindings.json");
 const answersFile = (profile: string) => new File(Paths.document, `widget-answers-${profile}.json`);
 const previewsFile = () => new File(Paths.document, "widget-previews.json");
+// The last look per profile (colours only, nothing of the content): kept when
+// the answers go (signed out), so a closed widget keeps its colours.
+const themesFile = () => new File(Paths.document, "widget-themes.json");
+function readThemes(): Record<string, WidgetTheme> {
+  try {
+    const raw = JSON.parse(readText(themesFile()) || "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(raw).flatMap(([id, value]) => {
+      const theme = parseTheme(value);
+      return theme ? [[id, theme]] : [];
+    }));
+  } catch {
+    return {};
+  }
+}
 
 function readText(file: File) {
   try {
@@ -163,6 +180,30 @@ function readAnswers(profile: string): Record<string, StoredAnswer> {
   } catch {
     return {};
   }
+}
+
+// The workspace's look a profile's answers last brought (any widget's): the
+// colours of a widget whose own answer failed or has not come yet – closed
+// states keep the widget's colours instead of turning Flowplan blue
+// (flowplan#1147).
+export function lastTheme(answers: Record<string, StoredAnswer>, own?: string) {
+  const mine = own ? themeOf(answers[own]) : null;
+  if (mine) return mine;
+  let best: { at: number; theme: ReturnType<typeof themeOf> } | null = null;
+  for (const answer of Object.values(answers)) {
+    const theme = themeOf(answer);
+    if (theme && (!best || (answer.at ?? 0) > best.at)) best = { at: answer.at ?? 0, theme };
+  }
+  return best?.theme ?? null;
+}
+
+// The dot and name of a widget's profile, when there is more than one.
+export function profileBadge(state: ProfileState, id: string | null) {
+  if (!id || state.profiles.length < 2) return null;
+  const profile = state.profiles.find((p) => p.id === id);
+  if (!profile) return null;
+  const color = profileAccent(state, id);
+  return { id, name: profile.name, light: color.light, dark: color.dark };
 }
 
 // A widget's profile and colours (the configuration screen shows them).
@@ -204,8 +245,11 @@ export function suiteRender(kind: SuiteKind, widgetId: number, size: { width: nu
     marks: actionMarks(readActions()),
     ...(answer?.ok && typeof answer.at === "number" ? { fetchedAt: answer.at } : {}),
     extras,
+    profile,
+    badge: profileBadge(state, profile),
   });
-  const accent = widgetAccent(binding.color, { theme: themeOf(answer), profile: profile ? profileAccent(state, profile) : null });
+  const theme = lastTheme(answers, String(widgetId)) ?? (profile ? readThemes()[profile] : null) ?? null;
+  const accent = widgetAccent(binding.color, { theme, profile: profile ? profileAccent(state, profile) : null });
   return renderSuite(view, size, widgetId, accent);
 }
 
@@ -259,6 +303,11 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
         const theme = themeOf(answer);
         if (theme) store.setInstanceAccent(profile, theme.accent);
       }
+      const newest = lastTheme(answers);
+      if (newest) {
+        const themes = readThemes();
+        if (JSON.stringify(themes[profile]) !== JSON.stringify(newest)) await writeText(themesFile(), JSON.stringify({ ...themes, [profile]: newest }));
+      }
       const live = new Set(widgets.filter((w) => w.profile === profile).map((w) => String(w.id)));
       await writeText(answersFile(profile), JSON.stringify(Object.fromEntries(Object.entries(answers).filter(([id]) => live.has(id.split(":")[0])))));
     }
@@ -287,6 +336,9 @@ export async function handleSuiteClick(clickAction: string, data: Record<string,
     [SUITE_CLICKS.readAll]: "mention.readAll",
     [SUITE_CLICKS.timerStart]: "timer.start",
     [SUITE_CLICKS.timerStop]: "timer.stop",
+    [SUITE_CLICKS.inboxRead]: "inbox.read",
+    [SUITE_CLICKS.inboxReadAll]: "inbox.readAll",
+    [SUITE_CLICKS.deadlineDone]: "deadline.done",
   };
   const action = actions[clickAction];
   if (!action) return;
@@ -365,13 +417,13 @@ export async function syncWidgetPreviews() {
   for (const kind of OFFERED_KINDS) {
     const name = SUITE_WIDGETS[kind];
     if (done[name] === key) continue;
-    const wide = !["counter", "forms", "study", "metric", "deadline"].includes(kind);
+    const wide = !["counter", "forms", "study", "metric", "deadline", "status"].includes(kind);
     const size = wide ? { width: 320, height: 160 } : { width: 160, height: 160 };
     try {
       // With the further answers: "Today" its next appointment, "My day"
       // the tasks and habits.
       const view = suiteView(kind, sampleConfig(kind), sampleResult(kind, lang, localDay(), now), { locale: lang, today: localDay(), signedIn: true, now, extras: sampleExtras(kind, lang, localDay(), now) });
-      const drawn = renderSuite(view, size, 0, { light: "#4146e6", dark: "#8f93ff" });
+      const drawn = renderSuite(view, size, 0, { ...FLOWPLAN_ACCENT });
       const preview = await AndroidWidget.createPreview(buildWidgetTree(drawn[scheme]), size.width, size.height);
       if (!preview.base64Image || !(await setWidgetPreview(name, preview.base64Image, kindTitle(kind, lang)))) continue;
       done[name] = key;
@@ -406,6 +458,8 @@ export async function refreshSuite(options: { force?: boolean } = {}) {
 export async function forgetSuiteProfile(profile: string) {
   if (Platform.OS !== "android") return;
   await writeText(answersFile(profile), null);
+  const { [profile]: _gone, ...themes } = readThemes();
+  await writeText(themesFile(), JSON.stringify(themes));
   await writeConfigs(forgetProfile(readConfigs(), profile));
   await writeBindings(forgetProfileBindings(readBindings(), profile));
 }

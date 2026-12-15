@@ -225,9 +225,10 @@ test("one grid on Android: groups need room, no day under Today, days above Toda
   // Just today: no headings at all.
   const one = suiteView("calendar", normalizeConfig("calendar", {}), calendar, options);
   assert.ok(one.state === "calendar" && one.items.every((item) => item.dayLabel === ""));
-  // Empty lists: "All done" with "New task" in every size.
+  // Empty lists: their symbol, "All done" and "New task" (not in the
+  // small size, as on iOS).
   const android = readFileSync(join(root, "src/widgets/android-suite.tsx"), "utf8");
-  assert.match(android, /\{view\.items\.length \? null : <AddButton add=\{view\.add\} theme=\{theme\} \/>\}/);
+  assert.match(android, /\{view\.items\.length \? null : <Empty icon="task" text=\{view\.empty\} add=\{small \? undefined : view\.add\} theme=\{theme\} \/>\}/);
 });
 
 test("the samples of the pickers: My day with tasks and habits, Today with its next appointment", () => {
@@ -248,7 +249,7 @@ test("My day's settings on Android: calendars and the habit database", () => {
   const screen = readFileSync(join(root, "src/screens/WidgetConfig.tsx"), "utf8");
   assert.match(screen, /case "calendar":\n\s+case "myday": \{/);
   assert.match(screen, /kind === "myday" \? "calendar"/);
-  assert.match(screen, /widgetOptions\(target, "journal"\)\.then\(\(answer\) => answer\.ok && setHabitOptions\(list\(answer\.value\.habits\)\)\)/);
+  assert.match(screen, /widgetOptions\(target, "journal"\)\.then\(\(answer\) => \(answer\.ok \? setHabitOptions\(list\(answer\.value\.habits\)\) : failure\(answer\)\)\)/);
 });
 
 test("Admin status on Android: the traffic light and the four rows as far as they fit", () => {
@@ -259,8 +260,10 @@ test("Admin status on Android: the traffic light and the four rows as far as the
   // Tall: the first issue in words too.
   assert.deepEqual(adminStatusLayout(250, false), { rows: 4, detail: true });
   const android = readFileSync(join(root, "src/widgets/android.tsx"), "utf8");
-  assert.match(android, /text=\{`● \$\{props\.lightLabel \|\| props\.headline\}`\}/);
+  // The traffic light: a drawn dot in the status colour, no glyph (flowplan#1147).
+  assert.match(android, /<Symbol name="dot" color=\{toneOf\(props\.light \|\| props\.state\)\} size=\{10\}/);
+  assert.doesNotMatch(android, /text="[○●⏱]"/);
   assert.match(android, /const shown = rows >= list\.length \? list : \[\.\.\.attention,/);
   for (const file of ["src/native/widget-task.ts", "src/native/sync.ts"])
-    assert.match(readFileSync(join(root, file), "utf8"), /renderAdminStatus\([^)]*\)?[^)]*\.height, (widgetInfo|info)\.width\)/, file);
+    assert.match(readFileSync(join(root, file), "utf8"), /renderAdminStatus\([^)]*\)?[^)]*\.height, (widgetInfo|info)\.width(, accent)?\)/, file);
 });

@@ -34,6 +34,8 @@ enum FPState: Sendable {
   // The instance answered with another error (5xx, 429 …): its status and
   // sentence, so it is not mistaken for "not reachable" (flowplan#1018).
   case serverError
+  // The instance's state for someone who is not an administrator (403).
+  case adminOnly
 }
 
 /// Why a widget shows no content, from the instance's answer (status 0: no
@@ -41,6 +43,7 @@ enum FPState: Sendable {
 enum FPFailure {
   static func state(kind: String, status: Int) -> FPState {
     if FPNewKinds.all.contains(kind) && (status == 400 || status == 501) { return .outdated }
+    if kind == "status" && status == 403 { return .adminOnly }
     switch status {
     case 403, 404: return .gone
     case 400, 422: return .refused
@@ -64,6 +67,8 @@ struct FPEntry: TimelineEntry {
   // there – and the colours it takes.
   var profile: String? = nil
   var palette = FPPalette.flowplan
+  // The profile's dot and name when there is more than one (FPBadge).
+  var badge: FPBadge? = nil
   var relevance: TimelineEntryRelevance? = nil
   // When the answer came from the instance (also when the cached one is
   // shown again): the footer's "12 min ago" / "As of 01:10".
@@ -87,7 +92,7 @@ struct FPEntry: TimelineEntry {
 
 /// Kinds that older instances refuse (400): their widgets ask for an update.
 enum FPNewKinds {
-  static let all: Set<String> = ["event", "reading", "metric", "deadline"]
+  static let all: Set<String> = ["event", "reading", "metric", "deadline", "inbox", "status"]
 }
 
 @available(iOS 17.0, *)
@@ -152,9 +157,15 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
     let profile = configuration.profileId
     let request = configuration.profiledRequest
     let extras: [FPRequest] = configuration.extraRequests.map { FPRequest(kind: $0.kind, config: $0.config, profile: profile) }
-    let palette = FPPalette.resolve(configuration.color, theme: FPJSON(nil), profile: profile)
+    // Closed (signed out, offline, refused …) the widget keeps its colours:
+    // the look of the profile's last answer (flowplan#1147).
+    let lastTheme: FPJSON = FPStore.lastTheme(profile: profile)
+    let palette = FPPalette.resolve(configuration.color, theme: lastTheme, profile: profile)
+    let badge: FPBadge? = FPBadge.of(profile)
     func closed(_ state: FPState) -> FPEntry {
-      FPEntry(date: Date(), kind: kind, state: state, data: FPJSON(nil), settings: settings, profile: profile, palette: palette)
+      var entry = FPEntry(date: Date(), kind: kind, state: state, data: FPJSON(nil), settings: settings, profile: profile, palette: palette)
+      entry.badge = badge
+      return entry
     }
     if configuration.needsSetup {
       return closed(FPKeychain.session(for: profile)?.token == nil ? .signedOut : .setup)
@@ -172,7 +183,8 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
         return entry
       }
       var entry = FPEntry(date: Date(), kind: kind, state: .data, data: result.data, settings: settings, stale: stale, marks: FPActions.marks(), profile: profile)
-      entry.palette = FPPalette.resolve(configuration.color, theme: result.theme, profile: profile)
+      entry.palette = FPPalette.resolve(configuration.color, theme: result.theme.isNull ? lastTheme : result.theme, profile: profile)
+      entry.badge = badge
       entry.fetched = result.at
       entry.request = request.kind == kind ? nil : request.kind
       // The further answers came with the same request; one the instance
@@ -225,6 +237,12 @@ enum FPRelevance {
     case "tasks":
       let overdue: Bool = data["items"].array.contains { FPFormat.due($0["due"].string).late }
       return TimelineEntryRelevance(score: overdue ? 30 : 10)
+    case "inbox":
+      let unread: Int = data["unread"].int ?? 0
+      return TimelineEntryRelevance(score: unread > 0 ? Float(min(50, 10 + unread * 5)) : 0)
+    case "status":
+      let level: String = data["state"].text
+      return TimelineEntryRelevance(score: level == "problem" ? 80 : level == "notice" ? 30 : 0)
     default:
       return nil
     }
@@ -347,6 +365,17 @@ enum FPSamples {
       ]]
     case "metric":
       return ["title": L("Revenue"), "label": L("This month"), "value": 48200, "formatted": "48,200 €", "series": [31, 33, 32, 35, 36, 38, 37, 40, 41, 43, 44, 46, 47, 48.2], "delta": 3.4, "url": "/"]
+    case "inbox":
+      return ["title": L("Inbox"), "unread": 2, "items": [
+        ["id": "1", "title": L("Ada mentioned you"), "text": "Roadmap", "at": now - 20 * 60_000, "link": "/", "read": false],
+        ["id": "2", "title": L("New task for you"), "text": L("Prepare the retro"), "at": now - 3 * 3_600_000, "link": "/", "read": false],
+        ["id": "3", "title": L("Comment from Ben"), "text": L("Weekly plan"), "at": now - 26 * 3_600_000, "link": "/", "read": true],
+      ]]
+    case "status":
+      // One answer for every setting of the gallery's sample.
+      return ["title": L("Instance status"), "state": "ok", "at": now, "problems": [Any](), "notices": [Any](), "errorsHour": 0,
+              "enabled": true, "lastAt": now - 5 * 3_600_000, "failed": false, "unit": "bytes", "used": 41_000_000_000, "total": 128_000_000_000,
+              "value": 12, "series": [4, 6, 5, 8, 9, 7, 10, 12, 11, 12], "version": "0.19.0", "url": "/#admin"]
     case "deadline":
       return ["title": L("Offer to Miller"), "page": L("Sales"), "due": later(2 * 86_400 + 3 * 3600), "allDay": false, "done": false, "overdue": false, "url": "/"]
     default:

@@ -9,7 +9,8 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
  * decrypted here (PushKeys, PushCrypto) and handed to expo-notifications as the message it would
  * have shown, so channels, the categories' buttons (Done, Tomorrow, Reply, Mark as read), taps and
  * the JavaScript handlers work as before. A ring of a call (`type: "call"`, flowplan#955) goes to
- * the call service instead (PushRings). Everything else (new tokens, Expo's pushes for older
+ * the call service instead (PushRings), a background message for the widgets (flowplan#1147) updates
+ * them (WidgetPush). Everything else (new tokens, Expo's pushes for older
  * instances) goes to expo-notifications unchanged.
  */
 class FlowplanMessagingService : ExpoFirebaseMessagingService() {
@@ -20,6 +21,11 @@ class FlowplanMessagingService : ExpoFirebaseMessagingService() {
       return
     }
     if (PushRings.handle(applicationContext, remoteMessage.data["type"], payload)) return
+    // The widgets' push (flowplan#1147): a background message for the widgets – they update, nothing shows.
+    if (WidgetPush.isWidgets(applicationContext, remoteMessage, payload)) {
+      WidgetPush.refresh(applicationContext)
+      return
+    }
     val message = PushContent.notification(applicationContext, remoteMessage, payload) ?: return
     super.onMessageReceived(message)
   }

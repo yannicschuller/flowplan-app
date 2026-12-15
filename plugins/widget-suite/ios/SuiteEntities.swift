@@ -94,10 +94,10 @@ struct FPCaptureTarget: AppEntity {
     @IntentParameterDependency<FPCaptureConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPCaptureTarget] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("capture", "targets", profile: widget?.profile.id)).map(FPCaptureTarget.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("capture", "targets", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPCaptureTarget.init)
     }
     func suggestedEntities() async throws -> [FPCaptureTarget] {
-      await FPOptions.pages("capture", "targets", profile: widget?.profile.id).map(FPCaptureTarget.init)
+      await FPOptions.pages("capture", "targets", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPCaptureTarget.init)
     }
   }
 }
@@ -117,10 +117,10 @@ struct FPTaskDatabase: AppEntity {
     @IntentParameterDependency<FPTasksConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPTaskDatabase] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("tasks", "databases", profile: widget?.profile.id)).map(FPTaskDatabase.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("tasks", "databases", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPTaskDatabase.init)
     }
     func suggestedEntities() async throws -> [FPTaskDatabase] {
-      await FPOptions.pages("tasks", "databases", profile: widget?.profile.id).map(FPTaskDatabase.init)
+      await FPOptions.pages("tasks", "databases", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPTaskDatabase.init)
     }
   }
 }
@@ -140,10 +140,10 @@ struct FPTodoPage: AppEntity {
     @IntentParameterDependency<FPTasksConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPTodoPage] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("tasks", "pages", profile: widget?.profile.id)).map(FPTodoPage.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("tasks", "pages", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPTodoPage.init)
     }
     func suggestedEntities() async throws -> [FPTodoPage] {
-      await FPOptions.pages("tasks", "pages", profile: widget?.profile.id).map(FPTodoPage.init)
+      await FPOptions.pages("tasks", "pages", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPTodoPage.init)
     }
   }
 }
@@ -163,10 +163,10 @@ struct FPPinnedPage: AppEntity {
     @IntentParameterDependency<FPPinnedConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPPinnedPage] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("pinned", "pages", profile: widget?.profile.id)).map(FPPinnedPage.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("pinned", "pages", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPPinnedPage.init)
     }
     func suggestedEntities() async throws -> [FPPinnedPage] {
-      await FPOptions.pages("pinned", "pages", profile: widget?.profile.id).map(FPPinnedPage.init)
+      await FPOptions.pages("pinned", "pages", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPPinnedPage.init)
     }
   }
 }
@@ -187,7 +187,7 @@ struct FPCounterDatabase: AppEntity {
     @IntentParameterDependency<FPCounterConfiguration>(\.$profile) var widget
     @IntentParameterDependency<FPMetricConfiguration>(\.$profile) var figure
 
-    private var profile: String? { widget?.profile.id ?? figure?.profile.id }
+    private var profile: String? { FPProfileEntity.resolved(widget?.profile.id) ?? FPProfileEntity.resolved(figure?.profile.id) }
 
     func entities(for identifiers: [String]) async throws -> [FPCounterDatabase] {
       await FPOptions.resolve(identifiers, FPOptions.pages("counter", "databases", profile: profile)).map(FPCounterDatabase.init)
@@ -213,10 +213,10 @@ struct FPJournalPage: AppEntity {
     @IntentParameterDependency<FPJournalConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPJournalPage] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("journal", "journals", profile: widget?.profile.id)).map(FPJournalPage.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("journal", "journals", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPJournalPage.init)
     }
     func suggestedEntities() async throws -> [FPJournalPage] {
-      await FPOptions.pages("journal", "journals", profile: widget?.profile.id).map(FPJournalPage.init)
+      await FPOptions.pages("journal", "journals", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPJournalPage.init)
     }
   }
 }
@@ -235,7 +235,7 @@ struct FPHabitDatabase: AppEntity {
     @IntentParameterDependency<FPMyDayConfiguration>(\.$profile) var myDay
 
     private func all() async -> [FPHabitDatabase] {
-      guard let answer = await FPOptions.answer("journal", profile: widget?.profile.id ?? myDay?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("journal", profile: FPProfileEntity.resolved(widget?.profile.id) ?? myDay?.profile.id) else { return [] }
       return answer["habits"].array.compactMap { item in
         guard let id = item["id"].string else { return nil }
         let habits = item["habits"].array.map { $0["name"].text }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -267,10 +267,10 @@ struct FPDeck: AppEntity {
     @IntentParameterDependency<FPStudyConfiguration>(\.$profile) var widget
 
     func entities(for identifiers: [String]) async throws -> [FPDeck] {
-      await FPOptions.resolve(identifiers, FPOptions.pages("study", "decks", profile: widget?.profile.id)).map(FPDeck.init)
+      await FPOptions.resolve(identifiers, FPOptions.pages("study", "decks", profile: FPProfileEntity.resolved(widget?.profile.id))).map(FPDeck.init)
     }
     func suggestedEntities() async throws -> [FPDeck] {
-      await FPOptions.pages("study", "decks", profile: widget?.profile.id).map(FPDeck.init)
+      await FPOptions.pages("study", "decks", profile: FPProfileEntity.resolved(widget?.profile.id)).map(FPDeck.init)
     }
   }
 }
@@ -307,7 +307,7 @@ struct FPViewEntity: AppEntity {
     @IntentParameterDependency<FPCounterConfiguration>(\.$profile) var counterProfile
     @IntentParameterDependency<FPMetricConfiguration>(\.$profile) var figureProfile
 
-    private var profile: String? { tasksProfile?.profile.id ?? pinnedProfile?.profile.id ?? counterProfile?.profile.id ?? figureProfile?.profile.id }
+    private var profile: String? { FPProfileEntity.resolved(tasksProfile?.profile.id ?? pinnedProfile?.profile.id ?? counterProfile?.profile.id ?? figureProfile?.profile.id) }
 
     func entities(for identifiers: [String]) async throws -> [FPViewEntity] {
       var out: [FPViewEntity] = []
@@ -359,7 +359,7 @@ struct FPFieldEntity: AppEntity {
     @IntentParameterDependency<FPCounterConfiguration>(\.$profile) var counterProfile
     @IntentParameterDependency<FPMetricConfiguration>(\.$profile) var figureProfile
 
-    private var profile: String? { pinnedProfile?.profile.id ?? counterProfile?.profile.id ?? figureProfile?.profile.id }
+    private var profile: String? { FPProfileEntity.resolved(pinnedProfile?.profile.id ?? counterProfile?.profile.id ?? figureProfile?.profile.id) }
 
     func entities(for identifiers: [String]) async throws -> [FPFieldEntity] {
       var out: [FPFieldEntity] = []
@@ -399,7 +399,7 @@ struct FPGroupValues: DynamicOptionsProvider {
     } else {
       chosen = nil
     }
-    guard let chosen, let database = await FPOptions.database("counter", pageId: chosen.pageId, profile: counterProfile?.profile.id ?? figureProfile?.profile.id) else { return [] }
+    guard let chosen, let database = await FPOptions.database("counter", pageId: chosen.pageId, profile: FPProfileEntity.resolved(counterProfile?.profile.id ?? figureProfile?.profile.id)) else { return [] }
     let field = chosen.field
     let fieldId: String = field.fieldId
     let properties: [FPJSON] = database["properties"].array
@@ -433,7 +433,7 @@ struct FPCalendarEntity: AppEntity {
     @IntentParameterDependency<FPMyDayConfiguration>(\.$profile) var myDay
 
     private func all() async -> [FPCalendarEntity] {
-      guard let answer = await FPOptions.answer("calendar", profile: widget?.profile.id ?? myDay?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("calendar", profile: FPProfileEntity.resolved(widget?.profile.id) ?? myDay?.profile.id) else { return [] }
       return answer["calendars"].array.compactMap { item in
         guard let page = item["pageId"].string else { return nil }
         let view = item["viewId"].text
@@ -466,7 +466,7 @@ struct FPTimerEntity: AppEntity {
     @IntentParameterDependency<FPTimeConfiguration>(\.$profile) var widget
 
     private func all() async -> [FPTimerEntity] {
-      guard let answer = await FPOptions.answer("time", profile: widget?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("time", profile: FPProfileEntity.resolved(widget?.profile.id)) else { return [] }
       return answer["recent"].array.compactMap { item in
         guard let page = item["pageId"].string, let row = item["rowId"].string, let field = item["fieldId"].string else { return nil }
         return FPTimerEntity(id: FPCompositeID.make(page, row, field), name: item["title"].text, detail: item["database"].text)
@@ -499,7 +499,7 @@ struct FPEventCalendar: AppEntity {
     @IntentParameterDependency<FPEventConfiguration>(\.$profile) var widget
 
     private func all() async -> [FPEventCalendar] {
-      guard let answer = await FPOptions.answer("event", profile: widget?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("event", profile: FPProfileEntity.resolved(widget?.profile.id)) else { return [] }
       return answer["calendars"].array.compactMap { item in
         guard let id = item["id"].string else { return nil }
         let synced: String? = item["synced"].string
@@ -532,7 +532,7 @@ struct FPFigureEntity: AppEntity {
     @IntentParameterDependency<FPMetricConfiguration>(\.$profile) var widget
 
     private func all() async -> [FPFigureEntity] {
-      guard let answer = await FPOptions.answer("metric", profile: widget?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("metric", profile: FPProfileEntity.resolved(widget?.profile.id)) else { return [] }
       var out: [FPFigureEntity] = []
       for dashboard in answer["dashboards"].array {
         guard let dashboardId = dashboard["id"].string, let option = FPOptions.page(dashboard) else { continue }
@@ -582,7 +582,7 @@ struct FPDeadlineEntity: AppEntity {
     // My open tasks with a due date, then the records with one of every
     // database that has a due date.
     private func all() async -> [FPDeadlineEntity] {
-      let profile: String? = widget?.profile.id
+      let profile: String? = FPProfileEntity.resolved(widget?.profile.id)
       guard let answer = await FPOptions.answer("deadline", profile: profile) else { return [] }
       var out: [FPDeadlineEntity] = answer["tasks"].array.compactMap { task in
         guard let pageId = task["pageId"].string, let key = task["taskKey"].string else { return nil }

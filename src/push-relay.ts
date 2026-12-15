@@ -433,6 +433,41 @@ export async function sendWidgetPushToken(
   }
 }
 
+// Android (flowplan#1147): the widgets' push goes through the installation's
+// notification relay registration – the instance needs no token of its own,
+// only to know this phone wants it: POST {instance}/api/mobile/widget-push
+// { platform: "android" } (off: DELETE). The answer { ok, widgetPush,
+// reason?: "relay" | "registration" | "platform" }: "waiting" when the
+// instance cannot yet (no relay registration of this installation – the
+// next sync asks again), "missing" for an older instance.
+export async function sendAndroidWidgetPush(
+  instance: string,
+  deviceToken: string,
+  on: boolean,
+  http: Http,
+): Promise<"ok" | "waiting" | "refused" | "missing" | "signedOut" | "failed"> {
+  try {
+    const answer = await http(`${instance}/api/mobile/widget-push`, {
+      method: on ? "POST" : "DELETE",
+      headers: { Authorization: `Bearer ${deviceToken}`, "Content-Type": "application/json", Accept: "application/json" },
+      ...(on ? { body: JSON.stringify({ platform: "android" }) } : {}),
+      signal: timeout(10_000),
+    });
+    if (answer.status === 404 || answer.status === 405) return "missing";
+    if (answer.status === 401) return "signedOut";
+    const data = (await answer.json().catch(() => null)) as { ok?: unknown; widgetPush?: unknown; reason?: unknown } | null;
+    if (answer.status === 400 || answer.status === 422) return data?.reason === "platform" ? "missing" : "refused";
+    if (answer.status === 403) return "refused";
+    if (!answer.ok) return "failed";
+    if (!on) return "ok";
+    if (data?.ok === true && data.widgetPush !== false) return "ok";
+    if (data?.reason === "platform") return "missing";
+    return data?.reason === "relay" || data?.reason === "registration" ? "waiting" : "refused";
+  } catch {
+    return "failed";
+  }
+}
+
 // POST {instance}/api/mobile/device { push } with a profile's device token:
 // another profile became active (push false) – the entry stays for the
 // widgets, but the instance sends no notifications to this phone any more.

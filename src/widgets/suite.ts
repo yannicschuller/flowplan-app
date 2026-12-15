@@ -13,7 +13,7 @@
 import { activeProfile, type ProfileState } from "../profiles";
 import type { CustomHeader } from "../custom-headers";
 
-export const SUITE_KINDS = ["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "study", "event", "reading", "metric", "deadline", "myday"] as const;
+export const SUITE_KINDS = ["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "study", "event", "reading", "metric", "deadline", "myday", "inbox", "status"] as const;
 export type SuiteKind = (typeof SUITE_KINDS)[number];
 // "My day" is the app's own: the instance has no such kind, the widget asks
 // for today's calendar with the tasks and habits answers (serverRequest,
@@ -43,6 +43,11 @@ export const SUITE_WIDGETS: Record<SuiteKind, string> = {
   deadline: "FlowplanDeadline",
   // Today's appointments, the tasks due today or overdue and today's habits.
   myday: "FlowplanMyDay",
+  // flowplan#1147: the inbox (all, or only mentions) with "read", and the
+  // instance's state for administrators – the old FlowplanInbox and
+  // FlowplanInstance/Live/Storage as widgets of the suite.
+  inbox: "FlowplanInboxList",
+  status: "FlowplanAdminStatus",
 };
 // Fewer widgets (2026): "Key figure" (metric) takes a database or a
 // dashboard as its source, "Pages" (pinned) shows the favorites, what was
@@ -62,7 +67,27 @@ export const IOS_KINDS: readonly SuiteKind[] = SUITE_KINDS.filter((kind) => !RET
 
 // Kinds an instance from before them does not know: it refuses them (400),
 // and the widget says the instance needs an update.
-export const NEWER_KINDS: readonly SuiteKind[] = ["event", "reading", "metric", "deadline"];
+export const NEWER_KINDS: readonly SuiteKind[] = ["event", "reading", "metric", "deadline", "inbox", "status"];
+
+// The home screen widgets from before the suite (src/widgets/ios.tsx,
+// android.tsx): still drawn where they are on a screen (in the suite's
+// look), no longer offered – rebuilt as widgets of the suite (flowplan#1147):
+// the overview as "My day" and "Tasks", the inbox as "inbox", the
+// administrators' three as "status".
+export const LEGACY_WIDGETS = ["FlowplanTasks", "FlowplanInbox", "FlowplanInstance", "FlowplanLive", "FlowplanStorage"] as const;
+export const LEGACY_SUCCESSOR: Record<(typeof LEGACY_WIDGETS)[number], SuiteKind> = {
+  FlowplanTasks: "myday",
+  FlowplanInbox: "inbox",
+  FlowplanInstance: "status",
+  FlowplanLive: "status",
+  FlowplanStorage: "status",
+};
+
+// What the instance's state widget shows (one thing, as the old ones did).
+export const STATUS_SHOW = ["health", "backup", "disk", "database", "quota", "errors", "live"] as const;
+export type StatusShow = (typeof STATUS_SHOW)[number];
+// The live numbers as the instance names them (lib/mobile-widget-kinds.ts).
+export const LIVE_METRICS = ["activeNow", "requestsPerMinute", "errorRate", "errorsHour", "signinsToday"] as const;
 export const kindOfWidget = (name: string): SuiteKind | null =>
   (Object.entries(SUITE_WIDGETS).find(([, widget]) => widget === name)?.[0] as SuiteKind | undefined) ?? null;
 
@@ -118,6 +143,11 @@ export type SuiteConfig = {
   // Calendars as "Today" has them (none: all) and the habit database (none:
   // no habits, as in the journal widget).
   myday: { sources: { pageId: string; viewId?: string }[]; habitsId?: string };
+  // The inbox: everything, or only where someone mentioned me; up to max.
+  inbox: { filter: "all" | "mentions"; max: number };
+  // Administrators: one thing of the instance's state; "live" with its
+  // metric.
+  status: { show: StatusShow; metric?: (typeof LIVE_METRICS)[number] };
 };
 
 export const DEFAULTS: { [K in SuiteKind]: SuiteConfig[K] } = {
@@ -137,7 +167,12 @@ export const DEFAULTS: { [K in SuiteKind]: SuiteConfig[K] } = {
   metric: { source: "dashboard" },
   deadline: {},
   myday: { sources: [] },
+  inbox: { filter: "all", max: 5 },
+  status: { show: "health" },
 };
+
+// The properties a "Pages" widget of a database view shows beside a record.
+export const MAX_PROPERTIES = 3;
 
 // The instance takes at most this many decks per widget.
 export const MAX_STUDY_DECKS = 20;
@@ -227,8 +262,8 @@ export function normalizeConfig<K extends SuiteKind>(kind: K, raw: unknown): Sui
         mode,
         pageId: mode === "page" ? pageId : undefined,
         viewId: mode === "page" ? shortId(r.viewId) : undefined,
-        // At most two properties: one thing, clearly.
-        properties: mode === "page" && Array.isArray(r.properties) ? [...new Set(r.properties.map(shortId).filter((p): p is string => !!p))].slice(0, 2) : [],
+        // At most three properties: one thing, clearly (flowplan#1147: was two).
+        properties: mode === "page" && Array.isArray(r.properties) ? [...new Set(r.properties.map(shortId).filter((p): p is string => !!p))].slice(0, MAX_PROPERTIES) : [],
         max: count(r.max, 1, 10, 10),
       });
       break;
@@ -273,6 +308,14 @@ export function normalizeConfig<K extends SuiteKind>(kind: K, raw: unknown): Sui
     case "myday":
       out = compact({ sources: calendarSources(r.sources), habitsId: uuid(r.habitsId) });
       break;
+    case "inbox":
+      out = { filter: oneOf(r.filter, ["all", "mentions"] as const, "all"), max: count(r.max, 1, 10, 5) };
+      break;
+    case "status": {
+      const show = oneOf(r.show, STATUS_SHOW, "health");
+      out = show === "live" ? { show, metric: oneOf(r.metric, LIVE_METRICS, "activeNow") } : { show };
+      break;
+    }
     case "study":
       out = { pageIds: [...new Set((Array.isArray(r.pageIds) ? r.pageIds : []).map(uuid).filter((id): id is string => !!id))].slice(0, MAX_STUDY_DECKS) };
       break;
@@ -310,38 +353,59 @@ export function needsSetup(kind: SuiteKind, config: SuiteConfig[SuiteKind]) {
 
 // ---- Settings of the app, not of the instance: profile and colour ----
 
-// Which colours a widget takes: the instance's workspace accent (from the
-// answer's theme; Flowplan's without one), the profile's colour dot, the
-// system's (Material You on Android, the system's tint on iOS) or
-// Flowplan's own.
-export const WIDGET_COLORS = ["accent", "profile", "system", "flowplan"] as const;
+// Which colours a widget takes (flowplan#1147): the instance's branding
+// accent (default; from the answer's theme.instance – without branding the
+// workspace accent), the workspace's accent, the profile's colour dot, the
+// system's (Material You on Android, the system's tint on iOS) or Flowplan's
+// own. A colour chosen before stays; only the default changed.
+export const WIDGET_COLORS = ["instance", "accent", "profile", "system", "flowplan"] as const;
 export type WidgetColor = (typeof WIDGET_COLORS)[number];
+export const DEFAULT_WIDGET_COLOR: WidgetColor = "instance";
 export const isWidgetColor = (value: unknown): value is WidgetColor => typeof value === "string" && (WIDGET_COLORS as readonly string[]).includes(value);
 
+// One look for every widget, both platforms and the Live Activities (the
+// Swift side has the same values: FPStyle in plugins/widget-suite/ios,
+// test/widget-design.test.ts compares them): Flowplan's fallback accent,
+// the neutral surfaces and one status palette – late, warn, good.
+export const FLOWPLAN_ACCENT = { light: "#4146e6", dark: "#8f93ff" } as const;
+export const WIDGET_SURFACE = { light: "#fcfbf8", dark: "#16151b" } as const;
+export const STATUS_COLORS = {
+  late: { light: "#c23b3b", dark: "#ff7a7a" },
+  warn: { light: "#b7791f", dark: "#f6c25b" },
+  good: { light: "#2f855a", dark: "#68d391" },
+} as const;
+export type Accent = { light: string; dark: string };
+
 // The workspace's look the instance sends with each answer (Flowplan's
-// lib/workspace-theme.ts, contrast-checked for light and dark). Older
-// instances send none.
-export type WidgetTheme = { workspaceId?: string; accent: string; accentDark: string; onAccent: string; onAccentDark: string };
+// lib/workspace-theme.ts, contrast-checked for light and dark), and – from
+// flowplan#1147 on – the instance's branding accent (instance: null without
+// branding). Older instances send none, or no instance part.
+type ThemeColors = { accent: string; accentDark: string; onAccent: string; onAccentDark: string };
+export type WidgetTheme = ThemeColors & { workspaceId?: string; instance?: ThemeColors | null };
 const HEX = /^#[0-9a-f]{6}$/i;
-export function parseTheme(value: unknown): WidgetTheme | null {
+function themeColors(value: unknown): ThemeColors | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
   if (![v.accent, v.accentDark, v.onAccent, v.onAccentDark].every((c) => typeof c === "string" && HEX.test(c))) return null;
   const lower = (c: unknown) => (c as string).toLowerCase();
+  return { accent: lower(v.accent), accentDark: lower(v.accentDark), onAccent: lower(v.onAccent), onAccentDark: lower(v.onAccentDark) };
+}
+export function parseTheme(value: unknown): WidgetTheme | null {
+  const colors = themeColors(value);
+  if (!colors) return null;
+  const v = value as Record<string, unknown>;
+  const instance = themeColors(v.instance);
   return {
     ...(typeof v.workspaceId === "string" && v.workspaceId.length <= 100 ? { workspaceId: v.workspaceId } : {}),
-    accent: lower(v.accent),
-    accentDark: lower(v.accentDark),
-    onAccent: lower(v.onAccent),
-    onAccentDark: lower(v.onAccentDark),
+    ...colors,
+    ...(instance ? { instance } : {}),
   };
 }
 
-export const FLOWPLAN_ACCENT = { light: "#4146e6", dark: "#8f93ff" } as const;
-export type Accent = { light: string; dark: string };
-
 // The accent a widget is drawn with; "system" is the platform's own
-// (Material You / the iOS tint), which the caller knows.
+// (Material You / the iOS tint), which the caller knows. "instance" without
+// branding (or from an older instance) is the workspace's accent; without
+// any theme (no answer yet) Flowplan's.
 export function widgetAccent(color: WidgetColor, input: { theme?: WidgetTheme | null; profile?: Accent | null }): Accent | "system" {
   switch (color) {
     case "system":
@@ -350,6 +414,9 @@ export function widgetAccent(color: WidgetColor, input: { theme?: WidgetTheme | 
       return { ...FLOWPLAN_ACCENT };
     case "profile":
       return input.profile ? { light: input.profile.light, dark: input.profile.dark } : { ...FLOWPLAN_ACCENT };
+    case "instance":
+      if (input.theme?.instance) return { light: input.theme.instance.accent, dark: input.theme.instance.accentDark };
+      return input.theme ? { light: input.theme.accent, dark: input.theme.accentDark } : { ...FLOWPLAN_ACCENT };
     default:
       return input.theme ? { light: input.theme.accent, dark: input.theme.accentDark } : { ...FLOWPLAN_ACCENT };
   }
@@ -373,10 +440,16 @@ export function serverRequest(kind: SuiteKind, config: SuiteConfig[SuiteKind]): 
     return { kind: "counter", config: { ...normalizeConfig("counter", counter), history: true } };
   }
   if (kind === "pinned" && (config as SuiteConfig["pinned"]).mode === "recent") return { kind: "reading", config: { source: "recent", max: 6 } };
-  // Lists ask for the instance's most: a tall widget fills its rows (the
-  // widget shows as many as fit).
-  if (kind === "tasks" || kind === "pinned") return { kind, config: { ...serverConfig(kind, config), max: 10 } };
+  // Lists ask for at most their "Number of items" (flowplan#1147; 10, the
+  // instance's most, by default): the widget shows as many of them as fit.
+  if (kind === "tasks" || kind === "pinned" || kind === "inbox") return { kind, config: { ...serverConfig(kind, config), max: rowLimit(kind, config) } };
   return { kind, config: serverConfig(kind, config) };
+}
+
+// A list's "Number of items": at most this many rows, also in a tall widget.
+export function rowLimit(_kind: SuiteKind, config: SuiteConfig[SuiteKind]): number {
+  const max = (config as { max?: unknown }).max;
+  return typeof max === "number" && Number.isFinite(max) ? Math.min(10, Math.max(1, Math.round(max))) : 10;
 }
 
 // Further answers a widget shows besides its own: "Today" its next

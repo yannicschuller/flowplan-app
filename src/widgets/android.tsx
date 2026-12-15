@@ -2,19 +2,43 @@
 // react-native-android-widget. Android asks for them in the background (when
 // a widget is added, every 30 minutes, on resize); the handler then reads the
 // summary fresh from the instance when it can.
-import { FlexWidget, TextWidget, type WidgetTaskHandlerProps } from "react-native-android-widget";
+import { FlexWidget, SvgWidget, TextWidget, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import type { InboxWidgetProps, TasksWidgetProps } from "../summary";
 import { adminStatusLayout, type AdminLiveProps, type AdminStatusProps, type AdminStorageProps, type Freshness } from "../admin";
-import { materialColors } from "../../modules/flowplan-android/src";
-import { materialThemes } from "../android/theme";
+import { materialColors, widgetRadii } from "../../modules/flowplan-android/src";
+import { accentThemes, materialThemes, type Themes } from "../android/theme";
+import { iconSvg, type IconName } from "./android-icons";
+import { FLOWPLAN_ACCENT, STATUS_COLORS, WIDGET_SURFACE, type Accent } from "./suite";
 
 export type Theme = { background: string; text: string; muted: string; brand: string; late: string; line: string; warn: string; ok: string };
-export const LIGHT: Theme = { background: "#fcfbf8", text: "#1d1b22", muted: "#6b6876", brand: "#4146e6", late: "#c23b3b", line: "#ebe8f2", warn: "#b7791f", ok: "#2f855a" };
-export const DARK: Theme = { background: "#16151b", text: "#f2f0f7", muted: "#a19dad", brand: "#8f93ff", late: "#ff7a7a", line: "#2a2832", warn: "#f6c25b", ok: "#68d391" };
+// The one palette of every widget (suite.ts, flowplan#1147).
+export const LIGHT: Theme = { background: WIDGET_SURFACE.light, text: "#1d1b22", muted: "#6b6876", brand: FLOWPLAN_ACCENT.light, late: STATUS_COLORS.late.light, line: "#ebe8f2", warn: STATUS_COLORS.warn.light, ok: STATUS_COLORS.good.light };
+export const DARK: Theme = { background: WIDGET_SURFACE.dark, text: "#f2f0f7", muted: "#a19dad", brand: FLOWPLAN_ACCENT.dark, late: STATUS_COLORS.late.dark, line: "#2a2832", warn: STATUS_COLORS.warn.dark, ok: STATUS_COLORS.good.dark };
 // Android 12+: the system's Material You colours instead (android/theme.ts).
 export const widgetThemes = () => materialThemes(materialColors(), { light: LIGHT, dark: DARK });
 type Hex = `#${string}`;
 export const hex = (value: string) => value as Hex;
+
+// The widgets from before the suite (flowplan#1147: no longer offered, kept
+// for the home screens they are on) in the suite's look: the instance's
+// colour from the summary's theme (none: Flowplan's), the launcher's corner
+// radius, a symbol in the header, vector symbols instead of glyphs.
+const legacyThemes = (accent?: Accent | null): Themes => accentThemes(accent ?? FLOWPLAN_ACCENT, { light: LIGHT, dark: DARK });
+const radius = () => {
+  const radii = widgetRadii();
+  return radii && radii.background > 0 ? Math.min(40, radii.background) : 24;
+};
+function Symbol({ name, color, size = 16, style }: { name: IconName; color: string; size?: number; style?: Record<string, unknown> }) {
+  return <SvgWidget svg={iconSvg(name, color)} style={{ width: size, height: size, ...(style ?? {}) }} />;
+}
+function Title({ icon, title, theme }: { icon: IconName; title: string; theme: Theme }) {
+  return (
+    <FlexWidget style={{ flexDirection: "row", alignItems: "center", height: 20 }}>
+      <Symbol name={icon} color={theme.brand} style={{ marginRight: 6 }} />
+      <TextWidget text={title} maxLines={1} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+    </FlexWidget>
+  );
+}
 
 // The quiet footer: when the numbers came from the instance ("Updated
 // 14:05"; Android cannot count "12 min ago" on without drawing again),
@@ -24,7 +48,12 @@ function Fresh({ fresh, theme, small }: { fresh?: Freshness; theme: Theme; small
   const old = Date.now() - fresh.at > 3_600_000;
   // Small widgets: only the warning (as the configurable ones and iOS).
   if (small && !old) return null;
-  return <TextWidget text={old ? `⚠ ${fresh.asOf}` : fresh.updatedAt} maxLines={1} style={{ fontSize: 10, color: hex(old ? theme.late : theme.muted), marginTop: 4 }} />;
+  return (
+    <FlexWidget style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
+      {old ? <Symbol name="warn" color={theme.warn} size={12} style={{ marginRight: 4 }} /> : null}
+      <TextWidget text={old ? fresh.asOf : fresh.updatedAt} maxLines={1} style={{ fontSize: 11, color: hex(theme.muted) }} />
+    </FlexWidget>
+  );
 }
 
 function TasksView({ props, theme, rows }: { props: TasksWidgetProps; theme: Theme; rows: number }) {
@@ -37,13 +66,13 @@ function TasksView({ props, theme, rows }: { props: TasksWidgetProps; theme: The
         height: "match_parent",
         width: "match_parent",
         flexDirection: "column",
-        padding: 14,
+        padding: 16,
         backgroundColor: hex(theme.background),
-        borderRadius: 22,
+        borderRadius: radius(),
       }}
     >
       <FlexWidget style={{ flexDirection: "row", width: "match_parent", alignItems: "center" }}>
-        <TextWidget text={props.title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+        <Title icon="checklist" title={props.title} theme={theme} />
         <FlexWidget style={{ flex: 1 }} />
         {props.signedIn ? (
           <TextWidget
@@ -66,7 +95,7 @@ function TasksView({ props, theme, rows }: { props: TasksWidgetProps; theme: The
           clickActionData={{ uri: item.url }}
           style={{ flexDirection: "row", width: "match_parent", alignItems: "center", marginTop: 6 }}
         >
-          <TextWidget text="○" style={{ fontSize: 12, color: hex(theme.muted), marginRight: 6 }} />
+          <Symbol name="circle" color={theme.muted} size={14} style={{ marginRight: 8 }} />
           <FlexWidget style={{ flex: 1 }}>
             <TextWidget text={item.text} maxLines={1} truncate="END" style={{ fontSize: 13, color: hex(theme.text) }} />
           </FlexWidget>
@@ -82,7 +111,7 @@ function TasksView({ props, theme, rows }: { props: TasksWidgetProps; theme: The
           clickActionData={{ uri: props.timer.url }}
           style={{ flexDirection: "row", width: "match_parent", alignItems: "center", borderTopWidth: 1, borderColor: hex(theme.line), paddingTop: 6 }}
         >
-          <TextWidget text="⏱" style={{ fontSize: 12, color: hex(theme.brand), marginRight: 6 }} />
+          <Symbol name="timer" color={theme.brand} size={14} style={{ marginRight: 8 }} />
           <FlexWidget style={{ flex: 1 }}>
             <TextWidget text={props.timer.title} maxLines={1} truncate="END" style={{ fontSize: 12, color: hex(theme.text) }} />
           </FlexWidget>
@@ -102,12 +131,12 @@ function InboxView({ props, theme }: { props: InboxWidgetProps; theme: Theme }) 
         height: "match_parent",
         width: "match_parent",
         flexDirection: "column",
-        padding: 14,
+        padding: 16,
         backgroundColor: hex(theme.background),
-        borderRadius: 22,
+        borderRadius: radius(),
       }}
     >
-      <TextWidget text={props.title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+      <Title icon="tray" title={props.title} theme={theme} />
       <FlexWidget style={{ flex: 1 }} />
       {props.signedIn ? <TextWidget text={String(props.count)} style={{ fontSize: 40, fontWeight: "700", color: hex(theme.text) }} /> : null}
       <TextWidget text={props.label} maxLines={2} style={{ fontSize: 13, color: hex(theme.muted) }} />
@@ -118,12 +147,12 @@ function InboxView({ props, theme }: { props: InboxWidgetProps; theme: Theme }) 
 // ---- Administrators' widgets (admin.ts): simpler than on iOS ----
 
 const frame = (theme: Theme) =>
-  ({ height: "match_parent", width: "match_parent", flexDirection: "column", padding: 14, backgroundColor: hex(theme.background), borderRadius: 22 }) as const;
+  ({ height: "match_parent", width: "match_parent", flexDirection: "column", padding: 16, backgroundColor: hex(theme.background), borderRadius: 22 }) as const;
 
 function Closed({ title, message, url, theme }: { title: string; message: string; url: string; theme: Theme }) {
   return (
     <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: url }} style={frame(theme)}>
-      <TextWidget text={title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+      <Title icon="server" title={title} theme={theme} />
       <FlexWidget style={{ flex: 1 }} />
       <TextWidget text={message} maxLines={2} style={{ fontSize: 14, color: hex(theme.muted) }} />
     </FlexWidget>
@@ -154,14 +183,17 @@ function StatusView({ props, theme, rows, detail, small }: { props: AdminStatusP
   return (
     <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: props.url }} style={frame(theme)} accessibilityLabel={`${props.title}: ${props.lightLabel}`}>
       <FlexWidget style={{ flexDirection: "row", width: "match_parent", alignItems: "center" }}>
-        <TextWidget text={props.title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+        <Title icon="server" title={props.title} theme={theme} />
         <FlexWidget style={{ flex: 1 }} />
         <TextWidget text={props.version} style={{ fontSize: 11, color: hex(theme.muted) }} />
       </FlexWidget>
-      <TextWidget text={`● ${props.lightLabel || props.headline}`} maxLines={1} style={{ fontSize: 17, fontWeight: "700", color: hex(toneOf(props.light || props.state)), marginTop: 6 }} />
+      <FlexWidget style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}>
+        <Symbol name="dot" color={toneOf(props.light || props.state)} size={10} style={{ marginRight: 6 }} />
+        <TextWidget text={props.lightLabel || props.headline} maxLines={1} style={{ fontSize: 17, fontWeight: "700", color: hex(toneOf(props.light || props.state)) }} />
+      </FlexWidget>
       {shown.map((row) => (
         <FlexWidget key={row.id} style={{ flexDirection: "row", width: "match_parent", alignItems: "center", marginTop: 3 }}>
-          <TextWidget text="●" style={{ fontSize: 8, color: hex(toneOf(row.tone)), marginRight: 6 }} />
+          <Symbol name="dot" color={toneOf(row.tone)} size={8} style={{ marginRight: 6 }} />
           <FlexWidget style={{ flex: 1 }}>
             <TextWidget text={row.label} maxLines={1} truncate="END" style={{ fontSize: 12, color: hex(theme.muted) }} />
           </FlexWidget>
@@ -188,10 +220,13 @@ function LiveView({ props, theme, chart }: { props: AdminLiveProps; theme: Theme
   const max = Math.max(1, ...props.spark);
   return (
     <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: props.url }} style={frame(theme)} accessibilityLabel={`${props.title}: ${main.value} ${main.label}`}>
-      <TextWidget text={props.title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+      <Title icon="pulse" title={props.title} theme={theme} />
       <FlexWidget style={{ flex: 1 }} />
       <TextWidget text={main.value} maxLines={1} style={{ fontSize: 34, fontWeight: "700", color: hex(theme.text) }} />
-      <TextWidget text={`${main.alert ? "⚠ " : ""}${main.label}`} maxLines={1} style={{ fontSize: 12, color: hex(main.alert ? theme.late : theme.muted) }} />
+      <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
+        {main.alert ? <Symbol name="warn" color={theme.late} size={12} style={{ marginRight: 4 }} /> : null}
+        <TextWidget text={main.label} maxLines={1} style={{ fontSize: 12, color: hex(main.alert ? theme.late : theme.muted) }} />
+      </FlexWidget>
       {chart && props.spark.length ? (
         <FlexWidget style={{ flexDirection: "row", width: "match_parent", height: 30, alignItems: "flex-end", marginTop: 6 }}>
           {props.spark.map((value, index) => (
@@ -214,7 +249,7 @@ function StorageView({ props, theme }: { props: AdminStorageProps; theme: Theme 
   const share = disk ? props.disk : props.quota;
   return (
     <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: props.url }} style={frame(theme)}>
-      <TextWidget text={props.title} style={{ fontSize: 13, fontWeight: "600", color: hex(theme.brand) }} />
+      <Title icon="disk" title={props.title} theme={theme} />
       <FlexWidget style={{ flex: 1 }} />
       <TextWidget text={disk ? props.diskValue : share >= 0 ? props.quotaValue : props.used} maxLines={1} style={{ fontSize: 30, fontWeight: "700", color: hex(theme.text) }} />
       <TextWidget text={disk ? props.diskShort : share >= 0 ? props.quotaShort : props.usedLabel} maxLines={1} style={{ fontSize: 12, color: hex(theme.muted) }} />
@@ -225,8 +260,8 @@ function StorageView({ props, theme }: { props: AdminStorageProps; theme: Theme 
   );
 }
 
-export function renderAdminStatus(props: AdminStatusProps, height = 180, width = 180) {
-  const themes = widgetThemes();
+export function renderAdminStatus(props: AdminStatusProps, height = 180, width = 180, accent?: Accent | null) {
+  const themes = legacyThemes(accent);
   const { rows, detail } = adminStatusLayout(height, !!props.update);
   const small = width < 200;
   return {
@@ -235,24 +270,24 @@ export function renderAdminStatus(props: AdminStatusProps, height = 180, width =
   };
 }
 
-export function renderAdminLive(props: AdminLiveProps, height = 180) {
-  const themes = widgetThemes();
+export function renderAdminLive(props: AdminLiveProps, height = 180, accent?: Accent | null) {
+  const themes = legacyThemes(accent);
   const chart = height >= 150;
   return { light: <LiveView props={props} theme={themes.light} chart={chart} />, dark: <LiveView props={props} theme={themes.dark} chart={chart} /> };
 }
-export function renderAdminStorage(props: AdminStorageProps) {
-  const themes = widgetThemes();
+export function renderAdminStorage(props: AdminStorageProps, accent?: Accent | null) {
+  const themes = legacyThemes(accent);
   return { light: <StorageView props={props} theme={themes.light} />, dark: <StorageView props={props} theme={themes.dark} /> };
 }
 
-export function renderTasks(props: TasksWidgetProps, height = 180) {
-  const themes = widgetThemes();
+export function renderTasks(props: TasksWidgetProps, height = 180, accent?: Accent | null) {
+  const themes = legacyThemes(accent);
   const rows = Math.max(1, Math.min(10, Math.floor((height - 104) / 22)));
   return { light: <TasksView props={props} theme={themes.light} rows={rows} />, dark: <TasksView props={props} theme={themes.dark} rows={rows} /> };
 }
 
-export function renderInbox(props: InboxWidgetProps) {
-  const themes = widgetThemes();
+export function renderInbox(props: InboxWidgetProps, accent?: Accent | null) {
+  const themes = legacyThemes(accent);
   return { light: <InboxView props={props} theme={themes.light} />, dark: <InboxView props={props} theme={themes.dark} /> };
 }
 

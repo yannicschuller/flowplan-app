@@ -67,6 +67,9 @@ const SUITE_ANDROID: [string, [number, number], [number, number]][] = [
   // "My day" (medium and large, as on iOS): appointments, tasks and habits
   // need the width of a medium widget.
   ["FlowplanMyDay", [4, 2], [250, 110]],
+  // flowplan#1147: the inbox and – for administrators – the instance's state.
+  ["FlowplanInboxList", [4, 2], [180, 110]],
+  ["FlowplanAdminStatus", [2, 2], [110, 110]],
 ];
 // Merged into others or given up (src/widgets/suite.ts): no longer in the
 // picker, the ones on home screens keep working.
@@ -486,11 +489,16 @@ const config: ExpoConfig = {
       "react-native-android-widget",
       {
         widgets: [
-          androidWidget("FlowplanTasks", { minWidth: "250dp", minHeight: "110dp", targetCellWidth: 4, targetCellHeight: 2, maxResizeWidth: "500dp", maxResizeHeight: "500dp", resizeMode: "horizontal|vertical" }),
-          androidWidget("FlowplanInbox", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, resizeMode: "none" }),
-          androidWidget("FlowplanInstance", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "400dp", maxResizeHeight: "250dp", resizeMode: "horizontal|vertical" }),
-          androidWidget("FlowplanLive", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "500dp", maxResizeHeight: "300dp", resizeMode: "horizontal|vertical" }),
-          androidWidget("FlowplanStorage", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "400dp", maxResizeHeight: "250dp", resizeMode: "horizontal|vertical" }),
+          // The widgets from before the suite (flowplan#1147): rebuilt as
+          // widgets of the suite (My day, Inbox, Instance status), kept for
+          // the home screens they are on, no longer in the picker. With
+          // widgetFeatures react-native-android-widget names the settings
+          // screen: configuration_optional keeps it from ever opening for them.
+          androidWidget("FlowplanTasks", { minWidth: "250dp", minHeight: "110dp", targetCellWidth: 4, targetCellHeight: 2, maxResizeWidth: "500dp", maxResizeHeight: "500dp", resizeMode: "horizontal|vertical", widgetFeatures: "configuration_optional|hide_from_picker" }),
+          androidWidget("FlowplanInbox", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, resizeMode: "none", widgetFeatures: "configuration_optional|hide_from_picker" }),
+          androidWidget("FlowplanInstance", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "400dp", maxResizeHeight: "250dp", resizeMode: "horizontal|vertical", widgetFeatures: "configuration_optional|hide_from_picker" }),
+          androidWidget("FlowplanLive", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "500dp", maxResizeHeight: "300dp", resizeMode: "horizontal|vertical", widgetFeatures: "configuration_optional|hide_from_picker" }),
+          androidWidget("FlowplanStorage", { minWidth: "110dp", minHeight: "110dp", targetCellWidth: 2, targetCellHeight: 2, maxResizeWidth: "400dp", maxResizeHeight: "250dp", resizeMode: "horizontal|vertical", widgetFeatures: "configuration_optional|hide_from_picker" }),
           ...SUITE_ANDROID.map(([name, cells]) =>
             androidWidget(name, {
               minWidth: cells[0] > 2 ? "250dp" : "110dp",

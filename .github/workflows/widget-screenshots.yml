@@ -1,0 +1,160 @@
+# Screenshots of the iOS home and lock screen widgets (plugins/widget-suite)
+# with fixed sample content, so a change to the widgets can be looked at
+# without installing a build: tools/widget-snapshots draws the shipped
+# SwiftUI views in the iOS simulator – every kind in each of its families,
+# light and dark, and the medium size in a second instance's colour.
+#
+# The images go to the orphan branch widget-screenshots, under
+# <pr>/<commit>/ (a run without a pull request: ref-<branch>/<commit>/),
+# and one comment on the pull request shows them from
+# raw.githubusercontent.com (the repository is public). The branch holds one
+# commit, rewritten each time: only the newest commit of each open pull
+# request (and branch) is kept. Like flowplan's pr-screenshots.
+#
+# Pull requests from forks get the screenshots as the run's artifact only
+# (their token cannot write).
+name: Widget screenshots
+
+on:
+  pull_request:
+    paths:
+      - plugins/widget-suite/ios/**
+      - plugins/widget-suite/locales/**
+      - plugins/widget-suite/strings.js
+      - plugins/intents/strings.js
+      - modules/flowplan-native/ios/WidgetShared.swift
+      - tools/widget-snapshots/**
+      - .github/workflows/widget-screenshots.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widget-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    # Xcode with the iOS simulator; the widgets need no signing here.
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The newest stable Xcode on the runner (betas are skipped).
+      - name: Select Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode/Contents/Developer"; fi
+          xcodebuild -version
+      - name: Build the screenshot app
+        run: tools/widget-snapshots/build.sh "$RUNNER_TEMP/build"
+      - name: Render in the simulator
+        run: tools/widget-snapshots/run.sh "$RUNNER_TEMP/build/WidgetSnapshots.app" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: widget-screenshots
+          path: |
+            ${{ runner.temp }}/shots/*.png
+            ${{ runner.temp }}/shots/shots.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: render
+    # Not for forks: their token is read-only (the artifact has the images).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      # One at a time: they all rewrite the branch widget-screenshots.
+      group: widget-screenshots-branch
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/widget-snapshots
+      - uses: actions/download-artifact@v8
+        with:
+          name: widget-screenshots
+          path: ${{ runner.temp }}/shots
+      # The pull request: the event's, or (run by hand) the open one of the branch.
+      - name: Pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          number="$NUMBER"
+          if [ -z "$number" ]; then
+            number=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq '.[0].number // empty')
+          fi
+          if [ -n "$number" ]; then folder="$number"; else folder="ref-$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')"; fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+      - name: Images onto the branch widget-screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLDER: ${{ steps.pr.outputs.folder }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          shots="$RUNNER_TEMP/shots"
+          # Only <case>--<family>-<variant>.png and shots.json, nothing else.
+          find "$shots" -type f ! -name '*.png' ! -name shots.json -delete
+          find "$shots" -type f -name '*.png' ! -regex '.*/[a-z0-9-]+--[a-z]+-[a-z-]+\.png' -delete
+          work="$RUNNER_TEMP/branch"
+          git init -q "$work"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 "$remote" widget-screenshots; then git checkout -q FETCH_HEAD; fi
+          # Folders of closed pull requests and deleted branches go; of this
+          # one only the newest commit stays.
+          for dir in */; do
+            n="${dir%/}"
+            [ "$n" = "$FOLDER" ] && continue
+            case "$n" in
+              ref-*) gh api "repos/$GITHUB_REPOSITORY/branches/${n#ref-}" > /dev/null 2>&1 || rm -rf "$n" ;;
+              *[!0-9]*) ;;
+              *) state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .state 2>/dev/null || echo closed)
+                 [ "$state" = open ] || rm -rf "$n" ;;
+            esac
+          done
+          rm -rf "$FOLDER"
+          mkdir -p "$FOLDER/$SHA"
+          cp "$shots"/*.png "$shots/shots.json" "$FOLDER/$SHA/"
+          git checkout -q --orphan next
+          git add -A
+          git commit -q -m "Widget screenshots of open pull requests"
+          git push -q -f "$remote" HEAD:refs/heads/widget-screenshots
+          echo "Images: https://github.com/$GITHUB_REPOSITORY/tree/widget-screenshots/$FOLDER/$SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          FOLDER: ${{ steps.pr.outputs.folder }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node tools/widget-snapshots/comment.js "$RUNNER_TEMP/shots" > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$PR" ]; then echo "No open pull request for this branch: no comment."; exit 0; fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- flowplan-widget-screenshots -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+          echo "Widget screenshots posted on #$PR."

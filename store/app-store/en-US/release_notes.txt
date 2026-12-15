@@ -1,4 +1,6 @@
 What's new:
-• Quick capture: the optional text field folds away under “+ Text” and opens with one tap, leaving more room for the title.
-• The “Due today” switch is now “As a task”, as in the desktop app.
-• Meeting Live Activity: only timed events within one day show up, no more multi-day or all-day events.
+• Redesigned widgets: one calm, consistent look on iPhone and iPad, in your instance's colour.
+• Choose the instance: every widget follows the profile you opened last by default, or you pick an instance directly. A tap always opens the right instance.
+• New widgets: Inbox (mark as read right in the widget) and Instance status for administrators.
+• More sizes: Pages, My day and Journal on the Lock Screen, lists in extra large on iPad, StandBy.
+• Deadline with a “Done” button, start a study deck directly, choose how many items a widget shows.
