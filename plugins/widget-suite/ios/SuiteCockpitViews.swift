@@ -417,7 +417,7 @@ struct FPCockpitAllView: View {
   var body: some View {
     let rows: [Row] = self.rows
     let attention: Int = rows.filter { $0.light == "late" || $0.light == "warn" }.count
-    let headline: String = attention > 0 ? FPFormat.count("%d need attention", attention) : L("All fine")
+    let headline: String = attention > 0 ? FPFormat.count("Attention needed: %d", attention) : L("All fine")
     let title: String = L("Instance cockpit")
     if family == .systemSmall {
       VStack(alignment: .leading, spacing: FPGrid.section) {

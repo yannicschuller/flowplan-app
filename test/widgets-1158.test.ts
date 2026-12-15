@@ -141,7 +141,7 @@ test("cockpit, all instances: one row per instance, 403 left out, the ones that 
       ["Work", "good", "All fine"],
     ],
   );
-  assert.equal(view.headline, "1 need attention");
+  assert.equal(view.headline, "Attention needed: 1");
   // Each row opens that instance's monitoring page in its own profile.
   assert.equal(view.rows[0].url, "flowplan://open?path=%2F%23admin%2Fmonitoring&profile=club");
   // Nowhere an administrator: "Administrators only"; no profile signed in: sign in.

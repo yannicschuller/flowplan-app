@@ -337,7 +337,7 @@
   "Crashes": "Crashes",
   "Requests per hour, last 24 hours": "Requests per hour, last 24 hours",
   "Instance cockpit": "Instance cockpit",
-  "%d need attention": "Attention needed: %d",
+  "Attention needed: %d": "Attention needed: %d",
   "Encrypted message": "Encrypted message",
   "Chat": "Chat",
   "No unread messages": "No unread messages",

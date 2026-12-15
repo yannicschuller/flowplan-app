@@ -337,7 +337,7 @@
   "Crashes": "Plantages",
   "Requests per hour, last 24 hours": "Requêtes par heure, dernières 24 heures",
   "Instance cockpit": "Tableau de bord de l’instance",
-  "%d need attention": "%d à surveiller",
+  "Attention needed: %d": "%d à surveiller",
   "Encrypted message": "Message chiffré",
   "Chat": "Discussions",
   "No unread messages": "Aucun message non lu",

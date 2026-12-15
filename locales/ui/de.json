@@ -612,7 +612,7 @@
   "cockpitServer": "Server",
   "cockpitWorkers": "Dienste mit Fehlern",
   "cockpitQuota": "Arbeitsbereiche fast voll",
-  "cockpitAttention": "{count} brauchen Aufmerksamkeit",
+  "cockpitAttention": "Aufmerksamkeit nötig: {count}",
   "configInstances": "Instanzen",
   "cockpitOne": "Die Instanz des Profils",
   "cockpitAll": "Alle Instanzen",

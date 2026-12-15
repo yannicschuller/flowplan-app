@@ -337,7 +337,7 @@
   "Crashes": "崩溃",
   "Requests per hour, last 24 hours": "每小时请求数，最近 24 小时",
   "Instance cockpit": "实例驾驶舱",
-  "%d need attention": "%d 个需要关注",
+  "Attention needed: %d": "%d 个需要关注",
   "Encrypted message": "加密消息",
   "Chat": "聊天",
   "No unread messages": "没有未读消息",

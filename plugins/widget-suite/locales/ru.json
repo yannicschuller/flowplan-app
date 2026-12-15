@@ -337,7 +337,7 @@
   "Crashes": "Сбои",
   "Requests per hour, last 24 hours": "Запросы в час за последние 24 часа",
   "Instance cockpit": "Панель экземпляра",
-  "%d need attention": "Требуют внимания: %d",
+  "Attention needed: %d": "Требуют внимания: %d",
   "Encrypted message": "Зашифрованное сообщение",
   "Chat": "Чат",
   "No unread messages": "Нет непрочитанных сообщений",

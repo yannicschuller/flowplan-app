@@ -337,7 +337,7 @@
   "Crashes": "Awarie",
   "Requests per hour, last 24 hours": "Żądania na godzinę, ostatnie 24 godziny",
   "Instance cockpit": "Kokpit instancji",
-  "%d need attention": "Wymaga uwagi: %d",
+  "Attention needed: %d": "Wymaga uwagi: %d",
   "Encrypted message": "Zaszyfrowana wiadomość",
   "Chat": "Czat",
   "No unread messages": "Brak nieprzeczytanych wiadomości",
