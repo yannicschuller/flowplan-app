@@ -14,7 +14,7 @@ import { coerceLocalized, isLocaleCode } from "./locale";
 import { cleanCallout, cleanLook, cleanScene } from "./scene";
 import { cleanTypography } from "./typography";
 import { cleanImportedFont } from "./uploaded-assets";
-import type { ElementTransform, ImageElement, ImportedFont, Look, ProjectState, ScreenshotFontId, Slide, TextElement } from "./types";
+import type { BackgroundGradient, ElementTransform, ImageElement, ImportedFont, Look, ProjectState, ScreenshotFontId, Slide, TextElement } from "./types";
 import { isRecord as record } from "./utils";
 
 // --- Validation -------------------------------------------------------------
@@ -73,6 +73,7 @@ const deck = identified(" deck must be an array", " screens must have unique non
   screenshotSecondary: z.optional(text(": screenshotSecondary must be a string")),
   label: copy(COPY),
   headline: copy(COPY),
+  subline: copy(COPY),
   inverted: z.optional(z.boolean({ error: ": inverted must be a boolean" })),
   callout: z.optional(
     z.looseObject(
@@ -209,6 +210,7 @@ function cleanImageElement(value: unknown): ImageElement | undefined {
     src: raw.src,
     transform,
     ...(raw.fit === "cover" || raw.fit === "contain" ? { fit: raw.fit } : {}),
+    ...(raw.frame === "iphone" || raw.frame === "ipad" ? { frame: raw.frame } : {}),
     ...(raw.fade &&
     typeof raw.fade === "object" &&
     ["top", "bottom", "left", "right"].includes(raw.fade.edge as string) &&
@@ -234,8 +236,19 @@ function cleanFontId(value: unknown, importedFont: ImportedFont | undefined): Sc
   return fontAvailable(id as ScreenshotFontId, importedFont) ? (id as ScreenshotFontId) : DEFAULT_SCREENSHOT_FONT_ID;
 }
 
+// Two to six hex stops and a finite angle, or nothing.
+function cleanBackgroundGradient(value: unknown): BackgroundGradient | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Partial<BackgroundGradient>;
+  if (typeof raw.angle !== "number" || !Number.isFinite(raw.angle) || !Array.isArray(raw.stops)) return undefined;
+  const stops = raw.stops.map(cleanHexColor);
+  if (stops.length < 2 || stops.length > 6 || stops.some((stop) => !stop)) return undefined;
+  return { angle: raw.angle, stops: stops as string[] };
+}
+
 function migrateSlide(slide: Slide): Slide {
   const backgroundColor = cleanHexColor(slide.backgroundColor);
+  const backgroundGradient = cleanBackgroundGradient(slide.backgroundGradient);
   const transforms = slide.transforms
     ? Object.fromEntries(
         Object.entries(slide.transforms)
@@ -255,8 +268,10 @@ function migrateSlide(slide: Slide): Slide {
     ...slide,
     label: coerceLocalized(slide.label as unknown),
     headline: coerceLocalized(slide.headline as unknown),
+    ...(slide.subline !== undefined ? { subline: coerceLocalized(slide.subline as unknown) } : {}),
     typography: cleanTypography(slide.typography),
     ...(backgroundColor ? { backgroundColor } : { backgroundColor: undefined }),
+    ...(backgroundGradient ? { backgroundGradient } : { backgroundGradient: undefined }),
     ...(transforms && Object.keys(transforms).length > 0 ? { transforms } : { transforms: undefined }),
     ...(textElements && textElements.length > 0 ? { textElements } : { textElements: undefined }),
     ...(imageElements && imageElements.length > 0 ? { imageElements } : { imageElements: undefined }),

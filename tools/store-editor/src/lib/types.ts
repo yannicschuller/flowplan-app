@@ -76,6 +76,8 @@ export type SlideTypography = {
   labelScale?: number;
   /** Main headline, or feature-graphic tagline (default 1). */
   headlineScale?: number;
+  /** Line under the headline (default 1). */
+  sublineScale?: number;
   /** Feature graphic app name only (default 1). */
   appNameScale?: number;
 };
@@ -85,6 +87,11 @@ export type ImageElement = {
   src: string;
   transform: ElementTransform;
   fit?: "cover" | "contain";
+  /**
+   * Draw the image as a screen inside this device's frame (its Apple bezel
+   * when measured), like the deck's own devices. `src` may contain {locale}.
+   */
+  frame?: FramedImageDevice;
   fade?: {
     edge: "top" | "bottom" | "left" | "right";
     amount: number;
@@ -92,6 +99,16 @@ export type ImageElement = {
 };
 
 /** Magnified loupe of the primary screenshot, placed by transforms.callout. */
+/** Devices an image element can be framed in (see ImageElement.frame). */
+export type FramedImageDevice = "iphone" | "ipad";
+
+/** A per-screen linear gradient in place of the deck's backdrop (hex colours, evenly spaced). */
+export type BackgroundGradient = {
+  /** CSS angle in degrees. */
+  angle: number;
+  stops: string[];
+};
+
 export type Callout = {
   /** Point of the screenshot to magnify, as 0–1 fractions of its width/height. */
   focusX: number;
@@ -106,12 +123,16 @@ export type Slide = {
   layout: SlideLayout;
   label: LocalizedText;       // tiny uppercase caption above headline, per locale
   headline: LocalizedText;    // multi-line; newlines are intentional, per locale
+  /** Optional short line under the headline, in the caption's flow, per locale. */
+  subline?: LocalizedText;
   screenshot: string;         // path under /screenshots/ — may contain {locale}
   screenshotSecondary?: string; // for two-devices layout — may contain {locale}
   inverted?: boolean;         // dark background variant
   /** Optional relative font-size scales for built-in caption text. */
   typography?: SlideTypography;
   backgroundColor?: string;   // per-slide hex color override
+  /** Per-slide gradient; replaces the scene backdrop on this screen. */
+  backgroundGradient?: BackgroundGradient;
   // Per-element overrides; when present, replaces layout default placement.
   transforms?: Partial<Record<BuiltInElementId, ElementTransform>>;
   textElements?: TextElement[];

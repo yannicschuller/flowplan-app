@@ -105,6 +105,8 @@ function shots(locale, ids, dataDir, channelId) {
     ],
     // The channel while Mara and Jonas are in a call.
     ["chat", { hash: `#chat/${channelId}`, steps: (page) => page.waitForTimeout(1500) }],
+    // The projects database in its first view, the table (the creative asset's iPad).
+    ["table", { hash: `#page=${ids.projects}` }],
     ["board", { hash: `#page=${ids.projects}`, steps: (page) => tab(page, "Board") }],
     ["inbox", { hash: "#inbox" }],
     [

@@ -35,7 +35,10 @@ function deckImages(state: ProjectState, device: Device, only?: number[]): strin
       if (drawn.front || (drawn.back && !isDuoDevice(device) && !slide.screenshotSecondary)) paths.push(resolveScreenshot(slide.screenshot, locale));
       if (drawn.back) paths.push(resolveScreenshot(slide.screenshotSecondary, locale));
     }
-    for (const image of slide.imageElements || []) paths.push(image.src);
+    for (const image of slide.imageElements || []) {
+      for (const locale of state.locales) paths.push(resolveScreenshot(image.src, locale));
+      if (image.frame) paths.push(...frameAssetPaths(image.frame, "portrait"));
+    }
   }
   return paths;
 }

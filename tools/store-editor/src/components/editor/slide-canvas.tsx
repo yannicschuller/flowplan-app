@@ -45,6 +45,7 @@ type Props = {
 type DeckEditHandlers = {
   onLabelChange?: (slideId: string, v: string) => void;
   onHeadlineChange?: (slideId: string, v: string) => void;
+  onSublineChange?: (slideId: string, v: string) => void;
   onTextElementTextChange?: (slideId: string, id: string, v: string) => void;
   onElementChange?: (slideId: string, id: ElementId, t: ElementTransform) => void;
   onRemoveElement?: (id: ElementId) => void;
@@ -319,6 +320,7 @@ const DeckSlideElements = React.memo(function DeckSlideElements({
         ? {
             onLabelChange: (v) => edit?.onLabelChange?.(slideId, v),
             onHeadlineChange: (v) => edit?.onHeadlineChange?.(slideId, v),
+            onSublineChange: (v) => edit?.onSublineChange?.(slideId, v),
             onTextElementTextChange: (id, v) => edit?.onTextElementTextChange?.(slideId, id, v),
             onElementChange: (id, t) => edit?.onElementChange?.(slideId, id, t),
             onRemoveElement: edit?.onRemoveElement,
@@ -380,6 +382,17 @@ const SlideBackground = React.memo(function SlideBackground({
         color: colors.fg,
       }}
     >
+      {slide.backgroundGradient ? (
+        // A screen's own gradient replaces the deck's backdrop (the creative asset's brand wash).
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: `linear-gradient(${slide.backgroundGradient.angle}deg, ${slide.backgroundGradient.stops.join(", ")})`,
+          }}
+        />
+      ) : (
       <SceneBackdrop
         scene={scene}
         theme={theme}
@@ -394,6 +407,7 @@ const SlideBackground = React.memo(function SlideBackground({
         inverted={inverted && !slide.backgroundColor}
         blobsInverted={inverted}
       />
+      )}
     </div>
   );
 });

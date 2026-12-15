@@ -156,6 +156,29 @@ describe("normalizeProject", () => {
     expect(slide.imageElements![0].fade).toEqual({ edge: "top", amount: 100 });
   });
 
+  it("keeps a creative's sub line, gradient and framed images, and drops broken ones", () => {
+    const input = clone(DEFAULT_PROJECT);
+    const image = (id: string, frame: string) => ({ id, src: "/ipad/{locale}/table.png", frame, transform: { x: -40, y: 0, width: 770, height: 1000 } });
+    input.slidesByDevice["creative-universal"] = [
+      {
+        id: "a",
+        layout: "split-landscape",
+        label: { en: "L" },
+        headline: { en: "H" },
+        subline: { en: "Docs · Databases" },
+        screenshot: "",
+        backgroundGradient: { angle: 165, stops: ["#f5f4f8", "#C2C5F5"] },
+        imageElements: [image("ipad", "ipad"), image("fridge", "fridge")] as never,
+      },
+      { id: "b", layout: "split-landscape", label: {}, headline: {}, screenshot: "", backgroundGradient: { angle: 90, stops: ["#FFFFFF"] } },
+    ];
+    const [framed, broken] = normalizeProject(input).slidesByDevice["creative-universal"];
+    expect(framed.subline).toEqual({ en: "Docs · Databases" });
+    expect(framed.backgroundGradient).toEqual({ angle: 165, stops: ["#F5F4F8", "#C2C5F5"] });
+    expect(framed.imageElements!.map((element) => element.frame)).toEqual(["ipad", undefined]);
+    expect(broken.backgroundGradient).toBeUndefined();
+  });
+
   it("throws rather than loading a project that fails validation", () => {
     expect(() => normalizeProject({ slidesByDevice: { fridge: [] } } as unknown as Partial<ProjectState>)).toThrow("Unknown deck device: fridge");
   });

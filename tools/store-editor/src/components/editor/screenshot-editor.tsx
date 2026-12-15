@@ -176,7 +176,7 @@ export function ScreenshotEditor() {
   );
 
   const patchLocalized = React.useCallback(
-    (slideId: string, key: "label" | "headline", value: string) =>
+    (slideId: string, key: "label" | "headline" | "subline", value: string) =>
       setState((prev) => updateSlideIn(prev, slideId, (slide) => ({ [key]: writeLocalized(slide[key], prev.locale, value) }))),
     [setState],
   );
@@ -214,6 +214,7 @@ export function ScreenshotEditor() {
 
   const patchLabel = React.useCallback((slideId: string, v: string) => patchLocalized(slideId, "label", v), [patchLocalized]);
   const patchHeadline = React.useCallback((slideId: string, v: string) => patchLocalized(slideId, "headline", v), [patchLocalized]);
+  const patchSubline = React.useCallback((slideId: string, v: string) => patchLocalized(slideId, "subline", v), [patchLocalized]);
 
   // Keyed on the screen's id, not the screen: it stays the same function while
   // the screen is edited, so the memoised canvas isn't re-rendered for it.
@@ -515,6 +516,7 @@ export function ScreenshotEditor() {
               onActiveSlideChange={setActiveSlideId}
               onLabelChange={patchLabel}
               onHeadlineChange={patchHeadline}
+              onSublineChange={patchSubline}
               onTextElementTextChange={patchTextElementText}
               onElementChange={patchElementTransform}
               onSelectElement={setSelectedElement}
