@@ -576,6 +576,17 @@ function FlowplanTimer(props: TimerProps, environment: LiveActivityEnvironment) 
       modifiers={[font({ textStyle, weight: "semibold" }), monospacedDigit(), foregroundStyle(brand), frame({ maxWidth: 76 })]}
     />
   );
+  // "Stop" without opening the app (flowplan#1165): the tap reaches the app's
+  // process, which stops the timer itself (FlowplanTimerStop.swift). The
+  // text is the app's own; after an instance's push (which has none) the
+  // icon alone.
+  const stop = props.stopLabel ? (
+    <Button label={props.stopLabel} systemImage="stop.fill" target="stop" modifiers={[tint(brand), accessibilityLabel(props.stopLabel)]} />
+  ) : (
+    <Button target="stop" modifiers={[tint(brand)]}>
+      <Image systemName="stop.fill" />
+    </Button>
+  );
   return {
     banner: (
       <HStack spacing={12} modifiers={[padding({ all: 16 })]}>
@@ -588,6 +599,7 @@ function FlowplanTimer(props: TimerProps, environment: LiveActivityEnvironment) 
         </VStack>
         <Spacer />
         {clock("title")}
+        {stop}
       </HStack>
     ),
     compactLeading: <Image systemName="timer" modifiers={[foregroundStyle(brand)]} />,
@@ -601,12 +613,16 @@ function FlowplanTimer(props: TimerProps, environment: LiveActivityEnvironment) 
     ),
     expandedTrailing: clock("title3"),
     expandedBottom: (
-      <VStack alignment="leading" spacing={2}>
-        <Text modifiers={[font({ textStyle: "subheadline", weight: "semibold" }), lineLimit(1)]}>{props.title}</Text>
-        {props.database ? (
-          <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle({ type: "hierarchical", style: "secondary" }), lineLimit(1)]}>{props.database}</Text>
-        ) : null}
-      </VStack>
+      <HStack spacing={10}>
+        <VStack alignment="leading" spacing={2}>
+          <Text modifiers={[font({ textStyle: "subheadline", weight: "semibold" }), lineLimit(1)]}>{props.title}</Text>
+          {props.database ? (
+            <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle({ type: "hierarchical", style: "secondary" }), lineLimit(1)]}>{props.database}</Text>
+          ) : null}
+        </VStack>
+        <Spacer />
+        {stop}
+      </HStack>
     ),
   };
 }

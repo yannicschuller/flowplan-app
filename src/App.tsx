@@ -54,7 +54,7 @@ import { shouldAskFullScreen } from "./screens/CallSettings";
 import { openFullScreenSettings } from "../modules/flowplan-calls/src";
 import { relayMismatch, widgetPushField } from "./push-relay";
 import { onLiveTokensChanged } from "./native/live-push";
-import { apply, leaveInstance, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
+import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
 import { clearSuiteAnswers, connection, forgetSuiteProfile, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
 import { forgetCaptureQueue, startCaptureQueue } from "./native/capture-queue";
@@ -334,7 +334,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     const spotlight = addOpenedLinkListener(appLink);
     // "End" and "Stop" in the Live Activities.
     const activityButtons = listenToActivityButtons();
+    // "Stop" in the timer's Live Activity, which Swift answered (iOS).
+    const timerStop = listenToTimerStop();
     return () => {
+      timerStop.remove();
       spotlight.remove();
       intentLinks.remove();
       activityButtons.remove();

@@ -167,7 +167,9 @@ export function inboxWidget(summary: Summary | null, locale: Locale): InboxWidge
 }
 
 // The running timer as Live Activity (iOS) or ongoing notification (Android).
-export type TimerProps = { title: string; database: string; start: number; label: string; url: string };
+// stopLabel: the Live Activity's "Stop" (flowplan#1165, timer-stop.ts) – the
+// app adds it; what an instance pushes has it not.
+export type TimerProps = { title: string; database: string; start: number; label: string; url: string; stopLabel?: string };
 export function timerProps(summary: Summary | null, locale: Locale): TimerProps | null {
   const timer = summary?.timer;
   if (!timer) return null;

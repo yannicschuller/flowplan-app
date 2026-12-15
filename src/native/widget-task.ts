@@ -7,11 +7,16 @@ import { inboxWidget, tasksWidget } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget } from "../admin";
 import { renderAdminLive, renderAdminStatus, renderAdminStorage, renderInbox, renderTasks } from "../widgets/android";
 import { kindOfWidget } from "../widgets/suite";
-import { adminStateFor, apply, fetchSummary, legacyAccent } from "./sync";
+import { adminStateFor, apply, fetchSummary, legacyAccent, stopTimerFromNotification } from "./sync";
 import { handleSuiteClick, refreshAndroidSuite, suiteRender, widgetRemoved } from "./suite";
+import { TIMER_STOP_CLICK } from "../timer-stop";
 
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget, clickAction, clickActionData }: WidgetTaskHandlerProps) {
   const lang = applyDeviceLocale();
+  // "Stop" on the timer's notification (flowplan#1165): sent here by
+  // FlowplanNativeModule.kt through one of the widget providers, whichever
+  // (widget id -1).
+  if (widgetAction === "WIDGET_CLICK" && clickAction === TIMER_STOP_CLICK) return stopTimerFromNotification();
   // The configurable widgets (native/suite.ts): their own requests – also
   // "Karten fällig" (FlowplanStudy, #352).
   const kind = kindOfWidget(widgetInfo.widgetName);

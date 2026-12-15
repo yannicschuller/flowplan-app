@@ -6,19 +6,21 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { requestWidgetUpdate } from "react-native-android-widget";
-import { hideTimer, showTimer } from "../../modules/flowplan-native/src";
+import { addTimerStopListener, hideTimer, setTimerStopTexts, showTimer } from "../../modules/flowplan-native/src";
 import { locale, t } from "../i18n";
 import { timeoutSignal } from "../server";
 import { instanceFetch } from "../custom-headers";
 import { store } from "../store";
-import { inboxWidget, isSummary, localDay, studyOf, tasksWidget, timerProps, widgetProps, type Summary } from "../summary";
+import { inboxWidget, isSummary, localDay, studyOf, tasksWidget, timerProps, widgetProps, type Summary, type TimerProps } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget, isAdminSummary, nextAdminState, type AdminState } from "../admin";
 import { renderAdminLive, renderAdminStatus, renderAdminStorage, renderInbox, renderTasks } from "../widgets/android";
 import { parseTheme, widgetAccent, type Accent } from "../widgets/suite";
 import { setQuickActions } from "./actions";
 import { syncShortcuts } from "../android/shortcuts";
 import type * as IosWidgets from "../widgets/ios";
-import { clearSuiteAnswers, refreshSuite, timeZone } from "./suite";
+import { clearSuiteAnswers, connection, refreshSuite, timeZone } from "./suite";
+import { stopOutcome, timerActivityProps, timerNotification, type TimerState } from "../timer-stop";
+import { widgetAction } from "../widgets/api";
 import { http } from "./push";
 import { leaveWidgetPush, syncWidgetPush } from "./widget-push";
 import { setDevicePush } from "../push-relay";
@@ -242,6 +244,17 @@ export async function updateWidgets(summary: Summary | null = store.summary(), a
   ]);
 }
 
+// The timer's notification (Android): running with "Stop", while "Stop" is
+// asked, or after it did not work (timer-stop.ts).
+function drawTimer(props: TimerProps, state: TimerState) {
+  showTimer({
+    ...timerNotification(props, state, { stop: t("timerStop"), stopping: t("timerStopping"), failed: t("timerStopFailed") }),
+    channelId: "timer",
+    channelName: t("channelTimer"),
+    channelDescription: t("channelTimerText"),
+  });
+}
+
 // The running timer: Live Activity on iOS, ongoing notification on Android.
 export async function updateTimer(summary: Summary | null) {
   const props = timerProps(summary, locale());
@@ -250,22 +263,17 @@ export async function updateTimer(summary: Summary | null) {
     if (key === lastTimer) return;
     lastTimer = key;
     if (!props) return hideTimer();
-    showTimer({
-      title: props.title,
-      text: props.database,
-      label: props.label,
-      start: props.start,
-      url: props.url,
-      channelId: "timer",
-      channelName: t("channelTimer"),
-      channelDescription: t("channelTimerText"),
-    });
+    drawTimer(props, "running");
     return;
   }
   if (!ios) return;
+  // What Swift says when "Stop" in the Live Activity did not work
+  // (FlowplanTimerStop.swift), in the app's language.
+  if (props) setTimerStopTexts({ title: t("timerStopFailedTitle"), body: t("timerStopFailedBody") });
+  const live = props ? timerActivityProps(props, t("timerStop")) : null;
   try {
     const running = ios.timerActivity.getInstances();
-    if (!props) {
+    if (!live) {
       endLiveActivity("timer");
       await Promise.allSettled(running.map((activity) => activity.end("immediate")));
       lastTimer = "";
@@ -273,14 +281,62 @@ export async function updateTimer(summary: Summary | null) {
     }
     if (key === lastTimer && running.length) return;
     if (running.length) {
-      await running[0].update(props);
+      await running[0].update(live);
       watchLiveActivity("timer", running[0] as PushTokenActivity);
       await Promise.allSettled(running.slice(1).map((activity) => activity.end("immediate")));
     } else {
       // iOS starts Live Activities only while the app is in the foreground;
       // in the background this fails and the next foreground refresh starts it.
-      watchLiveActivity("timer", ios.timerActivity.start(props, props.url) as PushTokenActivity);
+      watchLiveActivity("timer", ios.timerActivity.start(live, live.url) as PushTokenActivity);
     }
     lastTimer = key;
   } catch {}
+}
+
+// The timer stopped without the app (flowplan#1165): gone at once – also when
+// the instance cannot be asked right now, whose last summary would bring it
+// back – then everything fresh (widgets, badge, the "Time" widget).
+async function timerStopped() {
+  const summary = store.summary();
+  if (summary?.timer) store.setSummary({ ...summary, timer: null });
+  lastTimer = "";
+  await refresh();
+}
+
+// "Stop" on the timer's notification (Android; widget-task.ts runs it in the
+// background, also while the app is closed): asks the instance like the
+// "Time" widget's "Stop" (POST /api/mobile/widgets/action, timer.stop, with an
+// Idempotency-Key). Not taken – offline, an error, signed out – the timer
+// keeps running and the notification stays with "Not stopped" and the button
+// to try again; the next refresh shows it as before.
+let stopping = false;
+export async function stopTimerFromNotification() {
+  if (stopping) return;
+  stopping = true;
+  try {
+    const props = timerProps(store.summary(), locale());
+    if (props) drawTimer(props, "stopping");
+    // Drawn again by the next refresh, whatever happens here.
+    lastTimer = "";
+    const target = connection();
+    const outcome = target ? stopOutcome(await widgetAction(target, "timer.stop")) : "signedOut";
+    if (outcome === "stopped") {
+      hideTimer();
+      await timerStopped();
+      return;
+    }
+    if (__DEV__) console.warn(`Flowplan: timer not stopped from the notification (${outcome})`);
+    if (props) drawTimer(props, "failed");
+  } finally {
+    stopping = false;
+  }
+}
+
+// iOS: Swift answered "Stop" in the timer's Live Activity (FlowplanTimerStop.swift
+// ends it itself): the app follows while it runs.
+export function listenToTimerStop() {
+  return addTimerStopListener(({ ok }) => {
+    if (ok) void timerStopped();
+    else void refresh();
+  });
 }

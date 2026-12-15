@@ -5,3 +5,4 @@ Nouveautés :
 • Plus de tailles : Pages, Ma journée et Journal sur l’écran verrouillé, listes en très grand sur iPad, mode En veille.
 • Échéance avec un bouton « Terminé », lancement direct d’un paquet de cartes, nombre d’éléments réglable.
 • Cinq nouveaux widgets : Tableau de bord de l’instance pour les administrateurs (une ou toutes vos instances en un coup d’œil), discussions non lues, Prochain appel avec « Rejoindre », Ce jour-là et Progression avec votre série.
+• Arrêtez le chronomètre sans ouvrir l’app : touchez « Arrêter » directement dans l’activité en direct, sur l’écran verrouillé et dans la Dynamic Island.

@@ -3,11 +3,14 @@ package app.flowplan.nativeshell
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.RestrictionsManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.core.app.NotificationCompat
@@ -24,7 +27,8 @@ import expo.modules.kotlin.records.Record
  *
  * - the address a managed installation suggests (EMM app restrictions, key "server");
  * - the running timer of the time tracking as an ongoing notification with a running clock –
- *   Android's counterpart of the Live Activity, promoted to a Live Update on Android 16;
+ *   Android's counterpart of the Live Activity, promoted to a Live Update on Android 16 – with
+ *   "Stop" (flowplan#1165, stopIntent);
  * - the same for what else runs now: focus, the meeting now, imports and exports, a voice
  *   memo being recorded, an incident of the instance (src/native/activities.ts);
  * - "New note" as a Quick Settings tile (CaptureTileService);
@@ -218,6 +222,8 @@ class FlowplanNativeModule : Module() {
       .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
       .setContentIntent(contentIntent)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+    // "Stop" without opening the app; left out while the instance is asked (stopLabel "").
+    if (options.stopLabel.isNotEmpty()) builder.addAction(0, options.stopLabel, stopIntent())
     if (color != 0) builder.setColor(context.getColor(color))
     val notification = builder.build()
     // Android 16: a Live Update in the status bar chip and on the lock screen.
@@ -227,6 +233,36 @@ class FlowplanNativeModule : Module() {
     } catch (_: SecurityException) {
       // Notifications not allowed: the timer simply shows in the app.
     }
+  }
+
+  /**
+   * "Stop" on the timer's notification (flowplan#1165): the tap goes to the app's widget task, the
+   * background JavaScript that also runs a widget's "Stop". react-native-android-widget starts it
+   * (WorkManager, also while the app is closed) for a WIDGET_CLICK sent to one of the app's widget
+   * providers – whether or not a widget of it is on a home screen; widget id -1 is none. The task
+   * sees the click action and stops the timer with the instance (src/native/widget-task.ts →
+   * stopTimerFromNotification in src/native/sync.ts), which then updates or removes this
+   * notification. Without a widget provider (a build without widgets) the app opens and stops it.
+   */
+  private fun stopIntent(): PendingIntent {
+    val provider: ComponentName? = try {
+      val providers = AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName, null)
+      (providers.firstOrNull { it.provider.className.endsWith(".FlowplanTasks") } ?: providers.firstOrNull())?.provider
+    } catch (_: Exception) {
+      null
+    }
+    if (provider == null) return linkIntent("flowplan://do?action=timer.stop", TIMER_ID + 1)
+    val tap = Intent("${context.packageName}.WIDGET_CLICK")
+      .setComponent(provider)
+      .putExtra("widgetId", -1)
+      .putExtra("clickAction", TIMER_STOP_CLICK)
+      .putExtra("clickActionData", Bundle().apply { putString("source", "notification") })
+    return PendingIntent.getBroadcast(
+      context,
+      TIMER_ID + 1,
+      tap,
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
   }
 
   private fun ongoingId(id: String) = ONGOING_BASE + (id.hashCode() and 0xff)
@@ -288,6 +324,8 @@ class FlowplanNativeModule : Module() {
 
   companion object {
     private const val TIMER_ID = 0x7100
+    // src/timer-stop.ts TIMER_STOP_CLICK.
+    private const val TIMER_STOP_CLICK = "FLOWPLAN_TIMER_STOP"
     private const val ONGOING_BASE = 0x7200
   }
 }
@@ -322,4 +360,6 @@ class TimerOptions : Record {
   @Field val channelId: String = "timer"
   @Field val channelName: String = "Time tracking"
   @Field val channelDescription: String = ""
+  // "Stop": the button's text; empty: no button.
+  @Field val stopLabel: String = ""
 }
