@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "那年今日",
   "gallery.FlowplanOnThisDay.description": "往年今天的日记条目和页面。",
   "gallery.FlowplanProgress.label": "进度",
-  "gallery.FlowplanProgress.description": "今天已完成与计划的对比，以及你的连续天数。"
+  "gallery.FlowplanProgress.description": "今天已完成与计划的对比，以及你的连续天数。",
+  "Backup": "备份",
+  "Error rate": "错误率",
+  "Disk free": "磁盘可用",
+  "Sign-ins": "登录",
+  "1 workspace nearly full": "1 个工作区快满了"
 }

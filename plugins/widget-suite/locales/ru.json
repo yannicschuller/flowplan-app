@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "В этот день",
   "gallery.FlowplanOnThisDay.description": "Записи дневника и страницы за этот день в прошлые годы.",
   "gallery.FlowplanProgress.label": "Прогресс",
-  "gallery.FlowplanProgress.description": "Сделанное сегодня против запланированного и ваша серия."
+  "gallery.FlowplanProgress.description": "Сделанное сегодня против запланированного и ваша серия.",
+  "Backup": "Резервная копия",
+  "Error rate": "Доля ошибок",
+  "Disk free": "Свободно на диске",
+  "Sign-ins": "Входы",
+  "1 workspace nearly full": "1 рабочее пространство почти заполнено"
 }

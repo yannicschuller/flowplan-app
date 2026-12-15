@@ -335,5 +335,10 @@
   "gallery.FlowplanOnThisDay.label": "Widget gallery (iOS and Android), flowplan#1158",
   "gallery.FlowplanOnThisDay.description": "Widget gallery (iOS and Android), flowplan#1158",
   "gallery.FlowplanProgress.label": "Widget gallery (iOS and Android), flowplan#1158",
-  "gallery.FlowplanProgress.description": "Widget gallery (iOS and Android), flowplan#1158"
+  "gallery.FlowplanProgress.description": "Widget gallery (iOS and Android), flowplan#1158",
+  "Backup": "Configurable widgets (iOS), flowplan#1158: the instance cockpit's compact tiles and its quota line",
+  "Error rate": "Configurable widgets (iOS), flowplan#1158: the instance cockpit's compact tiles and its quota line",
+  "Disk free": "Configurable widgets (iOS), flowplan#1158: the instance cockpit's compact tiles and its quota line",
+  "Sign-ins": "Configurable widgets (iOS), flowplan#1158: the instance cockpit's compact tiles and its quota line",
+  "1 workspace nearly full": "Configurable widgets (iOS), flowplan#1158: the instance cockpit's compact tiles and its quota line"
 }

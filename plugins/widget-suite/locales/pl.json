@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "Tego dnia",
   "gallery.FlowplanOnThisDay.description": "Wpisy w dzienniku i strony z tego dnia w poprzednich latach.",
   "gallery.FlowplanProgress.label": "Postęp",
-  "gallery.FlowplanProgress.description": "Ukończone dziś w porównaniu z planem, z Twoją serią."
+  "gallery.FlowplanProgress.description": "Ukończone dziś w porównaniu z planem, z Twoją serią.",
+  "Backup": "Kopia zapasowa",
+  "Error rate": "Odsetek błędów",
+  "Disk free": "Wolny dysk",
+  "Sign-ins": "Logowania",
+  "1 workspace nearly full": "1 obszar roboczy prawie pełny"
 }

@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "Neste dia",
   "gallery.FlowplanOnThisDay.description": "Entradas do diário e páginas deste dia em anos anteriores.",
   "gallery.FlowplanProgress.label": "Progresso",
-  "gallery.FlowplanProgress.description": "O que concluiu hoje face ao planeado, com a sua sequência."
+  "gallery.FlowplanProgress.description": "O que concluiu hoje face ao planeado, com a sua sequência.",
+  "Backup": "Cópia de segurança",
+  "Error rate": "Taxa de erros",
+  "Disk free": "Disco livre",
+  "Sign-ins": "Inícios de sessão",
+  "1 workspace nearly full": "1 espaço de trabalho quase cheio"
 }

@@ -106,7 +106,7 @@ struct FPCockpit {
     case "restore": return L("Restore waits for a restart")
     case "quota":
       let count: Int = data["quota"]["nearlyFull"].int ?? 0
-      return count > 0 ? FPFormat.count("%d workspaces nearly full", count) : L("Workspaces nearly full")
+      return count == 1 ? L("1 workspace nearly full") : count > 1 ? FPFormat.count("%d workspaces nearly full", count) : L("Workspaces nearly full")
     case "backupOff": return L("Scheduled backup off")
     case "mailOff": return L("No mail server set up")
     case "domains": return L("Domain not confirmed")
@@ -140,15 +140,15 @@ struct FPCockpit {
     let backup = data["backup"]
     let backupTile: FPTile
     if backup["enabled"].raw != nil && !backup["enabled"].bool {
-      backupTile = FPTile(id: "backup", label: L("Last backup"), value: L("Off"), tone: "warn")
+      backupTile = FPTile(id: "backup", label: L("Backup"), value: L("Off"), tone: "warn")
     } else if backup["failed"].bool {
-      backupTile = FPTile(id: "backup", label: L("Last backup"), value: L("Failed"), tone: "late")
+      backupTile = FPTile(id: "backup", label: L("Backup"), value: L("Failed"), tone: "late")
     } else if let at = backup["lastAt"].date {
       let age: TimeInterval = now.timeIntervalSince(at)
-      backupTile = FPTile(id: "backup", label: L("Last backup"), value: at.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)),
+      backupTile = FPTile(id: "backup", label: L("Backup"), value: at.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)),
                           tone: age > 2 * 86_400 ? "late" : age > 86_400 + 3600 ? "warn" : "good")
     } else {
-      backupTile = FPTile(id: "backup", label: L("Last backup"), value: L("No backup yet"), tone: "late")
+      backupTile = FPTile(id: "backup", label: L("Backup"), value: L("No backup yet"), tone: "late")
     }
 
     let version: String = data["version"].text
@@ -176,10 +176,10 @@ struct FPCockpit {
     active = FPTile(id: "active", label: L("Active now"), value: metrics ? Self.number(data["activeNow"]) : "–")
     tiles = [
       active,
-      FPTile(id: "errors", label: L("Error rate (1 h)"), value: Self.percent(rate), tone: rateTone),
-      FPTile(id: "disk", label: L("Free disk"), value: Self.percent(free), tone: freeTone),
+      FPTile(id: "errors", label: L("Error rate"), value: Self.percent(rate), tone: rateTone),
+      FPTile(id: "disk", label: L("Disk free"), value: Self.percent(free), tone: freeTone),
       backupTile,
-      FPTile(id: "signins", label: L("Sign-ins today"), value: metrics ? Self.number(data["signinsToday"]) : "–"),
+      FPTile(id: "signins", label: L("Sign-ins"), value: metrics ? Self.number(data["signinsToday"]) : "–"),
       FPTile(id: "requests", label: L("Requests/min"), value: metrics ? Self.number(data["requestsPerMinute"]) : "–"),
       versionTile,
       mailTile,
@@ -239,7 +239,7 @@ struct FPTileView: View {
         .font(.caption2)
         .foregroundStyle(.secondary)
         .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .minimumScaleFactor(0.65)
     }
     .padding(.horizontal, 8)
     .padding(.vertical, 5)

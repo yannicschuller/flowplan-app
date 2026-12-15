@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "An diesem Tag",
   "gallery.FlowplanOnThisDay.description": "Tagebucheinträge und Seiten von diesem Tag in früheren Jahren.",
   "gallery.FlowplanProgress.label": "Fortschritt",
-  "gallery.FlowplanProgress.description": "Heute Erledigtes gegenüber dem Geplanten, mit deiner Serie."
+  "gallery.FlowplanProgress.description": "Heute Erledigtes gegenüber dem Geplanten, mit deiner Serie.",
+  "Backup": "Sicherung",
+  "Error rate": "Fehlerrate",
+  "Disk free": "Platte frei",
+  "Sign-ins": "Anmeldungen",
+  "1 workspace nearly full": "1 Arbeitsbereich fast voll"
 }

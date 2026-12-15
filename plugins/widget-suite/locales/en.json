@@ -383,5 +383,10 @@
   "gallery.FlowplanOnThisDay.label": "On this day",
   "gallery.FlowplanOnThisDay.description": "Journal entries and pages from this day in earlier years.",
   "gallery.FlowplanProgress.label": "Progress",
-  "gallery.FlowplanProgress.description": "Done today against what you planned, with your streak."
+  "gallery.FlowplanProgress.description": "Done today against what you planned, with your streak.",
+  "Backup": "Backup",
+  "Error rate": "Error rate",
+  "Disk free": "Disk free",
+  "Sign-ins": "Sign-ins",
+  "1 workspace nearly full": "1 workspace nearly full"
 }
