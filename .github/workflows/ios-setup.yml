@@ -14,8 +14,16 @@
 #      (iPhone 6.9" and 6.5", iPad 13") from store/app-store – without
 #      submitting, unless "submit" is on;
 #   5. with "creative" on: the product page header and search results image
-#      (iOS 27) of every language from store/app-store/creative, into the
-#      Asset Library and onto the version (before it is submitted).
+#      (iOS 27) of every language from store/app-store/creative –
+#      universal.png (5244×2950) for both – into the Asset Library and
+#      onto the version (before it is submitted);
+#   6. with "previews" on: the App Preview video of every language
+#      (store/app-store/preview/<locale>/flowplan-preview-iphone.mp4) into
+#      App Previews of the version for the 6.9" iPhone, poster frame at 5 s
+#      (before it is submitted).
+#
+# Only creative assets and preview videos, nothing else: identifiers,
+# signing, listing and submit off, creative and previews on.
 #
 # What the API cannot do (create the app record, register the App Group) ends
 # the run red with the exact values to enter in the browser – in the log and
@@ -48,7 +56,11 @@ on:
         type: boolean
         default: true
       creative:
-        description: "Product page header and search results image (store/app-store/creative) onto the version"
+        description: "Product page header and search results image (store/app-store/creative, universal.png for both) onto the version"
+        type: boolean
+        default: false
+      previews:
+        description: "App Preview video of each language (store/app-store/preview) onto the version, iPhone 6.9\""
         type: boolean
         default: false
       submit:
@@ -68,7 +80,8 @@ jobs:
     # Only what the owner started.
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: macos-latest
-    timeout-minutes: 45
+    # Processing the preview videos can take a while (up to 25 minutes).
+    timeout-minutes: 75
     env:
       IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -119,4 +132,5 @@ jobs:
           listing:${{ inputs.listing }}
           screenshots:${{ inputs.screenshots }}
           creative:${{ inputs.creative }}
+          previews:${{ inputs.previews }}
           submit:${{ inputs.submit }}
