@@ -218,7 +218,7 @@ test("Number of items: tasks, pages and the inbox ask for at most that many", ()
 
 test("the old widgets: kept for the screens they are on, out of the picker, rebuilt in the suite", () => {
   const android = (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === "react-native-android-widget") as [string, { widgets: { name: string; widgetFeatures?: string }[] }];
-  for (const name of LEGACY_WIDGETS) assert.equal(android[1].widgets.find((w) => w.name === name)?.widgetFeatures, "hide_from_picker", name);
+  for (const name of LEGACY_WIDGETS) assert.equal(android[1].widgets.find((w) => w.name === name)?.widgetFeatures, "configuration_optional|hide_from_picker", name);
   const { gallery } = require("../plugins/widget-suite/strings") as { gallery: Record<string, { label: string[] }> };
   const old = ["(alt)", "(old)", "(ancien)", "(stary)", "(antigo)", "(старый)", "（旧版）"];
   for (const name of LEGACY_WIDGETS) gallery[name].label.forEach((label, i) => assert.ok(label.endsWith(old[i]), `${name} ${label}`));
