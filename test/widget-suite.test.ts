@@ -43,10 +43,11 @@ test("settings are checked: unknown values fall back, ids must be ids", () => {
   assert.deepEqual(normalizeConfig("tasks", { source: "view", pageId: "../etc", filter: "soon", max: "3" }), { source: "mine", filter: "open", max: 3 });
   assert.deepEqual(normalizeConfig("capture", { buttons: ["photo", "note", "fax"] }), { buttons: ["note", "photo"] });
   assert.deepEqual(normalizeConfig("capture", { buttons: [] }).buttons, ["note", "task", "voice", "photo"]);
-  assert.deepEqual(normalizeConfig("pinned", { mode: "page", pageId: PAGE, properties: ["a", "b", "c", "a"] }), {
+  // Three properties at most (flowplan#1147).
+  assert.deepEqual(normalizeConfig("pinned", { mode: "page", pageId: PAGE, properties: ["a", "b", "c", "d", "a"] }), {
     mode: "page",
     pageId: PAGE,
-    properties: ["a", "b"],
+    properties: ["a", "b", "c"],
     max: 10,
   });
   assert.equal(normalizeConfig("pinned", { mode: "page" }).mode, "favorites");

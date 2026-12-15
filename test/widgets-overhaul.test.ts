@@ -33,7 +33,7 @@ test("fewer widgets: the merged and the given-up ones are no longer offered, but
     assert.ok(SUITE_KINDS.includes(kind), kind);
     assert.ok(!OFFERED_KINDS.includes(kind), kind);
   }
-  assert.deepEqual([...OFFERED_KINDS], ["capture", "tasks", "calendar", "pinned", "journal", "time", "study", "metric", "deadline", "myday"]);
+  assert.deepEqual([...OFFERED_KINDS], ["capture", "tasks", "calendar", "pinned", "journal", "time", "study", "metric", "deadline", "myday", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"]);
   // iOS keeps the merged ones (their widgets stay on screens) and has My day.
   assert.ok(IOS_KINDS.includes("myday") && IOS_KINDS.includes("counter") && !IOS_KINDS.includes("mentions"));
   const settings = readFileSync(join(root, "src/screens/Settings.tsx"), "utf8");
@@ -67,7 +67,9 @@ test("Pages: favorites, recently opened (the continue-reading answer) or one pag
   assert.deepEqual(serverRequest("pinned", recent), { kind: "reading", config: { source: "recent", max: 6 } });
   assert.equal(serverRequest("pinned", normalizeConfig("pinned", {})).config.max, 10);
   // Old settings with five tasks: the widget still asks for ten and shows what fits.
-  assert.equal(serverRequest("tasks", normalizeConfig("tasks", { max: 5 })).config.max, 10);
+  // "Number of items" (flowplan#1147): the list asks for at most that many.
+  assert.equal(serverRequest("tasks", normalizeConfig("tasks", { max: 5 })).config.max, 5);
+  assert.equal(serverRequest("tasks", normalizeConfig("tasks", {})).config.max, 10);
   const view = suiteView("pinned", recent, { id: "1", kind: "reading", ok: true, data: { title: "Recently opened", items: [{ id: "1", title: "Handbook", kind: "book", progress: 0.5, url: "/" }] } }, options);
   assert.ok(view.state === "reading" && view.items[0].progress === 0.5 && view.kind === "pinned");
 });
@@ -161,8 +163,10 @@ test("Admin status: health, errors in the last hour, backup age, free disk – t
 
 test("iOS: one header, card and footer for every widget; the footer counts on its own", () => {
   const views = readFileSync(join(root, "plugins/widget-suite/ios/SuiteViews.swift"), "utf8");
-  // The footer: a live relative text, the fetch time of the answer.
-  assert.match(views, /let key: LocalizedStringKey = "\\\(Text\(fetched, style: \.relative\)\) ago"/);
+  // The footer (flowplan#1147): "Updated 14:05" as on Android, the fetch
+  // time of the answer; old: the warning and "As of".
+  assert.match(views, /Text\(String\(format: L\("Updated %@"\), time\) \+ profileName\)/);
+  assert.match(views, /Text\(String\(format: L\("As of %@"\), time\) \+ profileName\)/);
   assert.match(views, /let fetched: Date = entry\.fetched \?\? entry\.date/);
   assert.match(views, /private var footer: Bool \{ entry\.kind != "capture" && !family\.isAccessory \}/);
   // Rows come from the height the family really has.

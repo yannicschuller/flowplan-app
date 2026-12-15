@@ -14,6 +14,7 @@ import { store } from "../store";
 import { inboxWidget, isSummary, localDay, studyOf, tasksWidget, timerProps, widgetProps, type Summary } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget, isAdminSummary, nextAdminState, type AdminState } from "../admin";
 import { renderAdminLive, renderAdminStatus, renderAdminStorage, renderInbox, renderTasks } from "../widgets/android";
+import { parseTheme, widgetAccent, type Accent } from "../widgets/suite";
 import { setQuickActions } from "./actions";
 import { syncShortcuts } from "../android/shortcuts";
 import type * as IosWidgets from "../widgets/ios";
@@ -192,8 +193,19 @@ async function studyActions(summary: Summary | null) {
   else setQuickActions(true, study);
 }
 
+// The old widgets' colour (flowplan#1147): the instance's branding from the
+// summary's theme, else the workspace's accent; none (an older instance,
+// signed out): Flowplan's.
+export function legacyAccent(summary: Summary | null): Accent | null {
+  const theme = parseTheme(summary?.theme);
+  const accent = theme ? widgetAccent("instance", { theme }) : null;
+  return accent && accent !== "system" ? accent : null;
+}
+
 export async function updateWidgets(summary: Summary | null = store.summary(), admin: AdminState = store.adminState()) {
   const lang = locale();
+  const accent = legacyAccent(summary);
+  const branded = <T extends object>(props: T) => (accent ? { ...props, accent } : props);
   const tasks = tasksWidget(summary, lang),
     inbox = inboxWidget(summary, lang),
     status = adminStatusWidget(admin, lang),
@@ -206,11 +218,11 @@ export async function updateWidgets(summary: Summary | null = store.summary(), a
       ios.localizeSamples(lang);
     } catch {}
     const updates: [string, { updateSnapshot: (props: never) => void }, object][] = [
-      ["tasks", ios.tasksWidget, tasks],
-      ["inbox", ios.inboxWidget, inbox],
-      ["instance", ios.adminStatusWidget, status],
-      ["live", ios.adminLiveWidget, live],
-      ["storage", ios.adminStorageWidget, storage],
+      ["tasks", ios.tasksWidget, branded(tasks)],
+      ["inbox", ios.inboxWidget, branded(inbox)],
+      ["instance", ios.adminStatusWidget, branded(status)],
+      ["live", ios.adminLiveWidget, branded(live)],
+      ["storage", ios.adminStorageWidget, branded(storage)],
     ];
     for (const [name, widget, props] of updates) {
       try {
@@ -222,11 +234,11 @@ export async function updateWidgets(summary: Summary | null = store.summary(), a
     return;
   }
   await Promise.allSettled([
-    requestWidgetUpdate({ widgetName: "FlowplanTasks", renderWidget: (info) => renderTasks(tasks, info.height) }),
-    requestWidgetUpdate({ widgetName: "FlowplanInbox", renderWidget: () => renderInbox(inbox) }),
-    requestWidgetUpdate({ widgetName: "FlowplanInstance", renderWidget: (info) => renderAdminStatus(status, info.height, info.width) }),
-    requestWidgetUpdate({ widgetName: "FlowplanLive", renderWidget: (info) => renderAdminLive(live, info.height) }),
-    requestWidgetUpdate({ widgetName: "FlowplanStorage", renderWidget: () => renderAdminStorage(storage) }),
+    requestWidgetUpdate({ widgetName: "FlowplanTasks", renderWidget: (info) => renderTasks(tasks, info.height, accent) }),
+    requestWidgetUpdate({ widgetName: "FlowplanInbox", renderWidget: () => renderInbox(inbox, accent) }),
+    requestWidgetUpdate({ widgetName: "FlowplanInstance", renderWidget: (info) => renderAdminStatus(status, info.height, info.width, accent) }),
+    requestWidgetUpdate({ widgetName: "FlowplanLive", renderWidget: (info) => renderAdminLive(live, info.height, accent) }),
+    requestWidgetUpdate({ widgetName: "FlowplanStorage", renderWidget: () => renderAdminStorage(storage, accent) }),
   ]);
 }
 

@@ -1,4 +1,7 @@
 Neu in dieser Version:
-• Schnell erfassen: Das optionale Textfeld klappt unter „+ Text“ ein und öffnet sich mit einem Tipp – mehr Platz für den Titel.
-• Der Schalter „Heute fällig“ heißt jetzt „Als Aufgabe“, wie in der Desktop-App.
-• Live-Aktivität für Meetings: Es erscheinen nur noch Termine mit Uhrzeit an einem Tag – keine mehrtägigen oder ganztägigen mehr.
+• Widgets neu gestaltet: ein einheitlicher, ruhiger Look auf iPhone und iPad, in der Farbe deiner Instanz.
+• Instanz wählen: Jedes Widget folgt standardmäßig dem zuletzt geöffneten Profil, du kannst aber auch direkt eine Instanz wählen. Ein Tipp öffnet immer die richtige Instanz.
+• Neue Widgets: Eingang (mit „gelesen“ direkt im Widget) und Instanz-Status für Administratoren.
+• Mehr Größen: Seiten, Mein Tag und Tagebuch auf dem Sperrbildschirm, Listen extra groß auf dem iPad, StandBy.
+• Frist mit „Erledigt“-Knopf, Lernstapel direkt starten, Anzahl der Einträge einstellbar.
+• Fünf weitere Widgets: Instanz-Cockpit für Administratoren (eine oder alle Instanzen auf einen Blick), ungelesene Chats, Nächster Anruf mit „Beitreten“, An diesem Tag und Fortschritt mit deiner Serie.

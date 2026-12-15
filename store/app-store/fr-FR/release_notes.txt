@@ -1,4 +1,7 @@
 Nouveautés :
-• Capture rapide : le champ de texte facultatif se replie sous « + Texte » et s’ouvre d’un toucher, ce qui laisse plus de place au titre.
-• Le bouton « À faire aujourd’hui » devient « En tant que tâche », comme dans l’app de bureau.
-• Activité en direct des réunions : seuls les événements avec une heure, sur une seule journée, s’affichent – plus d’événements sur plusieurs jours ni sur toute la journée.
+• Widgets repensés : un style sobre et cohérent sur iPhone et iPad, aux couleurs de votre instance.
+• Choix de l’instance : chaque widget suit par défaut le dernier profil ouvert, ou vous choisissez directement une instance. Un toucher ouvre toujours la bonne instance.
+• Nouveaux widgets : Boîte de réception (marquer comme lu directement dans le widget) et État de l’instance pour les administrateurs.
+• Plus de tailles : Pages, Ma journée et Journal sur l’écran verrouillé, listes en très grand sur iPad, mode En veille.
+• Échéance avec un bouton « Terminé », lancement direct d’un paquet de cartes, nombre d’éléments réglable.
+• Cinq nouveaux widgets : Tableau de bord de l’instance pour les administrateurs (une ou toutes vos instances en un coup d’œil), discussions non lues, Prochain appel avec « Rejoindre », Ce jour-là et Progression avec votre série.

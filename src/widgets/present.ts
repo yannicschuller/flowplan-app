@@ -5,12 +5,12 @@
 // into the app, no null anywhere (summary.ts → widgetProps), nothing of a
 // page behind a journal PIN or end-to-end encryption.
 import { clockTime, intlLocale, t, type Locale } from "../i18n";
-import { appLink, safePath } from "../navigation";
+import { appLink, safePath, withProfile } from "../navigation";
 import { dueLabel, widgetProps } from "../summary";
-import { formatWhen } from "../admin";
+import { formatAge, formatBytes, formatPercent, formatWhen } from "../admin";
 import type { WidgetResult } from "./api";
 import { taskDetail } from "./task-detail";
-import { CAPTURE_BUTTONS, DEFAULTS, needsSetup, NEWER_KINDS, parseTheme, type CaptureButton, type InstanceKind, type SuiteConfig, type SuiteKind, type WidgetTheme } from "./suite";
+import { CAPTURE_BUTTONS, DEFAULTS, needsSetup, NEWER_KINDS, parseTheme, rowLimit, type CaptureButton, type InstanceKind, type StatusShow, type SuiteConfig, type SuiteKind, type WidgetTheme } from "./suite";
 
 // The paths of an answer are paths on the instance; anything else opens
 // the start page.
@@ -33,9 +33,11 @@ export function joinLink(value: unknown): string | null {
 }
 
 // The workspace's look of an answer (theme), where the instance sends one.
+// A refused answer carries the theme too (flowplan#1147): a closed widget
+// keeps its colours.
 export function themeOf(result: WidgetResult | null | undefined): WidgetTheme | null {
-  if (!result || !result.ok) return null;
-  return parseTheme((result as { theme?: unknown }).theme) ?? parseTheme(result.data?.theme);
+  if (!result) return null;
+  return parseTheme((result as { theme?: unknown }).theme) ?? (result.ok ? parseTheme(result.data?.theme) : null);
 }
 
 // Why a widget shows no content. outdated: the instance does not know this
@@ -44,7 +46,9 @@ export function themeOf(result: WidgetResult | null | undefined): WidgetTheme | 
 // cannot take the widget's settings (400, 422), serverError: it answered
 // with another error – both with the instance's own sentence, so a problem
 // on the server is not mistaken for "not reachable" (flowplan#1018).
-export type Closed = "signedOut" | "setup" | "gone" | "offline" | "locked" | "encrypted" | "forbidden" | "outdated" | "refused" | "serverError";
+// adminOnly: the instance's state for someone who is not an administrator
+// (its 403).
+export type Closed = "signedOut" | "setup" | "gone" | "offline" | "locked" | "encrypted" | "forbidden" | "outdated" | "refused" | "serverError" | "adminOnly";
 
 // How a failed answer reads: the instance's status (0: none came) → why the
 // widget is closed.
@@ -52,6 +56,7 @@ export function closedReason(kind: SuiteKind, status: number): Closed {
   // An instance from before this kind refuses it (400; 501 where it has no
   // such widget at all).
   if (NEWER_KINDS.includes(kind) && (status === 400 || status === 501)) return "outdated";
+  if ((kind === "status" || kind === "cockpit") && status === 403) return "adminOnly";
   if (status === 404) return "gone";
   if (status === 403) return "forbidden";
   if (status === 423) return "locked";
@@ -64,7 +69,11 @@ export function closedReason(kind: SuiteKind, status: number): Closed {
 // ("Updated 14:05"; Android cannot count "12 min ago" on without drawing
 // the widget again), old: more than an hour ago ("As of 01:10" with a
 // warning). Not on quick capture.
-type Base = { kind: SuiteKind; title: string; url: string; updated?: string; old?: boolean };
+// profile: the widget's profile when the person has more than one – a dot
+// in its colour and its name, quiet, so two widgets of two instances are
+// told apart (flowplan#1147).
+export type ProfileBadge = { id: string; name: string; light: string; dark: string };
+type Base = { kind: SuiteKind; title: string; url: string; updated?: string; old?: boolean; profile?: ProfileBadge };
 export type ClosedView = Base & { state: "closed"; reason: Closed; message: string };
 
 export type TaskRow = {
@@ -94,6 +103,8 @@ export const taskItemId = (c: { source: string; pageId: string; rowId?: string; 
   `task:${c.source}:${c.pageId}:${c.rowId ?? ""}:${typeof c.index === "number" && c.index >= 0 ? c.index : ""}`;
 export const habitItemId = (pageId: string, fieldId: string) => `habit:${pageId}:${fieldId}`;
 export const readItemId = (notificationId?: string) => `read:${notificationId || "all"}`;
+export const inboxItemId = (id?: string) => `inbox:${id || "all"}`;
+export const deadlineItemId = (c: { pageId?: string; rowId?: string; taskKey?: string }) => `deadline:${c.pageId ?? ""}:${c.rowId ?? ""}:${c.taskKey ?? ""}`;
 export const TIMER_START = "timer:start";
 export const TIMER_STOP = "timer:stop";
 function marking(marks: ActionMarks | undefined, now: number) {
@@ -117,6 +128,15 @@ export type HabitsView = {
 
 // An appointment of today in "My day": "09:00–09:15" or "All day".
 export type DayEvent = { title: string; when: string; calendar: string; url: string };
+
+// The status palette's tone of a value (flowplan#1158: the cockpit's tiles).
+export type Tone = "good" | "warn" | "late" | "";
+export type CockpitTile = { id: string; label: string; value: string; tone: Tone };
+// One instance of the cockpit's "All instances": its profile's name and
+// dot, the traffic light and the main problem (or "All fine").
+export type CockpitRow = { id: string; name: string; light: Tone; issue: string; url: string; dot?: { light: string; dark: string } };
+// "All instances": what the app fetched per signed-in profile (native/suite.ts).
+export type CockpitInstance = { id: string; name: string; light: string; dark: string; result: WidgetResult | null };
 
 export type SuiteView =
   | ClosedView
@@ -199,7 +219,105 @@ export type SuiteView =
   | (Base & { state: "event"; empty: string; joinLabel: string; items: EventItem[] })
   | (Base & { state: "reading"; empty: string; items: { title: string; detail: string; progress?: number; kind: string; url: string }[] })
   | (Base & { state: "metric"; value: string; unit: string; label: string; series: number[]; delta: string; trend: "up" | "down" | "flat" | "" })
-  | (Base & { state: "deadline"; due: string; countdown: string; overdue: boolean; done: boolean; share?: number });
+  | (Base & {
+      state: "deadline";
+      due: string;
+      countdown: string;
+      overdue: boolean;
+      done: boolean;
+      share?: number;
+      // "Done" (deadline.done, flowplan#1147): what the action needs, while
+      // it is open and the instance lets the person change it.
+      complete?: { pageId: string; rowId?: string; taskKey?: string; index?: number };
+      doneLabel: string;
+      hint?: string;
+    })
+  | (Base & {
+      state: "inbox";
+      // What "Mark all read" marks (inbox.readAll { filter }).
+      filter: "all" | "mentions";
+      headline: string;
+      unread: number;
+      empty: string;
+      items: { id: string; title: string; text: string; when: string; read: boolean; url: string }[];
+      readLabel: string;
+      readAllLabel: string;
+      notice?: string;
+    })
+  | (Base & {
+      // flowplan#1158: the instance at a glance – the traffic light and
+      // the most important problem; medium four tiles, large eight with the
+      // requests of the last 24 hours and the open problems.
+      state: "cockpit";
+      light: Tone;
+      lightLabel: string;
+      // The most important problem or notice, "" when all is fine, and
+      // "+2 more".
+      issue: string;
+      more: string;
+      active: CockpitTile;
+      // Active now, error rate, free disk, last backup; then sign-ins
+      // today, requests/min, version, mail and push.
+      tiles: CockpitTile[];
+      // AI, security and the server (the widest widgets), in three groups.
+      extra: { title: string; tiles: CockpitTile[] }[];
+      series: number[];
+      seriesLabel: string;
+      issues: { text: string; tone: Tone }[];
+    })
+  | (Base & { state: "cockpitAll"; headline: string; empty: string; rows: CockpitRow[] })
+  | (Base & {
+      state: "chat";
+      unread: number;
+      headline: string;
+      empty: string;
+      // preview "" and encrypted: end-to-end encrypted (a lock, no text).
+      // line: "Ada: text" ("text" in a direct conversation; only the sender
+      // when it is encrypted).
+      items: { id: string; title: string; sender: string; preview: string; line: string; encrypted: boolean; when: string; unread: boolean; url: string }[];
+      encryptedLabel: string;
+    })
+  | (Base & {
+      state: "call";
+      empty: string;
+      joinLabel: string;
+      // join: the call's address (https), else its page in the app.
+      next?: { title: string; when: string; countdown: string; now: boolean; start: number; end: number; join: string; url: string };
+      // "Then: Retro · 15:00".
+      after: string;
+    })
+  | (Base & {
+      state: "onthisday";
+      date: string;
+      empty: string;
+      // "1 year ago", "2 years ago" … with what was written then.
+      groups: { label: string; yearsAgo: number; items: { title: string; excerpt: string; kind: string; url: string }[] }[];
+    })
+  | (Base & {
+      state: "progress";
+      done: number;
+      planned: number;
+      // done of planned, 0–1.
+      share: number;
+      value: string;
+      label: string;
+      streak: string;
+      streakDays: number;
+      best: string;
+    })
+  | (Base & {
+      state: "status";
+      show: StatusShow;
+      // The one number or word, big; what it is; how it stands.
+      value: string;
+      label: string;
+      tone: "good" | "warn" | "late" | "";
+      detail: string;
+      // Used of total (disk, quota), 0–1.
+      share?: number;
+      // The live metric's last values.
+      series: number[];
+    });
 
 export type EventItem = { title: string; when: string; countdown: string; allDay: boolean; now: boolean; start: number; end: number; location: string; calendar: string; join?: string; url: string };
 
@@ -267,6 +385,13 @@ const TITLES: Record<SuiteKind, Parameters<typeof t>[0]> = {
   metric: "suiteMetric",
   deadline: "suiteDeadline",
   myday: "suiteMyDay",
+  inbox: "suiteInbox",
+  status: "suiteStatus",
+  cockpit: "suiteCockpit",
+  chat: "suiteChat",
+  call: "suiteCall",
+  onthisday: "suiteOnThisDay",
+  progress: "suiteProgress",
 };
 export const kindTitle = (kind: SuiteKind, locale: Locale) => t(TITLES[kind], {}, locale);
 
@@ -284,6 +409,7 @@ export function closedView(kind: SuiteKind, reason: Closed, locale: Locale, titl
     outdated: "widgetOutdated",
     refused: "widgetRefused",
     serverError: "widgetServerError",
+    adminOnly: "adminOnly",
   };
   let message = t(messages[reason], { status: answer?.status ?? 0 }, locale);
   // The instance's own sentence (plain text, one line, short).
@@ -423,11 +549,30 @@ type ViewOptions = {
   fetchedAt?: number;
   // Further answers the widget shows ("Today": event, mentions).
   extras?: Record<string, WidgetResult | null | undefined>;
+  // The widget's profile: its links open the page in that profile
+  // (flowplan://open?profile=…, navigation.ts), and – badge – its dot and
+  // name when there is more than one profile.
+  profile?: string | null;
+  badge?: ProfileBadge | null;
+  // The cockpit's "All instances": every signed-in profile's answer.
+  instances?: CockpitInstance[];
 };
+
+// Every link of a view into the app carries the widget's profile: a tap on
+// a widget of a profile that is not active opens its page there, not in the
+// wrong instance (flowplan#1147).
+function linked<T>(value: T, profile: string): T {
+  if (typeof value === "string") return (value.startsWith("flowplan://") ? withProfile(value, profile) : value) as T;
+  if (Array.isArray(value)) return value.map((v) => linked(v, profile)) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, linked(v, profile)])) as T;
+  return value;
+}
 
 // The view of one widget: a result of the data request (or none yet).
 export function suiteView<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: WidgetResult | null, options: ViewOptions): SuiteView {
-  const view = viewOf(kind, config, result, options);
+  let view = viewOf(kind, config, result, options);
+  if (options.profile) view = linked(view, options.profile);
+  if (options.badge) view = { ...view, profile: options.badge };
   if (view.state === "closed" || view.state === "capture" || typeof options.fetchedAt !== "number" || !Number.isFinite(options.fetchedAt)) return view;
   return { ...view, ...updatedLine(options.fetchedAt, options.now ?? Date.now(), options.locale) };
 }
@@ -437,6 +582,7 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
   const now = options.now ?? Date.now();
   const marks = marking(options.marks, now);
   if (!options.signedIn) return closedView(kind, "signedOut", locale);
+  if (kind === "cockpit" && (config as SuiteConfig["cockpit"]).instances === "all") return cockpitAllOf(options.instances ?? [], locale);
   if (needsSetup(kind, config as SuiteConfig[SuiteKind]))
     return closedView(kind, "setup", locale);
   if (!result) return closedView(kind, "offline", locale);
@@ -488,7 +634,8 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
             ? `${t("tasksOpen", { count: total }, locale)} · ${t("tasksOverdue", { count: overdue }, locale)}`
             : t("tasksOpen", { count: total }, locale),
         empty: t("tasksDone", {}, locale),
-        items: rows,
+        // "Number of items" (flowplan#1147): at most that many rows.
+        items: rows.slice(0, rowLimit(kind, config as SuiteConfig[SuiteKind])),
         groups: [t("groupOverdue", {}, locale), t("widgetToday", {}, locale), t("groupLater", {}, locale)],
         add: { label: t("newTask", {}, locale), url: captureLink("task") },
       };
@@ -527,7 +674,7 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
       };
     }
     case "pinned": {
-      const columns = Array.isArray(d.properties) ? d.properties.filter((p): p is string => typeof p === "string").slice(0, 2) : [];
+      const columns = Array.isArray(d.properties) ? d.properties.filter((p): p is string => typeof p === "string").slice(0, 3) : [];
       return {
         kind,
         state: "list",
@@ -535,10 +682,10 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
         url: (config as SuiteConfig["pinned"]).mode === "favorites" ? appLink("/#home") : url,
         empty: (config as SuiteConfig["pinned"]).mode === "favorites" ? t("favoritesEmpty", {}, locale) : t("pinnedEmpty", {}, locale),
         columns,
-        items: list(d.items).map((item) => {
+        items: list(d.items).slice(0, rowLimit(kind, config as SuiteConfig[SuiteKind])).map((item) => {
           // Protected favorites: no title, just the state.
           const closed = item.locked === true ? t("widgetLockedShort", {}, locale) : item.encrypted === true ? t("widgetEncryptedShort", {}, locale) : "";
-          const values = Array.isArray(item.values) ? item.values.filter((v): v is string => typeof v === "string" && !!v).slice(0, 2) : [];
+          const values = Array.isArray(item.values) ? item.values.filter((v): v is string => typeof v === "string" && !!v).slice(0, 3) : [];
           return {
             title: closed || str(item.title),
             detail: closed ? "" : values.length ? values.join(" · ") : str(item.detail),
@@ -679,7 +826,10 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
       // the deck.
       const due = Math.max(0, Math.round(num(d.due)));
       const streak = Math.max(0, Math.round(num(d.streak)));
-      const decks = list(d.decks).map((deck) => ({ title: str(deck.title), due: String(Math.max(0, Math.round(num(deck.due)))), url: pageLink(deck.url) }));
+      // A deck's row starts studying it where the instance names how
+      // (studyUrl: its study view in focus mode, "&study=1"); otherwise it
+      // opens the deck.
+      const decks = list(d.decks).map((deck) => ({ title: str(deck.title), due: String(Math.max(0, Math.round(num(deck.due)))), url: pageLink(deck.studyUrl ?? deck.url) }));
       return {
         kind,
         state: "study",
@@ -818,27 +968,447 @@ function viewOf<K extends SuiteKind>(kind: K, config: SuiteConfig[K], result: Wi
           : clockTime(at, locale, { weekday: "short", day: "numeric", month: "short" })
         : "";
       const created = Date.parse(str(d.created ?? d.createdAt));
+      const c = config as SuiteConfig["deadline"];
+      const id = deadlineItemId(c);
+      const tapped = marks.pending(id);
+      const target = c.pageId ? { pageId: c.pageId, ...(c.rowId ? { rowId: c.rowId } : {}), ...(c.taskKey ? { taskKey: c.taskKey } : {}), ...(typeof c.index === "number" ? { index: c.index } : {}) } : null;
       return {
         kind,
         state: "deadline",
+        doneLabel: t("markDone", {}, locale),
+        // Only where the instance says it can be done here (completable).
+        ...(target && !done && !tapped && d.completable === true ? { complete: target } : {}),
+        ...(marks.failed(id) ? { hint: t("widgetCheckFailed", {}, locale) } : {}),
         title,
         url,
         due: label ? t("deadlineDue", { date: label }, locale) : "",
-        countdown: done
+        countdown: done || tapped
           ? t("deadlineDone", {}, locale)
           : !Number.isFinite(at)
             ? ""
             : overdue
               ? t("countdownOverdue", { time: formatDuration(now - at, locale) }, locale)
               : t("countdownLeft", { time: formatDuration(at - now, locale) }, locale),
-        overdue,
-        done,
+        overdue: overdue && !tapped,
+        done: done || tapped,
         // How much of the time is gone, where the instance says when it began.
         ...(Number.isFinite(created) && Number.isFinite(at) && at > created ? { share: Math.min(1, Math.max(0, (now - created) / (at - created))) } : {}),
       };
     }
+    case "inbox": {
+      // The inbox (flowplan#1147): the newest first, "read" per item and for
+      // all; read here: read until the next answer.
+      const allRead = marks.pending(inboxItemId());
+      const items = list(d.items).map((item) => {
+        const id = str(item.id);
+        const at = typeof item.at === "number" ? item.at : Date.parse(str(item.at));
+        const wasRead = item.read === true;
+        return {
+          id,
+          title: str(item.title),
+          text: str(item.text),
+          when: Number.isFinite(at) ? formatWhen(at, now, locale) : "",
+          read: wasRead || allRead || marks.pending(inboxItemId(id)),
+          url: pageLink(item.link ?? item.url ?? "/#inbox"),
+          wasRead,
+        };
+      });
+      const counted = typeof d.unread === "number" ? d.unread : d.unread && typeof d.unread === "object" ? num((d.unread as Data).mentions) + num((d.unread as Data).assignments) + num((d.unread as Data).other) : items.filter((i) => !i.wasRead).length;
+      const unread = allRead ? 0 : Math.max(0, counted - items.filter((i) => i.read && !i.wasRead).length);
+      const mentions = (config as SuiteConfig["inbox"]).filter === "mentions";
+      const view: Extract<SuiteView, { state: "inbox" }> = {
+        kind,
+        state: "inbox",
+        title: str(d.title) || (mentions ? kindTitle("mentions", locale) : kindTitle("inbox", locale)),
+        url: appLink("/#inbox"),
+        headline: unread ? t("widgetUnread", { count: unread }, locale) : t("widgetInboxEmpty", {}, locale),
+        unread,
+        empty: mentions ? t("mentionsEmpty", {}, locale) : t("inboxEmpty", {}, locale),
+        items: items.slice(0, rowLimit(kind, config as SuiteConfig[SuiteKind])).map(({ wasRead: _wasRead, ...item }) => item),
+        readLabel: t("markRead", {}, locale),
+        readAllLabel: t("markAllRead", {}, locale),
+        filter: mentions ? "mentions" : "all",
+      };
+      if (marks.anyFailed("inbox:")) view.notice = t("widgetActionFailed", {}, locale);
+      return view;
+    }
+    case "status":
+      return { kind, state: "status", title: str(d.title) || kindTitle(kind, locale), url: pageLink(d.url ?? "/#admin"), ...statusOf(d, config as SuiteConfig["status"], now, locale) };
+    case "cockpit":
+      return { kind, state: "cockpit", title, url: pageLink(d.url ?? MONITORING), ...cockpitOf(d, now, locale) };
+    case "chat": {
+      const items = list(d.items).map((item) => {
+        const at = typeof item.at === "number" ? item.at : Date.parse(str(item.at));
+        const encrypted = item.preview === null || item.encrypted === true;
+        const title = str(item.title),
+          sender = str(item.sender),
+          preview = encrypted ? "" : str(item.preview).replace(/\s+/g, " ").trim();
+        const direct = !sender || sender === title;
+        return {
+          id: str(item.id),
+          title,
+          sender,
+          preview,
+          line: encrypted ? (direct ? "" : sender) : direct ? preview : `${sender}: ${preview}`,
+          encrypted,
+          when: Number.isFinite(at) ? formatWhen(at, now, locale) : "",
+          unread: item.unread !== false,
+          url: pageLink(item.url ?? "/#chat"),
+        };
+      });
+      const unread = typeof d.unread === "number" && Number.isFinite(d.unread) ? Math.max(0, d.unread) : items.filter((i) => i.unread).length;
+      return {
+        kind,
+        state: "chat",
+        title,
+        url: appLink("/#chat"),
+        unread,
+        headline: unread ? t("widgetUnread", { count: unread }, locale) : "",
+        empty: t("chatEmpty", {}, locale),
+        items: items.slice(0, rowLimit(kind, config as SuiteConfig[SuiteKind])),
+        encryptedLabel: t("chatEncrypted", {}, locale),
+      };
+    }
+    case "call": {
+      const n = d.next && typeof d.next === "object" ? (d.next as Data) : null;
+      const a = d.after && typeof d.after === "object" ? (d.after as Data) : null;
+      const start = n ? Date.parse(str(n.start)) : NaN;
+      const endRaw = n ? Date.parse(str(n.end)) : NaN;
+      const end = Number.isFinite(endRaw) ? endRaw : start;
+      const next =
+        n && Number.isFinite(start) && end >= now - 60_000
+          ? {
+              title: str(n.title),
+              when: eventWhen(start, end, false, now, locale),
+              countdown: start <= now ? t("eventNow", {}, locale) : t("countdownIn", { time: formatDuration(start - now, locale) }, locale),
+              now: start <= now,
+              start,
+              end,
+              join: joinLink(n.joinUrl) ?? pageLink(n.url),
+              url: pageLink(n.url),
+            }
+          : undefined;
+      const afterStart = a ? Date.parse(str(a.start)) : NaN;
+      return {
+        kind,
+        state: "call",
+        title,
+        url: next?.url ?? appLink("/#home"),
+        empty: t("callEmpty", {}, locale),
+        joinLabel: t("eventJoin", {}, locale),
+        ...(next ? { next } : {}),
+        after: a && Number.isFinite(afterStart) ? t("callThen", { title: str(a.title), time: eventWhen(afterStart, afterStart, false, now, locale) }, locale) : "",
+      };
+    }
+    case "onthisday": {
+      const byYear = new Map<number, { title: string; excerpt: string; kind: string; url: string }[]>();
+      for (const item of list(d.items)) {
+        const years = num(item.yearsAgo);
+        if (!Number.isInteger(years) || years < 1) continue;
+        const entries = byYear.get(years) ?? [];
+        entries.push({ title: str(item.title), excerpt: str(item.excerpt).replace(/\s+/g, " ").trim(), kind: str(item.kind, "page"), url: pageLink(item.url) });
+        byYear.set(years, entries);
+      }
+      const day = str(d.date, today);
+      const at = Date.parse(`${day.slice(0, 10)}T12:00:00Z`);
+      return {
+        kind,
+        state: "onthisday",
+        title,
+        url,
+        date: Number.isFinite(at) ? new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(at)) : "",
+        empty: t("onThisDayEmpty", {}, locale),
+        groups: [...byYear.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([yearsAgo, items]) => ({ yearsAgo, label: yearsAgo === 1 ? t("yearAgo", {}, locale) : t("yearsAgo", { count: yearsAgo }, locale), items })),
+      };
+    }
+    case "progress": {
+      const done = Math.max(0, Math.round(num(d.done))),
+        planned = Math.max(0, Math.round(num(d.planned))),
+        streak = Math.max(0, Math.round(num(d.streak))),
+        best = Math.max(0, Math.round(num(d.best)));
+      return {
+        kind,
+        state: "progress",
+        title,
+        url: pageLink(d.url ?? "/#tasks"),
+        done,
+        planned,
+        share: planned ? Math.min(1, done / planned) : done ? 1 : 0,
+        value: `${done}/${planned}`,
+        label: planned || done ? t("progressDone", {}, locale) : t("progressNothing", {}, locale),
+        streak: streak ? t("journalStreak", { count: streak }, locale) : "",
+        streakDays: streak,
+        best: best ? t("progressBest", { count: best }, locale) : "",
+      };
+    }
   }
   return closedView(kind, "offline", locale);
+}
+
+// The instance's state (flowplan#1147) as one big value. The answer:
+// { title, show, state: "ok" | "notice" | "problem", at, url } and the
+// fields of what it shows (lib/mobile-widget-kinds.ts in Flowplan): health
+// { problems[], notices[], version … }, errors { errorsHour … }, live
+// { metric, value, series }, backup { enabled, lastAt, failed },
+// disk/database { unit: "bytes", used, total }, quota { unit: "share",
+// used, total: 1 }. Read defensively: an older or newer instance may send
+// less.
+type StatusPart = { value: string; label: string; tone: "good" | "warn" | "late" | ""; detail: string; share?: number; series: number[]; show: StatusShow };
+export function statusOf(d: Data, config: SuiteConfig["status"], now: number, locale: Locale): StatusPart {
+  const show = config.show;
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const state = str(d.state);
+  const stateTone = state === "problem" ? "late" : state === "notice" ? "warn" : state === "ok" ? "good" : "";
+  const base = { show, series: [] as number[], detail: "" };
+  switch (show) {
+    case "health": {
+      const problems = Array.isArray(d.problems) ? d.problems.length : 0;
+      const notices = Array.isArray(d.notices) ? d.notices.length : 0;
+      const value =
+        stateTone === "late"
+          ? problems > 1 ? t("adminProblems", { count: problems }, locale) : t("adminProblem", {}, locale)
+          : stateTone === "warn"
+            ? notices > 1 ? t("adminNotices", { count: notices }, locale) : t("adminNotice", {}, locale)
+            : stateTone === "good" ? t("adminAllFine", {}, locale) : "–";
+      return { ...base, value, label: t("adminHealth", {}, locale), tone: stateTone, detail: str(d.version) };
+    }
+    case "errors": {
+      const count = number(d.errorsHour) ?? 0;
+      return { ...base, value: new Intl.NumberFormat(intlLocale(locale)).format(count), label: t("adminErrorsHour", {}, locale), tone: stateTone || (count >= 10 ? "late" : count > 0 ? "warn" : "good") };
+    }
+    case "backup": {
+      const raw = d.lastAt;
+      const at = typeof raw === "number" ? raw : Date.parse(str(raw));
+      const off = d.enabled === false;
+      const failed = d.failed === true;
+      const tone = stateTone || (failed ? "late" : off || !Number.isFinite(at) || now - at > 2 * 86_400_000 ? "warn" : "good");
+      return {
+        ...base,
+        value: Number.isFinite(at) ? formatWhen(at, now, locale) : t("adminBackupNone", {}, locale),
+        label: t("adminLastBackup", {}, locale),
+        tone,
+        detail: failed ? t("adminProblemBackup", {}, locale) : off ? t("adminBackupOff", {}, locale) : "",
+      };
+    }
+    case "disk":
+    case "database":
+    case "quota": {
+      const used = number(d.used),
+        total = number(d.total);
+      const shares = d.unit === "share";
+      const share = used !== null && total ? Math.min(1, Math.max(0, used / total)) : undefined;
+      const label = show === "disk" ? t("adminDiskUsed", {}, locale) : show === "database" ? t("adminDatabaseFiles", {}, locale) : t("adminFullestShort", {}, locale);
+      const value = share !== undefined ? formatPercent(share, locale) : used !== null && !shares ? formatBytes(used, locale) : show === "quota" ? t("adminNoQuota", {}, locale) : "–";
+      const amounts = !shares && used !== null && total ? `${formatBytes(used, locale)} / ${formatBytes(total, locale)}` : "";
+      return {
+        ...base,
+        value,
+        label,
+        tone: stateTone || (share === undefined ? "" : share >= 0.9 ? "late" : share >= 0.75 ? "warn" : "good"),
+        detail: amounts,
+        ...(share !== undefined ? { share } : {}),
+      };
+    }
+    case "live": {
+      const metric = config.metric ?? "activeNow";
+      const labels = { activeNow: "adminActiveNow", requestsPerMinute: "adminRequestsMinute", errorRate: "adminErrorRate", errorsHour: "adminErrorsHour", signinsToday: "adminSigninsToday" } as const;
+      const value = number(d.value);
+      // Oldest first; gaps (null) left out.
+      const series = (Array.isArray(d.series) ? d.series : []).filter((v): v is number => typeof v === "number" && Number.isFinite(v)).slice(-24);
+      const formatted = value === null ? "–" : metric === "errorRate" && value <= 1 ? formatPercent(value, locale, 1) : new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format(value);
+      return { ...base, value: formatted, label: t(labels[metric], {}, locale), tone: stateTone === "late" || stateTone === "warn" ? stateTone : "", series };
+    }
+  }
+}
+
+// ---- The instance cockpit (flowplan#1158, administrators) ----
+
+const MONITORING = "/#admin/monitoring";
+const ISSUE_KEYS = {
+  alerts: "adminProblemAlerts",
+  backup: "adminProblemBackup",
+  s3: "adminProblemS3",
+  key: "adminProblemKey",
+  mail: "adminProblemMail",
+  export: "adminProblemExport",
+  ldap: "adminProblemLdap",
+  restore: "adminNoticeRestore",
+  backupOff: "adminNoticeBackupOff",
+  mailOff: "adminNoticeMailOff",
+  domains: "adminNoticeDomains",
+  maintenance: "adminNoticeMaintenance",
+} as const;
+
+// One line for a problem or notice code of the cockpit's answer – the
+// words of the instance's state (admin.ts); unknown codes of newer
+// instances get a general word.
+export function cockpitIssueText(code: string, problem: boolean, d: Data, locale: Locale) {
+  const quota = d.quota && typeof d.quota === "object" ? (d.quota as Data) : {};
+  const nearlyFull = typeof quota.nearlyFull === "number" ? quota.nearlyFull : 0;
+  if (code === "workers") return typeof d.failingWorkers === "number" && d.failingWorkers > 0 ? t("adminProblemWorkers", { count: d.failingWorkers }, locale) : t("cockpitWorkers", {}, locale);
+  if (code === "quota") return nearlyFull > 0 ? t("adminNoticeQuota", { count: nearlyFull }, locale) : t("cockpitQuota", {}, locale);
+  const key = ISSUE_KEYS[code as keyof typeof ISSUE_KEYS];
+  return key ? t(key, {}, locale) : t(problem ? "adminProblemOther" : "adminNoticeOther", {}, locale);
+}
+
+const toneOf = (state: unknown): Tone => (state === "problem" ? "late" : state === "notice" ? "warn" : state === "ok" ? "good" : "");
+const lightLabelOf = (tone: Tone, locale: Locale) =>
+  tone === "late" ? t("adminLightProblem", {}, locale) : tone === "warn" ? t("adminLightNotice", {}, locale) : tone === "good" ? t("adminAllFine", {}, locale) : "–";
+// A share the instance sends as 0–1 or as a percentage.
+const shareOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value > 1 ? value / 100 : value)) : null);
+
+// The problems first, then the notices, in words.
+function cockpitIssues(d: Data, locale: Locale) {
+  const codes = (value: unknown) => (Array.isArray(value) ? value.filter((c): c is string => typeof c === "string") : []);
+  return [
+    ...codes(d.problems).map((code) => ({ text: cockpitIssueText(code, true, d, locale), tone: "late" as const })),
+    ...codes(d.notices).map((code) => ({ text: cockpitIssueText(code, false, d, locale), tone: "warn" as const })),
+  ];
+}
+
+// The cockpit's answer: { state, problems, notices, metrics, activeNow,
+// signinsToday, requestsPerMinute, errorRate, errorsHour, series, disk,
+// database, uploads, s3, backup, quota, version, update, mail, push, ai,
+// security, server, restarts } (lib/mobile-widget-kinds.ts in Flowplan).
+// Read defensively: an older or newer instance may send less.
+export function cockpitOf(d: Data, now: number, locale: Locale) {
+  const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const number = (value: unknown) => {
+    const v = n(value);
+    return v === null ? "–" : new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 0 }).format(v);
+  };
+  const percent = (share: number | null) => (share === null ? "–" : formatPercent(share, locale, share > 0 && share < 0.1 ? 1 : 0));
+  const light = toneOf(d.state);
+  const issues = cockpitIssues(d, locale);
+  const metrics = d.metrics !== false;
+  const tile = (id: string, label: Parameters<typeof t>[0], value: string, tone: Tone = ""): CockpitTile => ({ id, label: t(label, {}, locale), value, tone });
+
+  const rate = metrics ? n(d.errorRate) : null;
+  const disk = d.disk && typeof d.disk === "object" ? (d.disk as Data) : null;
+  const total = disk ? n(disk.total) : null,
+    used = disk ? n(disk.used) : null;
+  const free = total && used !== null ? Math.min(1, Math.max(0, (total - used) / total)) : null;
+  const backup = d.backup && typeof d.backup === "object" ? (d.backup as Data) : {};
+  const lastAt = typeof backup.lastAt === "number" ? backup.lastAt : Date.parse(str(backup.lastAt));
+  const age = Number.isFinite(lastAt) ? now - lastAt : null;
+  const backupTile =
+    backup.enabled === false
+      ? tile("backup", "adminLastBackup", t("cockpitOff", {}, locale), "warn")
+      : backup.failed === true
+        ? tile("backup", "adminLastBackup", t("cockpitFailed", {}, locale), "late")
+        : age === null
+          ? tile("backup", "adminLastBackup", t("adminBackupNone", {}, locale), "late")
+          : tile("backup", "adminLastBackup", t("adminAgo", { time: formatAge(age, locale) }, locale), age > 2 * 86_400_000 ? "late" : age > 86_400_000 + 3_600_000 ? "warn" : "good");
+  const version = str(d.version),
+    update = str(d.update);
+  const mail = d.mail && typeof d.mail === "object" ? (d.mail as Data) : null;
+  const failedMail = mail ? num(mail.failed) : 0,
+    queued = mail ? num(mail.pending) : 0;
+  const mailPush =
+    failedMail > 0
+      ? tile("mail", "cockpitMailPush", t("cockpitMailFailed", { count: failedMail }, locale), "late")
+      : d.push === "problem"
+        ? tile("mail", "cockpitMailPush", t("cockpitPushProblem", {}, locale), "late")
+        : queued > 0
+          ? tile("mail", "cockpitMailPush", t("cockpitMailQueued", { count: queued }, locale))
+          : !mail && d.push !== "ok"
+            ? tile("mail", "cockpitMailPush", "–")
+            : tile("mail", "cockpitMailPush", t("cockpitOk", {}, locale), "good");
+  const active = tile("active", "adminActiveNow", metrics ? number(d.activeNow) : "–");
+  const tiles: CockpitTile[] = [
+    active,
+    tile("errors", "adminErrorRate", percent(rate), rate === null ? "" : rate >= 0.05 ? "late" : rate >= 0.01 ? "warn" : ""),
+    tile("disk", "adminDiskFree", percent(free), free === null ? "" : free < 0.05 ? "late" : free < 0.15 ? "warn" : ""),
+    backupTile,
+    tile("signins", "adminSigninsToday", metrics ? number(d.signinsToday) : "–"),
+    tile("requests", "adminRequestsMinute", metrics ? number(d.requestsPerMinute) : "–"),
+    tile("version", "cockpitVersion", update ? `${version || "–"} → ${update}` : version || "–", update ? "warn" : ""),
+    mailPush,
+  ];
+  const ai = d.ai && typeof d.ai === "object" ? (d.ai as Data) : null;
+  const budget = ai ? shareOf(ai.budgetShare) : null;
+  const security = d.security && typeof d.security === "object" ? (d.security as Data) : {};
+  const server = d.server && typeof d.server === "object" ? (d.server as Data) : {};
+  const restarts = d.restarts && typeof d.restarts === "object" ? (d.restarts as Data) : {};
+  const load = (share: number | null): Tone => (share === null ? "" : share >= 0.9 ? "late" : share >= 0.75 ? "warn" : "");
+  const cpu = shareOf(server.cpu),
+    memory = shareOf(server.memory);
+  const tokens = ai ? n(ai.tokensToday) : null;
+  const incidents = num(security.openIncidents),
+    reports = num(security.reports),
+    crashes = num(restarts.crashes);
+  const extra = [
+    {
+      title: t("cockpitAi", {}, locale),
+      tiles: [
+        tile("aiTokens", "cockpitAiTokens", tokens === null ? "–" : new Intl.NumberFormat(intlLocale(locale), { notation: "compact", maximumFractionDigits: 1 }).format(tokens)),
+        tile("aiBudget", "cockpitAiBudget", percent(budget), budget === null ? "" : budget >= 1 ? "late" : budget >= 0.8 ? "warn" : ""),
+      ],
+    },
+    {
+      title: t("cockpitSecurity", {}, locale),
+      tiles: [
+        tile("failedSignins", "cockpitFailedSignins", number(security.failedSignins)),
+        tile("incidents", "cockpitIncidents", number(security.openIncidents), incidents > 0 ? "late" : ""),
+        tile("reports", "cockpitReports", number(security.reports), reports > 0 ? "warn" : ""),
+      ],
+    },
+    {
+      title: t("cockpitServer", {}, locale),
+      tiles: [tile("cpu", "cockpitCpu", percent(cpu), load(cpu)), tile("memory", "cockpitMemory", percent(memory), load(memory)), tile("crashes", "cockpitCrashes", number(restarts.crashes), crashes > 0 ? "warn" : "")],
+    },
+  ];
+  // Requests per hour, oldest first; a chart only when something was counted.
+  const series = (Array.isArray(d.series) ? d.series : []).map((v) => (typeof v === "number" && Number.isFinite(v) ? v : 0)).slice(-24);
+  return {
+    light,
+    lightLabel: lightLabelOf(light, locale),
+    issue: issues[0]?.text ?? "",
+    more: issues.length > 1 ? t("adminMore", { count: issues.length - 1 }, locale) : "",
+    active,
+    tiles,
+    extra,
+    series: metrics && series.some((v) => v > 0) ? series : [],
+    seriesLabel: t("adminRequests24h", {}, locale),
+    issues,
+  };
+}
+
+// "All instances": one row per signed-in profile where the account
+// administers the instance; those that answer 403 are left out, those that
+// cannot be reached say so (grey).
+export function cockpitAllOf(instances: CockpitInstance[], locale: Locale): SuiteView {
+  const rows: CockpitRow[] = [];
+  for (const instance of instances) {
+    const result = instance.result;
+    if (result && !result.ok && result.status === 403) continue;
+    const url = withProfile(appLink(MONITORING), instance.id);
+    const dot = { light: instance.light, dark: instance.dark };
+    if (!result || !result.ok) {
+      rows.push({ id: instance.id, name: instance.name, light: "", issue: t(result ? "widgetServerError" : "widgetOffline", { status: result && !result.ok ? result.status : 0 }, locale), url, dot });
+      continue;
+    }
+    const d = result.data;
+    const light = toneOf(d.state);
+    const issues = cockpitIssues(d, locale);
+    rows.push({ id: instance.id, name: instance.name, light, issue: issues[0]?.text ?? lightLabelOf(light, locale), url: withProfile(appLink(safePath(str(d.url)) ?? MONITORING), instance.id), dot });
+  }
+  // The ones that need attention first.
+  const rank = { late: 0, warn: 1, "": 2, good: 3 } as const;
+  rows.sort((a, b) => rank[a.light] - rank[b.light]);
+  if (!rows.length) return closedView("cockpit", instances.length ? "adminOnly" : "signedOut", locale);
+  const attention = rows.filter((row) => row.light === "late" || row.light === "warn").length;
+  return {
+    kind: "cockpit",
+    state: "cockpitAll",
+    title: kindTitle("cockpit", locale),
+    url: appLink(MONITORING),
+    headline: attention ? t("cockpitAttention", { count: attention }, locale) : t("adminAllFine", {}, locale),
+    empty: t("adminOnly", {}, locale),
+    rows,
+  };
 }
 
 // The items of a list that fit, with the heading of their group where it
@@ -1003,6 +1573,109 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
         },
       ],
     },
+    inbox: {
+      title: L("Eingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие"),
+      unread: 3,
+      items: [
+        { id: "1", title: L("Ada hat dich erwähnt", "Ada mentioned you", "Ada vous a mentionné", "Ada 提及了你", "Ada wspomniała Cię", "A Ada mencionou-o", "Ада упомянула вас"), text: "Roadmap", at: now - 20 * 60_000, link: "/", read: false },
+        { id: "2", title: L("Neue Aufgabe für dich", "New task for you", "Nouvelle tâche pour vous", "你有新任务", "Nowe zadanie dla Ciebie", "Nova tarefa para si", "Новая задача для вас"), text: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро"), at: now - 3 * 3_600_000, link: "/", read: false },
+        { id: "3", title: L("Kommentar von Ben", "Comment from Ben", "Commentaire de Ben", "Ben 的评论", "Komentarz od Bena", "Comentário do Ben", "Комментарий от Бена"), text: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"), at: now - 26 * 3_600_000, link: "/", read: true },
+      ],
+    },
+    status: { title: L("Instanz", "Instance", "Instance", "实例", "Instancja", "Instância", "Экземпляр"), show: "health", state: "ok", problems: [], notices: [], version: "0.19.0", at: now, url: "/#admin" },
+    // flowplan#1158.
+    cockpit: {
+      title: kindTitle("cockpit", locale),
+      state: "notice",
+      problems: [],
+      notices: ["quota"],
+      metrics: true,
+      activeNow: 14,
+      signinsToday: 27,
+      requestsPerMinute: 86,
+      errorRate: 0.002,
+      errorsHour: 3,
+      series: [12, 9, 6, 4, 3, 3, 5, 14, 38, 61, 72, 70, 64, 69, 74, 71, 66, 58, 44, 33, 27, 22, 18, 15].map((v) => v * 60),
+      disk: { used: 62 * 1024 ** 3, total: 100 * 1024 ** 3 },
+      database: 2.1 * 1024 ** 3,
+      uploads: 11.3 * 1024 ** 3,
+      s3: null,
+      backup: { enabled: true, lastAt: new Date(now - 3 * 3_600_000).toISOString(), failed: false },
+      quota: { share: 0.92, nearlyFull: 1, workspaces: 6 },
+      version: "1.4.2",
+      update: "1.5.0",
+      mail: { pending: 0, failed: 0 },
+      push: "ok",
+      ai: { tokensToday: 48_200, budgetShare: 0.38 },
+      security: { failedSignins: 4, openIncidents: 0, reports: 1 },
+      server: { cpu: 0.23, memory: 0.61 },
+      restarts: { total: 2, crashes: 0 },
+      url: "/#admin/monitoring",
+    },
+    chat: {
+      title: kindTitle("chat", locale),
+      unread: 4,
+      items: [
+        {
+          id: "1",
+          title: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"),
+          sender: "Ada",
+          preview: L("Kann jemand die Retro übernehmen?", "Can someone take over the retro?", "Quelqu’un peut-il animer la rétro ?", "有人能主持回顾会吗？", "Czy ktoś może poprowadzić retro?", "Alguém pode conduzir a retro?", "Кто-нибудь может провести ретро?"),
+          at: now - 5 * 60_000,
+          unread: true,
+          url: "/#chat",
+        },
+        { id: "2", title: "Ben", sender: "Ben", preview: null, at: now - 48 * 60_000, unread: true, url: "/#chat" },
+        {
+          id: "3",
+          title: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи"),
+          sender: "Clara",
+          preview: L("Das Angebot ist raus.", "The offer is out.", "L’offre est partie.", "报价已发出。", "Oferta wysłana.", "A proposta foi enviada.", "Предложение отправлено."),
+          at: now - 3 * 3_600_000,
+          unread: true,
+          url: "/#chat",
+        },
+      ],
+    },
+    call: {
+      title: kindTitle("call", locale),
+      next: {
+        title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым"),
+        start: new Date(now + 25 * 60_000).toISOString(),
+        end: new Date(now + 85 * 60_000).toISOString(),
+        joinUrl: "https://zoom.us/j/0000000000",
+        url: "/",
+      },
+      after: { title: L("Retro", "Retro", "Rétro", "回顾会", "Retro", "Retro", "Ретро"), start: new Date(now + 4 * 3_600_000).toISOString() },
+    },
+    onthisday: {
+      title: kindTitle("onthisday", locale),
+      date: today,
+      items: [
+        {
+          yearsAgo: 1,
+          kind: "journal",
+          title: L("Erster Schnee am See", "First snow by the lake", "Première neige au bord du lac", "湖边的初雪", "Pierwszy śnieg nad jeziorem", "Primeira neve junto ao lago", "Первый снег у озера"),
+          excerpt: L("Morgens um den See gelaufen, alles weiß.", "Ran around the lake in the morning, everything white.", "Couru autour du lac le matin, tout était blanc.", "早上绕湖跑步，一片雪白。", "Rano bieg wokół jeziora, wszystko białe.", "De manhã, corri à volta do lago, tudo branco.", "Утром пробежка вокруг озера, всё белое."),
+          url: "/",
+        },
+        {
+          yearsAgo: 2,
+          kind: "page",
+          title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"),
+          excerpt: L("Umzug ins neue Büro vorbereitet.", "Got ready for the move to the new office.", "Déménagement dans le nouveau bureau préparé.", "为搬进新办公室做好了准备。", "Przygotowania do przeprowadzki do nowego biura.", "Preparada a mudança para o novo escritório.", "Подготовка к переезду в новый офис."),
+          url: "/",
+        },
+        {
+          yearsAgo: 5,
+          kind: "journal",
+          title: L("Der erste Tag mit Flowplan", "My first day with Flowplan", "Premier jour avec Flowplan", "使用 Flowplan 的第一天", "Pierwszy dzień z Flowplanem", "O primeiro dia com o Flowplan", "Первый день с Flowplan"),
+          excerpt: "",
+          url: "/",
+        },
+      ],
+    },
+    progress: { title: kindTitle("progress", locale), done: 3, planned: 5, streak: 6, best: 14, url: "/#tasks" },
     reading: {
       title: L("Weiterlesen", "Continue reading", "Reprendre la lecture", "继续阅读", "Czytaj dalej", "Continuar a ler", "Продолжить чтение"),
       items: [

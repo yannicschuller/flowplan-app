@@ -185,6 +185,29 @@ export function safePath(path: string | null | undefined): string | null {
 
 export const appLink = (path: string) => `${APP_SCHEME}://open?path=${encodeURIComponent(path)}`;
 
+// A widget's link carries its profile (flowplan#1147): the app switches to
+// that profile first, so the page opens in the widget's instance. Only the
+// app's own links (open, capture, do); profile ids as profiles.ts makes them.
+export const PROFILE_ID = /^[a-z0-9]{1,32}$/;
+export function withProfile(link: string, profile: string | null | undefined): string {
+  if (!profile || !PROFILE_ID.test(profile) || !link.startsWith(`${APP_SCHEME}://`) || /[?&]profile=/.test(link)) return link;
+  return `${link}${link.includes("?") ? "&" : "?"}profile=${profile}`;
+}
+
+// The profile a link into the app names, if any (checked; whether it still
+// exists is the app's to see).
+export function profileOfLink(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== `${APP_SCHEME}:`) return null;
+  const profile = url.searchParams.get("profile");
+  return profile && PROFILE_ID.test(profile) ? profile : null;
+}
+
 // flowplan://do?action=focus.start&minutes=25 (controls, Siri, notification
 // buttons): only the app's own steps, nothing else.
 export const DO_ACTIONS = ["focus.start", "focus.stop", "timer.stop", "recording.stop"] as const;

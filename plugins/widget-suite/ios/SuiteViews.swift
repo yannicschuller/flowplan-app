@@ -16,8 +16,11 @@ import WidgetKit
 // (flowplan://open?path=…). SuiteMoreViews.swift has the remaining widgets.
 
 /// The colours a widget takes (its "Colors" setting, FPColorChoice): the
-/// workspace's accent from the instance's answer (theme), the profile's dot,
-/// the system's tint or Flowplan's own. In the tinted and clear looks (iOS
+/// instance's branding accent (default, flowplan#1147; without branding the
+/// workspace's accent), the workspace's accent from the instance's answer
+/// (theme), the profile's dot, the system's tint or Flowplan's own. A widget
+/// whose answer failed keeps the colours of the profile's last answer
+/// (FPStore.lastTheme). In the tinted and clear looks (iOS
 /// 18, iOS 26's Liquid Glass) the system draws accentable parts in its tint
 /// instead; the rest stays legible in primary and secondary.
 struct FPPalette: Sendable {
@@ -48,10 +51,37 @@ struct FPPalette: Sendable {
       let info = FPProfiles.info(profile)
       guard let light = hex(info?.color), let dark = hex(info?.colorDark) else { return .flowplan }
       return FPPalette(light: light, dark: dark, system: false)
+    case .instance:
+      // Branding of the instance; without it (or an older instance) the
+      // workspace's accent.
+      let branding = theme["instance"]
+      if let light = hex(branding["accent"].string), let dark = hex(branding["accentDark"].string) {
+        return FPPalette(light: light, dark: dark, system: false)
+      }
+      return resolve(.accent, theme: theme, profile: profile)
     case .accent:
       guard let light = hex(theme["accent"].string), let dark = hex(theme["accentDark"].string) else { return .flowplan }
       return FPPalette(light: light, dark: dark, system: false)
     }
+  }
+
+  /// StandBy at night (isLuminanceReduced): no colour, the system tints it.
+  static let dimmed = FPPalette(light: Color.primary, dark: Color.primary, system: false)
+}
+
+/// The widget's profile when the person has more than one (flowplan#1147):
+/// its colour dot in the header and its name in the footer, quiet, so two
+/// widgets of two instances are told apart.
+struct FPBadge: Sendable {
+  let name: String
+  let light: Color
+  let dark: Color
+
+  func color(_ scheme: ColorScheme) -> Color { scheme == .dark ? dark : light }
+
+  static func of(_ profile: String?) -> FPBadge? {
+    guard FPProfiles.all().count > 1, let info = FPProfiles.info(profile) else { return nil }
+    return FPBadge(name: info.name, light: FPPalette.hex(info.color) ?? FPStyle.brand, dark: FPPalette.hex(info.colorDark) ?? FPStyle.brandOnDark)
   }
 }
 
@@ -64,8 +94,22 @@ private struct FPProfileKey: EnvironmentKey {
 private struct FPReloadKindKey: EnvironmentKey {
   static let defaultValue: String = ""
 }
+private struct FPBadgeKey: EnvironmentKey {
+  static let defaultValue: FPBadge? = nil
+}
+
+private struct FPFamilyOverrideKey: EnvironmentKey {
+  static let defaultValue: WidgetFamily? = nil
+}
 
 extension EnvironmentValues {
+  /// Only for the widget screenshots (tools/widget-snapshots), which draw
+  /// the views outside WidgetKit: the family to draw (WidgetKit's own
+  /// widgetFamily cannot be set). nil in the widgets.
+  var fpWidgetFamilyOverride: WidgetFamily? {
+    get { self[FPFamilyOverrideKey.self] }
+    set { self[FPFamilyOverrideKey.self] = newValue }
+  }
   var fpPalette: FPPalette {
     get { self[FPPaletteKey.self] }
     set { self[FPPaletteKey.self] = newValue }
@@ -81,19 +125,41 @@ extension EnvironmentValues {
     get { self[FPReloadKindKey.self] }
     set { self[FPReloadKindKey.self] = newValue }
   }
+  /// The profile's dot and name (nil: only one profile).
+  var fpBadge: FPBadge? {
+    get { self[FPBadgeKey.self] }
+    set { self[FPBadgeKey.self] = newValue }
+  }
 }
 
+/// The widget's family: WidgetKit's, unless the widget screenshots set one
+/// (fpWidgetFamilyOverride).
+@propertyWrapper
+struct FPFamily: DynamicProperty {
+  @Environment(\.widgetFamily) private var system
+  @Environment(\.fpWidgetFamilyOverride) private var override
+  var wrappedValue: WidgetFamily { override ?? system }
+}
+
+/// One look for every widget on both platforms and the Live Activities
+/// (flowplan#1147): Flowplan's fallback accent #4146e6 / #8f93ff, the neutral
+/// surface #fcfbf8 / #16151b and one status palette – late #c23b3b /
+/// #ff7a7a, warn #b7791f / #f6c25b, good #2f855a / #68d391 – the same values
+/// as src/widgets/suite.ts (FLOWPLAN_ACCENT, WIDGET_SURFACE, STATUS_COLORS;
+/// test/widget-design.test.ts compares them).
 enum FPStyle {
-  static let brand = Color(red: 0.255, green: 0.275, blue: 0.902)
-  static let brandOnDark = Color(red: 0.561, green: 0.576, blue: 1)
-  static let late = Color(red: 0.82, green: 0.26, blue: 0.26)
-  static let good = Color(red: 0.18, green: 0.52, blue: 0.35)
-  static let warn = Color(red: 0.76, green: 0.49, blue: 0.05)
-  static let background = Color(UIColor { traits in
-    traits.userInterfaceStyle == .dark
-      ? UIColor(red: 0.086, green: 0.082, blue: 0.106, alpha: 1)
-      : UIColor(red: 0.988, green: 0.984, blue: 0.973, alpha: 1)
-  })
+  static func rgb(_ hex: UInt32) -> UIColor {
+    UIColor(red: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+  }
+  static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+    Color(UIColor { traits in traits.userInterfaceStyle == .dark ? rgb(dark) : rgb(light) })
+  }
+  static let brand = Color(rgb(0x4146e6))
+  static let brandOnDark = Color(rgb(0x8f93ff))
+  static let late = dynamic(0xc23b3b, 0xff7a7a)
+  static let warn = dynamic(0xb7791f, 0xf6c25b)
+  static let good = dynamic(0x2f855a, 0x68d391)
+  static let background = dynamic(0xfcfbf8, 0x16151b)
   static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? brandOnDark : brand }
 }
 
@@ -149,6 +215,34 @@ enum FPLink {
     var link = "flowplan://capture?mode=\(mode)"
     if let target, target.range(of: "^[0-9a-fA-F-]{36}$", options: .regularExpression) != nil { link += "&target=\(target)" }
     return URL(string: link)!
+  }
+
+  /// The app's link with the widget's profile (flowplan#1147): the app
+  /// switches to it first, so the page opens in the widget's instance
+  /// (src/navigation.ts → profileOfLink). nil: the profile opened last.
+  static func with(_ url: URL, profile: String?) -> URL {
+    guard let profile, profile.range(of: "^[a-z0-9]{1,32}$", options: .regularExpression) != nil,
+          url.scheme == "flowplan", !url.absoluteString.contains("profile=") else { return url }
+    let separator: String = url.absoluteString.contains("?") ? "&" : "?"
+    return URL(string: url.absoluteString + separator + "profile=" + profile) ?? url
+  }
+}
+
+/// A link into the app from a widget's content, with the widget's profile.
+@available(iOS 17.0, *)
+struct FPLinkView<Label: View>: View {
+  let url: URL
+  let label: () -> Label
+  @Environment(\.fpProfile) private var profile
+
+  init(url: URL, @ViewBuilder label: @escaping () -> Label) {
+    self.url = url
+    self.label = label
+  }
+
+  var body: some View {
+    // A link centres its lines; in a widget they start on the left.
+    Link(destination: FPLink.with(url, profile: profile)) { label().multilineTextAlignment(.leading) }
   }
 }
 
@@ -251,6 +345,13 @@ enum FPKind {
     case "reading": return "book"
     case "deadline": return "hourglass"
     case "myday": return "sun.max"
+    case "inbox": return "tray"
+    case "status": return "server.rack"
+    case "cockpit": return "gauge.medium"
+    case "chat": return "bubble.left.and.bubble.right"
+    case "call": return "video"
+    case "onthisday": return "clock.arrow.circlepath"
+    case "progress": return "target"
     default: return "square.grid.2x2"
     }
   }
@@ -269,6 +370,13 @@ enum FPKind {
     case "reading": return L("Continue reading")
     case "deadline": return L("Deadline")
     case "myday": return L("My day")
+    case "inbox": return L("Inbox")
+    case "status": return L("Instance status")
+    case "cockpit": return L("Instance cockpit")
+    case "chat": return L("Chat")
+    case "call": return L("Next call")
+    case "onthisday": return L("On this day")
+    case "progress": return L("Progress")
     default: return "Flowplan"
     }
   }
@@ -290,6 +398,7 @@ struct FPHeader: View {
   let trailing: Text?
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
+  @Environment(\.fpBadge) private var badge
 
   init(icon: String, title: String, trailing: String = "") {
     self.icon = icon
@@ -302,7 +411,7 @@ struct FPHeader: View {
     self.trailing = trailingText
   }
 
-  var body: some View {
+  @ViewBuilder private func row(trailing: Text?) -> some View {
     HStack(spacing: 5) {
       Image(systemName: icon)
         .font(.caption.weight(.semibold))
@@ -313,7 +422,14 @@ struct FPHeader: View {
         .font(.caption.weight(.semibold))
         .foregroundStyle(palette.accent(scheme))
         .lineLimit(1)
+        .minimumScaleFactor(0.85)
         .widgetAccentable()
+      if let badge {
+        Circle()
+          .fill(badge.color(scheme))
+          .frame(width: 6, height: 6)
+          .accessibilityLabel(badge.name)
+      }
       Spacer(minLength: 4)
       if let trailing {
         trailing
@@ -321,8 +437,16 @@ struct FPHeader: View {
           .foregroundStyle(.secondary)
           .monospacedDigit()
           .lineLimit(1)
-          .minimumScaleFactor(0.8)
       }
+    }
+  }
+
+  var body: some View {
+    // Title and counter both whole, or the title alone: never two cut-off
+    // halves ("Inbo… 3 unr…") in a small widget.
+    ViewThatFits(in: .horizontal) {
+      row(trailing: trailing)
+      row(trailing: nil)
     }
     .frame(height: 16)
     .accessibilityElement(children: .combine)
@@ -362,15 +486,24 @@ struct FPCard<Content: View>: View {
 }
 
 /// The last update, quiet and grey at the bottom of every data widget:
-/// "12 min ago" as a live text (the system keeps counting without a
-/// reload); older than an hour a warning and "As of 01:10". The date is
-/// when the answer came from the instance, also when a cached answer is
-/// shown again (FPResult.at). Small widgets show only the warning.
+/// "Updated 14:05"; older than an hour the warning and "As of 01:10" – the
+/// same words and look as Android's (flowplan#1147: one footer; Android
+/// cannot count "12 min ago" on without drawing the widget again). The date
+/// is when the answer came from the instance, also when a cached answer is
+/// shown again (FPResult.at). With more than one profile the profile's name
+/// after it. Small widgets show only the warning.
 @available(iOS 17.0, *)
 struct FPFooter: View {
   static let staleAfter: TimeInterval = 3600
   let fetched: Date
   let now: Date
+  @Environment(\.fpBadge) private var badge
+  @FPFamily private var family
+
+  private var profileName: String {
+    guard let badge, family != .systemSmall else { return "" }
+    return " · " + badge.name
+  }
 
   static func shows(fetched: Date, now: Date, compact: Bool) -> Bool {
     !compact || now.timeIntervalSince(fetched) > staleAfter
@@ -385,17 +518,19 @@ struct FPFooter: View {
         Image(systemName: "exclamationmark.triangle.fill")
           .foregroundStyle(FPStyle.warn)
           .accessibilityHidden(true)
-        Text(String(format: L("As of %@"), time))
+        Text(String(format: L("As of %@"), time) + profileName)
           .foregroundStyle(.secondary)
       }
       .font(.caption2)
       .lineLimit(1)
       .frame(height: 12)
     } else {
-      let key: LocalizedStringKey = "\(Text(fetched, style: .relative)) ago"
-      Text(key)
+      let time: String = Calendar.current.isDate(fetched, inSameDayAs: now)
+        ? fetched.formatted(date: .omitted, time: .shortened)
+        : fetched.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+      Text(String(format: L("Updated %@"), time) + profileName)
         .font(.caption2)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .monospacedDigit()
         .lineLimit(1)
         .frame(height: 12)
@@ -411,7 +546,7 @@ struct FPEmpty: View {
   var action: (label: String, url: URL)? = nil
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -421,7 +556,7 @@ struct FPEmpty: View {
         .foregroundStyle(.secondary)
         .lineLimit(2)
       if let action, family != .systemSmall {
-        Link(destination: action.url) {
+        FPLinkView(url: action.url) {
           Label(action.label, systemImage: "plus")
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 10)
@@ -460,7 +595,7 @@ struct FPClosedView: View {
   let icon: String
   let title: String
   let message: String
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     switch family {
@@ -510,11 +645,18 @@ enum FPFailureText {
 @available(iOS 17.0, *)
 struct FPBigNumber: View {
   let value: String
+  // The size it is meant to have in the default text size; drawn in the
+  // text style closest to it, so it follows Dynamic Type (flowplan#1147: no
+  // fixed point sizes).
   var size: CGFloat = 40
+
+  static func style(_ size: CGFloat) -> Font.TextStyle {
+    size >= 34 ? .largeTitle : size >= 28 ? .title : size >= 22 ? .title2 : .title3
+  }
 
   var body: some View {
     Text(value)
-      .font(.system(size: size, weight: .bold, design: .rounded))
+      .font(.system(Self.style(size), design: .rounded, weight: .bold))
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.5)
@@ -543,11 +685,15 @@ struct FPHint: View {
 @available(iOS 17.0, *)
 struct FPSuiteView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
+  // StandBy (iOS 17): no container background, and at night the luminance
+  // is reduced – the accent gives way to the system's tint.
+  @Environment(\.showsWidgetContainerBackground) private var showsBackground
+  @Environment(\.isLuminanceReduced) private var dimmed
 
   private var link: URL {
     switch entry.state {
-    case .signedOut, .offline, .gone, .setup, .outdated, .refused, .serverError: return FPLink.page("/")
+    case .signedOut, .offline, .gone, .setup, .outdated, .refused, .serverError, .adminOnly: return FPLink.page("/")
     default:
       switch entry.kind {
       case "event":
@@ -568,6 +714,21 @@ struct FPSuiteView: View {
         return FPLink.page(entry.data["url"].string ?? "/#tasks")
       case "myday":
         return FPLink.page("/#home")
+      case "inbox":
+        return FPLink.page("/#inbox")
+      case "status":
+        return FPLink.page(entry.data["url"].string ?? "/#admin")
+      // flowplan#1158: the monitoring page (all instances: the active
+      // profile's; each row opens its own), the chats, the call's page.
+      case "cockpit":
+        return FPLink.page(entry.data["url"].string ?? "/#admin/monitoring")
+      case "chat":
+        if family == .systemSmall, let first = entry.data["items"].array.first { return FPLink.page(first["url"].string ?? "/#chat") }
+        return FPLink.page("/#chat")
+      case "call":
+        return FPLink.page(entry.data["next"]["url"].string ?? "/#home")
+      case "progress":
+        return FPLink.page(entry.data["url"].string ?? "/#tasks")
       case "journal":
         let journal = entry.data["journal"]
         return FPLink.page(journal["today"].string ?? journal["url"].string ?? entry.data["habits"]["url"].string)
@@ -579,17 +740,21 @@ struct FPSuiteView: View {
 
   var body: some View {
     content
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      // The circular ones fill their circle (AccessoryWidgetBackground);
+      // centred, they also sit right where nothing fills it (the widget
+      // screenshots, tools/widget-snapshots).
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .accessoryCircular ? .center : .topLeading)
       // In the tinted and clear looks (iOS 18, iOS 26's Liquid Glass) the
       // system replaces the background; the accents follow its tint
       // (widgetAccentable).
       .containerBackground(for: .widget) {
-        family.isAccessory ? Color.clear : FPStyle.background
+        family.isAccessory || !showsBackground ? Color.clear : FPStyle.background
       }
-      .environment(\.fpPalette, entry.palette)
+      .environment(\.fpPalette, dimmed ? FPPalette.dimmed : entry.palette)
       .environment(\.fpProfile, entry.profile)
+      .environment(\.fpBadge, entry.badge)
       .environment(\.fpReloadKind, FPWidgetKind.of(entry.kind))
-      .widgetURL(link)
+      .widgetURL(FPLink.with(link, profile: entry.profile))
   }
 
   /// The footer on every data widget, not on quick capture (no data) and not
@@ -612,6 +777,8 @@ struct FPSuiteView: View {
       FPClosedView(kind: entry.kind, icon: "slider.horizontal.3", title: FPKind.title(entry.kind), message: FPFailureText.message(L("Check the widget settings"), said: entry.message))
     case .serverError:
       FPClosedView(kind: entry.kind, icon: "exclamationmark.icloud", title: FPKind.title(entry.kind), message: FPFailureText.message(FPFormat.count("The server answered with an error (HTTP %d)", entry.status), said: entry.message))
+    case .adminOnly:
+      FPClosedView(kind: entry.kind, icon: "lock.shield", title: FPKind.title(entry.kind), message: L("Administrators only"))
     case .data, .sample:
       if entry.locked {
         FPClosedView(kind: entry.kind, icon: "lock.fill", title: entry.data["title"].string ?? FPKind.title(entry.kind), message: L("Protected by the journal PIN – unlock it in Flowplan"))
@@ -650,6 +817,13 @@ struct FPSuiteView: View {
     case "event": FPEventView(entry: entry)
     case "deadline": FPDeadlineView(entry: entry)
     case "myday": FPMyDayView(entry: entry)
+    case "inbox": FPInboxView(entry: entry)
+    case "status": FPStatusView(entry: entry)
+    case "cockpit": FPCockpitView(entry: entry)
+    case "chat": FPChatView(entry: entry)
+    case "call": FPCallView(entry: entry)
+    case "onthisday": FPOnThisDayView(entry: entry)
+    case "progress": FPProgressView(entry: entry)
     default: EmptyView()
     }
   }
@@ -660,7 +834,7 @@ struct FPSuiteView: View {
 @available(iOS 17.0, *)
 struct FPCaptureView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
@@ -685,6 +859,10 @@ struct FPCaptureView: View {
     default: return L("Note")
     }
   }
+  /// The label where the full one does not fit (four buttons side by side).
+  static func shortLabel(_ button: String) -> String {
+    button == "voice" ? L("Voice") : label(button)
+  }
 
   var body: some View {
     let first = buttons.first ?? "note"
@@ -701,7 +879,7 @@ struct FPCaptureView: View {
         FPHeader(icon: "square.and.pencil", title: L("Quick capture"))
         Spacer(minLength: 0)
         Image(systemName: Self.icon(first))
-          .font(.system(size: 30, weight: .semibold))
+          .font(.largeTitle.weight(.semibold))
           .foregroundStyle(palette.accent(scheme))
           .widgetAccentable()
         Text(Self.label(first)).font(.headline).lineLimit(1)
@@ -714,14 +892,23 @@ struct FPCaptureView: View {
         Spacer(minLength: 0)
         HStack(spacing: 8) {
           ForEach(buttons, id: \.self) { button in
-            Link(destination: FPLink.capture(button, target: target)) {
+            FPLinkView(url: FPLink.capture(button, target: target)) {
               VStack(spacing: 6) {
+                // One height for every symbol: the labels on one line.
                 Image(systemName: Self.icon(button))
                   .font(.title3.weight(.semibold))
                   .foregroundStyle(palette.accent(scheme))
                   .widgetAccentable()
-                Text(Self.label(button)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                  .frame(height: 24)
+                ViewThatFits(in: .horizontal) {
+                  Text(Self.label(button))
+                  Text(Self.shortLabel(button))
+                }
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
               }
+              .padding(.horizontal, 4)
               .frame(maxWidth: .infinity, minHeight: 64)
               .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -854,6 +1041,9 @@ struct FPTaskRow: View {
   let now: Date
   var showsDue = true
   var detail = ""
+  // Small widget: no due label (it would leave the text two letters); an
+  // overdue task's text in the warning colour instead.
+  var compact = false
   // Two lines take a tall row; FPTaskRows gives every row the same height.
   var rowHeight: CGFloat = FPGrid.row
   @Environment(\.colorScheme) private var scheme
@@ -901,10 +1091,10 @@ struct FPTaskRow: View {
     let id: String = FPTaskList.id(item)
     let done: Bool = marks.isPending(id)
     let failed: Bool = !done && marks.hasFailed(id)
-    let textStyle: HierarchicalShapeStyle = done ? .secondary : .primary
+    let textStyle: AnyShapeStyle = done ? AnyShapeStyle(.secondary) : compact && due.late ? AnyShapeStyle(FPStyle.late) : AnyShapeStyle(.primary)
     HStack(spacing: 2) {
       check(done: done)
-      Link(destination: FPLink.page(item["url"].string)) {
+      FPLinkView(url: FPLink.page(item["url"].string)) {
         HStack(spacing: 6) {
           if failed {
             FPHint(text: L("Couldn’t check off – open in Flowplan"))
@@ -928,7 +1118,7 @@ struct FPTaskRow: View {
               .lineLimit(1)
           }
           Spacer(minLength: 2)
-          if showsDue, !due.label.isEmpty {
+          if showsDue, !compact, !due.label.isEmpty {
             Text(due.label)
               .font(.caption2.weight(.medium))
               .foregroundStyle(due.late ? AnyShapeStyle(FPStyle.late) : AnyShapeStyle(.secondary))
@@ -956,6 +1146,7 @@ struct FPTaskRows: View {
   let height: CGFloat
   let grouped: Bool
   var details = false
+  var compact = false
 
   var body: some View {
     let groups: [Int] = items.map { FPWhen.group($0["due"].string, now: now) }
@@ -970,7 +1161,7 @@ struct FPTaskRows: View {
           FPGroupHeading(title: FPWhen.groupTitle(groups[index]), late: groups[index] == 0)
         }
         // Under "Today" the day says nothing new.
-        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1), detail: lines[index], rowHeight: row)
+        FPTaskRow(item: items[index], marks: marks, now: now, showsDue: !(headings && groups[index] == 1), detail: lines[index], compact: compact, rowHeight: row)
       }
     }
   }
@@ -979,7 +1170,7 @@ struct FPTaskRows: View {
 @available(iOS 17.0, *)
 struct FPTasksView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     let list = FPTaskList(entry.data, marks: entry.marks, now: entry.date)
@@ -998,14 +1189,14 @@ struct FPTasksView: View {
         AccessoryWidgetBackground()
         VStack(spacing: 0) {
           Text(String(list.open))
-            .font(.system(size: 20, weight: .bold, design: .rounded))
+            .font(.system(.title3, design: .rounded, weight: .bold))
             .monospacedDigit()
             .minimumScaleFactor(0.5)
             .lineLimit(1)
             .widgetAccentable()
           if list.overdue > 0 {
             Label(String(list.overdue), systemImage: "exclamationmark.circle.fill")
-              .font(.system(size: 10, weight: .semibold))
+              .font(.caption2.weight(.semibold))
               .lineLimit(1)
           } else {
             Image(systemName: "checklist").font(.caption2)
@@ -1031,7 +1222,8 @@ struct FPTasksView: View {
         if list.items.isEmpty {
           FPEmpty(icon: "checkmark.circle", text: L("All done"), action: (L("New task"), FPLink.capture("task", target: nil)))
         } else {
-          FPTaskRows(items: list.items, marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge, details: family != .systemSmall)
+          // At most "Number of items" (flowplan#1147).
+          FPTaskRows(items: Array(list.items.prefix(entry.settings.max)), marks: entry.marks, now: entry.date, height: height, grouped: family.isLarge, details: family != .systemSmall, compact: family == .systemSmall)
         }
       }
     }
@@ -1051,7 +1243,7 @@ struct FPCalendarRow: View {
   var body: some View {
     let task = item["type"].string == "task"
     HStack(spacing: 6) {
-      Link(destination: FPLink.page(item["url"].string)) {
+      FPLinkView(url: FPLink.page(item["url"].string)) {
         HStack(spacing: 8) {
           Group {
             if task {
@@ -1126,7 +1318,7 @@ struct FPJoinButton: View {
 @available(iOS 17.0, *)
 struct FPCalendarView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.fpProfile) private var profile
 
   /// Unread mentions (and new tasks for me), where the instance answered.
@@ -1168,7 +1360,7 @@ struct FPCalendarView: View {
           VStack(spacing: 0) {
             Image(systemName: "calendar").font(.caption2)
             Text(event.start, style: .time)
-              .font(.system(size: 13, weight: .semibold, design: .rounded))
+              .font(.system(.footnote, design: .rounded, weight: .semibold))
               .monospacedDigit()
               .minimumScaleFactor(0.6)
               .lineLimit(1)
@@ -1328,7 +1520,7 @@ enum FPHabits {
 @available(iOS 17.0, *)
 struct FPJournalView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
@@ -1343,14 +1535,14 @@ struct FPJournalView: View {
   @ViewBuilder private var journal: some View {
     let journal = entry.data["journal"]
     let name = journal["encrypted"].bool ? L("Journal") : journal["name"].text
-    Link(destination: FPLink.page(journal["today"].string ?? journal["url"].string)) {
+    FPLinkView(url: FPLink.page(journal["today"].string ?? journal["url"].string)) {
       VStack(alignment: .leading, spacing: 4) {
         Image(systemName: journal["locked"].bool ? "lock.fill" : journal["written"].bool ? "checkmark.seal.fill" : "square.and.pencil")
           .font(.title2)
           .foregroundStyle(palette.accent(scheme))
           .widgetAccentable()
           .accessibilityHidden(true)
-        Text(name).font(.headline).lineLimit(1)
+        Text(name).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
         Text(journalLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
       }
     }
@@ -1380,6 +1572,33 @@ struct FPJournalView: View {
     let closed = habitsData["locked"].bool || habitsData["encrypted"].bool
     let counter: String = hasHabits && !closed ? "\(FPHabits.done(habitsData, marks: entry.marks))/\(habitsData["total"].int ?? 0)" : ""
     switch family {
+    // Lock screen (flowplan#1147): today's entry and the habits done.
+    case .accessoryInline:
+      if hasJournal {
+        Label(counter.isEmpty ? journalLine : "\(journalLine) · \(counter)", systemImage: "book.closed")
+      } else {
+        Label(counter.isEmpty ? L("Habits") : counter, systemImage: "checkmark.circle")
+      }
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        if !counter.isEmpty {
+          VStack(spacing: 0) {
+            Image(systemName: "checkmark.circle").font(.caption2)
+            Text(counter).font(.system(.footnote, design: .rounded, weight: .semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).widgetAccentable()
+          }
+        } else {
+          Image(systemName: entry.data["journal"]["written"].bool ? "checkmark.seal.fill" : "square.and.pencil").font(.title3).widgetAccentable()
+        }
+      }
+      .accessibilityLabel(counter.isEmpty ? journalLine : "\(L("Habits")): \(counter)")
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(entry.data["journal"]["name"].string ?? L("Journal"), systemImage: "book.closed").font(.caption).lineLimit(1).widgetAccentable()
+        if hasJournal { Text(journalLine).font(.headline).lineLimit(1) }
+        if !counter.isEmpty { Text("\(habitsData["name"].string ?? L("Habits")) \(counter)").font(.caption2).lineLimit(1) }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
     case .systemSmall:
       FPCard(FPHeader(icon: "book.closed", title: hasHabits ? (closed ? L("Habits") : habitsData["name"].text) : L("Journal"), trailing: counter)) { height in
         if hasHabits {
@@ -1391,11 +1610,22 @@ struct FPJournalView: View {
           }
         }
       }
-    default:
+    case .systemMedium:
+      // Side by side, half each: the journal's name gets the room it needs.
       FPCard(FPHeader(icon: "book.closed", title: entry.data["title"].string ?? L("Journal"), trailing: counter)) { height in
         HStack(alignment: .top, spacing: 14) {
-          if hasJournal { journal.frame(maxWidth: hasHabits ? 120 : .infinity, alignment: .leading) }
-          if hasHabits { habits(height) }
+          if hasJournal { journal.frame(maxWidth: .infinity, alignment: .leading) }
+          if hasHabits { habits(height).frame(maxWidth: .infinity, alignment: .leading) }
+        }
+      }
+    default:
+      // Large: the journal on top, the habits below in the full width.
+      FPCard(FPHeader(icon: "book.closed", title: entry.data["title"].string ?? L("Journal"), trailing: counter)) { height in
+        VStack(alignment: .leading, spacing: FPGrid.section * 2) {
+          if hasJournal { journal.frame(maxWidth: .infinity, alignment: .leading) }
+          if hasHabits {
+            habits(hasJournal ? height - 96 : height)
+          }
         }
       }
     }
@@ -1407,7 +1637,7 @@ struct FPJournalView: View {
 @available(iOS 17.0, *)
 struct FPTimeView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
   @Environment(\.fpProfile) private var profile
@@ -1446,7 +1676,7 @@ struct FPTimeView: View {
       let named: String? = timer["title"].string ?? timer["database"].string
       let title: String = named ?? startTarget?.title ?? L("Timer")
       HStack(spacing: 8) {
-        Link(destination: FPLink.page(timer["url"].string)) {
+        FPLinkView(url: FPLink.page(timer["url"].string)) {
           VStack(alignment: .leading, spacing: 0) {
             Text(start, style: .timer)
               .font(.headline.weight(.semibold))
@@ -1492,7 +1722,7 @@ struct FPTimeView: View {
             .frame(height: max(3, 44 * CGFloat((day["hours"].double ?? 0) / top)))
             .widgetAccentable(today)
           Text(FPFormat.day(day["day"].string)?.formatted(.dateTime.weekday(.narrow)) ?? "")
-            .font(.system(size: 9, weight: .medium))
+            .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .bottom)
@@ -1512,7 +1742,7 @@ struct FPTimeView: View {
         AccessoryWidgetBackground()
         VStack(spacing: 0) {
           Image(systemName: timer.isNull ? "clock" : "timer").font(.caption)
-          Text(today.replacingOccurrences(of: " h", with: "")).font(.system(size: 13, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+          Text(today.replacingOccurrences(of: " h", with: "")).font(.system(.footnote, design: .rounded, weight: .semibold)).minimumScaleFactor(0.6)
         }
       }
       .accessibilityLabel("\(L("Today")): \(today)")
@@ -1559,7 +1789,7 @@ struct FPTimeView: View {
 @available(iOS 17.0, *)
 struct FPStudyView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     let due = entry.data["due"].int ?? 0
@@ -1576,7 +1806,7 @@ struct FPStudyView: View {
         AccessoryWidgetBackground()
         VStack(spacing: 0) {
           Image(systemName: "rectangle.on.rectangle.angled").font(.caption2)
-          Text(String(due)).font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
+          Text(String(due)).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).widgetAccentable()
         }
       }
       .accessibilityLabel("\(title): \(due)")
@@ -1607,7 +1837,7 @@ struct FPStudyView: View {
           .accessibilityElement(children: .combine)
           VStack(alignment: .leading, spacing: FPGrid.gap) {
             ForEach(Array(decks.prefix(FPGrid.rows(height)).enumerated()), id: \.offset) { _, deck in
-              Link(destination: FPLink.page(deck["url"].string)) {
+              FPLinkView(url: FPLink.page(deck["studyUrl"].string ?? deck["url"].string)) {
                 HStack(spacing: 6) {
                   Text(deck["title"].text).font(.subheadline).lineLimit(1)
                   Spacer(minLength: 4)

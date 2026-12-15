@@ -27,6 +27,9 @@ export type Summary = {
   // off). Read through studyOf – an older instance sends none, a broken
   // value counts as none.
   study?: { due: number; new: number; streak: number; deck?: string; remindAt?: string | null };
+  // The look (flowplan#1147, newer instances): as the widget answers'
+  // theme, with the instance's branding – the old widgets' colour.
+  theme?: unknown;
 };
 
 // The flashcards part of a summary, checked (never trusted as it comes).

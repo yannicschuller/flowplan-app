@@ -35,6 +35,11 @@ class UnifiedPushService : PushService() {
     val context = applicationContext
     if (PushRings.handle(context, data["type"], payload)) return
     val original = RemoteMessage.Builder("${context.packageName}@unifiedpush").setData(data).build()
+    // The widgets' push (flowplan#1147), as with FCM.
+    if (WidgetPush.isWidgets(context, original, payload)) {
+      WidgetPush.refresh(context)
+      return
+    }
     val shown = PushContent.notification(context, original, payload) ?: return
     FirebaseMessagingDelegate(context).onMessageReceived(shown)
   }

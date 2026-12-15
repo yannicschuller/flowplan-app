@@ -4,7 +4,7 @@
 // no brings the item back with a hint (failed) and is kept as the last error
 // for the app's settings. iOS does the same in the widget extension
 // (WidgetShared.swift, FPActions).
-import { FAILED_MS, PENDING_MS, habitItemId, readItemId, taskItemId, TIMER_START, TIMER_STOP, type ActionMarks } from "./present";
+import { deadlineItemId, FAILED_MS, inboxItemId, PENDING_MS, habitItemId, readItemId, taskItemId, TIMER_START, TIMER_STOP, type ActionMarks } from "./present";
 import type { ActionName } from "./api";
 
 export type ActionError = { action: string; status: number; message: string; at: number };
@@ -56,6 +56,12 @@ export function tapItem(action: ActionName, fields: Record<string, unknown>): st
       return readItemId(text("notificationId"));
     case "mention.readAll":
       return readItemId();
+    case "inbox.read":
+      return inboxItemId(text("id"));
+    case "inbox.readAll":
+      return inboxItemId();
+    case "deadline.done":
+      return deadlineItemId({ pageId: text("pageId"), rowId: text("rowId") || undefined, taskKey: text("taskKey") || undefined });
     case "timer.start":
       return TIMER_START;
     case "timer.stop":

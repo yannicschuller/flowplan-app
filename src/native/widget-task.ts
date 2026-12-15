@@ -7,7 +7,7 @@ import { inboxWidget, tasksWidget } from "../summary";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget } from "../admin";
 import { renderAdminLive, renderAdminStatus, renderAdminStorage, renderInbox, renderTasks } from "../widgets/android";
 import { kindOfWidget } from "../widgets/suite";
-import { adminStateFor, apply, fetchSummary } from "./sync";
+import { adminStateFor, apply, fetchSummary, legacyAccent } from "./sync";
 import { handleSuiteClick, refreshAndroidSuite, suiteRender, widgetRemoved } from "./suite";
 
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget, clickAction, clickActionData }: WidgetTaskHandlerProps) {
@@ -40,15 +40,17 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget
     if (!("failed" in result)) await apply(summary, admin);
   }
   const name = widgetInfo.widgetName;
+  // The old widgets in the suite's look, in the instance's colour.
+  const accent = legacyAccent(summary);
   renderWidget(
     name === "FlowplanInbox"
-      ? renderInbox(inboxWidget(summary, lang))
+      ? renderInbox(inboxWidget(summary, lang), accent)
       : name === "FlowplanInstance"
-        ? renderAdminStatus(adminStatusWidget(admin, lang), widgetInfo.height, widgetInfo.width)
+        ? renderAdminStatus(adminStatusWidget(admin, lang), widgetInfo.height, widgetInfo.width, accent)
         : name === "FlowplanLive"
-          ? renderAdminLive(adminLiveWidget(admin, lang), widgetInfo.height)
+          ? renderAdminLive(adminLiveWidget(admin, lang), widgetInfo.height, accent)
           : name === "FlowplanStorage"
-            ? renderAdminStorage(adminStorageWidget(admin, lang))
-            : renderTasks(tasksWidget(summary, lang), widgetInfo.height),
+            ? renderAdminStorage(adminStorageWidget(admin, lang), accent)
+            : renderTasks(tasksWidget(summary, lang), widgetInfo.height, accent),
   );
 }
