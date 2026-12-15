@@ -11,12 +11,21 @@
 // Older instances (no endpoint: 404) and phones before iOS 26 keep the
 // timeline refreshes; nothing else changes for them. Nothing here logs a
 // token.
+//
+// Android (flowplan#1147): the widgets refresh by push too. The instance
+// sends a relay "background" message for the widgets through the
+// installation's notification registration (FCM or UnifiedPush; the push
+// module updates the widgets, modules/flowplan-push WidgetPush.kt); every
+// signed-in profile tells its instance it wants it (sendAndroidWidgetPush).
+// Without push (no Google services, push off) the widgets keep Android's
+// 30-minute updates.
 import { Platform } from "react-native";
 import { widgetPushToken } from "../../modules/flowplan-native/src";
 import {
   isDeviceToken,
   needsWidgetRegistration,
   registerWithRelay,
+  sendAndroidWidgetPush,
   sendWidgetPushToken,
   unregisterFromRelay,
   type WidgetPushRecord,
@@ -29,8 +38,8 @@ const missing = new Map<string, number>();
 let running: Promise<void> | null = null;
 
 export function syncWidgetPush(): Promise<void> {
-  if (Platform.OS !== "ios") return Promise.resolve();
-  running ??= sync().finally(() => {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return Promise.resolve();
+  running ??= (Platform.OS === "android" ? syncAndroid() : sync()).finally(() => {
     running = null;
   });
   return running;
@@ -71,9 +80,35 @@ async function sync() {
   }
 }
 
+// Android: the profiles whose instance has the widgets' push on for this
+// device token (asked again after a day, or when it could not yet).
+const androidOn = new Map<string, { token: string; at: number }>();
+
+async function syncAndroid() {
+  const now = Date.now();
+  for (const profile of store.profiles().profiles) {
+    const deviceToken = store.deviceTokenOf(profile.id);
+    if (!deviceToken) continue;
+    const known = androidOn.get(profile.id);
+    if (known && known.token === deviceToken && now - known.at < 86_400_000) continue;
+    if ((missing.get(profile.server) ?? 0) > now - 86_400_000) continue;
+    const sent = await sendAndroidWidgetPush(profile.server, deviceToken, true, http);
+    if (sent === "ok") androidOn.set(profile.id, { token: deviceToken, at: now });
+    else androidOn.delete(profile.id);
+    if (sent === "missing") missing.set(profile.server, now);
+  }
+}
+
 // A profile signed out or removed: its widget push registration goes at the
 // relay (the instance's entry goes with the device's).
 export function leaveWidgetPush(profileId: string) {
+  if (Platform.OS === "android") {
+    const known = androidOn.get(profileId);
+    androidOn.delete(profileId);
+    const profile = store.profiles().profiles.find((p) => p.id === profileId);
+    if (known && profile) void sendAndroidWidgetPush(profile.server, known.token, false, http);
+    return;
+  }
   const record = store.widgetPushRecord(profileId);
   store.setWidgetPushRecord(profileId, null);
   if (record) void unregisterFromRelay(record.relay, record.relayToken, http);

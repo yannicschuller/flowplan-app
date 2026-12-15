@@ -420,7 +420,7 @@ struct FPFigureView: View {
         AccessoryWidgetBackground()
         VStack(spacing: 0) {
           Image(systemName: figure.change?.up == false ? "chart.line.downtrend.xyaxis" : "chart.line.uptrend.xyaxis").font(.caption2)
-          Text(figure.value).font(.system(size: 16, weight: .bold, design: .rounded)).minimumScaleFactor(0.4).lineLimit(1).widgetAccentable()
+          Text(figure.value).font(.system(.callout, design: .rounded, weight: .bold)).minimumScaleFactor(0.4).lineLimit(1).widgetAccentable()
         }
         .padding(4)
       }
