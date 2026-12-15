@@ -612,7 +612,7 @@
   "cockpitServer": "Server",
   "cockpitWorkers": "Workers failing",
   "cockpitQuota": "Workspaces nearly full",
-  "cockpitAttention": "{count} need attention",
+  "cockpitAttention": "Attention needed: {count}",
   "configInstances": "Instances",
   "cockpitOne": "The profile’s instance",
   "cockpitAll": "All instances",
