@@ -12,7 +12,15 @@ export type TimerOptions = {
   channelId: string;
   channelName: string;
   channelDescription: string;
+  // "Stop" (flowplan#1165, src/timer-stop.ts): the button's text; empty or
+  // left out: no button (while the instance is asked).
+  stopLabel?: string;
 };
+
+// What Swift did with "Stop" in the timer's Live Activity (iOS,
+// FlowplanTimerStop.swift): ok – stopped, its Live Activity ended – or not
+// (the Live Activity stays, a notification says so).
+export type TimerStopEvent = { ok: boolean };
 
 // Apple Pencil double-tap or squeeze, with the action set in the iPad's
 // settings (lib/stylus.ts in Flowplan).
@@ -75,6 +83,7 @@ type NativeModule = {
   hideOngoing?(id: string): void;
   showTimer(options: TimerOptions): void;
   hideTimer(): void;
+  setTimerStopTexts?(texts: { title: string; body: string }): void;
   startPencil(): void;
   setEdgeSwipe?(enabled: boolean): void;
   setEdgeSwipeMotion?(motion: string): void;
@@ -96,6 +105,7 @@ type NativeModule = {
   addListener(event: "onPencil", listener: (action: PencilAction) => void): EventSubscription;
   addListener(event: "onEdgeSwipe", listener: () => void): EventSubscription;
   addListener(event: "onAppLink", listener: (event: { url: string }) => void): EventSubscription;
+  addListener(event: "onTimerStop", listener: (event: TimerStopEvent) => void): EventSubscription;
 };
 
 const native = requireOptionalNativeModule<NativeModule>("FlowplanNative");
@@ -127,6 +137,25 @@ export function showTimer(options: TimerOptions) {
 }
 export function hideTimer() {
   if (Platform.OS === "android") native?.hideTimer();
+}
+
+// iOS: the texts of the notification Swift sends when "Stop" in the timer's
+// Live Activity did not work (the app's language; kept for when it is not
+// running).
+export function setTimerStopTexts(texts: { title: string; body: string }) {
+  if (Platform.OS !== "ios") return;
+  try {
+    native?.setTimerStopTexts?.(texts);
+  } catch {}
+}
+// iOS: Swift stopped the timer from its Live Activity (or could not).
+export function addTimerStopListener(listener: (event: TimerStopEvent) => void) {
+  if (Platform.OS !== "ios" || !native) return { remove() {} };
+  try {
+    return native.addListener("onTimerStop", listener);
+  } catch {
+    return { remove() {} };
+  }
 }
 
 // iPad: Apple Pencil double-tap and squeeze.

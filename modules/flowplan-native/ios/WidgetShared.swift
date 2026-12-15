@@ -829,21 +829,26 @@ enum FPWidgets {
   /// A button of a widget: the item is drawn done at once (its kind's
   /// widgets reload before the request), then the action runs with a short
   /// timeout; a refusal brings it back with a hint. Everything shown is
-  /// asked again afterwards.
-  static func run(_ name: String, _ fields: [String: Any], item: String, kind: String, profile: String? = nil) async {
+  /// asked again afterwards. true: the instance took it (the timer's Live Activity ends then,
+  /// FlowplanTimerStop.swift).
+  @discardableResult
+  static func run(_ name: String, _ fields: [String: Any], item: String, kind: String, profile: String? = nil) async -> Bool {
     let hasSession: Bool = FPKeychain.session(for: profile)?.token != nil
     let sessionLabel: String = hasSession ? "yes" : "no"
     os_log("Widget action %{public}@ starts (session: %{public}@)", log: FPLog.widgets, type: .default, name, sessionLabel)
     FPActions.begin(item)
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
+    var ok = false
     do {
       try await FPAPI.action(name, fields, timeout: 8, profile: profile)
       FPActions.succeeded(item, action: name)
+      ok = true
     } catch {
       FPActions.failed(item, action: name, error: error)
     }
     FPStore.invalidate()
     WidgetCenter.shared.reloadAllTimelines()
+    return ok
   }
 
   /// An action of a control or a shortcut; everything shown is asked again

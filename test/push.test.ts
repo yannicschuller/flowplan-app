@@ -676,14 +676,21 @@ test("contract: the instance's Live Activity states are exactly the props the ap
     assert.equal(state.name, want.name, name);
     assert.deepEqual(JSON.parse(state.props), JSON.parse(JSON.stringify(want.props)), name);
   }
-  // Every prop the views read is in the state (src/widgets/ios.tsx), none null.
+  // Every prop the views read is in the state (src/widgets/ios.tsx), none null
+  // – except the app's own: the timer's "Stop" text (flowplan#1165), which
+  // the view does without (the button's icon alone).
   const source = read("src/widgets/ios.tsx");
+  const appOwn: Record<string, string[]> = { FlowplanTimer: ["stopLabel"], FlowplanFocus: [] };
   for (const [view, sample] of [["FlowplanTimer", live.timer], ["FlowplanFocus", live.focus]] as const) {
     const body = source.slice(source.indexOf(`function ${view}(`), source.indexOf("\n}\n", source.indexOf(`function ${view}(`)));
     const read_ = [...new Set([...body.matchAll(/props\.(\w+)/g)].map((m) => m[1]))];
     const props = JSON.parse(sample.props) as Record<string, unknown>;
     assert.ok(read_.length >= 4, view);
-    for (const key of read_) assert.ok(props[key] !== undefined && props[key] !== null, `${view} reads ${key}`);
+    for (const key of read_) if (!appOwn[view].includes(key)) assert.ok(props[key] !== undefined && props[key] !== null, `${view} reads ${key}`);
+    for (const key of appOwn[view]) {
+      assert.ok(read_.includes(key), `${view} reads ${key}`);
+      assert.ok(new RegExp(`props\\.${key} \\?`).test(body), `${view} shows something without ${key}`);
+    }
   }
 });
 

@@ -5,3 +5,4 @@ Neu in dieser Version:
 • Mehr Größen: Seiten, Mein Tag und Tagebuch auf dem Sperrbildschirm, Listen extra groß auf dem iPad, StandBy.
 • Frist mit „Erledigt“-Knopf, Lernstapel direkt starten, Anzahl der Einträge einstellbar.
 • Fünf weitere Widgets: Instanz-Cockpit für Administratoren (eine oder alle Instanzen auf einen Blick), ungelesene Chats, Nächster Anruf mit „Beitreten“, An diesem Tag und Fortschritt mit deiner Serie.
+• Timer stoppen ohne die App zu öffnen: mit „Stoppen“ direkt in der Live-Aktivität auf dem Sperrbildschirm und in der Dynamic Island.

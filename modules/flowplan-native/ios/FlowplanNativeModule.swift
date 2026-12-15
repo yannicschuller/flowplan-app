@@ -22,17 +22,20 @@ import WidgetKit
 ///   "Start focus"), and donations of those shortcuts;
 /// - the certificate an HTTPS instance presents, for the dialog when iOS
 ///   does not trust it (FlowplanCertificates.swift).
+/// - "Stop" in the timer's Live Activity, answered in Swift
+///   (FlowplanTimerStop.swift), and its outcome for a running app.
 /// Sharing and the timer notification are Android's (iOS has the Live
 /// Activity from expo-widgets instead).
 public class FlowplanNativeModule: Module {
   private var pencil: PencilObserver?
   private var edgeSwipe: EdgeSwipeObserver?
   private var linkObserver: NSObjectProtocol?
+  private var timerObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("FlowplanNative")
 
-    Events("onShare", "onPencil", "onEdgeSwipe", "onAppLink")
+    Events("onShare", "onPencil", "onEdgeSwipe", "onAppLink", "onTimerStop")
 
     OnCreate {
       // App Intents that open the app (FlowplanAppIntents.swift) leave
@@ -42,6 +45,19 @@ public class FlowplanNativeModule: Module {
           self?.sendEvent("onAppLink", ["url": link])
         }
       }
+      // "Stop" in the timer's Live Activity (normally already from the launch,
+      // FlowplanNativeAppDelegate); the app follows what Swift did.
+      FPTimerStop.observe()
+      self.timerObserver = NotificationCenter.default.addObserver(forName: FPTimerStop.done, object: nil, queue: .main) { [weak self] note in
+        let ok: Bool = (note.userInfo?["ok"] as? Bool) ?? false
+        self?.sendEvent("onTimerStop", ["ok": ok])
+      }
+    }
+
+    // The notification's texts when "Stop" in the timer's Live Activity did
+    // not work, in the app's language: { title, body }.
+    Function("setTimerStopTexts") { (texts: [String: String]) in
+      FPTimerStop.setTexts(texts)
     }
 
     // Instance, device token (nil: signed out – the widgets ask to sign in
@@ -262,6 +278,9 @@ public class FlowplanNativeModule: Module {
     OnDestroy {
       if let linkObserver = self.linkObserver {
         NotificationCenter.default.removeObserver(linkObserver)
+      }
+      if let timerObserver = self.timerObserver {
+        NotificationCenter.default.removeObserver(timerObserver)
       }
       let observer = self.pencil
       let edge = self.edgeSwipe

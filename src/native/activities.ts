@@ -183,7 +183,9 @@ export async function runAppAction(action: (typeof DO_ACTIONS)[number], minutes 
   await refreshActivities({ foreground: true });
 }
 
-// The "End" and "Stop" buttons of the Live Activities (iOS 17+).
+// The "End" and "Stop" buttons of the Live Activities (iOS 17+). The
+// timer's "Stop" is not here: Swift answers it, also while the app's
+// JavaScript does not run (FlowplanTimerStop.swift, sync.ts listenToTimerStop).
 export function listenToActivityButtons() {
   if (!ios) return { remove() {} };
   return addUserInteractionListener((event) => {
