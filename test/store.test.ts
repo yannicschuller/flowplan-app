@@ -124,6 +124,69 @@ test("App Store creative asset: one universal 5244×2950 (16:9) per language, PN
   }
 });
 
+// Size and length of an MP4 from its container boxes (moov → mvhd, trak →
+// tkhd), without decoding: what fastlane's VideoUtils reads too.
+function mp4(file: string) {
+  const data = readFileSync(file);
+  let width = 0;
+  let height = 0;
+  let seconds = 0;
+  const walk = (from: number, to: number) => {
+    for (let at = from; at + 8 <= to; ) {
+      let size = data.readUInt32BE(at);
+      const type = data.toString("latin1", at + 4, at + 8);
+      let header = 8;
+      if (size === 1) {
+        size = Number(data.readBigUInt64BE(at + 8));
+        header = 16;
+      } else if (size === 0) size = to - at;
+      const body = at + header;
+      if (type === "moov" || type === "trak") walk(body, at + size);
+      if (type === "mvhd") {
+        const v1 = data[body] === 1;
+        const scale = data.readUInt32BE(body + (v1 ? 20 : 12));
+        const duration = v1 ? Number(data.readBigUInt64BE(body + 24)) : data.readUInt32BE(body + 16);
+        seconds = duration / scale;
+      }
+      if (type === "tkhd") {
+        const end = at + size;
+        const w = data.readUInt32BE(end - 8) / 65536;
+        const h = data.readUInt32BE(end - 4) / 65536;
+        if (w && h) [width, height] = [w, h];
+      }
+      at += size;
+    }
+  };
+  walk(0, data.length);
+  return { width, height, seconds };
+}
+
+test("App Store preview video: one per language, 886×1920, 15–30 s, uploaded by fastlane ios previews", () => {
+  // App Store Connect Help → App preview specifications; the 6.9" iPhone set
+  // is previewType IPHONE_67 in the API (fastlane/Fastfile → App preview videos).
+  for (const locale of SHOTS) {
+    const file = join(STORE, "app-store", "preview", locale, "flowplan-preview-iphone.mp4");
+    assert.ok(existsSync(file), `${locale} has no preview video`);
+    const video = mp4(file);
+    assert.deepEqual([video.width, video.height], [886, 1920], `${locale} preview size`);
+    assert.ok(video.seconds >= 15 && video.seconds <= 30, `${locale} preview is ${video.seconds} s`);
+    assert.ok(readFileSync(file).length < 500 * 1024 * 1024, `${locale} preview over 500 MB`);
+  }
+  const fastfile = readFileSync(join(__dirname, "..", "fastlane", "Fastfile"), "utf8");
+  assert.match(fastfile, /PREVIEW_FILE = "flowplan-preview-iphone\.mp4"/);
+  assert.match(fastfile, /PREVIEW_TYPE = "IPHONE_67"/);
+  assert.match(fastfile, /PREVIEW_FRAME_TIME_CODE = "\d\d:\d\d:\d\d:\d\d"/);
+  assert.match(fastfile, /lane :previews do/);
+  // The universal creative goes to both placements.
+  assert.match(fastfile, /File\.join\(dir, "universal\.png"\)/);
+  const workflow = readFileSync(join(__dirname, "..", ".github", "workflows", "ios-setup.yml"), "utf8");
+  for (const input of ["creative", "previews"]) {
+    assert.match(workflow, new RegExp(`\\n      ${input}:\\n        description:`), `ios-setup.yml has no ${input} input`);
+    assert.match(workflow, new RegExp(`${input}:\\$\\{\\{ inputs\\.${input} \\}\\}`), `ios-setup.yml does not pass ${input}`);
+    assert.match(fastfile, new RegExp(`flag\\.call\\(:${input}, false\\)`), `fastlane ios setup does not read ${input}`);
+  }
+});
+
 test("Google Play images: sizes, no alpha, two to eight screenshots per device", () => {
   const SIZES: Record<string, [number, number]> = { phoneScreenshots: [1080, 1920], sevenInchScreenshots: [1200, 1920], tenInchScreenshots: [1600, 2560] };
   for (const locale of PLAY.filter((l) => TEXT_ONLY.has(l))) assert.ok(!existsSync(join(STORE, "google-play", locale, "images")), `${locale} has images now: take it out of TEXT_ONLY`);

@@ -9,7 +9,10 @@
 #   fastlane ios beta         … and upload it to TestFlight
 #   fastlane ios metadata     texts, screenshots and age rating from store/app-store
 #   fastlane ios creative     product page header and search results image
-#                             (store/app-store/creative) onto the version
+#                             (store/app-store/creative, universal.png for
+#                             both) onto the version
+#   fastlane ios previews     App Preview video of each language
+#                             (store/app-store/preview) onto the version
 #   fastlane android build    signed bundle and APK (android/app/build/outputs)
 #   fastlane android internal … and upload it to Play's internal testing track
 #   fastlane android metadata texts and images from store/google-play
@@ -310,9 +313,12 @@ platform :ios do
 
   # ---- Creative assets (iOS 27: "Header and Search Results") ----
   #
-  # store/app-store/creative/<locale>/{header,search-results}.png (npm run
-  # store:creative) go into the app's Asset Library and onto the product page
-  # of the version being edited, per language. fastlane has no action for the
+  # store/app-store/creative/<locale>/universal.png (5244×2950, 16:9, the
+  # editor's "Creative: universal" deck) goes into the app's Asset Library and
+  # onto the product page of the version being edited as both the header and
+  # the search results asset, per language – what "Use header asset in search
+  # results" does in the browser. Without universal.png, header.png and
+  # search-results.png (npm run store:creative) are placed separately. fastlane has no action for the
   # Asset Library yet (App Store Connect API 4.5.1), so this talks to the API
   # directly with the key's token:
   #
@@ -328,10 +334,10 @@ platform :ios do
   # Safe to run again: an image is found again by its reference name, which
   # holds a hash of the file, and a placement that already shows it is kept.
   # A placement with another image is replaced (the old image stays in the
-  # Asset Library). The assets go to App Review with the version.
-  # The store set now has one universal 5244×2950 asset per language
-  # (creative/<locale>/universal.png, tools/store-editor), which this lane does
-  # not send: it is uploaded by hand (store/README.md → Creative assets).
+  # Asset Library). The assets go to App Review with the version. One image
+  # can back several placements (Apple: "Placing assets on your App Store
+  # surfaces"); if App Store Connect refuses universal.png for one of the two,
+  # the other is still placed and the refusal is reported word for word.
   CREATIVE = {
     "header" => "PRODUCT_PAGE_HEADER_ASSET",
     "search-results" => "APP_STORE_SEARCH_RESULTS_ASSET",
@@ -343,25 +349,36 @@ platform :ios do
     Spaceship::ConnectAPI.client.tunes_request_client
   end
 
-  # Error message of a failed request, to tell "not allowed in this state" apart.
+  # What App Store Connect answered to a failed request, on one line (e.g.
+  # "not allowed in this state" or an unsupported placement).
   def asc_error(error)
-    error.message.to_s.lines.first.to_s.strip
+    error.message.to_s.strip.gsub(/\s*\n\s*/, " ")[0, 600]
+  end
+
+  def png_size(file)
+    File.binread(file, 24)[16, 8].unpack("NN")
   end
 
   def creative_ref_data
     @creative_ref_data ||= asc.get("v1/appAssetLibraryRefData", { fields: { appAssetLibraryRefData: "features,placementTypes,imageSpecs" } }).body["data"].first["attributes"]
   end
 
-  # The image specification a file fits (Apple matches it again on processing).
-  def creative_spec(placement_type, file)
-    width, height = File.binread(file, 24)[16, 8].unpack("NN")
-    spec = creative_ref_data["imageSpecs"].find do |s|
+  # The image specification a file fits for a placement type, or nil (Apple
+  # matches it again on processing).
+  def creative_spec_for(placement_type, file)
+    width, height = png_size(file)
+    creative_ref_data["imageSpecs"].find do |s|
       d = s["dimensions"] || {}
       Array(s["compatiblePlacementTypes"]).include?(placement_type) &&
         Array(s["fileExtensions"]).include?(File.extname(file).downcase) &&
         width.between?(d["minWidth"].to_i, d["maxWidth"].to_i) && height.between?(d["minHeight"].to_i, d["maxHeight"].to_i) &&
         File.size(file) <= s["maxFileSize"].to_i
     end
+  end
+
+  def creative_spec(placement_type, file)
+    spec = creative_spec_for(placement_type, file)
+    width, height = png_size(file)
     UI.user_error!("#{file}: #{width}×#{height} fits no #{placement_type} specification of App Store Connect – check npm run store:creative against appAssetLibraryRefData") unless spec
     spec
   end
@@ -426,20 +443,61 @@ platform :ios do
     end
   end
 
-  # Header and search results image of every language on the version being
-  # edited. Returns rows for the summary.
-  def upload_creative
+  # The version being edited (App Store Connect's "Prepare for Submission"
+  # one), or nil with a manual step.
+  def edit_version(what, input)
     api_key
     app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
     UI.user_error!("No app #{BUNDLE_ID} in App Store Connect") unless app
     version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
     unless version
-      manual_step("Creative assets: no version in preparation", [
-        "Create the version #{package_version} (run iOS setup with listing on), then run it again with creative on –",
-        "or upload store/app-store/creative/<locale>/*.png in App Store Connect → Asset Library (see store/README.md → Creative assets).",
+      manual_step("#{what}: no version in preparation", [
+        "Create the version #{package_version} (run iOS setup with listing on), then run it again with #{input} on.",
       ])
-      return []
+      return [app, nil]
     end
+    UI.important("#{what}: the version in preparation is #{version.version_string}, package.json says #{package_version}") if version.version_string != package_version
+    [app, version]
+  end
+
+  # What goes onto one language: universal.png for both placements, else
+  # header.png and search-results.png each for its own. Rows of
+  # [asset, kind, placement type, file].
+  def creative_jobs(dir)
+    universal = File.join(dir, "universal.png")
+    if File.exist?(universal)
+      others = CREATIVE.keys.map { |kind| File.join(dir, "#{kind}.png") }.select { |file| File.exist?(file) }
+      UI.important("#{File.basename(dir)}: universal.png is used for header and search results; #{others.map { |file| File.basename(file) }.join(", ")} not sent") unless others.empty?
+      return CREATIVE.map { |kind, placement_type| ["universal", kind, placement_type, universal] }
+    end
+    CREATIVE.filter_map do |kind, placement_type|
+      file = File.join(dir, "#{kind}.png")
+      [kind, kind, placement_type, file] if File.exist?(file)
+    end
+  end
+
+  # How to do one placement in the browser, for a manual step.
+  def creative_by_hand(asset, kind, reference)
+    if asset == "universal"
+      return [
+        "The image is in the Asset Library as \"#{reference}\".",
+        kind == "header" ?
+          "App Store Connect → Flowplan → the version → Header and Search Results → Header → Browse Assets → choose it → Save." :
+          "App Store Connect → Flowplan → the version → Header and Search Results → Search Results → turn on \"Use header asset in search results\" → Save.",
+        "(store/README.md → Creative assets → By hand)",
+      ]
+    end
+    [
+      "The image is in the Asset Library as \"#{reference}\".",
+      "App Store Connect → Flowplan → the version → Header and Search Results → #{kind == "header" ? "Header" : "Search Results"} → Browse Assets → choose it → Save.",
+    ]
+  end
+
+  # Header and search results image of every language on the version being
+  # edited. Returns rows for the summary.
+  def upload_creative
+    app, version = edit_version("Creative assets", "creative")
+    return [] unless version
     localizations = version.get_app_store_version_localizations.to_h { |l| [l.locale, l] }
     library_id = asc.get("v1/apps/#{app.id}/assetLibrary").body.dig("data", "id")
     rows = []
@@ -450,19 +508,31 @@ platform :ios do
         manual_step("Creative assets: version #{version.version_string} has no #{locale} localization", ["Upload the listing first (iOS setup with listing on), then run it again."])
         next
       end
-      CREATIVE.each do |kind, placement_type|
-        file = File.join(dir, "#{kind}.png")
-        next unless File.exist?(file)
-        spec = creative_spec(placement_type, file)
-        reference = "Flowplan #{kind} #{locale} #{Digest::SHA256.file(file).hexdigest[0, 12]}"
-        image = creative_wait(creative_image(library_id, file, reference), reference)
-        UI.important("#{reference}: App Store Connect matched spec #{image.dig("attributes", "specId")}, expected #{spec["specId"]}") if image.dig("attributes", "specId") != spec["specId"]
-        groups = creative_groups(placement_type, image.dig("attributes", "specId") || spec["specId"])
+      images = {}
+      creative_jobs(dir).each do |asset, kind, placement_type, file|
+        label = asset == kind ? kind : "#{kind} (#{asset}.png)"
+        reference = "Flowplan #{asset} #{locale} #{Digest::SHA256.file(file).hexdigest[0, 12]}"
+        spec = asset == "universal" ? creative_spec_for(placement_type, file) : creative_spec(placement_type, file)
+        unless spec
+          # universal.png: the other placement may still take it.
+          manual_step("Creative assets: #{locale} #{label}: #{png_size(file).join("×")} fits no #{placement_type} specification in appAssetLibraryRefData", creative_by_hand(asset, kind, reference))
+          next
+        end
+        image = images[file] ||= creative_wait(creative_image(library_id, file, reference), reference)
+        spec_id = image.dig("attributes", "specId") || spec["specId"]
+        UI.important("#{reference}: App Store Connect matched spec #{spec_id}, expected #{spec["specId"]} for #{placement_type}") if spec_id != spec["specId"]
+        begin
+          groups = creative_groups(placement_type, spec_id)
+        rescue => e
+          raise unless asset == "universal"
+          manual_step("Creative assets: #{locale} #{label}: #{e.message.to_s.strip}", creative_by_hand(asset, kind, reference))
+          next
+        end
         placements = asc.get("v1/appStoreVersionLocalizations/#{localization.id}/placements", { filter: { placementType: placement_type }, include: "image", limit: 50 }).body["data"]
         groups.each do |group|
           existing = placements.select { |p| p.dig("attributes", "placementGroup") == group }
           if existing.any? { |p| p.dig("relationships", "image", "data", "id") == image["id"] }
-            rows << "| #{locale} | #{kind} | #{group} | kept |"
+            rows << "| #{locale} | #{label} | #{group} | kept |"
             next
           end
           begin
@@ -478,13 +548,13 @@ platform :ios do
                 },
               },
             })
-            rows << "| #{locale} | #{kind} | #{group} | #{existing.empty? ? "placed" : "replaced"} |"
+            rows << "| #{locale} | #{label} | #{group} | #{existing.empty? ? "placed" : "replaced"} |"
           rescue => e
-            # Typically STATE_ERROR: the version is in review or approved.
-            manual_step("Creative assets: #{locale} #{kind} (#{group}) could not be placed: #{asc_error(e)}", [
-              "The image is in the Asset Library as \"#{reference}\".",
-              "App Store Connect → Flowplan → the version → Header and Search Results → #{kind == "header" ? "Header" : "Search Results"} → Browse Assets → choose it → Save.",
-            ])
+            # Typically STATE_ERROR (the version is in review or approved) or
+            # ENTITY_ERROR.ATTRIBUTE.INVALID (this type and group do not take
+            # the image); the answer is passed on as it came.
+            rows << "| #{locale} | #{label} | #{group} | refused |"
+            manual_step("Creative assets: #{locale} #{label} (#{group}) could not be placed: #{asc_error(e)}", creative_by_hand(asset, kind, reference))
           end
         end
       end
@@ -493,9 +563,174 @@ platform :ios do
     rows
   end
 
-  desc "Product page header and search results image (store/app-store/creative) onto the version in preparation"
+  desc "Product page header and search results image (store/app-store/creative, universal.png for both) onto the version in preparation"
   lane :creative do
     upload_creative
+    unless manual_steps.empty?
+      UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
+    end
+  end
+
+  # ---- App preview videos ----
+  #
+  # store/app-store/preview/<locale>/flowplan-preview-iphone.mp4 (npm run
+  # preview) into App Previews of the version being edited, per language, for
+  # the 6.9" iPhone. The API's preview type for that display is IPHONE_67:
+  # there is no IPHONE_69 (Apple's PreviewType lists IPHONE_67 as the largest
+  # iPhone), App Store Connect shows the set as 6.9" and uses it for 6.5" too,
+  # and 886×1920 is one of its accepted sizes. deliver's own app_previews_path
+  # needs the type in the file name and waits for processing without a limit,
+  # so this lane uses Spaceship's models directly:
+  #
+  #   GET    /v1/appStoreVersionLocalizations/{id}/appPreviewSets   AppStoreVersionLocalization#get_app_preview_sets
+  #   POST   /v1/appPreviewSets                                     AppStoreVersionLocalization#create_app_preview_set
+  #   POST   /v1/appPreviews, PUT uploadOperations, PATCH uploaded  AppPreviewSet#upload_preview (AppPreview.create)
+  #   GET    /v1/appPreviews/{id}                                   until processed (videoUrl)
+  #   PATCH  /v1/appPreviews/{id} previewFrameTimeCode              AppPreview#update
+  #   DELETE /v1/appPreviews/{id}                                   AppPreview#delete!
+  #
+  # Apple marks these endpoints deprecated in favour of the Asset Library
+  # (appAssetLibraryVideos and APP_PREVIEW placements) but still serves them.
+  # Safe to run again: a preview whose sourceFileChecksum is the file's MD5 is
+  # kept (only its poster frame is set again if it differs); any other preview
+  # in the set is replaced by the file. Uploads go first, then the lane waits
+  # for all of them together (PREVIEW_TIMEOUT); a video still processing then
+  # is a manual step, and the next run keeps it and only sets the frame.
+  PREVIEW_FILE = "flowplan-preview-iphone.mp4"
+  PREVIEW_TYPE = "IPHONE_67"
+  # The poster frame (hours:minutes:seconds:frames): the start page, after the
+  # first card.
+  PREVIEW_FRAME_TIME_CODE = "00:00:05:00"
+  PREVIEW_TIMEOUT = 1500
+
+  # What App Store Connect would refuse, checked before uploading.
+  def preview_problems(file)
+    require "fastlane_core/video_utils"
+    size = FastlaneCore::VideoUtils.read_video_resolution(file)
+    duration = FastlaneCore::VideoUtils.read_video_duration_seconds(file)
+    problems = []
+    unless size && Spaceship::ConnectAPI::AppPreviewSet.validate_video_resolution(size[0], size[1], PREVIEW_TYPE)
+      problems << "#{size ? size.join("×") : "unreadable size"} is not an accepted #{PREVIEW_TYPE} size (886×1920)"
+    end
+    problems << "#{duration ? "#{duration.round(1)} s" : "unreadable length"} is not 15–30 s" unless duration && duration.between?(15, 30)
+    problems << "larger than 500 MB" if File.size(file) > 500 * 1024 * 1024
+    problems
+  end
+
+  # Waits until App Store Connect has processed the uploads (a videoUrl), all
+  # against one deadline. Returns { preview id => attributes, or [:failed or
+  # :pending, text] }.
+  def previews_processed(ids)
+    deadline = Time.now + PREVIEW_TIMEOUT
+    result = {}
+    pending = ids.dup
+    loop do
+      pending.reject! do |id|
+        attributes = asc.get("v1/appPreviews/#{id}").body.dig("data", "attributes") || {}
+        failed = %w[assetDeliveryState videoDeliveryState].find { |key| attributes.dig(key, "state") == "FAILED" }
+        if failed
+          result[id] = [:failed, "processing failed: #{attributes[failed].to_json}"]
+        elsif attributes["videoUrl"]
+          result[id] = attributes
+        end
+        result.key?(id)
+      end
+      break if pending.empty?
+      if Time.now > deadline
+        pending.each { |id| result[id] = [:pending, "still processing after #{PREVIEW_TIMEOUT / 60} minutes"] }
+        break
+      end
+      UI.message("App previews: #{pending.size} still processing, waiting")
+      sleep(30)
+    end
+    result
+  end
+
+  # The preview video of every language on the version being edited.
+  # Returns rows for the summary.
+  def upload_previews
+    _app, version = edit_version("App previews", "previews")
+    return [] unless version
+    localizations = version.get_app_store_version_localizations.to_h { |l| [l.locale, l] }
+    uploads = []
+    Dir[File.join(ROOT, "store/app-store/preview/*/#{PREVIEW_FILE}")].sort.each do |file|
+      locale = File.basename(File.dirname(file))
+      localization = localizations[locale]
+      unless localization
+        manual_step("App previews: version #{version.version_string} has no #{locale} localization", ["Upload the listing first (iOS setup with listing on), then run it again."])
+        next
+      end
+      problems = preview_problems(file)
+      unless problems.empty?
+        manual_step("App previews: #{locale} #{PREVIEW_FILE}: #{problems.join("; ")}", ["Make it again with npm run preview (store/README.md → Preview video)."])
+        next
+      end
+      checksum = Digest::MD5.file(file).hexdigest
+      begin
+        set = localization.get_app_preview_sets(includes: "appPreviews").find { |s| s.preview_type == PREVIEW_TYPE }
+        set ||= localization.create_app_preview_set(attributes: { previewType: PREVIEW_TYPE })
+        previews = Array(set.app_previews)
+        same = previews.find { |p| p.source_file_checksum == checksum && (p.asset_delivery_state || {})["state"] != "FAILED" }
+        if same
+          preview = same
+          state = "kept"
+        else
+          UI.message("App previews: uploading #{locale} (#{(File.size(file) / 1048576.0).round(1)} MB)")
+          preview = set.upload_preview(path: file, wait_for_processing: false, position: previews.empty? ? nil : 0)
+          state = previews.empty? ? "uploaded" : "replaced"
+        end
+        (previews - [same]).each do |old|
+          UI.message("App previews: #{locale}: removing #{old.file_name}")
+          old.delete!
+        end
+        uploads << [locale, preview, state]
+      rescue => e
+        # Typically STATE_ERROR: the version is in review or approved.
+        manual_step("App previews: #{locale} could not be uploaded: #{asc_error(e)}", [
+          "App Store Connect → Flowplan → the version → #{locale} → App Previews (iPhone 6.9\") → drag store/app-store/preview/#{locale}/#{PREVIEW_FILE} in.",
+        ])
+      end
+    end
+    processed = previews_processed(uploads.map { |_, preview, _| preview.id })
+    rows = uploads.map do |locale, preview, state|
+      attributes = processed[preview.id]
+      if attributes.is_a?(Array)
+        outcome, text = attributes
+        if outcome == :failed
+          # Removed, so the next run uploads it again instead of keeping it.
+          begin
+            preview.delete!
+          rescue => e
+            text += " (could not remove it: #{asc_error(e)})"
+          end
+          manual_step("App previews: #{locale}: #{text}", [
+            "The upload was removed. Run iOS setup with previews on again; if it fails again, make the video anew (npm run preview) or drag it into App Previews by hand.",
+          ])
+        else
+          manual_step("App previews: #{locale}: #{text}", [
+            "Run iOS setup with previews on again later: the upload is kept and only its poster frame (#{PREVIEW_FRAME_TIME_CODE}) is set.",
+          ])
+        end
+        next "| #{locale} | #{state} | #{text} |"
+      end
+      frame = attributes["previewFrameTimeCode"]
+      if frame != PREVIEW_FRAME_TIME_CODE
+        begin
+          preview.update(attributes: { previewFrameTimeCode: PREVIEW_FRAME_TIME_CODE })
+          frame = PREVIEW_FRAME_TIME_CODE
+        rescue => e
+          manual_step("App previews: #{locale}: poster frame not set: #{asc_error(e)}", ["App Store Connect → the version → #{locale} → App Previews → the video → Edit poster frame → #{PREVIEW_FRAME_TIME_CODE}."])
+        end
+      end
+      "| #{locale} | #{state} | processed, poster frame #{frame} |"
+    end
+    step_summary(["### App previews (version #{version.version_string}, iPhone 6.9\" #{PREVIEW_TYPE})", "", "| Language | Video | |", "| --- | --- | --- |", *rows].join("\n")) unless rows.empty?
+    rows
+  end
+
+  desc "App Preview video of each language (store/app-store/preview) onto the version in preparation, iPhone 6.9\""
+  lane :previews do
+    upload_previews
     unless manual_steps.empty?
       UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
     end
@@ -621,7 +856,7 @@ platform :ios do
     false
   end
 
-  desc "One-click App Store setup: App IDs, signing (match), app record check, listing, creative assets"
+  desc "One-click App Store setup: App IDs, signing (match), app record check, listing, creative assets, preview videos"
   lane :setup do |options|
     flag = ->(name, default) { options.key?(name) ? options[name].to_s == "true" : default }
     identifiers = flag.call(:identifiers, true)
@@ -631,6 +866,10 @@ platform :ios do
     submit = flag.call(:submit, false)
     force = flag.call(:force_profiles, false)
     creative = flag.call(:creative, false)
+    previews = flag.call(:previews, false)
+    # Creative assets and preview videos go onto the version before it is
+    # submitted.
+    later = creative || previews
 
     register_identifiers if identifiers
     if signing
@@ -651,20 +890,21 @@ platform :ios do
         ])
       end
     end
-    if (listing || submit || creative) && app_record?
+    if (listing || submit || later) && app_record?
       # The listing creates the version and its localizations; the creative
-      # assets go onto them before the version is submitted.
+      # assets and preview videos go onto them before the version is submitted.
       if listing || submit
-        upload_listing(screenshots: screenshots, submit: submit && !creative)
-        step_summary("### Listing\n\nTexts, age rating, review information#{screenshots ? ", screenshots (iPhone 6.9\", 6.5\", iPad 13\")" : ""} uploaded for #{package_version}#{submit && !creative ? " and submitted for review" : " (not submitted)"}.")
+        upload_listing(screenshots: screenshots, submit: submit && !later)
+        step_summary("### Listing\n\nTexts, age rating, review information#{screenshots ? ", screenshots (iPhone 6.9\", 6.5\", iPad 13\")" : ""} uploaded for #{package_version}#{submit && !later ? " and submitted for review" : " (not submitted)"}.")
       end
-      if creative
+      if later
         open_steps = manual_steps.size
-        upload_creative
-        # Submitted only when every asset is placed.
+        upload_creative if creative
+        upload_previews if previews
+        # Submitted only when every asset is placed and every video processed.
         if submit && manual_steps.size == open_steps
           upload_listing(screenshots: false, submit: true)
-          step_summary("### Review\n\nVersion #{package_version} with its creative assets submitted for review.")
+          step_summary("### Review\n\nVersion #{package_version} with its #{[("creative assets" if creative), ("preview videos" if previews)].compact.join(" and ")} submitted for review.")
         end
       end
     end

@@ -37,10 +37,10 @@ Polish, European Portuguese and Russian have their texts (name, subtitle, keywor
 
 The listing has a Simplified Chinese localization: `app-store/zh-Hans/` (App Store Connect: *Chinese (Simplified)*, *Chinesisch (vereinfacht)*) and `google-play/zh-CN/` (Play Console: *Chinese (Simplified) – zh-CN*). The app speaks it too (main README → Languages); Traditional Chinese devices get the English app, and there is no Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`) listing.
 
-- **App Store.** `fastlane ios metadata` (or iOS setup with *listing*) creates the `zh-Hans` localization of the version and its texts and screenshots like any other language; `fastlane ios creative` places `creative/zh-Hans/`. Which localization a storefront shows depends on the storefront's languages and the device's language – check App Store Connect Help → *App Store localizations*: where a storefront (e.g. Taiwan, Hong Kong, Macao) lists only Traditional Chinese, readers there may see the English listing until a `zh-Hant` localization exists.
+- **App Store.** `fastlane ios metadata` (or iOS setup with *listing*) creates the `zh-Hans` localization of the version and its texts and screenshots like any other language; `fastlane ios creative` places `creative/zh-Hans/universal.png` and `fastlane ios previews` uploads `preview/zh-Hans/`. Which localization a storefront shows depends on the storefront's languages and the device's language – check App Store Connect Help → *App Store localizations*: where a storefront (e.g. Taiwan, Hong Kong, Macao) lists only Traditional Chinese, readers there may see the English listing until a `zh-Hant` localization exists.
 - **Mainland China stays excluded.** An app in the App Store of China mainland needs an ICP filing number, which Flowplan does not have. Availability is set **by hand**, fastlane does not touch it: App Store Connect → the app → *Pricing and Availability* (*Preise und Verfügbarkeit*) → *Country or Region Availability* → *Edit* → untick **China mainland** (*China (Festland)*) → *Done* → *Save*. Check it again when "all countries or regions" is chosen anew (One-click setup → What stays in the browser, step 6). Taiwan, Hong Kong, Macao, Singapore and every other country stay on.
 - **Google Play** is not offered in mainland China, so nothing is excluded there. `fastlane android metadata` uploads `google-play/zh-CN/` (Play Console → *Grow users → Store presence → Main store listing → Manage translations* shows it); Play shows it to people whose device language is Simplified Chinese.
-- **Preview video:** `app-store/preview/zh-Hans/flowplan-preview-iphone.mp4` and `preview/flowplan-zh.gif` exist (see [Preview video](#preview-video)); upload the video by hand. Not in Chinese yet: Play's promo video (`google-play/zh-CN/video.txt` is empty like the others).
+- **Preview video:** `app-store/preview/zh-Hans/flowplan-preview-iphone.mp4` and `preview/flowplan-zh.gif` exist (see [Preview video](#preview-video)); `fastlane ios previews` (iOS setup with *previews*) uploads the video. Not in Chinese yet: Play's promo video (`google-play/zh-CN/video.txt` is empty like the others).
 
 ## Screenshots
 
@@ -83,7 +83,11 @@ npm run preview                                  # all languages; needs ffmpeg a
 npm run preview -- --locales fr --stills /tmp/review   # one language, a few frames to look at
 ```
 
-It also writes `preview/flowplan-<de|en|fr|zh>.gif`. fastlane does not upload videos: in App Store Connect, open the version, choose the language and drag the file into *App Previews* for the 6.9″ iPhone (it is used for 6.5″ too). The same file can go to YouTube for Google Play's promo video (`google-play/<locale>/video.txt`).
+It also writes `preview/flowplan-<de|en|fr|zh>.gif`. The same file can go to YouTube for Google Play's promo video (`google-play/<locale>/video.txt`).
+
+**Upload:** `fastlane ios previews`, or iOS setup with *previews* ([One-click setup](#one-click-setup)). For every language with a localization on the version in preparation (the version of `package.json`, like the screenshots) it puts the video into *App Previews* for the 6.9″ iPhone – the API's preview type `IPHONE_67`; there is no `IPHONE_69`, and App Store Connect shows that set as 6.9″ and uses it for 6.5″ too – waits until App Store Connect has processed it (all languages together, at most 25 minutes) and sets the poster frame to `00:00:05:00` (the start page, after the first card). Before uploading it checks size (886×1920), length (15–30 s) and file size. Safe to run again: a video already there with the same checksum is kept (only its poster frame is set again); any other video in that set is replaced. A video still processing at the end is reported; the next run keeps it and sets the frame. A video whose processing failed is removed and reported, so the next run uploads it again.
+
+By hand, if the run cannot (e.g. the version is already in review): in App Store Connect, open the version, choose the language and drag the file into *App Previews* for the 6.9″ iPhone.
 
 ## Creative assets
 
@@ -93,9 +97,9 @@ Flowplan has one **universal** asset per language, `app-store/creative/<locale>/
 
 Apple's rules (App Store Connect Help → *Creative assets specifications*): header 21:9 at 3840×1646 or a universal 16:9 PNG at 5244×2950 that serves both placements; no alpha channel; one file per language; no prices, URLs, awards, other platforms' logos or Apple badges; text short and localized.
 
-**Upload: by hand.** `fastlane ios creative` (and iOS setup with *creative*) only places `header.png` and `search-results.png`; it does not send `universal.png`. Until it does, upload the universal asset in App Store Connect as below and use it for both placements.
+**Upload:** `fastlane ios creative`, or iOS setup with *creative* ([One-click setup](#one-click-setup)). For every language it uploads `universal.png` once into the Asset Library and places that one image as both the **header** (`PRODUCT_PAGE_HEADER_ASSET`) and the **search results** asset (`APP_STORE_SEARCH_RESULTS_ASSET`) of the version in preparation – what the steps below do in the browser. The image specification and placement groups come from App Store Connect's reference data (`appAssetLibraryRefData`). If App Store Connect refuses one of the two placements, the other is still placed, and the run ends red with App Store Connect's answer word for word and the browser step for the missing one. Safe to run again: the image is found again by a hash of the file, and a placement that already shows it is kept. A language without `universal.png` gets `header.png` and `search-results.png` (if present) each in its own place, as before.
 
-**By hand** (App Store Connect; German labels where known, Apple's English ones from its help in brackets), for each language:
+**By hand**, if the run cannot (e.g. the version is already in review) – App Store Connect; German labels where known, Apple's English ones from its help in brackets – for each language:
 
 1. *Apps* → Flowplan → in the sidebar the iOS version in preparation.
 2. Top right, choose the language (*Deutsch*, *Englisch (USA)*, *Französisch*, *Chinesisch (vereinfacht)*).
@@ -112,7 +116,8 @@ Apple's rules (App Store Connect Help → *Creative assets specifications*): hea
 2. Creates or reuses the *Apple Distribution* certificate and the App Store profiles of all App IDs with **fastlane match**. They are stored encrypted in the private repository `yannicschuller/flowplan-certificates`. Only this workflow writes there; builds (`build.yml`, `release.yml`) read them when the match secrets exist. If a profile lacks the App Group or push, the setup renews it once.
 3. Checks that the app exists in App Store Connect.
 4. Uploads texts, categories, copyright, age rating, review information and screenshots for iPhone 6.9″, iPhone 6.5″ and iPad 13″, for the version in `package.json`. It does **not** submit for review unless *submit* is on.
-5. With *creative* on: the product page header and search results image of every language ([Creative assets](#creative-assets)).
+5. With *creative* on: the product page header and search results image of every language, `universal.png` for both ([Creative assets](#creative-assets)).
+6. With *previews* on: the App Preview video of every language for the 6.9″ iPhone, with its poster frame ([Preview video](#preview-video)).
 
 The API cannot create the app record or register the App Group. When one of them is missing, the run does everything else and then ends red, with the exact values in the log and on the run's summary page. Do the step in the browser and run it again.
 
@@ -154,8 +159,11 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
 | `force_profiles` | off | Renew the profiles anyway, e.g. after a capability changed |
 | `listing` | on | Texts, age rating, review information |
 | `screenshots` | on | … and the screenshots; replaces those in App Store Connect |
-| `creative` | off | Product page header and search results image onto the version (iOS 27) |
-| `submit` | off | Submit the version for review; needs a processed build of that version in TestFlight. Once Apple approves it, it is released to everyone automatically |
+| `creative` | off | Product page header and search results image onto the version (iOS 27): `universal.png` for both |
+| `previews` | off | App Preview video of every language onto the version (iPhone 6.9″), poster frame at 5 s |
+| `submit` | off | Submit the version for review; needs a processed build of that version in TestFlight. Once Apple approves it, it is released to everyone automatically. With *creative* or *previews* on, only after every asset is placed and every video processed |
+
+**Only the creative assets and preview videos** (e.g. after `npm run preview` or a new `universal.png`): `identifiers`, `signing`, `listing` and `submit` off, `creative` and `previews` on (`screenshots` and `force_profiles` then do nothing). The version must already exist with its localizations (a run with *listing* creates them).
 
 ### What stays in the browser
 
@@ -188,8 +196,7 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
    - *Messaging and Chat*;
    - *User-Generated Content*. Flowplan has comments, shared pages and public share links, so the honest answer is probably *Yes*.
 6. **Pricing and Availability:** price **Free** (USD 0.00), all countries or regions **except China mainland** (no ICP filing; see [Simplified Chinese](#simplified-chinese)).
-7. **App preview video** (`app-store/preview/<locale>/`, German, English, French; none in Chinese yet): fastlane does not upload videos; drag each into App Previews of its language.
-8. **Submit:** choose the build on the version page and press *Add for Review* → *Submit*, or run iOS setup with *submit* on.
+7. **Submit:** choose the build on the version page and press *Add for Review* → *Submit*, or run iOS setup with *submit* on.
 
 ## App Review: demo account and contact
 
@@ -315,7 +322,7 @@ Apple and Google, however, count the data that the developer's own service recei
 4. **App Store Connect:**
    - choose the build;
    - fill App Privacy (above) and the age rating;
-   - upload the preview video by hand for each language (App Previews; fastlane does not upload videos, see [Preview video](#preview-video));
+   - the preview videos and the creative assets: iOS setup with *previews* and *creative* (see [Preview video](#preview-video) and [Creative assets](#creative-assets));
    - set pricing *Free* and availability (without China mainland);
    - **Submit for Review**.
 5. **Play Console:**

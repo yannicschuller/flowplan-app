@@ -397,7 +397,7 @@ Android is handed out as an APK, without Google Play: every release attaches the
 
 If a build fails, run the workflow again with **rebuild** set to the version (e.g. `1.0.1`) and **build** raised (1, 2, …). Stores refuse a build number they have seen.
 
-Promoting a build to the public is done in App Store Connect and Play Console. Texts and screenshots go up separately with `bundle exec fastlane ios metadata` and `bundle exec fastlane android metadata`, using the same secrets as environment variables.
+Promoting a build to the public is done in App Store Connect and Play Console. Texts and screenshots go up separately with `bundle exec fastlane ios metadata` and `bundle exec fastlane android metadata`, the App Store's creative asset and preview videos with `bundle exec fastlane ios creative` and `bundle exec fastlane ios previews` (or Actions → iOS setup with *creative* and *previews*), using the same secrets as environment variables.
 
 ## Store material
 
