@@ -98,7 +98,18 @@ private struct FPBadgeKey: EnvironmentKey {
   static let defaultValue: FPBadge? = nil
 }
 
+private struct FPFamilyOverrideKey: EnvironmentKey {
+  static let defaultValue: WidgetFamily? = nil
+}
+
 extension EnvironmentValues {
+  /// Only for the widget screenshots (tools/widget-snapshots), which draw
+  /// the views outside WidgetKit: the family to draw (WidgetKit's own
+  /// widgetFamily cannot be set). nil in the widgets.
+  var fpWidgetFamilyOverride: WidgetFamily? {
+    get { self[FPFamilyOverrideKey.self] }
+    set { self[FPFamilyOverrideKey.self] = newValue }
+  }
   var fpPalette: FPPalette {
     get { self[FPPaletteKey.self] }
     set { self[FPPaletteKey.self] = newValue }
@@ -119,6 +130,15 @@ extension EnvironmentValues {
     get { self[FPBadgeKey.self] }
     set { self[FPBadgeKey.self] = newValue }
   }
+}
+
+/// The widget's family: WidgetKit's, unless the widget screenshots set one
+/// (fpWidgetFamilyOverride).
+@propertyWrapper
+struct FPFamily: DynamicProperty {
+  @Environment(\.widgetFamily) private var system
+  @Environment(\.fpWidgetFamilyOverride) private var override
+  var wrappedValue: WidgetFamily { override ?? system }
 }
 
 /// One look for every widget on both platforms and the Live Activities
@@ -458,7 +478,7 @@ struct FPFooter: View {
   let fetched: Date
   let now: Date
   @Environment(\.fpBadge) private var badge
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   private var profileName: String {
     guard let badge, family != .systemSmall else { return "" }
@@ -506,7 +526,7 @@ struct FPEmpty: View {
   var action: (label: String, url: URL)? = nil
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -555,7 +575,7 @@ struct FPClosedView: View {
   let icon: String
   let title: String
   let message: String
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     switch family {
@@ -645,7 +665,7 @@ struct FPHint: View {
 @available(iOS 17.0, *)
 struct FPSuiteView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   // StandBy (iOS 17): no container background, and at night the luminance
   // is reduced – the accent gives way to the system's tint.
   @Environment(\.showsWidgetContainerBackground) private var showsBackground
@@ -689,7 +709,10 @@ struct FPSuiteView: View {
 
   var body: some View {
     content
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      // The circular ones fill their circle (AccessoryWidgetBackground);
+      // centred, they also sit right where nothing fills it (the widget
+      // screenshots, tools/widget-snapshots).
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .accessoryCircular ? .center : .topLeading)
       // In the tinted and clear looks (iOS 18, iOS 26's Liquid Glass) the
       // system replaces the background; the accents follow its tint
       // (widgetAccentable).
@@ -775,7 +798,7 @@ struct FPSuiteView: View {
 @available(iOS 17.0, *)
 struct FPCaptureView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
@@ -1094,7 +1117,7 @@ struct FPTaskRows: View {
 @available(iOS 17.0, *)
 struct FPTasksView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     let list = FPTaskList(entry.data, marks: entry.marks, now: entry.date)
@@ -1242,7 +1265,7 @@ struct FPJoinButton: View {
 @available(iOS 17.0, *)
 struct FPCalendarView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.fpProfile) private var profile
 
   /// Unread mentions (and new tasks for me), where the instance answered.
@@ -1444,7 +1467,7 @@ enum FPHabits {
 @available(iOS 17.0, *)
 struct FPJournalView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
@@ -1550,7 +1573,7 @@ struct FPJournalView: View {
 @available(iOS 17.0, *)
 struct FPTimeView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
   @Environment(\.fpProfile) private var profile
@@ -1702,7 +1725,7 @@ struct FPTimeView: View {
 @available(iOS 17.0, *)
 struct FPStudyView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     let due = entry.data["due"].int ?? 0

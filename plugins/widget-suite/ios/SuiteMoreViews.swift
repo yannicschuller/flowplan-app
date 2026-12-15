@@ -97,7 +97,7 @@ struct FPCountdown: View {
 @available(iOS 17.0, *)
 struct FPEventView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   var body: some View {
     let events = FPEvent.list(entry.data, now: entry.date)
@@ -183,7 +183,7 @@ struct FPEventView: View {
 @available(iOS 17.0, *)
 struct FPPagesView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
@@ -398,7 +398,7 @@ struct FPTrendChart: View {
 @available(iOS 17.0, *)
 struct FPFigureView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   @ViewBuilder private func change(_ figure: FPFigure, font: Font) -> some View {
     if let change = figure.change {
@@ -480,7 +480,7 @@ struct FPFigureView: View {
 @available(iOS 17.0, *)
 struct FPDeadlineView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
   @Environment(\.fpProfile) private var profile
@@ -569,7 +569,7 @@ struct FPDeadlineView: View {
 @available(iOS 17.0, *)
 struct FPMyDayView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
 
   /// Today's appointments still to come (or running), all-day ones first.
   private var events: [FPJSON] {
@@ -750,7 +750,7 @@ struct FPMyDayView: View {
 @available(iOS 17.0, *)
 struct FPInboxView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
   @Environment(\.fpProfile) private var profile
@@ -861,7 +861,7 @@ struct FPInboxView: View {
 @available(iOS 17.0, *)
 struct FPStatusView: View {
   let entry: FPEntry
-  @Environment(\.widgetFamily) private var family
+  @FPFamily private var family
   @Environment(\.colorScheme) private var scheme
   @Environment(\.fpPalette) private var palette
 
