@@ -1,4 +1,4 @@
-// Store images from the raw screenshots (scripts/screenshots.mjs): each
+// Google Play images from the raw screenshots (scripts/screenshots.mjs): each
 // screen in a device frame under a short headline, on Flowplan's warm paper
 // with its ultramarine accent, in the exact sizes of the stores – PNG, sRGB,
 // no alpha, compressed to a palette. Plus Google Play's feature graphic.
@@ -7,8 +7,14 @@
 //   npm run store:images -- --contact <folder>   (also one contact sheet per language)
 //   npm run store:images -- --locales zh        (only these languages)
 //
-// Writes the layout fastlane reads:
-//   store/app-store/screenshots/<de-DE|en-US|fr-FR|zh-Hans>/NN-name-<device>.png
+// The App Store's screenshots and creative asset come from the store editor
+// instead (tools/store-editor, npm run store:export – store/README.md →
+// Screenshots); this script only writes Google Play's images. They are still
+// the earlier set: Play's captures (android-* devices, the old shot names of
+// CAPTIONS) are not part of the App Store run, and shots without a caption
+// here are skipped.
+//
+// Writes the layout fastlane supply reads:
 //   store/google-play/<de-DE|en-US|fr-FR|zh-CN>/images/{phoneScreenshots,sevenInchScreenshots,tenInchScreenshots}/N.png
 //   store/google-play/<de-DE|en-US|fr-FR|zh-CN>/images/{featureGraphic.png,icon.png}
 // A language whose raw screenshots are missing is left as it is.
@@ -121,9 +127,11 @@ for (const [short, { appStore: locale, play }] of Object.entries(STORE_LOCALES))
     console.log(`No screenshots for ${short} – run npm run screenshots -- --locales ${short}`);
     continue;
   }
-  const appStore = `${root}store/app-store/screenshots/${locale}`;
-  rmSync(appStore, { recursive: true, force: true });
-  mkdirSync(appStore, { recursive: true });
+  // Play's images are replaced only when Play's captures are there.
+  if (!Object.keys(PLAY_FOLDER).some((key) => existsSync(`${raw}/${short}/${key}`))) {
+    console.log(`No Google Play captures for ${short} – its images stay as they are`);
+    continue;
+  }
   for (const folder of Object.values(PLAY_FOLDER)) {
     const dir = `${root}store/google-play/${play}/images/${folder}`;
     rmSync(dir, { recursive: true, force: true });
@@ -132,6 +140,7 @@ for (const [short, { appStore: locale, play }] of Object.entries(STORE_LOCALES))
   const sheet = [];
   for (const [key, size] of Object.entries(OUTPUT)) {
     const dev = DEVICES[key];
+    if (dev.platform === "ios") continue;
     const dir = `${raw}/${short}/${key}`;
     if (!existsSync(dir)) continue;
     const shots = readdirSync(dir).filter((f) => f.endsWith(".png")).sort();
@@ -140,14 +149,15 @@ for (const [short, { appStore: locale, play }] of Object.entries(STORE_LOCALES))
     for (const file of shots) {
       const name = file.replace(/\.png$/, "");
       const meta = JSON.parse(readFileSync(`${dir}/${name}.json`, "utf8"));
-      const caption = CAPTIONS[dev.width >= 760 && CAPTIONS[`${name}-wide`] ? `${name}-wide` : name][short];
+      const caption = CAPTIONS[dev.width >= 760 && CAPTIONS[`${name}-wide`] ? `${name}-wide` : name]?.[short];
+      if (!caption) continue;
       n++;
-      const out = dev.platform === "ios" ? `${appStore}/${name}-${key}.png` : `${root}store/google-play/${play}/images/${PLAY_FOLDER[key]}/${n}.png`;
+      const out = `${root}store/google-play/${play}/images/${PLAY_FOLDER[key]}/${n}.png`;
       await render(poster(size[0], size[1], dev, `${dir}/${file}`, meta, caption, htmlLang(short)), size, out);
       row.push(out);
       console.log(out.replace(root, ""));
     }
-    if (["iphone-69", "ipad-13", "android-phone"].includes(key) && row.length) sheet.push(row);
+    if (key === "android-phone" && row.length) sheet.push(row);
   }
   const home = `${raw}/${short}/android-phone/01-home`;
   if (existsSync(`${home}.png`)) {

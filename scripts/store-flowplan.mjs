@@ -6,7 +6,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 const root = new URL("..", import.meta.url).pathname;
 export const LOCALE_TAGS = { de: "de-DE", en: "en-US", fr: "fr-FR", zh: "zh-CN" };
@@ -74,6 +74,9 @@ const PEOPLE = [
 const stamp = (msAgo) => new Date(Date.now() - msAgo).toISOString().replace("T", " ").slice(0, 19);
 const HOUR = 3600_000;
 
+// A date in Berlin, `offset` days from today, as YYYY-MM-DD.
+const localDay = (offset) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
 export function seed(dataDir, locale) {
   const s = say(locale);
   const db = new DatabaseSync(`${dataDir}/flowplan.sqlite`);
@@ -101,12 +104,29 @@ export function seed(dataDir, locale) {
   });
   // The demo's welcome page talks about the demo; the start page is enough.
   if (ids.welcome) db.prepare("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?").run(ids.welcome);
+  // The editor tour's practice tasks ("Überfällige Aufgabe") are not what
+  // My tasks should show; the tour itself is not needed either.
+  const tour = pages.find((p) => p.icon === "✍️")?.id;
+  if (tour) {
+    db.prepare("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?").run(tour);
+    db.prepare("DELETE FROM doc_tasks WHERE page_id=?").run(tour);
+  }
+  // Chat and calls are opt-in per workspace (lib/workspace-modules.ts).
+  db.prepare("UPDATE workspaces SET modules_on=? WHERE id=?").run(JSON.stringify(["chat", "calls"]), workspace);
 
   // A kick-off document with a bit of everything.
   const kickoff = randomUUID();
   const title = s("Kickoff Website-Relaunch", "Website relaunch kickoff", "Lancement de la refonte du site", "网站改版启动会");
   const mention = (person) => `<span data-mention="${person.id}" class="mention">@${person.name}</span>`;
-  const task = (text, checked = false) => `<li data-type="taskItem" data-checked="${checked}"><label><input type="checkbox"></label><div><p>${text}</p></div></li>`;
+  const task = (text, checked = false, due = "", assignees = "") =>
+    `<li data-type="taskItem" data-checked="${checked}"${due ? ` data-due="${due}"` : ""}${assignees ? ` data-assignees='${assignees}'` : ""}><label><input type="checkbox"></label><div><p>${text}</p></div></li>`;
+  // Two tasks given to the reader, due today and in two days: My tasks
+  // lists them next to the projects' records (lib/doc-tasks.ts).
+  const mine = JSON.stringify([{ id: user, name: "Alex Morgan" }]);
+  const myTasks = [
+    [s("Server für die neue Website bestellen", "Order the server for the new site", "Commander le serveur du nouveau site", "为新网站订购服务器"), localDay(0)],
+    [s("Launch-Termin mit dem Team abstimmen", "Agree on the launch date with the team", "Fixer la date de lancement avec l’équipe", "与团队确定上线日期"), localDay(2)],
+  ];
   const cells = (row, tag = "td") => `<tr>${row.map((cell) => `<${tag}><p>${cell}</p></${tag}>`).join("")}</tr>`;
   const html =
     s("<h2>Ziel</h2>", "<h2>Goal</h2>", "<h2>Objectif</h2>", "<h2>目标</h2>") +
@@ -128,6 +148,7 @@ export function seed(dataDir, locale) {
     task(s("Sitemap abstimmen", "Agree on the sitemap", "Valider l’arborescence", "确定网站地图"), true) +
     task(`${s("Texte für die Startseite", "Copy for the home page", "Textes de la page d’accueil", "首页文案")} ${mention(people[0])}`) +
     task(`${s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿")} ${mention(people[2])}`) +
+    myTasks.map(([text, due]) => task(text, false, due, mine)).join("") +
     "</ul>" +
     s("<h2>Zeitplan</h2>", "<h2>Schedule</h2>", "<h2>Calendrier</h2>", "<h2>时间安排</h2>") +
     "<table><tbody>" +
@@ -140,22 +161,33 @@ export function seed(dataDir, locale) {
     kickoff, workspace, space, null, title, "document", user, -1, "🎯", "",
   );
   db.prepare("INSERT INTO documents(page_id,html) VALUES(?,?)").run(kickoff, html);
+  // The task index the server keeps on every save (doc_tasks), so My tasks
+  // has them before the document is first opened.
+  myTasks.forEach(([text, due], i) =>
+    db.prepare("INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,assignee,due,workspace_id,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
+      randomUUID(), kickoff, "", 4 + i, text, 0, user, due, workspace, user, Date.now(),
+    ),
+  );
 
 
-  // The inbox, in the server's words (the web app translates them).
+  // The inbox as the server writes it: the German body (push, e-mail) and
+  // the subtype, actor and params the inbox builds its line from in the
+  // reader's language (lib/notification-display.ts).
+  const titleOf = (id) => pages.find((p) => p.id === id).title;
+  const present = s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿");
   const inbox = [
-    [people[0], `${people[0].name} hat dich in „${title}“ erwähnt`, kickoff, "mention", 0.3, false],
-    [people[1], `${people[1].name} kommentiert „${pages.find((p) => p.id === ids.projects).title}“`, ids.projects, "comment", 1.2, false],
-    [people[2], `${people[2].name} hat dir eine Aufgabe in „${title}“ gegeben: ${s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿")}`, kickoff, "mention", 3, false],
-    [people[0], `${people[0].name} hat „${pages.find((p) => p.id === ids.whiteboard).title}“ geändert`, ids.whiteboard, "change", 20, true],
-    [people[1], `${people[1].name} hat „${pages.find((p) => p.id === ids.team).title}“ mit dir geteilt`, ids.team, "share", 28, true],
+    [people[0], `${people[0].name} hat dich in „${title}“ erwähnt`, kickoff, "mention", "mention", { page: title }, null, 0.3, false],
+    [people[1], `${people[1].name} kommentiert „${titleOf(ids.projects)}“`, ids.projects, "comment", "comment", { page: titleOf(ids.projects) }, s("Der Zeitplan fürs Onboarding passt so.", "The onboarding schedule works for me.", "Le calendrier de l’onboarding me va.", "入职安排的时间表没问题。"), 1.2, false],
+    [people[2], `${people[2].name} hat dir eine Aufgabe in „${title}“ gegeben: ${present}`, kickoff, "mention", "assignment", { page: title, task: present }, null, 3, false],
+    [people[0], `${people[0].name} hat „${titleOf(ids.whiteboard)}“ geändert`, ids.whiteboard, "change", "change", { page: titleOf(ids.whiteboard) }, null, 20, true],
+    [people[1], `${people[1].name} hat „${titleOf(ids.team)}“ mit dir geteilt`, ids.team, "share", "share", { page: titleOf(ids.team) }, null, 28, true],
   ];
-  for (const [, body, page, kind, hours, read] of inbox)
-    db.prepare("INSERT INTO notifications(id,user_id,body,page_id,kind,created_at,read_at) VALUES(?,?,?,?,?,?,?)").run(
-      randomUUID(), user, body, page, kind, stamp(hours * HOUR), read ? stamp((hours - 0.1) * HOUR) : null,
+  for (const [person, body, page, kind, subtype, params, excerpt, hours, read] of inbox)
+    db.prepare("INSERT INTO notifications(id,user_id,body,page_id,kind,created_at,read_at,actor_id,subtype,params,excerpt) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
+      randomUUID(), user, body, page, kind, stamp(hours * HOUR), read ? stamp((hours - 0.1) * HOUR) : null, person.id, subtype, JSON.stringify({ actor: person.name, ...params }), excerpt,
     );
   db.close();
-  return { ...ids, kickoff, user, workspace };
+  return { ...ids, kickoff, user, workspace, space, people: people.map(({ id, name }) => ({ id, name })) };
 }
 
 // "Recently edited" on the start page: the kick-off, the projects, the
@@ -240,4 +272,180 @@ export async function withFlowplan({ flowplan, port, distDir, locale, browser, k
     restore();
     if (!keep) rmSync(dataDir, { recursive: true, force: true });
   }
+}
+
+// What the reader types into "Aufgabe hinzufügen …" on My tasks: a task,
+// a due date and "!1h" – a reminder an hour before (lib/task-reminder-parse.ts).
+// Chinese has no date words there; an ISO date works in every language.
+const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+export const QUICK_TASK = {
+  de: () => "Angebot senden morgen 10:00 !1h",
+  en: () => "Send the quote tomorrow 10am !1h",
+  fr: () => "Envoyer le devis demain 10h !1h",
+  zh: () => `发送报价 ${tomorrow()} 10:00 !1h`,
+};
+export async function typeQuickTask(page, locale, delay = 20) {
+  const field = page.locator(".my-tasks-add input, .my-tasks-add textarea").first();
+  await field.click();
+  await field.pressSequentially(QUICK_TASK[locale](), { delay });
+}
+
+// ---- Other people at work: live cursors, a comment, a chat and a call ----
+
+// A session of one of the made-up people (the same row lib/auth.ts writes:
+// the cookie holds the token, the table its SHA-256). Only for the
+// throwaway data directory of these runs.
+export function sessionFor(dataDir, userId) {
+  const token = randomBytes(32).toString("base64url");
+  const db = new DatabaseSync(`${dataDir}/flowplan.sqlite`);
+  db.exec("PRAGMA busy_timeout=5000");
+  const now = Date.now();
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires,created_at,remember,sso,app,last_seen,agent,authenticated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
+    createHash("sha256").update(token).digest("hex"), userId, "[]", now + 86_400_000, now, 0, 0, 0, now, "", now,
+  );
+  db.close();
+  return { token, state: { cookies: [{ name: "flowplan_session", value: token, domain: "localhost", path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] } };
+}
+
+// What the others write, per language.
+export const TOGETHER = {
+  channel: { de: "website-relaunch", en: "website-relaunch", fr: "refonte-du-site", zh: "网站改版" },
+  topic: { de: "Vom Kickoff bis zum Launch", en: "From kickoff to launch", fr: "Du lancement à la mise en ligne", zh: "从启动到上线" },
+  messages: {
+    de: ["Die neuen Entwürfe für die Startseite sind fertig 🎉", "Sehen super aus! Im Kickoff-Dokument hab ich eine Frage kommentiert.", "Kurzer Call jetzt? Dann klären wir den Zeitplan.", "Passt, bin gleich dabei 👍"],
+    en: ["The new home page designs are ready 🎉", "They look great! I left a question in the kickoff doc.", "Quick call now? Then we can settle the schedule.", "Sounds good, joining in a sec 👍"],
+    fr: ["Les nouvelles maquettes de l’accueil sont prêtes 🎉", "Superbes ! J’ai commenté une question dans le document de lancement.", "Un appel rapide maintenant ? On cale le calendrier.", "Parfait, j’arrive 👍"],
+    zh: ["首页的新设计稿做好了 🎉", "看起来很棒！我在启动会文档里留了一个问题。", "现在简单通个话？把时间安排定下来。", "好的，马上加入 👍"],
+  },
+  // Typed live by Mara at the end of the goal, the phrase Aylin comments on, and her comment.
+  typing: { de: " Mobil zuerst.", en: " Mobile first.", fr: " Mobile d’abord.", zh: "移动端优先。" },
+  anchor: { de: "Ende November", en: "end of November", fr: "fin novembre", zh: "11 月底" },
+  comment: {
+    de: "Schaffen wir das bis zum 20.? Dann bleibt Zeit zum Testen.",
+    en: "Can we make it by the 20th? That leaves time for testing.",
+    fr: "On peut viser le 20 ? Il resterait du temps pour tester.",
+    zh: "能在 20 号前完成吗？这样还有时间测试。",
+  },
+};
+
+// Helper browsers are never captured: no introduction, no offline card.
+const HELPER_CSS = "*:has(> #offline-offer-title),*:has(> * > #offline-offer-title){display:none!important}";
+
+// The chat channel with a short conversation, written through the API as
+// each person. Returns its id.
+export async function seedChat(browser, base, ids, sessions, locale) {
+  const context = await browser.newContext();
+  const call = async (token, body) => {
+    const response = await context.request.post(`${base}/api/command`, { headers: { origin: base, cookie: `flowplan_session=${token}` }, data: body });
+    if (!response.ok()) throw new Error(`${body.action} failed (${response.status()}): ${await response.text()}`);
+    return response.json();
+  };
+  const channelId = randomUUID();
+  await call(sessions.reader.token, { action: "chat.channel.create", id: channelId, spaceId: ids.space, name: TOGETHER.channel[locale], topic: TOGETHER.topic[locale], private: false });
+  for (const person of ids.people) await call(sessions[person.id].token, { action: "chat.channel.join", channelId });
+  const [mara, jonas, aylin] = ids.people;
+  const authors = [mara, aylin, jonas, null];
+  for (const [i, text] of TOGETHER.messages[locale].entries())
+    await call((authors[i] ? sessions[authors[i].id] : sessions.reader).token, { action: "chat.send", channelId, messageId: randomUUID(), text });
+  await context.close();
+  return channelId;
+}
+
+// The others at work while the reader's screens are taken: Mara and Jonas
+// in the kick-off document (live cursors, Mara writing), Aylin's comment
+// on it, then Mara and Jonas in a call in the channel. Their pages stay
+// open until `stop()`.
+export async function othersAtWork(browser, base, ids, sessions, locale, channelId) {
+  const [mara, jonas, aylin] = ids.people;
+  const open = async (person, hash) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: LOCALE_TAGS[locale], extraHTTPHeaders: { "Accept-Language": acceptLanguage(locale) }, timezoneId: "Europe/Berlin", storageState: sessions[person.id].state, permissions: ["microphone", "camera"] });
+    const page = await context.newPage();
+    await hideOnLoad(page);
+    await page.addInitScript((css) => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: css }))), HELPER_CSS);
+    await page.goto(`${base}/${hash}`);
+    await page.waitForTimeout(6000);
+    // The introduction for new members (Escape closes it).
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    return { context, page };
+  };
+  // The cursor at the end of the first text containing `text`.
+  const place = (page, text, select = false) =>
+    page.evaluate(
+      ([text, select]) => {
+        const root = document.querySelector(".ProseMirror");
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const at = node.data.indexOf(text);
+          if (at < 0) continue;
+          const range = document.createRange();
+          range.setStart(node, select ? at : at + text.length);
+          range.setEnd(node, at + text.length);
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          return true;
+        }
+        return false;
+      },
+      [text, select],
+    );
+  const doc = `#page=${ids.kickoff}`;
+  const helpers = [];
+  // Aylin comments on the goal's date (Mod+Alt+M, components/editor.tsx) and leaves.
+  const a = await open(aylin, doc);
+  await a.page.locator(".ProseMirror").first().click();
+  await place(a.page, TOGETHER.anchor[locale], true);
+  await a.page.waitForTimeout(400);
+  await a.page.keyboard.press("Control+Alt+KeyM");
+  await a.page.waitForTimeout(1200);
+  await a.page.keyboard.type(TOGETHER.comment[locale], { delay: 10 });
+  await a.page.keyboard.press("Control+Enter");
+  await a.page.waitForTimeout(1500);
+  await a.context.close();
+  // Mara writes at the end of the goal; Jonas is in the tip below it.
+  const m = await open(mara, doc);
+  await m.page.locator(".ProseMirror").first().click();
+  const goal = await m.page.evaluate(() => document.querySelector(".ProseMirror p")?.textContent || "");
+  await place(m.page, goal.slice(-12));
+  await m.page.keyboard.type(TOGETHER.typing[locale], { delay: 40 });
+  helpers.push(m);
+  const j = await open(jonas, doc);
+  await j.page.locator(".ProseMirror").first().click();
+  await place(j.page, ((await j.page.evaluate(() => document.querySelector(".ProseMirror aside p")?.textContent)) || "").slice(-10));
+  helpers.push(j);
+  // Mara starts a call in the channel, Jonas joins – muted, cameras off
+  // (components/calls/pre-join.tsx "Direkt beitreten").
+  if (channelId) {
+    for (const [i, helper] of [m, j].entries()) {
+      const page = await helper.context.newPage();
+      await hideOnLoad(page);
+      await page.addInitScript((css) => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: css }))), HELPER_CSS);
+      await page.goto(`${base}/#chat/${channelId}`);
+      await page.waitForTimeout(5000);
+      for (let k = 0; k < 3; k++) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+      }
+      if (i === 0) {
+        await page.locator(".chat-call-start").first().click();
+        await page.waitForTimeout(800);
+        await page.keyboard.press("Enter");
+      } else await page.locator(".chat-call-banner button").first().click();
+      await page.waitForTimeout(2500);
+      await page.locator(".pre-join-actions button").first().click({ timeout: 10_000 });
+      await page.waitForTimeout(3000);
+    }
+  }
+  return { mara: m.page, stop: () => Promise.all(helpers.map((h) => h.context.close().catch(() => {}))) };
+}
+
+// Sessions for the reader (from the demo sign-in) and each made-up person:
+// { token, state } by user id, the reader's under "reader".
+export function sessionsFor(dataDir, ids, state) {
+  const sessions = { reader: { token: state.cookies.find((c) => c.name === "flowplan_session").value, state } };
+  for (const person of ids.people) sessions[person.id] = sessionFor(dataDir, person.id);
+  return sessions;
 }
