@@ -23,6 +23,9 @@ protocol FPSuiteConfiguration: WidgetConfigurationIntent {
   /// settings of the phone, every configuration has them.
   var profile: FPProfileEntity? { get }
   var color: FPColorChoice { get }
+  /// The cockpit's "All instances" (flowplan#1158): the request goes to
+  /// every signed-in profile's instance, not only the widget's.
+  var allProfiles: Bool { get }
 }
 
 struct FPSettings: Sendable {
@@ -43,6 +46,7 @@ extension FPSuiteConfiguration {
   var settings: FPSettings { FPSettings() }
   var extraRequests: [FPRequest] { [] }
   var needsSetup: Bool { false }
+  var allProfiles: Bool { false }
   /// nil: "Last opened" (or nothing chosen) – the profile opened last.
   var profileId: String? { FPProfileEntity.resolved(profile?.id) }
   /// The request with the widget's profile.
@@ -932,6 +936,165 @@ struct FPStatusConfiguration: FPSuiteConfiguration {
     return FPRequest(kind: Self.kind, config: config)
   }
   var settings: FPSettings { FPSettings(show: show == .live ? "live:" + metric.rawValue : show.rawValue) }
+
+  @Parameter(title: "Profile")
+  var profile: FPProfileEntity?
+  @Parameter(title: "Colors", default: .instance)
+  var color: FPColorChoice
+
+  func perform() async throws -> some IntentResult { .result() }
+}
+
+// MARK: - 18. Instance cockpit (administrators; flowplan#1158)
+
+@available(iOS 17.0, *)
+enum FPCockpitScope: String, AppEnum {
+  case one, all
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Instances"
+  static var caseDisplayRepresentations: [FPCockpitScope: DisplayRepresentation] = [
+    .one: "The profile’s instance",
+    .all: DisplayRepresentation(title: "All instances", subtitle: "One row per signed-in profile where you are an administrator"),
+  ]
+}
+
+/// The instance at a glance: traffic light, the most important problem,
+/// tiles; or every instance the person administers, one row each (the
+/// profile then only gives the colours). Others than administrators see
+/// "Administrators only".
+@available(iOS 17.0, *)
+struct FPCockpitConfiguration: FPSuiteConfiguration {
+  static var title: LocalizedStringResource = "Instance cockpit"
+  static var description = IntentDescription("For administrators: one or all of your instances at a glance – problems, traffic, backup and storage.")
+  static let kind = "cockpit"
+
+  @Parameter(title: "Instances", default: .one)
+  var scope: FPCockpitScope
+
+  var request: FPRequest { FPRequest(kind: Self.kind, config: [:]) }
+  var settings: FPSettings { FPSettings(show: scope == .all ? "all" : "") }
+  var allProfiles: Bool { scope == .all }
+
+  @Parameter(title: "Profile")
+  var profile: FPProfileEntity?
+  @Parameter(title: "Colors", default: .instance)
+  var color: FPColorChoice
+
+  func perform() async throws -> some IntentResult { .result() }
+}
+
+// MARK: - 19. Chat (flowplan#1158)
+
+/// Unread conversations with who wrote and a preview (none when encrypted).
+@available(iOS 17.0, *)
+struct FPChatConfiguration: FPSuiteConfiguration {
+  static var title: LocalizedStringResource = "Chat"
+  static var description = IntentDescription("Unread conversations with sender and preview.")
+  static let kind = "chat"
+
+  @Parameter(title: "Number of items", default: 5, inclusiveRange: (1, 10))
+  var count: Int
+
+  var request: FPRequest { FPRequest(kind: Self.kind, config: ["max": min(10, max(1, count))]) }
+  var settings: FPSettings { FPSettings(max: min(10, max(1, count))) }
+
+  @Parameter(title: "Profile")
+  var profile: FPProfileEntity?
+  @Parameter(title: "Colors", default: .instance)
+  var color: FPColorChoice
+
+  func perform() async throws -> some IntentResult { .result() }
+}
+
+// MARK: - 20. Next call (flowplan#1158)
+
+/// The next call with a countdown and "Join"; none chosen: every calendar.
+@available(iOS 17.0, *)
+struct FPCallConfiguration: FPSuiteConfiguration {
+  static var title: LocalizedStringResource = "Next call"
+  static var description = IntentDescription("Counts down to your next call – join in one tap.")
+  static let kind = "call"
+
+  @Parameter(title: "Calendars")
+  var calendars: [FPCalendarEntity]?
+
+  var request: FPRequest {
+    let sources: [[String: String]] = (calendars ?? []).prefix(10).map { calendar in
+      let parts = FPCompositeID.split(calendar.id)
+      return parts.count > 1 && !parts[1].isEmpty ? ["pageId": parts[0], "viewId": parts[1]] : ["pageId": parts[0]]
+    }
+    return FPRequest(kind: Self.kind, config: sources.isEmpty ? [:] : ["sources": sources])
+  }
+
+  @Parameter(title: "Profile")
+  var profile: FPProfileEntity?
+  @Parameter(title: "Colors", default: .instance)
+  var color: FPColorChoice
+
+  func perform() async throws -> some IntentResult { .result() }
+}
+
+// MARK: - 21. On this day (flowplan#1158)
+
+@available(iOS 17.0, *)
+enum FPYearsBack: String, AppEnum {
+  case one = "1", two = "2", three = "3", five = "5", ten = "10"
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Years back"
+  static var caseDisplayRepresentations: [FPYearsBack: DisplayRepresentation] = [
+    .one: "1 year ago",
+    .two: "2 years ago",
+    .three: "3 years ago",
+    .five: "5 years ago",
+    .ten: "10 years ago",
+  ]
+}
+
+@available(iOS 17.0, *)
+enum FPOnThisDayInclude: String, AppEnum {
+  case both, journal, pages
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Show"
+  static var caseDisplayRepresentations: [FPOnThisDayInclude: DisplayRepresentation] = [
+    .both: "Journal and pages",
+    .journal: "Journal entries",
+    .pages: "Pages",
+  ]
+}
+
+/// What was written on this day 1, 2, 5 … years ago.
+@available(iOS 17.0, *)
+struct FPOnThisDayConfiguration: FPSuiteConfiguration {
+  static var title: LocalizedStringResource = "On this day"
+  static var description = IntentDescription("Journal entries and pages from this day in earlier years.")
+  static let kind = "onthisday"
+
+  // None chosen: 1, 2 and 5 years ago.
+  @Parameter(title: "Years back")
+  var years: [FPYearsBack]?
+  @Parameter(title: "Show", default: .both)
+  var include: FPOnThisDayInclude
+
+  var request: FPRequest {
+    let chosen: [Int] = Array(Set((years ?? []).compactMap { Int($0.rawValue) })).sorted()
+    return FPRequest(kind: Self.kind, config: ["years": chosen.isEmpty ? [1, 2, 5] : Array(chosen.prefix(5)), "include": include.rawValue])
+  }
+
+  @Parameter(title: "Profile")
+  var profile: FPProfileEntity?
+  @Parameter(title: "Colors", default: .instance)
+  var color: FPColorChoice
+
+  func perform() async throws -> some IntentResult { .result() }
+}
+
+// MARK: - 22. Progress (flowplan#1158)
+
+/// Done today of what was planned, as a ring, and the streak.
+@available(iOS 17.0, *)
+struct FPProgressConfiguration: FPSuiteConfiguration {
+  static var title: LocalizedStringResource = "Progress"
+  static var description = IntentDescription("Done today against what you planned, with your streak.")
+  static let kind = "progress"
+
+  var request: FPRequest { FPRequest(kind: Self.kind, config: [:]) }
 
   @Parameter(title: "Profile")
   var profile: FPProfileEntity?

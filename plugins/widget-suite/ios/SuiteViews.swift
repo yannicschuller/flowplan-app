@@ -347,6 +347,11 @@ enum FPKind {
     case "myday": return "sun.max"
     case "inbox": return "tray"
     case "status": return "server.rack"
+    case "cockpit": return "gauge.medium"
+    case "chat": return "bubble.left.and.bubble.right"
+    case "call": return "video"
+    case "onthisday": return "clock.arrow.circlepath"
+    case "progress": return "target"
     default: return "square.grid.2x2"
     }
   }
@@ -367,6 +372,11 @@ enum FPKind {
     case "myday": return L("My day")
     case "inbox": return L("Inbox")
     case "status": return L("Instance status")
+    case "cockpit": return L("Instance cockpit")
+    case "chat": return L("Chat")
+    case "call": return L("Next call")
+    case "onthisday": return L("On this day")
+    case "progress": return L("Progress")
     default: return "Flowplan"
     }
   }
@@ -708,6 +718,17 @@ struct FPSuiteView: View {
         return FPLink.page("/#inbox")
       case "status":
         return FPLink.page(entry.data["url"].string ?? "/#admin")
+      // flowplan#1158: the monitoring page (all instances: the active
+      // profile's; each row opens its own), the chats, the call's page.
+      case "cockpit":
+        return FPLink.page(entry.data["url"].string ?? "/#admin/monitoring")
+      case "chat":
+        if family == .systemSmall, let first = entry.data["items"].array.first { return FPLink.page(first["url"].string ?? "/#chat") }
+        return FPLink.page("/#chat")
+      case "call":
+        return FPLink.page(entry.data["next"]["url"].string ?? "/#home")
+      case "progress":
+        return FPLink.page(entry.data["url"].string ?? "/#tasks")
       case "journal":
         let journal = entry.data["journal"]
         return FPLink.page(journal["today"].string ?? journal["url"].string ?? entry.data["habits"]["url"].string)
@@ -798,6 +819,11 @@ struct FPSuiteView: View {
     case "myday": FPMyDayView(entry: entry)
     case "inbox": FPInboxView(entry: entry)
     case "status": FPStatusView(entry: entry)
+    case "cockpit": FPCockpitView(entry: entry)
+    case "chat": FPChatView(entry: entry)
+    case "call": FPCallView(entry: entry)
+    case "onthisday": FPOnThisDayView(entry: entry)
+    case "progress": FPProgressView(entry: entry)
     default: EmptyView()
     }
   }

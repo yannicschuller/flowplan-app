@@ -70,6 +70,14 @@ const SUITE_ANDROID: [string, [number, number], [number, number]][] = [
   // flowplan#1147: the inbox and – for administrators – the instance's state.
   ["FlowplanInboxList", [4, 2], [180, 110]],
   ["FlowplanAdminStatus", [2, 2], [110, 110]],
+  // flowplan#1158: the administrators' cockpit (small: the traffic light),
+  // unread chats, the next call, on this day (medium and large: a title and
+  // its excerpt need the width) and today's progress.
+  ["FlowplanCockpit", [2, 2], [110, 110]],
+  ["FlowplanChat", [4, 2], [180, 110]],
+  ["FlowplanCall", [2, 2], [110, 110]],
+  ["FlowplanOnThisDay", [4, 2], [250, 110]],
+  ["FlowplanProgress", [2, 2], [110, 110]],
 ];
 // Merged into others or given up (src/widgets/suite.ts): no longer in the
 // picker, the ones on home screens keep working.

@@ -13,7 +13,7 @@
 import { activeProfile, type ProfileState } from "../profiles";
 import type { CustomHeader } from "../custom-headers";
 
-export const SUITE_KINDS = ["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "study", "event", "reading", "metric", "deadline", "myday", "inbox", "status"] as const;
+export const SUITE_KINDS = ["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "study", "event", "reading", "metric", "deadline", "myday", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"] as const;
 export type SuiteKind = (typeof SUITE_KINDS)[number];
 // "My day" is the app's own: the instance has no such kind, the widget asks
 // for today's calendar with the tasks and habits answers (serverRequest,
@@ -48,6 +48,14 @@ export const SUITE_WIDGETS: Record<SuiteKind, string> = {
   // FlowplanInstance/Live/Storage as widgets of the suite.
   inbox: "FlowplanInboxList",
   status: "FlowplanAdminStatus",
+  // flowplan#1158: the administrators' cockpit (one instance or all of
+  // them), unread chats, the next call, on this day in earlier years and
+  // today's progress with the streak.
+  cockpit: "FlowplanCockpit",
+  chat: "FlowplanChat",
+  call: "FlowplanCall",
+  onthisday: "FlowplanOnThisDay",
+  progress: "FlowplanProgress",
 };
 // Fewer widgets (2026): "Key figure" (metric) takes a database or a
 // dashboard as its source, "Pages" (pinned) shows the favorites, what was
@@ -67,7 +75,7 @@ export const IOS_KINDS: readonly SuiteKind[] = SUITE_KINDS.filter((kind) => !RET
 
 // Kinds an instance from before them does not know: it refuses them (400),
 // and the widget says the instance needs an update.
-export const NEWER_KINDS: readonly SuiteKind[] = ["event", "reading", "metric", "deadline", "inbox", "status"];
+export const NEWER_KINDS: readonly SuiteKind[] = ["event", "reading", "metric", "deadline", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"];
 
 // The home screen widgets from before the suite (src/widgets/ios.tsx,
 // android.tsx): still drawn where they are on a screen (in the suite's
@@ -88,6 +96,10 @@ export const STATUS_SHOW = ["health", "backup", "disk", "database", "quota", "er
 export type StatusShow = (typeof STATUS_SHOW)[number];
 // The live numbers as the instance names them (lib/mobile-widget-kinds.ts).
 export const LIVE_METRICS = ["activeNow", "requestsPerMinute", "errorRate", "errorsHour", "signinsToday"] as const;
+// "On this day" (flowplan#1158): how many years back, and what it shows.
+export const ON_THIS_DAY_YEARS = [1, 2, 5] as const;
+export const ON_THIS_DAY_INCLUDE = ["both", "journal", "pages"] as const;
+export const MAX_YEARS_BACK = 50;
 export const kindOfWidget = (name: string): SuiteKind | null =>
   (Object.entries(SUITE_WIDGETS).find(([, widget]) => widget === name)?.[0] as SuiteKind | undefined) ?? null;
 
@@ -148,6 +160,17 @@ export type SuiteConfig = {
   // Administrators: one thing of the instance's state; "live" with its
   // metric.
   status: { show: StatusShow; metric?: (typeof LIVE_METRICS)[number] };
+  // flowplan#1158. Administrators: the instance's cockpit – the widget's
+  // profile, or every signed-in profile where the account administers the
+  // instance ("all": one row each; an app setting, the instance gets {}).
+  cockpit: { instances: "one" | "all" };
+  // Unread conversations, up to max.
+  chat: { max: number };
+  // Calendars as "Today" has them (none: all).
+  call: { sources: { pageId: string; viewId?: string }[] };
+  // Years back (1, 2, 5 by default) and what to look at.
+  onthisday: { years: number[]; include: (typeof ON_THIS_DAY_INCLUDE)[number] };
+  progress: Record<string, never>;
 };
 
 export const DEFAULTS: { [K in SuiteKind]: SuiteConfig[K] } = {
@@ -169,6 +192,11 @@ export const DEFAULTS: { [K in SuiteKind]: SuiteConfig[K] } = {
   myday: { sources: [] },
   inbox: { filter: "all", max: 5 },
   status: { show: "health" },
+  cockpit: { instances: "one" },
+  chat: { max: 5 },
+  call: { sources: [] },
+  onthisday: { years: [...ON_THIS_DAY_YEARS], include: "both" },
+  progress: {},
 };
 
 // The properties a "Pages" widget of a database view shows beside a record.
@@ -316,6 +344,25 @@ export function normalizeConfig<K extends SuiteKind>(kind: K, raw: unknown): Sui
       out = show === "live" ? { show, metric: oneOf(r.metric, LIVE_METRICS, "activeNow") } : { show };
       break;
     }
+    case "cockpit":
+      out = { instances: r.instances === "all" ? "all" : "one" };
+      break;
+    case "chat":
+      out = { max: count(r.max, 1, 10, 5) };
+      break;
+    case "call":
+      out = { sources: calendarSources(r.sources) };
+      break;
+    case "onthisday": {
+      const years = [...new Set((Array.isArray(r.years) ? r.years : []).map((y) => (typeof y === "string" ? Number(y) : y)).filter((y): y is number => typeof y === "number" && Number.isInteger(y) && y >= 1 && y <= MAX_YEARS_BACK))]
+        .sort((a, b) => a - b)
+        .slice(0, 5);
+      out = { years: years.length ? years : [...ON_THIS_DAY_YEARS], include: oneOf(r.include, ON_THIS_DAY_INCLUDE, "both") };
+      break;
+    }
+    case "progress":
+      out = {};
+      break;
     case "study":
       out = { pageIds: [...new Set((Array.isArray(r.pageIds) ? r.pageIds : []).map(uuid).filter((id): id is string => !!id))].slice(0, MAX_STUDY_DECKS) };
       break;
@@ -442,7 +489,7 @@ export function serverRequest(kind: SuiteKind, config: SuiteConfig[SuiteKind]): 
   if (kind === "pinned" && (config as SuiteConfig["pinned"]).mode === "recent") return { kind: "reading", config: { source: "recent", max: 6 } };
   // Lists ask for at most their "Number of items" (flowplan#1147; 10, the
   // instance's most, by default): the widget shows as many of them as fit.
-  if (kind === "tasks" || kind === "pinned" || kind === "inbox") return { kind, config: { ...serverConfig(kind, config), max: rowLimit(kind, config) } };
+  if (kind === "tasks" || kind === "pinned" || kind === "inbox" || kind === "chat") return { kind, config: { ...serverConfig(kind, config), max: rowLimit(kind, config) } };
   return { kind, config: serverConfig(kind, config) };
 }
 
@@ -481,7 +528,14 @@ export function serverConfig(kind: SuiteKind, config: SuiteConfig[SuiteKind]): R
     case "capture":
       return compact({ targetId: (config as SuiteConfig["capture"]).targetId });
     case "time":
+    case "cockpit":
+    case "progress":
       return {};
+    case "call": {
+      // No calendars chosen: all of them.
+      const { sources } = config as SuiteConfig["call"];
+      return sources.length ? { sources } : {};
+    }
     case "metric": {
       const { dashboardId, widgetId } = config as SuiteConfig["metric"];
       return compact({ dashboardId, widgetId });

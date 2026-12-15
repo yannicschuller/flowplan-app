@@ -40,6 +40,7 @@ import {
   widgetSessionFor,
   parseTheme,
   type Accent,
+  type SuiteConfig,
   type SuiteKind,
   type WidgetColor,
   type WidgetTheme,
@@ -214,6 +215,10 @@ export function widgetBinding(widgetId: number): WidgetBinding & { resolved: str
 
 type AndroidWidget = { name: string; id: number; kind: SuiteKind; width: number; height: number; profile: string | null; color: WidgetColor };
 
+// The cockpit set to "All instances" (flowplan#1158): it asks every
+// signed-in profile's instance, each with its own token.
+const allInstances = (kind: SuiteKind, config: unknown) => kind === "cockpit" && (config as SuiteConfig["cockpit"]).instances === "all";
+
 async function androidWidgets(): Promise<AndroidWidget[]> {
   const all: AndroidWidget[] = [];
   const bindings = readBindings();
@@ -238,15 +243,31 @@ export function suiteRender(kind: SuiteKind, widgetId: number, size: { width: nu
   const answer = answers[String(widgetId)] ?? null;
   // The further answers ("Today": the next appointment, unread mentions).
   const extras = Object.fromEntries(extraRequests(kind, config).map((extra) => [extra.key, answers[`${widgetId}:${extra.key}`] ?? null]));
+  // The cockpit of all instances (flowplan#1158): every signed-in
+  // profile's answer, kept with that profile's answers.
+  const instances = allInstances(kind, config)
+    ? state.profiles
+        .filter((p) => connectionFor(p.id))
+        .map((p) => {
+          const color = profileAccent(state, p.id);
+          return { id: p.id, name: p.name, light: color.light, dark: color.dark, result: (readAnswers(p.id)[`${widgetId}:all`] ?? null) as StoredAnswer | null };
+        })
+    : null;
+  const fetched = instances
+    ? Math.min(...instances.flatMap((i) => (i.result?.ok && typeof i.result.at === "number" ? [i.result.at] : [])))
+    : answer?.ok && typeof answer.at === "number"
+      ? answer.at
+      : NaN;
   const view = suiteView(kind, config, answer, {
     locale: locale(),
     today: localDay(),
-    signedIn: !!connectionFor(profile),
+    signedIn: instances ? instances.length > 0 : !!connectionFor(profile),
     marks: actionMarks(readActions()),
-    ...(answer?.ok && typeof answer.at === "number" ? { fetchedAt: answer.at } : {}),
+    ...(Number.isFinite(fetched) ? { fetchedAt: fetched } : {}),
     extras,
-    profile,
-    badge: profileBadge(state, profile),
+    profile: instances ? null : profile,
+    badge: instances ? null : profileBadge(state, profile),
+    ...(instances ? { instances } : {}),
   });
   const theme = lastTheme(answers, String(widgetId)) ?? (profile ? readThemes()[profile] : null) ?? null;
   const accent = widgetAccent(binding.color, { theme, profile: profile ? profileAccent(state, profile) : null });
@@ -267,19 +288,24 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
   if (options.fetch && (options.force || Date.now() - lastFetch > 60_000)) {
     lastFetch = Date.now();
     const started = lastFetch;
-    const profiles = [...new Set(widgets.map((w) => w.profile).filter((p): p is string => !!p))];
+    // The cockpits of all instances ask every profile (flowplan#1158).
+    const everywhere = widgets.filter((w) => w.profile && allInstances(w.kind, configFor(configs, w.profile, w.id, w.kind)));
+    const profiles = [...new Set([...widgets.map((w) => w.profile), ...(everywhere.length ? store.profiles().profiles.map((p) => p.id) : [])].filter((p): p is string => !!p))];
     let fresh = false;
     for (const profile of profiles) {
       const target = connectionFor(profile);
       if (!target) continue;
-      const requests = widgets
-        .filter((w) => w.profile === profile)
-        .map((w) => ({ w, config: configFor(configs, profile, w.id, w.kind) }))
-        .filter(({ w, config }) => !needsSetup(w.kind, config))
-        .flatMap(({ w, config }) => [
-          { id: String(w.id), ...serverRequest(w.kind, config) },
-          ...extraRequests(w.kind, config).map((extra) => ({ id: `${w.id}:${extra.key}`, kind: extra.kind, config: extra.config })),
-        ]);
+      const requests = [
+        ...widgets
+          .filter((w) => w.profile === profile)
+          .map((w) => ({ w, config: configFor(configs, profile, w.id, w.kind) }))
+          .filter(({ w, config }) => !needsSetup(w.kind, config))
+          .flatMap(({ w, config }) => [
+            { id: String(w.id), ...serverRequest(w.kind, config) },
+            ...extraRequests(w.kind, config).map((extra) => ({ id: `${w.id}:${extra.key}`, kind: extra.kind, config: extra.config })),
+          ]),
+        ...everywhere.map((w) => ({ id: `${w.id}:all`, kind: "cockpit" as const, config: {} })),
+      ];
       if (!requests.length) continue;
       const result = await widgetData(target, requests, { today: localDay(), zone: timeZone() });
       if (!result.ok) {
@@ -308,7 +334,7 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
         const themes = readThemes();
         if (JSON.stringify(themes[profile]) !== JSON.stringify(newest)) await writeText(themesFile(), JSON.stringify({ ...themes, [profile]: newest }));
       }
-      const live = new Set(widgets.filter((w) => w.profile === profile).map((w) => String(w.id)));
+      const live = new Set([...widgets.filter((w) => w.profile === profile), ...everywhere].map((w) => String(w.id)));
       await writeText(answersFile(profile), JSON.stringify(Object.fromEntries(Object.entries(answers).filter(([id]) => live.has(id.split(":")[0])))));
     }
     // Fresh answers: what was tapped before is shown as the instance says.
@@ -417,7 +443,7 @@ export async function syncWidgetPreviews() {
   for (const kind of OFFERED_KINDS) {
     const name = SUITE_WIDGETS[kind];
     if (done[name] === key) continue;
-    const wide = !["counter", "forms", "study", "metric", "deadline", "status"].includes(kind);
+    const wide = !["counter", "forms", "study", "metric", "deadline", "status", "cockpit", "call", "progress"].includes(kind);
     const size = wide ? { width: 320, height: 160 } : { width: 160, height: 160 };
     try {
       // With the further answers: "Today" its next appointment, "My day"

@@ -35,6 +35,9 @@ const pageItem = (page: Json): Item => ({
 });
 const named = (entries: unknown): Item[] => list(entries).map((e) => ({ value: String(e.id), label: str(e.name) }));
 
+// "On this day": the years back to choose from (flowplan#1158).
+const ON_THIS_DAY_CHOICES = [1, 2, 3, 5, 10] as const;
+
 function Choice({ title, items, value, onChange }: { title: string; items: Item[]; value: string; onChange: (value: string) => void }) {
   const p = usePalette();
   if (!items.length) return null;
@@ -162,7 +165,11 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
   const figureDatabase = kind === "metric" && config.source === "database";
   // The inbox and the instance's state have nothing to choose from the
   // instance.
-  const optionKind = (kind === "inbox" || kind === "status" ? null : kind === "myday" ? "calendar" : kind === "time" ? "time" : figureDatabase ? "counter" : kind) as ServerKind | null;
+  // Neither have the cockpit, chats, on this day and progress (flowplan#1158);
+  // the next call takes the calendars of "Today".
+  const optionKind = (
+    ["inbox", "status", "cockpit", "chat", "onthisday", "progress"].includes(kind ?? "") ? null : kind === "myday" ? "calendar" : kind === "call" ? "calendar" : kind === "time" ? "time" : figureDatabase ? "counter" : kind
+  ) as ServerKind | null;
   const needsDatabase = (kind === "tasks" && config.source === "view") || (kind === "pinned" && config.mode === "page") || kind === "counter" || figureDatabase;
 
   // Another profile: its settings for this widget, its instance's options.
@@ -429,6 +436,64 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
             <Choice title={t("configMetric")} items={LIVE_METRICS.map((value) => ({ value, label: t(metrics[value]) }))} value={str(config.metric) || "activeNow"} onChange={(v) => set({ metric: v })} />
           ) : null}
           <Text style={[styles.small, { color: p.muted, marginTop: 8 }]}>{t("configStatusHint")}</Text>
+        </>
+      );
+      break;
+    }
+    case "cockpit":
+      fields = (
+        <>
+          <Choice
+            title={t("configInstances")}
+            items={[
+              { value: "one", label: t("cockpitOne") },
+              { value: "all", label: t("cockpitAll"), detail: t("cockpitAllHint") },
+            ]}
+            value={str(config.instances) || "one"}
+            onChange={(v) => set({ instances: v })}
+          />
+          <Text style={[styles.small, { color: p.muted, marginTop: 8 }]}>{t("configStatusHint")}</Text>
+        </>
+      );
+      break;
+    case "chat":
+      fields = <Count title={t("configCount")} value={Number(config.max) || 5} min={1} max={10} onChange={(max) => set({ max })} />;
+      break;
+    case "call": {
+      const calendars = list(o.calendars).map((c) => ({ value: `${str(c.pageId)}|${str(c.viewId)}`, label: str(c.name), detail: str(c.synced) || str(c.database) }));
+      const chosen = list(config.sources).map((s) => `${str(s.pageId)}|${str(s.viewId)}`);
+      fields = (
+        <Many
+          title={`${t("configCalendars")} (${chosen.length ? chosen.length : t("configAll")})`}
+          items={calendars}
+          values={chosen}
+          max={10}
+          onChange={(values) => set({ sources: values.map((v) => ({ pageId: v.split("|")[0], viewId: v.split("|")[1] || undefined })) })}
+        />
+      );
+      break;
+    }
+    case "onthisday": {
+      const years = (Array.isArray(config.years) ? config.years : []).map(String);
+      fields = (
+        <>
+          <Many
+            title={t("configYears")}
+            items={ON_THIS_DAY_CHOICES.map((n) => ({ value: String(n), label: n === 1 ? t("yearAgo") : t("yearsAgo", { count: n }) }))}
+            values={years}
+            max={5}
+            onChange={(values) => set({ years: values.map(Number).sort((a, b) => a - b) })}
+          />
+          <Choice
+            title={t("configShow")}
+            items={[
+              { value: "both", label: t("onThisDayBoth") },
+              { value: "journal", label: t("onThisDayJournal") },
+              { value: "pages", label: t("onThisDayPages") },
+            ]}
+            value={str(config.include) || "both"}
+            onChange={(v) => set({ include: v })}
+          />
         </>
       );
       break;

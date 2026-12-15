@@ -4,3 +4,4 @@ What's new:
 • New widgets: Inbox (mark as read right in the widget) and Instance status for administrators.
 • More sizes: Pages, My day and Journal on the Lock Screen, lists in extra large on iPad, StandBy.
 • Deadline with a “Done” button, start a study deck directly, choose how many items a widget shows.
+• Five more widgets: Instance cockpit for administrators (one or all of your instances at a glance), unread chats, Next call with “Join”, On this day, and Progress with your streak.

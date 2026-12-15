@@ -4,3 +4,4 @@ Neu in dieser Version:
 • Neue Widgets: Eingang (mit „gelesen“ direkt im Widget) und Instanz-Status für Administratoren.
 • Mehr Größen: Seiten, Mein Tag und Tagebuch auf dem Sperrbildschirm, Listen extra groß auf dem iPad, StandBy.
 • Frist mit „Erledigt“-Knopf, Lernstapel direkt starten, Anzahl der Einträge einstellbar.
+• Fünf weitere Widgets: Instanz-Cockpit für Administratoren (eine oder alle Instanzen auf einen Blick), ungelesene Chats, Nächster Anruf mit „Beitreten“, An diesem Tag und Fortschritt mit deiner Serie.
