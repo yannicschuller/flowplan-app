@@ -868,10 +868,12 @@ struct FPCaptureView: View {
           ForEach(buttons, id: \.self) { button in
             FPLinkView(url: FPLink.capture(button, target: target)) {
               VStack(spacing: 6) {
+                // One height for every symbol: the labels on one line.
                 Image(systemName: Self.icon(button))
                   .font(.title3.weight(.semibold))
                   .foregroundStyle(palette.accent(scheme))
                   .widgetAccentable()
+                  .frame(height: 24)
                 ViewThatFits(in: .horizontal) {
                   Text(Self.label(button))
                   Text(Self.shortLabel(button))
