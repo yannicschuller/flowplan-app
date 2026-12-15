@@ -20,7 +20,7 @@ import { DARK, hex, LIGHT, widgetThemes, type Theme } from "./android";
 import { accentThemes, type Themes } from "../android/theme";
 import { widgetRadii } from "../../modules/flowplan-android/src";
 import { CLOSED_ICONS, iconSvg, KIND_ICONS, pageIcon, type IconName } from "./android-icons";
-import { groupedRows, myDayRows, MYDAY_TALL, taskRows, type HabitsView, type ProfileBadge, type SuiteView, type TaskRow } from "./present";
+import { groupedRows, myDayRows, MYDAY_TALL, taskRows, type CockpitTile, type HabitsView, type ProfileBadge, type SuiteView, type TaskRow } from "./present";
 import type { Accent } from "./suite";
 
 // What a tap does (clickAction); the data is what the action needs.
@@ -276,6 +276,38 @@ function Spark({ values, theme, height = 30, light }: { values: number[]; theme:
             backgroundColor: hex(light?.[index] ? theme.line : theme.brand),
           }}
         />
+      ))}
+    </FlexWidget>
+  );
+}
+
+// A ring from 0 to 1 (the progress widget), as an SVG: the track and the
+// part done in the accent, starting at the top.
+export function ringSvg(share: number, color: string, track: string) {
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const c = HEX.test(color) ? color : "#000000",
+    k = HEX.test(track) ? track : "#cccccc";
+  const radius = 9.5,
+    length = 2 * Math.PI * radius;
+  const done = Math.min(1, Math.max(0, Number.isFinite(share) ? share : 0)) * length;
+  const arc = done > 0 ? `<circle cx="12" cy="12" r="${radius}" stroke="${c}" stroke-dasharray="${done.toFixed(2)} ${length.toFixed(2)}" transform="rotate(-90 12 12)"/>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="${radius}" stroke="${k}"/>${arc}</svg>`;
+}
+
+// One number of the cockpit: its value (in the status palette's colour
+// where it needs attention) over what it is.
+function Tiles({ tiles, theme, radius }: { tiles: CockpitTile[]; theme: Theme; radius: number }) {
+  return (
+    <FlexWidget style={{ flexDirection: "row", width: "match_parent", marginTop: GRID.section }}>
+      {tiles.map((tile, index) => (
+        <FlexWidget
+          key={tile.id}
+          accessibilityLabel={`${tile.label}: ${tile.value}`}
+          style={{ flex: 1, width: 0, flexDirection: "column", marginLeft: index ? 6 : 0, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius, backgroundColor: hex(theme.line) }}
+        >
+          <TextWidget text={tile.value} maxLines={1} truncate="END" style={{ fontSize: 15, fontWeight: "700", color: hex(tile.tone === "late" || tile.tone === "warn" ? toneColor(tile.tone, theme) : theme.text) }} />
+          <TextWidget text={tile.label} maxLines={1} truncate="END" style={{ fontSize: TYPE.caption, color: hex(theme.muted) }} />
+        </FlexWidget>
       ))}
     </FlexWidget>
   );
@@ -754,6 +786,193 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
           </FlexWidget>
           {view.complete && !small ? (
             <Filled label={view.doneLabel} icon="check" theme={theme} click={{ clickAction: SUITE_CLICKS.deadlineDone, clickActionData: { widgetId, ...view.complete } }} />
+          ) : null}
+        </FlexWidget>
+      );
+    }
+    case "cockpit": {
+      // flowplan#1158: the traffic light and the most important problem;
+      // from a medium height four tiles, tall eight with the requests of the
+      // last 24 hours and the open problems; wide and tall also AI,
+      // security and the server.
+      const tall = size.height >= MYDAY_TALL;
+      const tiles = !small && size.height >= 150;
+      const wide = tall && size.width >= 480 && size.height >= 380;
+      const lightColor = view.light ? toneColor(view.light, theme) : theme.muted;
+      const used = 2 * GRID.pad + GRID.header + GRID.section + 22 + (tiles ? 48 : 0) + (tall ? 48 : 0) + (tall && view.series.length ? 46 : 0) + (wide ? 96 : 0) + (framed ? 0 : GRID.footer + GRID.section);
+      const issueRows = tall ? Math.max(0, Math.min(view.issues.length, Math.floor((size.height - used) / 22))) : 0;
+      return (
+        <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={box} accessibilityLabel={[view.title, view.lightLabel, view.issue].filter(Boolean).join(", ")}>
+          {header(small ? "" : [view.lightLabel, view.more].filter(Boolean).join(" · "), "gauge", view.light === "late")}
+          <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent" }}>
+            <Icon name="dot" color={lightColor} size={small ? 16 : 14} style={{ marginRight: 8 }} />
+            <FlexWidget style={{ flex: 1 }}>
+              <TextWidget
+                text={view.issue || view.lightLabel}
+                maxLines={small ? 2 : 1}
+                truncate="END"
+                style={{ fontSize: small ? 16 : 15, fontWeight: "600", color: hex(view.issue && view.light ? toneColor(view.light, theme) : theme.text) }}
+              />
+            </FlexWidget>
+          </FlexWidget>
+          {small ? <FlexWidget style={{ flex: 1 }} /> : null}
+          {small ? <Big value={view.active.value} label={view.active.label} theme={theme} size={TYPE.bigSmall} /> : null}
+          {tiles ? <Tiles tiles={view.tiles.slice(0, 4)} theme={theme} radius={radii.inner} /> : null}
+          {tall ? <Tiles tiles={view.tiles.slice(4, 8)} theme={theme} radius={radii.inner} /> : null}
+          {tall && view.series.length ? (
+            <FlexWidget style={{ width: "match_parent", flexDirection: "column", marginTop: 4 }}>
+              <Spark values={view.series} theme={theme} />
+              <TextWidget text={view.seriesLabel} maxLines={1} style={{ fontSize: TYPE.caption, color: hex(theme.muted), marginTop: 2 }} />
+            </FlexWidget>
+          ) : null}
+          {wide ? <Tiles tiles={view.extra.flatMap((group) => group.tiles).slice(0, 4)} theme={theme} radius={radii.inner} /> : null}
+          {wide ? <Tiles tiles={view.extra.flatMap((group) => group.tiles).slice(4, 8)} theme={theme} radius={radii.inner} /> : null}
+          {view.issues.slice(0, issueRows).map((issue, index) => (
+            <FlexWidget key={index} style={{ flexDirection: "row", alignItems: "center", width: "match_parent", height: 22, marginTop: index ? 0 : 4 }}>
+              <Icon name="dot" color={toneColor(issue.tone, theme)} size={8} style={{ marginRight: 8 }} />
+              <TextWidget text={issue.text} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.text) }} />
+            </FlexWidget>
+          ))}
+        </FlexWidget>
+      );
+    }
+    case "cockpitAll": {
+      // One row per instance: the traffic light, the profile's name and the
+      // main problem; medium up to three, tall up to six.
+      const max = Math.min(size.height >= MYDAY_TALL ? 6 : 3, small ? denseRows : rows);
+      return (
+        <FlexWidget style={box}>
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={{ width: "match_parent" }}>
+            {header(small ? "" : view.headline, "gauge")}
+          </FlexWidget>
+          {view.rows.slice(0, max).map((row) => (
+            <FlexWidget key={row.id} clickAction="OPEN_URI" clickActionData={{ uri: row.url }} style={{ flexDirection: "row", width: "match_parent", alignItems: "center", height: small ? GRID.row : GRID.tapRow }} accessibilityLabel={`${row.name}: ${row.issue}`}>
+              <Icon name="dot" color={row.light ? toneColor(row.light, theme) : theme.muted} size={12} style={{ marginRight: 8 }} />
+              <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
+                <TextWidget text={row.name} maxLines={1} truncate="END" style={{ fontSize: TYPE.body, fontWeight: "600", color: hex(theme.text) }} />
+                {small ? null : <TextWidget text={row.issue} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(row.light === "late" ? theme.late : theme.muted) }} />}
+              </FlexWidget>
+            </FlexWidget>
+          ))}
+        </FlexWidget>
+      );
+    }
+    case "chat": {
+      // Unread conversations: small the count and who wrote last; larger
+      // one row each – an encrypted message shows a lock, no text.
+      const latest = view.items[0];
+      if (small)
+        return (
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: latest?.url ?? view.url }} style={box} accessibilityLabel={[view.title, view.headline, latest?.sender].filter(Boolean).join(", ")}>
+            {header()}
+            {latest ? <FlexWidget style={{ flex: 1 }} /> : <Empty icon="chat" text={view.empty} theme={theme} />}
+            {latest ? <Big value={String(view.unread)} label={[latest.sender || latest.title, latest.sender && latest.sender !== latest.title ? latest.title : ""].filter(Boolean).join(" · ")} theme={theme} size={TYPE.bigSmall} /> : null}
+          </FlexWidget>
+        );
+      return (
+        <FlexWidget style={box}>
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={{ width: "match_parent" }}>
+            {header(view.headline)}
+          </FlexWidget>
+          {view.items.length ? null : <Empty icon="chat" text={view.empty} theme={theme} />}
+          {view.items.slice(0, rows).map((item) => (
+            <FlexWidget key={item.id} clickAction="OPEN_URI" clickActionData={{ uri: item.url }} style={{ flexDirection: "row", width: "match_parent", alignItems: "center", height: GRID.tapRow }} accessibilityLabel={[item.title, item.encrypted ? view.encryptedLabel : item.line, item.when].filter(Boolean).join(", ")}>
+              <Icon name="dot" color={item.unread ? theme.brand : theme.background} size={8} style={{ marginRight: 8 }} />
+              <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
+                <TextWidget text={item.title} maxLines={1} truncate="END" style={{ fontSize: TYPE.body, fontWeight: item.unread ? "600" : "400", color: hex(theme.text) }} />
+                <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
+                  {item.encrypted ? <Icon name="lock" color={theme.muted} size={12} style={{ marginRight: 4 }} /> : null}
+                  {item.line ? <TextWidget text={item.line} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} /> : null}
+                </FlexWidget>
+              </FlexWidget>
+              <TextWidget text={item.when} maxLines={1} style={{ fontSize: TYPE.detail, color: hex(theme.muted), marginLeft: 8 }} />
+            </FlexWidget>
+          ))}
+        </FlexWidget>
+      );
+    }
+    case "call": {
+      // The next call with its countdown and "Join" (its address, or its
+      // page in the app); below it the one after.
+      const next = view.next;
+      if (!next)
+        return (
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={box}>
+            {header()}
+            <Empty icon="video" text={view.empty} theme={theme} />
+            {view.after && !small ? <TextWidget text={view.after} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} /> : null}
+          </FlexWidget>
+        );
+      return (
+        <FlexWidget style={box}>
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: next.url }} style={{ width: "match_parent", flexDirection: "column" }} accessibilityLabel={[next.title, next.when, next.countdown].filter(Boolean).join(", ")}>
+            {header(small ? "" : next.countdown)}
+            {small ? <TextWidget text={next.countdown} maxLines={1} style={{ fontSize: 20, fontWeight: "700", color: hex(theme.brand) }} /> : null}
+            <TextWidget text={next.title} maxLines={small ? 2 : 1} truncate="END" style={{ fontSize: 16, fontWeight: "600", color: hex(theme.text) }} />
+            <TextWidget text={next.when} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.muted), marginTop: 2 }} />
+          </FlexWidget>
+          <FlexWidget style={{ flex: 1 }} />
+          {view.after && !small ? <TextWidget text={view.after} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} /> : null}
+          <Filled label={view.joinLabel} icon="video" theme={theme} click={{ clickAction: "OPEN_URI", clickActionData: { uri: next.join } }} />
+        </FlexWidget>
+      );
+    }
+    case "onthisday": {
+      // "1 year ago", "2 years ago" … each with what was written then, as
+      // many as fit (a heading takes half a row).
+      const shown: { heading?: string; item?: { title: string; excerpt: string; kind: string; url: string } }[] = [];
+      let used = 0;
+      for (const group of view.groups) {
+        if (used + 1.5 > rows) break;
+        shown.push({ heading: group.label });
+        used += 0.5;
+        for (const item of group.items) {
+          if (used + 1 > rows) break;
+          shown.push({ item });
+          used += 1;
+        }
+      }
+      return (
+        <FlexWidget style={box}>
+          <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={{ width: "match_parent" }}>
+            {header(small ? "" : view.date)}
+          </FlexWidget>
+          {view.groups.length ? null : <Empty icon="history" text={view.empty} theme={theme} />}
+          {shown.map((entry, index) =>
+            entry.heading ? (
+              <Heading key={index} text={entry.heading} theme={theme} />
+            ) : entry.item ? (
+              <FlexWidget key={index} clickAction="OPEN_URI" clickActionData={{ uri: entry.item.url }} style={{ flexDirection: "row", width: "match_parent", alignItems: "center", height: GRID.tapRow }} accessibilityLabel={[entry.item.title, entry.item.excerpt].filter(Boolean).join(", ")}>
+                <Icon name={entry.item.kind === "journal" ? "book" : "doc"} color={theme.brand} size={16} style={{ marginRight: 8 }} />
+                <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
+                  <TextWidget text={entry.item.title} maxLines={1} truncate="END" style={{ fontSize: TYPE.body, color: hex(theme.text) }} />
+                  {entry.item.excerpt && !small ? <TextWidget text={entry.item.excerpt} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} /> : null}
+                </FlexWidget>
+              </FlexWidget>
+            ) : null,
+          )}
+        </FlexWidget>
+      );
+    }
+    case "progress": {
+      // The ring of what is done of what was planned today, the streak with
+      // its flame (and the best one, from medium up).
+      const ring = small ? 56 : 72;
+      return (
+        <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: view.url }} style={box} accessibilityLabel={[view.title, `${view.value} ${view.label}`, view.streak].filter(Boolean).join(", ")}>
+          {header(small ? "" : view.best)}
+          <FlexWidget style={{ flex: 1, flexDirection: "row", alignItems: "center", width: "match_parent" }}>
+            <SvgWidget svg={ringSvg(view.share, theme.brand, theme.line)} style={{ width: ring, height: ring, marginRight: 12 }} />
+            <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
+              <TextWidget text={view.value} maxLines={1} style={{ fontSize: small ? TYPE.bigSmall : TYPE.big, fontWeight: "700", color: hex(theme.text) }} />
+              <TextWidget text={view.label} maxLines={2} style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} />
+            </FlexWidget>
+          </FlexWidget>
+          {view.streak ? (
+            <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent", marginTop: 4 }}>
+              <Icon name="flame" color={theme.warn} size={14} style={{ marginRight: 4 }} />
+              <TextWidget text={view.streak} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, fontWeight: "500", color: hex(theme.text) }} />
+            </FlexWidget>
           ) : null}
         </FlexWidget>
       );

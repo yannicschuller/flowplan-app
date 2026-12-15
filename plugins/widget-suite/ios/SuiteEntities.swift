@@ -431,9 +431,11 @@ struct FPCalendarEntity: AppEntity {
   struct FPCalendarEntityQuery: EntityQuery {
     @IntentParameterDependency<FPCalendarConfiguration>(\.$profile) var widget
     @IntentParameterDependency<FPMyDayConfiguration>(\.$profile) var myDay
+    // The next call's calendars (flowplan#1158).
+    @IntentParameterDependency<FPCallConfiguration>(\.$profile) var call
 
     private func all() async -> [FPCalendarEntity] {
-      guard let answer = await FPOptions.answer("calendar", profile: FPProfileEntity.resolved(widget?.profile.id) ?? myDay?.profile.id) else { return [] }
+      guard let answer = await FPOptions.answer("calendar", profile: FPProfileEntity.resolved(widget?.profile.id) ?? myDay?.profile.id ?? FPProfileEntity.resolved(call?.profile.id)) else { return [] }
       return answer["calendars"].array.compactMap { item in
         guard let page = item["pageId"].string else { return nil }
         let view = item["viewId"].text

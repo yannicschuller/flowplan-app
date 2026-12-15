@@ -43,7 +43,7 @@ enum FPState: Sendable {
 enum FPFailure {
   static func state(kind: String, status: Int) -> FPState {
     if FPNewKinds.all.contains(kind) && (status == 400 || status == 501) { return .outdated }
-    if kind == "status" && status == 403 { return .adminOnly }
+    if (kind == "status" || kind == "cockpit") && status == 403 { return .adminOnly }
     switch status {
     case 403, 404: return .gone
     case 400, 422: return .refused
@@ -92,7 +92,7 @@ struct FPEntry: TimelineEntry {
 
 /// Kinds that older instances refuse (400): their widgets ask for an update.
 enum FPNewKinds {
-  static let all: Set<String> = ["event", "reading", "metric", "deadline", "inbox", "status"]
+  static let all: Set<String> = ["event", "reading", "metric", "deadline", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"]
 }
 
 @available(iOS 17.0, *)
@@ -137,6 +137,8 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
     if entry.state == .data {
       var changes: [Date] = []
       if Configuration.kind == "event" { changes += FPRelevance.eventChanges(entry.data) }
+      // The next call starts ("Now") and ends.
+      if Configuration.kind == "call" { changes += [entry.data["next"]["start"].date, entry.data["next"]["end"].date].compactMap { $0 } }
       if let events = entry.extras["event"] { changes += FPRelevance.eventChanges(events) }
       if let fetched = entry.fetched { changes.append(fetched.addingTimeInterval(FPFooter.staleAfter + 1)) }
       let now = Date()
@@ -170,6 +172,9 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
     if configuration.needsSetup {
       return closed(FPKeychain.session(for: profile)?.token == nil ? .signedOut : .setup)
     }
+    if configuration.allProfiles {
+      return await allInstances(configuration)
+    }
     switch await FPRefresher.shared.load(request, maxAge: maxAge, also: extras) {
     case .signedOut:
       return closed(.signedOut)
@@ -197,6 +202,72 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
       entry.relevance = FPRelevance.of(kind: entry.dataKind, data: result.data, at: Date())
       return entry
     }
+  }
+}
+
+/// One instance of the cockpit's "All instances" (flowplan#1158).
+struct FPInstanceAnswer: Sendable {
+  let index: Int
+  // The row (nil: left out – signed out, or not an administrator there).
+  let row: FPJSON?
+  let at: Date?
+  let stale: Bool
+  let signedIn: Bool
+}
+
+@available(iOS 17.0, *)
+extension FPProvider {
+  /// The cockpit of every signed-in profile's instance, each asked with its
+  /// own session (FPRefresher: one request per profile for all its
+  /// widgets). Instances where the account is no administrator (403) are
+  /// left out; those that do not answer show so.
+  func allInstances(_ configuration: Configuration) async -> FPEntry {
+    let kind = Configuration.kind
+    let request = configuration.request
+    let age: TimeInterval = maxAge
+    var profiles: [FPProfileInfo] = FPProfiles.all()
+    // Before the app handed over its profiles: the active session alone.
+    if profiles.isEmpty, let active = FPKeychain.load() {
+      profiles = [FPProfileInfo(id: active.profile, name: "", color: "#4146e6", colorDark: "#8f93ff", active: true)]
+    }
+    let answers: [FPInstanceAnswer] = await withTaskGroup(of: FPInstanceAnswer.self) { group in
+      for (index, info) in profiles.enumerated() {
+        group.addTask {
+          let load: FPLoad = await FPRefresher.shared.load(FPRequest(kind: request.kind, config: request.config, profile: info.id), maxAge: age)
+          var row: [String: Any] = ["profile": info.id, "name": info.name, "color": info.color, "colorDark": info.colorDark, "reachable": false]
+          switch load {
+          case .signedOut:
+            return FPInstanceAnswer(index: index, row: nil, at: nil, stale: false, signedIn: false)
+          case .unavailable:
+            return FPInstanceAnswer(index: index, row: FPJSON(row), at: nil, stale: false, signedIn: true)
+          case .answer(let result, let stale):
+            if !result.ok && result.status == 403 { return FPInstanceAnswer(index: index, row: nil, at: nil, stale: false, signedIn: true) }
+            if result.ok {
+              row["reachable"] = true
+              row["data"] = result.data.raw ?? NSNull()
+            } else {
+              row["status"] = result.status
+            }
+            return FPInstanceAnswer(index: index, row: FPJSON(row), at: result.ok ? result.at : nil, stale: stale, signedIn: true)
+          }
+        }
+      }
+      var all: [FPInstanceAnswer] = []
+      for await answer in group { all.append(answer) }
+      return all.sorted { $0.index < $1.index }
+    }
+    let rows: [Any] = answers.compactMap { $0.row?.raw }
+    // The colours of the widget's profile (its instance's branding …).
+    let palette = FPPalette.resolve(configuration.color, theme: FPStore.lastTheme(profile: configuration.profileId), profile: configuration.profileId)
+    if rows.isEmpty {
+      let state: FPState = answers.contains { $0.signedIn } ? .adminOnly : .signedOut
+      return FPEntry(date: Date(), kind: kind, state: state, data: FPJSON(nil), settings: configuration.settings, palette: palette)
+    }
+    var entry = FPEntry(date: Date(), kind: kind, state: .data, data: FPJSON(["instances": rows]), settings: configuration.settings,
+                        stale: answers.contains { $0.stale }, marks: FPActions.marks(), profile: nil, palette: palette)
+    entry.fetched = answers.compactMap(\.at).min()
+    entry.relevance = FPRelevance.of(kind: kind, data: entry.data, at: Date())
+    return entry
   }
 }
 
@@ -240,9 +311,21 @@ enum FPRelevance {
     case "inbox":
       let unread: Int = data["unread"].int ?? 0
       return TimelineEntryRelevance(score: unread > 0 ? Float(min(50, 10 + unread * 5)) : 0)
-    case "status":
-      let level: String = data["state"].text
-      return TimelineEntryRelevance(score: level == "problem" ? 80 : level == "notice" ? 30 : 0)
+    case "status", "cockpit":
+      // "All instances": the worst of them.
+      let levels: [String] = data["instances"].isNull ? [data["state"].text] : data["instances"].array.map { $0["data"]["state"].text }
+      return TimelineEntryRelevance(score: levels.contains("problem") ? 80 : levels.contains("notice") ? 30 : 0)
+    case "chat":
+      let unread: Int = data["unread"].int ?? 0
+      return TimelineEntryRelevance(score: unread > 0 ? Float(min(50, 10 + unread * 5)) : 0)
+    case "call":
+      // From 30 minutes before the call until it ends.
+      guard let start = data["next"]["start"].date else { return TimelineEntryRelevance(score: 0) }
+      let end: Date = data["next"]["end"].date ?? start.addingTimeInterval(1800)
+      if end < now { return TimelineEntryRelevance(score: 0) }
+      let until = start.timeIntervalSince(now)
+      if until <= 1800 { return TimelineEntryRelevance(score: 90, duration: max(60, end.timeIntervalSince(now))) }
+      return TimelineEntryRelevance(score: until <= 3 * 3600 ? 40 : 5, duration: until - 1800)
     default:
       return nil
     }
@@ -378,6 +461,49 @@ enum FPSamples {
               "value": 12, "series": [4, 6, 5, 8, 9, 7, 10, 12, 11, 12], "version": "0.19.0", "url": "/#admin"]
     case "deadline":
       return ["title": L("Offer to Miller"), "page": L("Sales"), "due": later(2 * 86_400 + 3 * 3600), "allDay": false, "done": false, "overdue": false, "url": "/"]
+    // flowplan#1158.
+    case "cockpit":
+      let curve: [Double] = [12, 9, 6, 4, 3, 3, 5, 14, 38, 61, 72, 70, 64, 69, 74, 71, 66, 58, 44, 33, 27, 22, 18, 15]
+      let series: [Double] = curve.map { $0 * 60 }
+      let backup: [String: Any] = ["enabled": true, "lastAt": later(-3 * 3600), "failed": false]
+      var cockpit: [String: Any] = ["title": L("Instance cockpit"), "state": "notice", "problems": [Any](), "notices": ["quota"], "metrics": true]
+      cockpit["activeNow"] = 14
+      cockpit["signinsToday"] = 27
+      cockpit["requestsPerMinute"] = 86
+      cockpit["errorRate"] = 0.002
+      cockpit["errorsHour"] = 3
+      cockpit["series"] = series
+      cockpit["disk"] = ["used": 62_000_000_000, "total": 100_000_000_000] as [String: Any]
+      cockpit["backup"] = backup
+      cockpit["quota"] = ["share": 0.92, "nearlyFull": 1, "workspaces": 6] as [String: Any]
+      cockpit["version"] = "1.4.2"
+      cockpit["update"] = "1.5.0"
+      cockpit["mail"] = ["pending": 0, "failed": 0] as [String: Any]
+      cockpit["push"] = "ok"
+      cockpit["ai"] = ["tokensToday": 48_200, "budgetShare": 0.38] as [String: Any]
+      cockpit["security"] = ["failedSignins": 4, "openIncidents": 0, "reports": 1] as [String: Any]
+      cockpit["server"] = ["cpu": 0.23, "memory": 0.61] as [String: Any]
+      cockpit["restarts"] = ["total": 2, "crashes": 0] as [String: Any]
+      cockpit["url"] = "/#admin/monitoring"
+      return cockpit
+    case "chat":
+      return ["title": L("Chat"), "unread": 4, "items": [
+        ["id": "1", "title": L("Team"), "sender": "Ada", "preview": L("Can someone take over the retro?"), "at": now - 5 * 60_000, "unread": true, "url": "/#chat"],
+        ["id": "2", "title": "Ben", "sender": "Ben", "preview": NSNull(), "at": now - 48 * 60_000, "unread": true, "url": "/#chat"],
+        ["id": "3", "title": L("Sales"), "sender": "Clara", "preview": L("The offer is out."), "at": now - 3 * 3_600_000, "unread": true, "url": "/#chat"],
+      ]]
+    case "call":
+      return ["title": L("Next call"),
+              "next": ["title": L("Client meeting Miller"), "start": later(25 * 60), "end": later(85 * 60), "joinUrl": "https://zoom.us/j/0000000000", "url": "/"],
+              "after": ["title": L("Retro"), "start": later(4 * 3600)]]
+    case "onthisday":
+      return ["title": L("On this day"), "date": day(0), "items": [
+        ["yearsAgo": 1, "kind": "journal", "title": L("First snow by the lake"), "excerpt": L("Ran around the lake in the morning, everything white."), "url": "/"],
+        ["yearsAgo": 2, "kind": "page", "title": L("Weekly plan"), "excerpt": L("Got ready for the move to the new office."), "url": "/"],
+        ["yearsAgo": 5, "kind": "journal", "title": L("My first day with Flowplan"), "excerpt": "", "url": "/"],
+      ]]
+    case "progress":
+      return ["title": L("Progress"), "done": 3, "planned": 5, "streak": 6, "best": 14, "url": "/#tasks"]
     default:
       return [:]
     }

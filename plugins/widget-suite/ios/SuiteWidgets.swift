@@ -316,6 +316,84 @@ struct FPStatusWidget: Widget {
   }
 }
 
+// flowplan#1158: the administrators' cockpit (one instance or all of them),
+// unread chats, the next call, on this day in earlier years and today's
+// progress with the streak.
+@available(iOS 17.0, *)
+struct FPCockpitWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanCockpit", intent: FPCockpitConfiguration.self, provider: FPProvider<FPCockpitConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Instance cockpit")
+    .description("For administrators: one or all of your instances at a glance – problems, traffic, backup and storage.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
+@available(iOS 17.0, *)
+struct FPChatWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanChat", intent: FPChatConfiguration.self, provider: FPProvider<FPChatConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Chat")
+    .description("Unread conversations with sender and preview.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
+@available(iOS 17.0, *)
+struct FPCallWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanCall", intent: FPCallConfiguration.self, provider: FPProvider<FPCallConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Next call")
+    .description("Counts down to your next call – join in one tap.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(carPlay: true), families: Self.families)
+  }
+}
+
+@available(iOS 17.0, *)
+struct FPOnThisDayWidget: Widget {
+  static let families: [WidgetFamily] = [.systemMedium, .systemLarge]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanOnThisDay", intent: FPOnThisDayConfiguration.self, provider: FPProvider<FPOnThisDayConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("On this day")
+    .description("Journal entries and pages from this day in earlier years.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
+@available(iOS 17.0, *)
+struct FPProgressWidget: Widget {
+  static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind: "FlowplanProgress", intent: FPProgressConfiguration.self, provider: FPProvider<FPProgressConfiguration>()) { entry in
+      FPSuiteView(entry: entry)
+    }
+    .configurationDisplayName("Progress")
+    .description("Done today against what you planned, with your streak.")
+    .supportedFamilies(Self.families)
+    .fpPlatform(FPPlaces(), families: Self.families)
+  }
+}
+
 // MARK: - Controls
 
 @available(iOS 18.0, *)
@@ -386,6 +464,17 @@ struct FlowplanSuiteWidgets: WidgetBundle {
       FPInboxWidget()
       FPStatusWidget()
       FPCaptureWidget()
+    }
+    // flowplan#1158 (in blocks of their own: a block takes a limited number
+    // of widgets).
+    if #available(iOS 17.0, *) {
+      FPCockpitWidget()
+      FPChatWidget()
+      FPCallWidget()
+      FPOnThisDayWidget()
+      FPProgressWidget()
+    }
+    if #available(iOS 17.0, *) {
       // The old ones, for the screens they are on (see the top).
       FPCounterWidget()
       FPReadingWidget()

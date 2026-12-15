@@ -157,6 +157,78 @@ enum FPFixtures {
     return data
   }
 
+  // MARK: flowplan#1158
+
+  /// The cockpit of one instance (the same shape for every family).
+  static func cockpit(_ state: String = "notice") -> [String: Any] {
+    let curve: [Double] = [12, 9, 6, 4, 3, 3, 5, 14, 38, 61, 72, 70, 64, 69, 74, 71, 66, 58, 44, 33, 27, 22, 18, 15]
+    let series: [Double] = curve.map { $0 * 60 }
+    let problem: Bool = state == "problem"
+    let errorRate: Double = problem ? 0.062 : 0.004
+    let errors: Int = problem ? 41 : 3
+    let lastAt: String = at(problem ? -3 * 24 * 60 : -180)
+    let failedMail: Int = problem ? 3 : 0
+    let incidents: Int = problem ? 1 : 0
+    let crashes: Int = problem ? 1 : 0
+    var data: [String: Any] = ["title": "Instanz-Cockpit", "state": state, "metrics": true, "url": "/#admin/monitoring"]
+    data["activeNow"] = 14
+    data["signinsToday"] = 27
+    data["requestsPerMinute"] = 86
+    data["errorRate"] = errorRate
+    data["errorsHour"] = errors
+    data["series"] = series
+    data["disk"] = ["used": 82_000_000_000, "total": 100_000_000_000] as [String: Any]
+    data["database"] = 2_100_000_000
+    data["uploads"] = 11_300_000_000
+    data["s3"] = NSNull()
+    data["backup"] = ["enabled": true, "lastAt": lastAt, "failed": false] as [String: Any]
+    data["quota"] = ["share": 0.92, "nearlyFull": 1, "workspaces": 6] as [String: Any]
+    data["version"] = "1.4.2"
+    data["update"] = "1.5.0"
+    data["mail"] = ["pending": 2, "failed": failedMail] as [String: Any]
+    data["push"] = "ok"
+    data["ai"] = ["tokensToday": 48_200, "budgetShare": 0.38] as [String: Any]
+    data["security"] = ["failedSignins": 4, "openIncidents": incidents, "reports": 1] as [String: Any]
+    data["server"] = ["cpu": 0.23, "memory": 0.81] as [String: Any]
+    data["restarts"] = ["total": 2, "crashes": crashes] as [String: Any]
+    data["problems"] = problem ? ["backup", "mail", "workers"] : [String]()
+    data["notices"] = state == "ok" ? [String]() : ["quota", "maintenance"]
+    return data
+  }
+
+  /// "All instances": one row per profile (as FPProvider.allInstances builds it).
+  static let cockpitAll: [String: Any] = ["instances": [
+    ["profile": "work", "name": "Firma", "color": "#4146e6", "colorDark": "#8f93ff", "reachable": true, "data": cockpit("ok")],
+    ["profile": "club", "name": "Sportverein", "color": "#0f766e", "colorDark": "#5eead4", "reachable": true, "data": cockpit("problem")],
+    ["profile": "home", "name": "Familie", "color": "#b45309", "colorDark": "#fbbf24", "reachable": true, "data": cockpit("notice")],
+    ["profile": "lab", "name": "Testinstanz", "color": "#6b7280", "colorDark": "#d1d5db", "reachable": false],
+  ]]
+
+  static let chat: [String: Any] = ["title": "Chat", "unread": 7, "items": [
+    ["id": "1", "title": "Team Marketing", "sender": "Ada", "preview": "Kann jemand die Retro am Freitag übernehmen?", "at": ms(4), "unread": true, "url": "/#chat"],
+    ["id": "2", "title": "Ben Krüger", "sender": "Ben Krüger", "preview": NSNull(), "at": ms(38), "unread": true, "url": "/#chat"],
+    ["id": "3", "title": "Vertrieb", "sender": "Clara", "preview": "Das Angebot an Müller & Söhne ist raus.", "at": ms(2 * 60), "unread": true, "url": "/#chat"],
+    ["id": "4", "title": "Lena Vogt", "sender": "Lena Vogt", "preview": "Danke dir! 🙌", "at": ms(5 * 60), "unread": true, "url": "/#chat"],
+    ["id": "5", "title": "Sommerfest", "sender": "Jonas", "preview": "Wer bringt den Grill mit?", "at": ms(26 * 60), "unread": true, "url": "/#chat"],
+  ]]
+
+  static let call: [String: Any] = ["title": "Nächster Anruf",
+    "next": ["title": "Kundentermin Müller & Söhne", "start": at(25), "end": at(85), "joinUrl": "https://zoom.us/j/0000000000", "url": "/"],
+    "after": ["title": "Sprint-Review", "start": at(4 * 60)]]
+  /// A call of Flowplan's own (no video address): "Join" opens its page.
+  static let callRoom: [String: Any] = ["title": "Nächster Anruf",
+    "next": ["title": "Team-Call", "start": at(-5), "end": at(25), "joinUrl": NSNull(), "url": "/#chat"],
+    "after": NSNull()]
+
+  static let onThisDay: [String: Any] = ["title": "An diesem Tag", "date": day(0), "items": [
+    ["yearsAgo": 1, "kind": "journal", "title": "Erster Schnee am See", "excerpt": "Morgens um den See gelaufen, alles weiß und still.", "url": "/"],
+    ["yearsAgo": 1, "kind": "page", "title": "Wochenplan KW 51", "excerpt": "Jahresabschluss vorbereiten, Weihnachtsfeier planen.", "url": "/"],
+    ["yearsAgo": 2, "kind": "journal", "title": "Umzug ins neue Büro", "excerpt": "Endlich Platz für alle – und eine richtige Kaffeemaschine.", "url": "/"],
+    ["yearsAgo": 5, "kind": "journal", "title": "Der erste Tag mit Flowplan", "excerpt": "", "url": "/"],
+  ]]
+
+  static let progress: [String: Any] = ["title": "Fortschritt", "done": 4, "planned": 6, "streak": 12, "best": 21, "url": "/#tasks"]
+
   // MARK: Cases
 
   /// Every kind of the suite with the families SuiteWidgets.swift gives it.
@@ -168,6 +240,8 @@ enum FPFixtures {
     deadlineCase.settings.deadline = ["pageId": "fixture", "rowId": "r1"]
     var mentionsCase = FPShotCase(id: "inbox-mentions", kind: "inbox", families: [.systemSmall, .systemMedium], data: mentionsInbox)
     mentionsCase.settings.show = "mentions"
+    var cockpitAllCase = FPShotCase(id: "cockpit-all", kind: "cockpit", families: [.systemSmall, .systemMedium, .systemLarge], data: cockpitAll)
+    cockpitAllCase.settings.show = "all"
     func statusCase(_ id: String, _ show: String, state: String = "ok", families: [WidgetFamily]) -> FPShotCase {
       var item = FPShotCase(id: id, kind: "status", families: families, data: Self.status(state))
       item.settings.show = show
@@ -194,6 +268,19 @@ enum FPFixtures {
       statusCase("status-disk", "disk", families: [.systemSmall, .systemMedium, .accessoryCircular]),
       statusCase("status-live", "live:activeNow", families: [.systemSmall, .systemMedium]),
       captureCase,
+      // flowplan#1158.
+      FPShotCase(id: "cockpit", kind: "cockpit", families: [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge], data: cockpit()),
+      FPShotCase(id: "cockpit-problem", kind: "cockpit", families: [.systemSmall, .systemMedium, .systemLarge], data: cockpit("problem")),
+      cockpitAllCase,
+      FPShotCase(id: "cockpit-admin-only", kind: "cockpit", families: [.systemSmall], data: [:], state: .adminOnly),
+      FPShotCase(id: "chat", kind: "chat", families: [.systemSmall, .systemMedium, .systemLarge], data: chat),
+      FPShotCase(id: "chat-empty", kind: "chat", families: [.systemSmall, .systemMedium], data: ["title": "Chat", "unread": 0, "items": [Any]()]),
+      FPShotCase(id: "call", kind: "call", families: [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline], data: call),
+      FPShotCase(id: "call-room", kind: "call", families: [.systemSmall, .systemMedium], data: callRoom),
+      FPShotCase(id: "call-none", kind: "call", families: [.systemMedium, .accessoryRectangular], data: ["title": "Nächster Anruf", "next": NSNull(), "after": NSNull()]),
+      FPShotCase(id: "onthisday", kind: "onthisday", families: [.systemMedium, .systemLarge], data: onThisDay),
+      FPShotCase(id: "onthisday-empty", kind: "onthisday", families: [.systemMedium], data: ["title": "An diesem Tag", "date": day(0), "items": [Any]()]),
+      FPShotCase(id: "progress", kind: "progress", families: [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline], data: progress),
       // The old ones (still on screens): drawn like the widget they were merged into.
       FPShotCase(id: "old-counter", kind: "counter", families: [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular], data: counter),
       FPShotCase(id: "old-reading", kind: "reading", families: [.systemSmall, .systemMedium, .systemLarge], data: reading),
