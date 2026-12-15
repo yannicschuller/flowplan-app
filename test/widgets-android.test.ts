@@ -260,8 +260,10 @@ test("Admin status on Android: the traffic light and the four rows as far as the
   // Tall: the first issue in words too.
   assert.deepEqual(adminStatusLayout(250, false), { rows: 4, detail: true });
   const android = readFileSync(join(root, "src/widgets/android.tsx"), "utf8");
-  assert.match(android, /text=\{`● \$\{props\.lightLabel \|\| props\.headline\}`\}/);
+  // The traffic light: a drawn dot in the status colour, no glyph (flowplan#1147).
+  assert.match(android, /<Symbol name="dot" color=\{toneOf\(props\.light \|\| props\.state\)\} size=\{10\}/);
+  assert.doesNotMatch(android, /text="[○●⏱]"/);
   assert.match(android, /const shown = rows >= list\.length \? list : \[\.\.\.attention,/);
   for (const file of ["src/native/widget-task.ts", "src/native/sync.ts"])
-    assert.match(readFileSync(join(root, file), "utf8"), /renderAdminStatus\([^)]*\)?[^)]*\.height, (widgetInfo|info)\.width\)/, file);
+    assert.match(readFileSync(join(root, file), "utf8"), /renderAdminStatus\([^)]*\)?[^)]*\.height, (widgetInfo|info)\.width(, accent)?\)/, file);
 });
