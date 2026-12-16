@@ -274,6 +274,7 @@ export function scanTitle(locale: Locale, date = new Date()) {
 // Android's ML Kit (Latin script) needs none.
 export function scanLanguages(locale: Locale) {
   const all = { de: "de-DE", en: "en-US", fr: "fr-FR" } as const;
+  if (locale === "es") return ["es-ES", ...Object.values(all)];
   if (locale === "zh") return ["zh-Hans", all.en];
   if (locale === "ru") return ["ru-RU", all.en];
   if (locale === "pl" || locale === "pt") return [locale === "pl" ? "pl-PL" : "pt-BR", ...Object.values(all)];

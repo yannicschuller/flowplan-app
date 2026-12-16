@@ -1,0 +1,8 @@
+Novedades:
+• Widgets rediseñados: un aspecto tranquilo y coherente en iPhone y iPad, con el color de tu instancia.
+• Elige la instancia: cada widget sigue por defecto el último perfil que abriste, o eliges una instancia directamente. Un toque siempre abre la instancia correcta.
+• Nuevos widgets: Bandeja de entrada (marca como leído en el propio widget) y Estado de la instancia para administradores.
+• Más tamaños: Páginas, Mi día y Diario en la pantalla bloqueada, listas en tamaño extragrande en el iPad, modo En reposo.
+• Fecha límite con botón “Hecho”, empieza un mazo de estudio directamente y elige cuántos elementos muestra un widget.
+• Cinco widgets más: Panel de la instancia para administradores (una o todas tus instancias de un vistazo), chats sin leer, Próxima llamada con “Unirse”, Tal día como hoy y Progreso con tu racha.
+• Detén el temporizador sin abrir la app: toca “Detener” directamente en la Actividad en vivo de la pantalla bloqueada y en la Dynamic Island.

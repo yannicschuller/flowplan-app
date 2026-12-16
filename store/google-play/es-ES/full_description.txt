@@ -1,0 +1,29 @@
+Flowplan es tu espacio de trabajo para notas, proyectos y tu equipo, ahora como app para Android.
+
+DOCUMENTOS QUE CRECEN CONTIGO
+Escribe notas, briefings y wikis en un editor rápido: títulos, listas, tareas, tablas, imágenes, código, menciones y enlaces entre páginas. Varias personas pueden editar una página a la vez.
+
+BASES DE DATOS PARA TODO
+Proyectos, hojas de ruta, listas de lectura o contactos: una base de datos, muchas vistas (tabla, tablero, calendario, cronograma, galería, lista y formulario). Filtra, ordena, agrupa y calcula con fórmulas.
+
+PIZARRAS
+Reúne ideas, dibuja flujos y conecta tarjetas en un lienzo infinito, con el dedo o con un lápiz óptico.
+
+DIARIO
+Una entrada al día, con repaso, rachas y “Tal día como hoy”. Para un diario personal, un registro de trabajo o la reunión diaria.
+
+PARA EQUIPOS
+Espacios de equipo, permisos, comentarios, menciones, notificaciones, plantillas y búsqueda en todo.
+
+WIDGETS Y CAPTURA RÁPIDA
+Marca tareas directamente en la pantalla de inicio, consulta las citas de hoy, favoritos, cifras de tus bases de datos, diario y hábitos, el tiempo de esta semana y “Mi día” con todo lo de hoy: cada widget muestra una cosa y tiene sus propios ajustes. Captura notas, notas de voz y fotos con un toque, también desde los Ajustes rápidos. La Concentración, la reunión en curso, las importaciones y el temporizador siguen visibles como notificaciones.
+
+TUS DATOS, TU SERVIDOR
+Flowplan es de código abierto (AGPL) y se puede alojar en tu propio servidor. La app se conecta a app.flowplan.org o a la instancia de Flowplan de tu empresa: solo tienes que introducir su dirección al iniciarla por primera vez. Varias instancias, por ejemplo trabajo y personal, se guardan como perfiles y cambias entre ellas con un toque. Tu contenido vive en ese servidor, no en la app. La propia app no recopila datos ni contiene rastreo.
+
+INICIA SESIÓN COMO PREFIERAS
+Correo electrónico y contraseña, llaves de acceso o el inicio de sesión único (SSO) de tu organización: las llaves de acceso y el SSO pasan de forma segura por la ventana de inicio de sesión del sistema.
+
+El mismo Flowplan en todas partes: en el navegador, como app de escritorio para macOS, Windows y Linux, y ahora en Android. Las novedades llegan con el servidor y no necesitan actualizar la app.
+
+Preguntas y guías: docs.flowplan.org
