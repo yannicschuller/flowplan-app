@@ -634,5 +634,8 @@
   "onThisDayPages": "Strony",
   "progressDone": "ukończone dziś",
   "progressNothing": "Nic zaplanowanego na dziś",
-  "progressBest": "Rekord: {count} dni"
+  "progressBest": "Rekord: {count} dni",
+  "crashTitle": "Coś poszło nie tak",
+  "crashText": "Nie udało się wyświetlić tej części aplikacji. Poniższy komunikat pomoże nam znaleźć problem – możesz go skopiować i wysłać razem ze zgłoszeniem błędu.",
+  "close": "Zamknij"
 }

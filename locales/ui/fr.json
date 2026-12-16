@@ -634,5 +634,8 @@
   "onThisDayPages": "Pages",
   "progressDone": "terminé aujourd’hui",
   "progressNothing": "Rien de prévu aujourd’hui",
-  "progressBest": "Record : {count} jours"
+  "progressBest": "Record : {count} jours",
+  "crashTitle": "Une erreur s’est produite",
+  "crashText": "Cette partie de l’app n’a pas pu être affichée. Le message ci-dessous nous aide à trouver le problème : vous pouvez le copier et l’envoyer avec un rapport de bug.",
+  "close": "Fermer"
 }

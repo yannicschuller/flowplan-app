@@ -4,8 +4,8 @@
 // Several instances are kept as profiles (profiles.ts); push, widgets, badge
 // and timer belong to the active one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, type AppStateStatus, Linking, Platform } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Alert, AppState, type AppStateStatus, Linking, Platform, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import * as Application from "expo-application";
@@ -30,7 +30,9 @@ import { checkStoreUpdate } from "./ios-update";
 import { store } from "./store";
 import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
-import { BACKGROUND } from "./ui";
+import { BACKGROUND, usePalette } from "./ui";
+import { ErrorBoundary } from "./error-boundary";
+import { ErrorScreen } from "./screens/ErrorScreen";
 import { Cover, Lock } from "./screens/Lock";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
@@ -93,13 +95,31 @@ export default function App(props: WindowProps) {
   return (
     <SafeAreaProvider>
       <WindowContext.Provider value={appWindow}>
-        {appWindow.main ? (
-          <Root initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
-        ) : (
-          <PageWindow url={appWindow.url} />
-        )}
+        {/* The last resort (flowplan#1241): a render error anywhere below
+            shows the error and "Try again" instead of closing the app. */}
+        <ErrorBoundary name="app" fallback={(message, reset) => <RootError message={message} onRetry={reset} />}>
+          {appWindow.main ? (
+            <Root initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
+          ) : (
+            <PageWindow url={appWindow.url} />
+          )}
+        </ErrorBoundary>
       </WindowContext.Provider>
     </SafeAreaProvider>
+  );
+}
+
+function RootError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const insets = useSafeAreaInsets();
+  const p = usePalette();
+  // The splash screen may still cover the window when the first render threw.
+  useEffect(() => {
+    void SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: p.background }}>
+      <ErrorScreen message={message} action={t("retry")} onAction={onRetry} />
+    </View>
   );
 }
 

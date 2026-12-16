@@ -634,5 +634,8 @@
   "onThisDayPages": "Seiten",
   "progressDone": "heute erledigt",
   "progressNothing": "Für heute nichts geplant",
-  "progressBest": "Rekord: {count} Tage"
+  "progressBest": "Rekord: {count} Tage",
+  "crashTitle": "Etwas ist schiefgelaufen",
+  "crashText": "Dieser Bereich konnte nicht angezeigt werden. Die Meldung unten hilft uns, den Fehler zu finden – du kannst sie kopieren und mit einem Fehlerbericht schicken.",
+  "close": "Schließen"
 }

@@ -90,5 +90,6 @@
   "onThisDayPages": "Widgets (flowplan#1158)",
   "progressDone": "Progress widget: under “3/5”, lower case where the language allows (“3/5 done today”).",
   "progressNothing": "Widgets (flowplan#1158)",
-  "progressBest": "Widgets (flowplan#1158)"
+  "progressBest": "Widgets (flowplan#1158)",
+  "crashText": "Shown when a screen of the app (e.g. the settings) failed to render, above the error message that can be copied (flowplan#1241). crashTitle is its title; close closes the sheet, the whole app offers retry."
 }

@@ -634,5 +634,8 @@
   "onThisDayPages": "页面",
   "progressDone": "今日已完成",
   "progressNothing": "今天没有计划",
-  "progressBest": "最佳：{count} 天"
+  "progressBest": "最佳：{count} 天",
+  "crashTitle": "出了点问题",
+  "crashText": "无法显示应用的这一部分。下面的信息可以帮助我们找到问题——你可以复制它，并随错误报告一起发送。",
+  "close": "关闭"
 }
