@@ -1,0 +1,1 @@
+wiki,tareas,kanban,diario,equipo,autoalojado,agenda,widgets,hábitos,planificador,apuntes,pendientes

@@ -1,10 +1,10 @@
 // The texts of the share extension (plugins/capture/*.swift) in German,
-// English, French, Polish, European Portuguese, Russian and Simplified
+// English, Spanish, French, Polish, European Portuguese, Russian and Simplified
 // Chinese: plugins/capture/locales/<lang>.json
 // (German is the source; translations come in as pull requests from
 // translate.flowplan.org). plugins/with-capture.js writes them into the
 // extension as Swift (ShareStrings.swift). {name} marks a value.
-const LANGS = ["de", "en", "fr", "pl", "pt", "ru", "zh"];
+const LANGS = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"];
 const catalogues = Object.fromEntries(LANGS.map((lang) => [lang, require(`./locales/${lang}.json`)]));
 
 // key → [one text per language of LANGS]; a missing or empty translation reads as English.

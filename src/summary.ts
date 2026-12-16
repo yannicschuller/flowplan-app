@@ -194,6 +194,7 @@ export function sampleSummary(locale: Locale, now = new Date()): Summary {
     zh: ["给王磊发送报价", "准备回顾会", "报销差旅费", "审阅网站文案", "销售", "团队", "财务", "市场"],
     pl: ["Wyślij ofertę do Nowaka", "Przygotuj retro", "Rozlicz koszty podróży", "Sprawdź teksty na stronę", "Sprzedaż", "Zespół", "Finanse", "Marketing"],
     pt: ["Enviar proposta à Silva", "Preparar a retro", "Apresentar despesas de viagem", "Rever os textos do site", "Vendas", "Equipa", "Finanças", "Marketing"],
+    es: ["Enviar la oferta a García", "Preparar la retro", "Presentar los gastos del viaje", "Revisar los textos de la web", "Ventas", "Equipo", "Finanzas", "Marketing"],
     ru: ["Отправить предложение Иванову", "Подготовить ретро", "Отчитаться о командировочных", "Проверить тексты сайта", "Продажи", "Команда", "Финансы", "Маркетинг"],
   }[locale];
   return {
@@ -213,7 +214,7 @@ export function sampleSummary(locale: Locale, now = new Date()): Summary {
     timer: null,
     today,
     at: now.getTime(),
-    study: { due: 12, new: 5, streak: 4, deck: { de: "Spanisch A1", en: "Spanish A1", fr: "Espagnol A1", pl: "Hiszpański A1", pt: "Espanhol A1", ru: "Испанский A1", zh: "西班牙语 A1" }[locale] },
+    study: { due: 12, new: 5, streak: 4, deck: { de: "Spanisch A1", en: "Spanish A1", es: "Inglés A1", fr: "Espagnol A1", pl: "Hiszpański A1", pt: "Espanhol A1", ru: "Испанский A1", zh: "西班牙语 A1" }[locale] },
   };
 }
 

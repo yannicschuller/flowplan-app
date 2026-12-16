@@ -1,0 +1,6 @@
+La primera versión de Flowplan para Android:
+• Se conecta a app.flowplan.org o a tus propias instancias de Flowplan, varias de ellas como perfiles
+• Widgets con sus propios ajustes, tareas para marcar
+• Temporizador, Concentración, reunión e importaciones como notificaciones en directo
+• Inicio de sesión con llave de acceso o SSO, bloqueo de la app con huella digital
+• Comparte desde otras apps, notas y notas de voz con un toque

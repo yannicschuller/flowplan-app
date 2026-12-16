@@ -85,6 +85,7 @@ enum FPNotificationContent {
     let language = preferred.prefix(2)
     switch language {
     case "de": return "Neue Mitteilung"
+    case "es": return "Nueva notificación"
     case "fr": return "Nouvelle notification"
     case "pl": return "Nowe powiadomienie"
     case "pt": return "Nova notificação"

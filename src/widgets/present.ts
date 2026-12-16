@@ -1464,7 +1464,7 @@ export function myDayRows(counts: { events: number; tasks: number; habits: boole
 // Made-up content for the widget pickers and previews, in the person's
 // language: the same answer shapes the instance sends.
 export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now = Date.now()): WidgetResult {
-  const L = (de: string, en: string, fr: string, zh: string, pl: string, pt: string, ru: string) => ({ de, en, fr, pl, pt, ru, zh })[locale];
+  const L = (de: string, en: string, fr: string, zh: string, pl: string, pt: string, ru: string, es: string) => ({ de, en, es, fr, pl, pt, ru, zh })[locale];
   const day = (offset: number) => {
     const d = new Date(`${today}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + offset);
@@ -1472,74 +1472,74 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
   };
   const id = "00000000-0000-4000-8000-000000000000";
   const data: Record<InstanceKind, Data> = {
-    capture: { title: kindTitle("capture", locale), target: { id, name: L("Eingang", "Inbox", "Boîte d’entrée", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие"), kind: "database" }, voice: true },
+    capture: { title: kindTitle("capture", locale), target: { id, name: L("Eingang", "Inbox", "Boîte d’entrée", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada"), kind: "database" }, voice: true },
     tasks: {
-      title: L("Meine Aufgaben", "My tasks", "Mes tâches", "我的任务", "Moje zadania", "As minhas tarefas", "Мои задачи"),
+      title: L("Meine Aufgaben", "My tasks", "Mes tâches", "我的任务", "Moje zadania", "As minhas tarefas", "Мои задачи", "Mis tareas"),
       total: 3,
       items: [
-        { source: "doc", pageId: id, text: L("Angebot an Müller senden", "Send offer to Miller", "Envoyer l’offre à Martin", "给王磊发送报价", "Wyślij ofertę do Nowaka", "Enviar proposta à Silva", "Отправить предложение Иванову"), due: day(-1), page: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи"), url: "/#tasks", canEdit: true },
-        { source: "doc", pageId: id, text: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро"), due: today, page: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"), url: "/#tasks", canEdit: true },
-        { source: "doc", pageId: id, text: L("Reisekosten abrechnen", "Submit travel expenses", "Note de frais du voyage", "报销差旅费", "Rozlicz koszty podróży", "Apresentar despesas de viagem", "Отчитаться о командировочных"), due: day(1), page: L("Finanzen", "Finance", "Finances", "财务", "Finanse", "Finanças", "Финансы"), url: "/#tasks", canEdit: true },
+        { source: "doc", pageId: id, text: L("Angebot an Müller senden", "Send offer to Miller", "Envoyer l’offre à Martin", "给王磊发送报价", "Wyślij ofertę do Nowaka", "Enviar proposta à Silva", "Отправить предложение Иванову", "Enviar la oferta a García"), due: day(-1), page: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи", "Ventas"), url: "/#tasks", canEdit: true },
+        { source: "doc", pageId: id, text: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро", "Preparar la retro"), due: today, page: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда", "Equipo"), url: "/#tasks", canEdit: true },
+        { source: "doc", pageId: id, text: L("Reisekosten abrechnen", "Submit travel expenses", "Note de frais du voyage", "报销差旅费", "Rozlicz koszty podróży", "Apresentar despesas de viagem", "Отчитаться о командировочных", "Presentar los gastos del viaje"), due: day(1), page: L("Finanzen", "Finance", "Finances", "财务", "Finanse", "Finanças", "Финансы", "Finanzas"), url: "/#tasks", canEdit: true },
       ],
     },
     calendar: {
-      title: L("Heute", "Today", "Aujourd’hui", "今天", "Dziś", "Hoje", "Сегодня"),
+      title: L("Heute", "Today", "Aujourd’hui", "今天", "Dziś", "Hoje", "Сегодня", "Hoy"),
       items: [
-        { type: "event", title: L("Standup", "Stand-up", "Point d’équipe", "站会", "Stand-up", "Stand-up", "Стендап"), day: today, start: `${today}T07:30:00Z`, timed: true, calendar: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"), url: "/" },
-        { type: "event", title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым"), day: today, start: `${today}T12:00:00Z`, timed: true, calendar: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи"), url: "/" },
-        { type: "task", title: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро"), day: today, timed: false, calendar: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"), url: "/" },
+        { type: "event", title: L("Standup", "Stand-up", "Point d’équipe", "站会", "Stand-up", "Stand-up", "Стендап", "Reunión diaria"), day: today, start: `${today}T07:30:00Z`, timed: true, calendar: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда", "Equipo"), url: "/" },
+        { type: "event", title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым", "Reunión con el cliente García"), day: today, start: `${today}T12:00:00Z`, timed: true, calendar: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи", "Ventas"), url: "/" },
+        { type: "task", title: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро", "Preparar la retro"), day: today, timed: false, calendar: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда", "Equipo"), url: "/" },
       ],
     },
     pinned: {
-      title: L("Favoriten", "Favorites", "Favoris", "收藏", "Ulubione", "Favoritos", "Избранное"),
+      title: L("Favoriten", "Favorites", "Favoris", "收藏", "Ulubione", "Favoritos", "Избранное", "Favoritos"),
       items: [
-        { id, kind: "document", title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"), url: "/" },
+        { id, kind: "document", title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю", "Plan semanal"), url: "/" },
         { id, kind: "database", title: "Roadmap", url: "/" },
-        { id, kind: "record", title: L("Website-Relaunch", "Website relaunch", "Refonte du site", "网站改版", "Odświeżenie strony internetowej", "Relançamento do site", "Перезапуск сайта"), detail: "Roadmap", url: "/" },
+        { id, kind: "record", title: L("Website-Relaunch", "Website relaunch", "Refonte du site", "网站改版", "Odświeżenie strony internetowej", "Relançamento do site", "Перезапуск сайта", "Relanzamiento de la web"), detail: "Roadmap", url: "/" },
       ],
     },
     counter: {
-      title: L("Bewerbungen", "Applications", "Candidatures", "求职申请", "Rekrutacja", "Candidaturas", "Отклики на вакансии"),
-      label: L("Einträge", "Records", "Entrées", "记录", "Rekordy", "Registos", "Записи"),
+      title: L("Bewerbungen", "Applications", "Candidatures", "求职申请", "Rekrutacja", "Candidaturas", "Отклики на вакансии", "Candidaturas"),
+      label: L("Einträge", "Records", "Entrées", "记录", "Rekordy", "Registos", "Записи", "Registros"),
       formatted: "42",
       history: [28, 29, 29, 31, 30, 32, 33, 33, 35, 36, 38, 39, 41, 42].map((value, i) => ({ day: day(i - 13), value, ...(i < 4 ? { estimated: true } : {}) })),
       url: "/",
     },
     journal: {
-      title: L("Journal", "Journal", "Journal", "日记", "Dziennik", "Diário", "Дневник"),
-      journal: { id, name: L("Mein Journal", "My journal", "Mon journal", "我的日记", "Mój dziennik", "O meu diário", "Мой дневник"), written: true, streak: 6, today: "/", canWrite: true, trackers: [] },
+      title: L("Journal", "Journal", "Journal", "日记", "Dziennik", "Diário", "Дневник", "Diario"),
+      journal: { id, name: L("Mein Journal", "My journal", "Mon journal", "我的日记", "Mój dziennik", "O meu diário", "Мой дневник", "Mi diario"), written: true, streak: 6, today: "/", canWrite: true, trackers: [] },
       habits: {
         id,
-        name: L("Gewohnheiten", "Habits", "Habitudes", "习惯", "Nawyki", "Hábitos", "Привычки"),
+        name: L("Gewohnheiten", "Habits", "Habitudes", "习惯", "Nawyki", "Hábitos", "Привычки", "Hábitos"),
         done: 2,
         total: 3,
         canWrite: true,
         url: "/",
         items: [
-          { fieldId: "a", name: L("Laufen", "Run", "Courir", "跑步", "Bieganie", "Correr", "Бег"), done: true },
-          { fieldId: "b", name: L("Lesen", "Read", "Lire", "阅读", "Czytanie", "Ler", "Чтение"), done: true },
-          { fieldId: "c", name: L("Kein Zucker", "No sugar", "Sans sucre", "不吃糖", "Bez cukru", "Sem açúcar", "Без сахара"), done: false },
+          { fieldId: "a", name: L("Laufen", "Run", "Courir", "跑步", "Bieganie", "Correr", "Бег", "Correr"), done: true },
+          { fieldId: "b", name: L("Lesen", "Read", "Lire", "阅读", "Czytanie", "Ler", "Чтение", "Leer"), done: true },
+          { fieldId: "c", name: L("Kein Zucker", "No sugar", "Sans sucre", "不吃糖", "Bez cukru", "Sem açúcar", "Без сахара", "Sin azúcar"), done: false },
         ],
       },
     },
     time: {
-      title: L("Zeit diese Woche", "Time this week", "Temps cette semaine", "本周时间", "Czas w tym tygodniu", "Tempo esta semana", "Время за неделю"),
+      title: L("Zeit diese Woche", "Time this week", "Temps cette semaine", "本周时间", "Czas w tym tygodniu", "Tempo esta semana", "Время за неделю", "Tiempo esta semana"),
       today: 3.5,
       week: 17.25,
       days: [6.5, 7.25, 3.5, 0, 0, 0, 0].map((hours, i) => ({ day: day(i - 2), hours })),
-      timer: { start: now - 47 * 60_000, title: L("Angebot schreiben", "Write offer", "Rédiger l’offre", "撰写报价", "Napisz ofertę", "Escrever proposta", "Написать предложение"), database: L("Projekte", "Projects", "Projets", "项目", "Projekty", "Projetos", "Проекты"), url: "/" },
+      timer: { start: now - 47 * 60_000, title: L("Angebot schreiben", "Write offer", "Rédiger l’offre", "撰写报价", "Napisz ofertę", "Escrever proposta", "Написать предложение", "Redactar la oferta"), database: L("Projekte", "Projects", "Projets", "项目", "Projekty", "Projetos", "Проекты", "Proyectos"), url: "/" },
       recent: [],
     },
     mentions: {
-      title: L("Erwähnungen", "Mentions", "Mentions", "提及", "Wzmianki", "Menções", "Упоминания"),
+      title: L("Erwähnungen", "Mentions", "Mentions", "提及", "Wzmianki", "Menções", "Упоминания", "Menciones"),
       unread: { mentions: 2, assignments: 1 },
       items: [
-        { id: "1", type: "mention", text: L("Ada hat dich in „Roadmap“ erwähnt", "Ada mentioned you in “Roadmap”", "Ada vous a mentionné dans « Roadmap »", "Ada 在“Roadmap”中提及了你", "Ada wspomniała Cię w „Roadmap”", "A Ada mencionou-o em “Roadmap”", "Ада упомянула вас в «Roadmap»"), read: false, createdAt: now - 20 * 60_000, url: "/" },
-        { id: "2", type: "assignment", text: L("Ben hat dir „Retro vorbereiten“ gegeben", "Ben gave you “Prepare the retro”", "Ben vous a confié « Préparer la rétro »", "Ben 把“准备回顾会”分配给了你", "Ben przypisał Ci „Przygotuj retro”", "O Ben atribuiu-lhe “Preparar a retro”", "Бен поручил вам «Подготовить ретро»"), read: false, createdAt: now - 3 * 3_600_000, url: "/" },
+        { id: "1", type: "mention", text: L("Ada hat dich in „Roadmap“ erwähnt", "Ada mentioned you in “Roadmap”", "Ada vous a mentionné dans « Roadmap »", "Ada 在“Roadmap”中提及了你", "Ada wspomniała Cię w „Roadmap”", "A Ada mencionou-o em “Roadmap”", "Ада упомянула вас в «Roadmap»", "Ada te ha mencionado en “Roadmap”"), read: false, createdAt: now - 20 * 60_000, url: "/" },
+        { id: "2", type: "assignment", text: L("Ben hat dir „Retro vorbereiten“ gegeben", "Ben gave you “Prepare the retro”", "Ben vous a confié « Préparer la rétro »", "Ben 把“准备回顾会”分配给了你", "Ben przypisał Ci „Przygotuj retro”", "O Ben atribuiu-lhe “Preparar a retro”", "Бен поручил вам «Подготовить ретро»", "Ben te ha asignado “Preparar la retro”"), read: false, createdAt: now - 3 * 3_600_000, url: "/" },
       ],
     },
     forms: {
-      title: L("Kontaktformular", "Contact form", "Formulaire de contact", "联系表单", "Formularz kontaktowy", "Formulário de contacto", "Форма обратной связи"),
+      title: L("Kontaktformular", "Contact form", "Formulaire de contact", "联系表单", "Formularz kontaktowy", "Formulário de contacto", "Форма обратной связи", "Formulario de contacto"),
       total: 12,
       new: 2,
       items: [
@@ -1549,40 +1549,40 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
       ],
     },
     event: {
-      title: L("Nächster Termin", "Next appointment", "Prochain rendez-vous", "下一个日程", "Najbliższe spotkanie", "Próximo compromisso", "Следующая встреча"),
+      title: L("Nächster Termin", "Next appointment", "Prochain rendez-vous", "下一个日程", "Najbliższe spotkanie", "Próximo compromisso", "Следующая встреча", "Próxima cita"),
       items: [
         {
           id: "1",
-          title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым"),
+          title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым", "Reunión con el cliente García"),
           start: new Date(now + 25 * 60_000).toISOString(),
           end: new Date(now + 85 * 60_000).toISOString(),
           allDay: false,
           location: "Zoom",
           joinUrl: "https://zoom.us/j/0000000000",
-          calendarName: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи"),
+          calendarName: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи", "Ventas"),
           url: "/",
         },
         {
           id: "2",
-          title: L("Retro", "Retro", "Rétro", "回顾会", "Retro", "Retro", "Ретро"),
+          title: L("Retro", "Retro", "Rétro", "回顾会", "Retro", "Retro", "Ретро", "Retro"),
           start: new Date(now + 4 * 3_600_000).toISOString(),
           end: new Date(now + 5 * 3_600_000).toISOString(),
           allDay: false,
-          calendarName: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"),
+          calendarName: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда", "Equipo"),
           url: "/",
         },
       ],
     },
     inbox: {
-      title: L("Eingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие"),
+      title: L("Eingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada"),
       unread: 3,
       items: [
-        { id: "1", title: L("Ada hat dich erwähnt", "Ada mentioned you", "Ada vous a mentionné", "Ada 提及了你", "Ada wspomniała Cię", "A Ada mencionou-o", "Ада упомянула вас"), text: "Roadmap", at: now - 20 * 60_000, link: "/", read: false },
-        { id: "2", title: L("Neue Aufgabe für dich", "New task for you", "Nouvelle tâche pour vous", "你有新任务", "Nowe zadanie dla Ciebie", "Nova tarefa para si", "Новая задача для вас"), text: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро"), at: now - 3 * 3_600_000, link: "/", read: false },
-        { id: "3", title: L("Kommentar von Ben", "Comment from Ben", "Commentaire de Ben", "Ben 的评论", "Komentarz od Bena", "Comentário do Ben", "Комментарий от Бена"), text: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"), at: now - 26 * 3_600_000, link: "/", read: true },
+        { id: "1", title: L("Ada hat dich erwähnt", "Ada mentioned you", "Ada vous a mentionné", "Ada 提及了你", "Ada wspomniała Cię", "A Ada mencionou-o", "Ада упомянула вас", "Ada te ha mencionado"), text: "Roadmap", at: now - 20 * 60_000, link: "/", read: false },
+        { id: "2", title: L("Neue Aufgabe für dich", "New task for you", "Nouvelle tâche pour vous", "你有新任务", "Nowe zadanie dla Ciebie", "Nova tarefa para si", "Новая задача для вас", "Nueva tarea para ti"), text: L("Retro vorbereiten", "Prepare the retro", "Préparer la rétro", "准备回顾会", "Przygotuj retro", "Preparar a retro", "Подготовить ретро", "Preparar la retro"), at: now - 3 * 3_600_000, link: "/", read: false },
+        { id: "3", title: L("Kommentar von Ben", "Comment from Ben", "Commentaire de Ben", "Ben 的评论", "Komentarz od Bena", "Comentário do Ben", "Комментарий от Бена", "Comentario de Ben"), text: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю", "Plan semanal"), at: now - 26 * 3_600_000, link: "/", read: true },
       ],
     },
-    status: { title: L("Instanz", "Instance", "Instance", "实例", "Instancja", "Instância", "Экземпляр"), show: "health", state: "ok", problems: [], notices: [], version: "0.19.0", at: now, url: "/#admin" },
+    status: { title: L("Instanz", "Instance", "Instance", "实例", "Instancja", "Instância", "Экземпляр", "Instancia"), show: "health", state: "ok", problems: [], notices: [], version: "0.19.0", at: now, url: "/#admin" },
     // flowplan#1158.
     cockpit: {
       title: kindTitle("cockpit", locale),
@@ -1618,9 +1618,9 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
       items: [
         {
           id: "1",
-          title: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда"),
+          title: L("Team", "Team", "Équipe", "团队", "Zespół", "Equipa", "Команда", "Equipo"),
           sender: "Ada",
-          preview: L("Kann jemand die Retro übernehmen?", "Can someone take over the retro?", "Quelqu’un peut-il animer la rétro ?", "有人能主持回顾会吗？", "Czy ktoś może poprowadzić retro?", "Alguém pode conduzir a retro?", "Кто-нибудь может провести ретро?"),
+          preview: L("Kann jemand die Retro übernehmen?", "Can someone take over the retro?", "Quelqu’un peut-il animer la rétro ?", "有人能主持回顾会吗？", "Czy ktoś może poprowadzić retro?", "Alguém pode conduzir a retro?", "Кто-нибудь может провести ретро?", "¿Alguien puede llevar la retro?"),
           at: now - 5 * 60_000,
           unread: true,
           url: "/#chat",
@@ -1628,9 +1628,9 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
         { id: "2", title: "Ben", sender: "Ben", preview: null, at: now - 48 * 60_000, unread: true, url: "/#chat" },
         {
           id: "3",
-          title: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи"),
+          title: L("Vertrieb", "Sales", "Ventes", "销售", "Sprzedaż", "Vendas", "Продажи", "Ventas"),
           sender: "Clara",
-          preview: L("Das Angebot ist raus.", "The offer is out.", "L’offre est partie.", "报价已发出。", "Oferta wysłana.", "A proposta foi enviada.", "Предложение отправлено."),
+          preview: L("Das Angebot ist raus.", "The offer is out.", "L’offre est partie.", "报价已发出。", "Oferta wysłana.", "A proposta foi enviada.", "Предложение отправлено.", "La oferta ya está enviada."),
           at: now - 3 * 3_600_000,
           unread: true,
           url: "/#chat",
@@ -1640,13 +1640,13 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
     call: {
       title: kindTitle("call", locale),
       next: {
-        title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым"),
+        title: L("Kundentermin Müller", "Client meeting Miller", "Rendez-vous client Martin", "与王磊的客户会议", "Spotkanie z klientem Nowakiem", "Reunião com a cliente Silva", "Встреча с клиентом Ивановым", "Reunión con el cliente García"),
         start: new Date(now + 25 * 60_000).toISOString(),
         end: new Date(now + 85 * 60_000).toISOString(),
         joinUrl: "https://zoom.us/j/0000000000",
         url: "/",
       },
-      after: { title: L("Retro", "Retro", "Rétro", "回顾会", "Retro", "Retro", "Ретро"), start: new Date(now + 4 * 3_600_000).toISOString() },
+      after: { title: L("Retro", "Retro", "Rétro", "回顾会", "Retro", "Retro", "Ретро", "Retro"), start: new Date(now + 4 * 3_600_000).toISOString() },
     },
     onthisday: {
       title: kindTitle("onthisday", locale),
@@ -1655,21 +1655,21 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
         {
           yearsAgo: 1,
           kind: "journal",
-          title: L("Erster Schnee am See", "First snow by the lake", "Première neige au bord du lac", "湖边的初雪", "Pierwszy śnieg nad jeziorem", "Primeira neve junto ao lago", "Первый снег у озера"),
-          excerpt: L("Morgens um den See gelaufen, alles weiß.", "Ran around the lake in the morning, everything white.", "Couru autour du lac le matin, tout était blanc.", "早上绕湖跑步，一片雪白。", "Rano bieg wokół jeziora, wszystko białe.", "De manhã, corri à volta do lago, tudo branco.", "Утром пробежка вокруг озера, всё белое."),
+          title: L("Erster Schnee am See", "First snow by the lake", "Première neige au bord du lac", "湖边的初雪", "Pierwszy śnieg nad jeziorem", "Primeira neve junto ao lago", "Первый снег у озера", "Primera nieve junto al lago"),
+          excerpt: L("Morgens um den See gelaufen, alles weiß.", "Ran around the lake in the morning, everything white.", "Couru autour du lac le matin, tout était blanc.", "早上绕湖跑步，一片雪白。", "Rano bieg wokół jeziora, wszystko białe.", "De manhã, corri à volta do lago, tudo branco.", "Утром пробежка вокруг озера, всё белое.", "Por la mañana corrí alrededor del lago, todo blanco."),
           url: "/",
         },
         {
           yearsAgo: 2,
           kind: "page",
-          title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"),
-          excerpt: L("Umzug ins neue Büro vorbereitet.", "Got ready for the move to the new office.", "Déménagement dans le nouveau bureau préparé.", "为搬进新办公室做好了准备。", "Przygotowania do przeprowadzki do nowego biura.", "Preparada a mudança para o novo escritório.", "Подготовка к переезду в новый офис."),
+          title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю", "Plan semanal"),
+          excerpt: L("Umzug ins neue Büro vorbereitet.", "Got ready for the move to the new office.", "Déménagement dans le nouveau bureau préparé.", "为搬进新办公室做好了准备。", "Przygotowania do przeprowadzki do nowego biura.", "Preparada a mudança para o novo escritório.", "Подготовка к переезду в новый офис.", "Preparé la mudanza a la nueva oficina."),
           url: "/",
         },
         {
           yearsAgo: 5,
           kind: "journal",
-          title: L("Der erste Tag mit Flowplan", "My first day with Flowplan", "Premier jour avec Flowplan", "使用 Flowplan 的第一天", "Pierwszy dzień z Flowplanem", "O primeiro dia com o Flowplan", "Первый день с Flowplan"),
+          title: L("Der erste Tag mit Flowplan", "My first day with Flowplan", "Premier jour avec Flowplan", "使用 Flowplan 的第一天", "Pierwszy dzień z Flowplanem", "O primeiro dia com o Flowplan", "Первый день с Flowplan", "Mi primer día con Flowplan"),
           excerpt: "",
           url: "/",
         },
@@ -1677,16 +1677,16 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
     },
     progress: { title: kindTitle("progress", locale), done: 3, planned: 5, streak: 6, best: 14, url: "/#tasks" },
     reading: {
-      title: L("Weiterlesen", "Continue reading", "Reprendre la lecture", "继续阅读", "Czytaj dalej", "Continuar a ler", "Продолжить чтение"),
+      title: L("Weiterlesen", "Continue reading", "Reprendre la lecture", "继续阅读", "Czytaj dalej", "Continuar a ler", "Продолжить чтение", "Seguir leyendo"),
       items: [
-        { id: "1", title: L("Handbuch für neue Kolleginnen", "Handbook for new colleagues", "Guide d’accueil", "新同事手册", "Podręcznik dla nowych współpracowników", "Manual para novos colegas", "Справочник для новых коллег"), icon: "", kind: "book", progress: 0.4, lastOpened: now - 3_600_000, url: "/" },
-        { id: "2", title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю"), icon: "", kind: "document", lastOpened: now - 5 * 3_600_000, url: "/" },
+        { id: "1", title: L("Handbuch für neue Kolleginnen", "Handbook for new colleagues", "Guide d’accueil", "新同事手册", "Podręcznik dla nowych współpracowników", "Manual para novos colegas", "Справочник для новых коллег", "Manual para nuevos compañeros"), icon: "", kind: "book", progress: 0.4, lastOpened: now - 3_600_000, url: "/" },
+        { id: "2", title: L("Wochenplan", "Weekly plan", "Plan de la semaine", "周计划", "Plan tygodnia", "Plano semanal", "План на неделю", "Plan semanal"), icon: "", kind: "document", lastOpened: now - 5 * 3_600_000, url: "/" },
         { id: "3", title: "Roadmap", icon: "", kind: "database", lastOpened: now - 26 * 3_600_000, url: "/" },
       ],
     },
     metric: {
-      title: L("Umsatz", "Revenue", "Chiffre d’affaires", "营收", "Przychody", "Receitas", "Выручка"),
-      label: L("Diesen Monat", "This month", "Ce mois-ci", "本月", "Ten miesiąc", "Este mês", "Этот месяц"),
+      title: L("Umsatz", "Revenue", "Chiffre d’affaires", "营收", "Przychody", "Receitas", "Выручка", "Ingresos"),
+      label: L("Diesen Monat", "This month", "Ce mois-ci", "本月", "Ten miesiąc", "Este mês", "Этот месяц", "Este mes"),
       value: 48200,
       unit: "€",
       formatted: "48.200 €",
@@ -1695,20 +1695,20 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
       url: "/",
     },
     deadline: {
-      title: L("Angebot an Müller", "Offer to Miller", "Offre à Martin", "给王磊的报价", "Oferta dla Nowaka", "Proposta para a Silva", "Предложение для Иванова"),
+      title: L("Angebot an Müller", "Offer to Miller", "Offre à Martin", "给王磊的报价", "Oferta dla Nowaka", "Proposta para a Silva", "Предложение для Иванова", "Oferta para García"),
       due: new Date(now + 2 * 86_400_000 + 3 * 3_600_000).toISOString(),
       done: false,
       overdue: false,
       url: "/",
     },
     study: {
-      title: L("Karten fällig", "Cards due", "Cartes à réviser", "待复习卡片", "Fiszki do powtórki", "Cartões para rever", "Карточки к повторению"),
+      title: L("Karten fällig", "Cards due", "Cartes à réviser", "待复习卡片", "Fiszki do powtórki", "Cartões para rever", "Карточки к повторению", "Tarjetas para repasar"),
       due: 12,
       new: 5,
       streak: 4,
       decks: [
-        { pageId: id, title: L("Spanisch A1", "Spanish A1", "Espagnol A1", "西班牙语 A1", "Hiszpański A1", "Espanhol A1", "Испанский A1"), due: 8, new: 3, url: "/" },
-        { pageId: id, title: L("Anatomie", "Anatomy", "Anatomie", "解剖学", "Anatomia", "Anatomia", "Анатомия"), due: 4, new: 2, url: "/" },
+        { pageId: id, title: L("Spanisch A1", "Spanish A1", "Espagnol A1", "西班牙语 A1", "Hiszpański A1", "Espanhol A1", "Испанский A1", "Inglés A1"), due: 8, new: 3, url: "/" },
+        { pageId: id, title: L("Anatomie", "Anatomy", "Anatomie", "解剖学", "Anatomia", "Anatomia", "Анатомия", "Anatomía"), due: 4, new: 2, url: "/" },
       ],
       more: 0,
       url: "/#study",

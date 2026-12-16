@@ -11,7 +11,7 @@ import { sampleResult } from "../src/widgets/present";
 // format the translation tool writes.
 const root = join(import.meta.dirname, "..");
 const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales"];
-const LANGS = ["de", "en", "fr", "pl", "pt", "ru", "zh"] as const;
+const LANGS = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"] as const;
 
 const read = (folder: string, name: string) => {
   const raw = readFileSync(join(root, folder, `${name}.json`), "utf8");
@@ -77,13 +77,14 @@ test("French says vous", () => {
 });
 
 // Russian and Portuguese address the reader formally ("вы"; Portuguese
-// with "o seu/a sua", never "tu"), Polish informally ("ty", never
-// "Pan"/"Pani") – as Flowplan's own catalogues do.
-test("Russian says вы, Portuguese never tu, Polish never Pan/Pani", () => {
+// with "o seu/a sua", never "tu"), Polish and Spanish informally ("ty",
+// never "Pan"/"Pani"; "tú", never "usted") – as Flowplan's own catalogues do.
+test("Russian says вы, Portuguese never tu, Polish never Pan/Pani, Spanish never usted", () => {
   const rules: [string, RegExp, string[]][] = [
     ["ru", /(?<!\p{L})(?:ты|тебя|тебе|тобой|тво[йяеёи]\p{L}*)(?!\p{L})/iu, ["store/app-store/ru", "store/google-play/ru-RU"]],
     ["pt", /(?<!\p{L})(?:tu|te|ti|contigo|teu|tua|teus|tuas)(?!\p{L})/iu, ["store/app-store/pt-PT", "store/google-play/pt-PT"]],
     ["pl", /(?<!\p{L})(?:Pan|Pani|Państwo|Pana|Panu)(?!\p{L})/u, ["store/app-store/pl", "store/google-play/pl-PL"]],
+    ["es", /(?<!\p{L})(?:usted|ustedes|vosotros|vosotras|vuestro|vuestra)(?!\p{L})/iu, ["store/app-store/es-ES", "store/google-play/es-ES"]],
   ];
   const strings = (value: unknown): string[] =>
     typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];

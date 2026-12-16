@@ -174,7 +174,9 @@ test("redirects within the instance are followed", async () => {
 test("the app speaks German, English, French and Simplified Chinese", () => {
   assert.equal(pickLocale(["de-AT", "en"]), "de");
   assert.equal(pickLocale(["fr-CA"]), "fr");
-  assert.equal(pickLocale(["es-ES", "fr"]), "fr");
+  assert.equal(pickLocale(["it-IT", "fr"]), "fr");
+  // One neutral Spanish for Spain and Latin America.
+  for (const tag of ["es-ES", "es-419", "es-MX", "es-AR", "es_CO", "es-US", "es"]) assert.equal(pickLocale([tag, "en"]), "es", tag);
   assert.equal(pickLocale(["ja", null]), "en");
   assert.equal(pickLocale(["de_DE"]), "de");
   // Simplified Chinese: iOS names the script, Android often only the region.

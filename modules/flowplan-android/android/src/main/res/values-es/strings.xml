@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="flowplan_tile_capture">Captura rápida</string>
+  <string name="flowplan_shortcut_note">Nueva nota</string>
+  <string name="flowplan_shortcut_note_long">Nueva nota</string>
+  <string name="flowplan_shortcut_capture">Captura rápida</string>
+  <string name="flowplan_shortcut_capture_long">Captura rápida en Flowplan</string>
+</resources>
