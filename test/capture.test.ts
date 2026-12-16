@@ -64,6 +64,8 @@ test("scan titles and recognition languages follow the person's language", () =>
   assert.equal(scanTitle("zh", date), "扫描 2026-10-24 09.05");
   assert.deepEqual(scanLanguages("zh"), ["zh-Hans", "en-US"]);
   assert.deepEqual(scanLanguages("es"), ["es-ES", "de-DE", "en-US", "fr-FR"]);
+  // Vision reads no Devanagari: Hindi scans with English first.
+  assert.deepEqual(scanLanguages("hi"), ["en-US", "de-DE", "fr-FR"]);
   assert.deepEqual(scanLanguages("ru"), ["ru-RU", "en-US"]);
   assert.deepEqual(scanLanguages("pt"), ["pt-BR", "de-DE", "en-US", "fr-FR"]);
   assert.deepEqual(scanLanguages("pl"), ["pl-PL", "de-DE", "en-US", "fr-FR"]);
@@ -254,7 +256,7 @@ test("the share extension speaks every language of the app; every key it uses ex
   // European Portuguese: "pt-PT" on iOS, "pt" for the app and the instance.
   assert.match(table, /if lang == "pt" \{ return pt \}/);
   assert.match(table, /"heading": "Guardar no Flowplan",/);
-  assert.match(table, /from: \["de","en","es","fr","pl","pt-PT","ru","zh-Hans"\]/);
+  assert.match(table, /from: \["de","en","es","fr","hi","pl","pt-PT","ru","zh-Hans"\]/);
   assert.match(table, /found == "zh-Hans" \? "zh" : found == "pt-PT" \? "pt" : found/);
 });
 

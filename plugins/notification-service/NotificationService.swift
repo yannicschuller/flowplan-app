@@ -87,6 +87,7 @@ enum FPNotificationContent {
     case "de": return "Neue Mitteilung"
     case "es": return "Nueva notificación"
     case "fr": return "Nouvelle notification"
+    case "hi": return "नई सूचना"
     case "pl": return "Nowe powiadomienie"
     case "pt": return "Nova notificação"
     case "ru": return "Новое уведомление"

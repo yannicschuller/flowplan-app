@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="flowplan_tile_capture">क्विक कैप्चर</string>
+  <string name="flowplan_shortcut_note">नया नोट</string>
+  <string name="flowplan_shortcut_note_long">नया नोट</string>
+  <string name="flowplan_shortcut_capture">क्विक कैप्चर</string>
+  <string name="flowplan_shortcut_capture_long">Flowplan में क्विक कैप्चर</string>
+</resources>

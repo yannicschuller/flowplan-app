@@ -90,7 +90,7 @@ test("My day is a widget on Android too: registered, offered, medium and large",
   const sizes = plugins.find((p) => Array.isArray(p) && p[0] === "./plugins/with-android-widget-sizes") as [string, Record<string, { minResizeWidth: string }>];
   assert.equal(sizes[1].FlowplanMyDay.minResizeWidth, "250dp");
   // Its name and description in the picker, in every language.
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
     const strings = galleryStrings(lang);
     assert.ok(strings.widget_label_flowplanmyday && strings.widget_flowplanmyday_description, lang);
   }
@@ -232,7 +232,7 @@ test("one grid on Android: groups need room, no day under Today, days above Toda
 });
 
 test("the samples of the pickers: My day with tasks and habits, Today with its next appointment", () => {
-  for (const locale of ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"] as const) {
+  for (const locale of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const) {
     const extras = sampleExtras("myday", locale, today, now);
     assert.deepEqual(Object.keys(extras), ["tasks", "journal"]);
     const view = myDay(suiteView("myday", sampleConfig("myday"), sampleResult("myday", locale, today, now), { ...options, locale, extras }));

@@ -72,6 +72,7 @@ enum FPBStrings {
     case "de": return "Bildschirmfreigabe beendet"
     case "es": return "Se ha dejado de compartir la pantalla"
     case "fr": return "Partage d’écran arrêté"
+    case "hi": return "स्क्रीन शेयर करना बंद हुआ"
     case "pl": return "Udostępnianie ekranu zakończone"
     case "pt": return "Partilha de ecrã terminada"
     case "ru": return "Демонстрация экрана остановлена"
