@@ -34,25 +34,10 @@ import { offlineCopy } from "../offline/native";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { CallsSection, PushServiceSection } from "./CallSettings";
+import { ErrorBoundary } from "../error-boundary";
+import { ErrorScreen } from "./ErrorScreen";
 
-export function Settings({
-  visible,
-  profiles,
-  signedIn,
-  pushAvailable,
-  onClose,
-  onSwitch,
-  onRename,
-  onColor,
-  onAddProfile,
-  onForget,
-  onPushChanged,
-  onLockChanged,
-  onHeadersChanged,
-  offlineInfo,
-  onAskOffline,
-  onOpenOffline,
-}: {
+type SettingsProps = {
   visible: boolean;
   profiles: ProfileState;
   signedIn: boolean;
@@ -72,9 +57,50 @@ export function Settings({
   // The page reports again (Android), and Flowplan's Settings → Offline & devices.
   onAskOffline: () => void;
   onOpenOffline: () => void;
-}) {
+};
+
+// The sheet itself, around its content: a content that throws while
+// rendering (flowplan#1241) shows the error and "Close" in the sheet
+// instead of closing the app (error-boundary.ts). The Modal renders its
+// content only while visible, so the next opening tries again.
+export function Settings(props: SettingsProps) {
   const p = usePalette();
   const motion = useMotion();
+  return (
+    <Modal visible={props.visible} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={props.onClose}>
+      <ErrorBoundary
+        name="settings"
+        fallback={(message) => (
+          <SheetBody style={{ backgroundColor: p.background }}>
+            <ErrorScreen message={message} action={t("close")} onAction={props.onClose} />
+          </SheetBody>
+        )}
+      >
+        <SettingsContent {...props} />
+      </ErrorBoundary>
+    </Modal>
+  );
+}
+
+function SettingsContent({
+  visible,
+  profiles,
+  signedIn,
+  pushAvailable,
+  onClose,
+  onSwitch,
+  onRename,
+  onColor,
+  onAddProfile,
+  onForget,
+  onPushChanged,
+  onLockChanged,
+  onHeadersChanged,
+  offlineInfo,
+  onAskOffline,
+  onOpenOffline,
+}: SettingsProps) {
+  const p = usePalette();
   const insets = useSafeAreaInsets();
   const current = activeProfile(profiles);
   const [push, setPush] = useState<PushState>("undetermined");
@@ -171,7 +197,7 @@ export function Settings({
         : t("notificationsOff");
 
   return (
-    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose}>
+    <>
       {/* The sides clear of the camera and the side status bar (landscape,
           the closed iPhone Duo); the list runs under the home indicator. */}
       <SheetBody style={{ backgroundColor: p.background }} edges={["left", "right"]}>
@@ -370,7 +396,7 @@ export function Settings({
           </Text>
         </ScrollView>
       </SheetBody>
-    </Modal>
+    </>
   );
 }
 

@@ -634,5 +634,8 @@
   "onThisDayPages": "Pages",
   "progressDone": "done today",
   "progressNothing": "Nothing planned today",
-  "progressBest": "Best: {count} days"
+  "progressBest": "Best: {count} days",
+  "crashTitle": "Something went wrong",
+  "crashText": "This part of the app could not be shown. The message below helps us find the problem – you can copy it and send it with a bug report.",
+  "close": "Close"
 }

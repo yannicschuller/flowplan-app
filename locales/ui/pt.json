@@ -634,5 +634,8 @@
   "onThisDayPages": "Páginas",
   "progressDone": "concluído hoje",
   "progressNothing": "Nada planeado para hoje",
-  "progressBest": "Recorde: {count} dias"
+  "progressBest": "Recorde: {count} dias",
+  "crashTitle": "Algo correu mal",
+  "crashText": "Não foi possível mostrar esta parte da app. A mensagem abaixo ajuda-nos a encontrar o problema – pode copiá-la e enviá-la com um relatório de erro.",
+  "close": "Fechar"
 }
