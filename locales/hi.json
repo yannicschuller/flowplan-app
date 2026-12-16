@@ -1,0 +1,17 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Flowplan",
+    "NSCameraUsageDescription": "जब आप किसी पेज या व्हाइटबोर्ड के लिए फ़ोटो लेते हैं, कोई दस्तावेज़ स्कैन करते हैं या कॉल में अपना वीडियो चालू करते हैं, तब Flowplan कैमरा इस्तेमाल करता है।",
+    "NSMicrophoneUsageDescription": "जब आप किसी पेज के लिए वॉइस नोट या वीडियो रिकॉर्ड करते हैं, या कॉल में बोलते हैं, तब Flowplan माइक्रोफ़ोन इस्तेमाल करता है।",
+    "NSPhotoLibraryUsageDescription": "जब आप किसी पेज में जोड़ने के लिए तस्वीरें चुनते हैं, तब Flowplan आपकी फ़ोटो खोलता है।",
+    "NSPhotoLibraryAddUsageDescription": "जब आप कहते हैं, तब Flowplan तस्वीरें आपकी फ़ोटो में सेव करता है।",
+    "NSFaceIDUsageDescription": "ऐप लॉक चालू होने पर ऐप अनलॉक करने और वर्कफ़्लो की मंज़ूरी की पुष्टि करने के लिए Flowplan Face ID इस्तेमाल करता है।",
+    "NSSpeechRecognitionUsageDescription": "Flowplan आपके वॉइस नोट को इसी डिवाइस पर टेक्स्ट में बदलता है।",
+    "NSLocalNetworkUsageDescription": "जब आपका Flowplan इंस्टेंस आपके लोकल नेटवर्क में चलता है, तब Flowplan उससे कनेक्ट होता है।"
+  },
+  "android": {
+    "share_label": "Flowplan में सेव करें",
+    "restriction_server_title": "Flowplan इंस्टेंस",
+    "restriction_server_description": "पहली बार शुरू करने पर सुझाया गया पता, जैसे https://flowplan.example.com"
+  }
+}

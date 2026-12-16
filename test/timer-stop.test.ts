@@ -70,7 +70,7 @@ test("the Live Activity gets the app's Stop; without it (an instance's push) the
 });
 
 test("Stop, Stopping and Not stopped in every language", () => {
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"] as const) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const) {
     for (const key of ["timerStop", "timerStopping", "timerStopFailed", "timerStopFailedTitle", "timerStopFailedBody"] as const) {
       const text = t(key, {}, lang);
       assert.ok(text && text !== key, `${lang} ${key}`);

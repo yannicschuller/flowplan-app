@@ -1,7 +1,7 @@
 // The texts of the native iOS parts – the configurable widgets, controls,
 // App Shortcuts and the configurable settings of the expo-widgets widgets –
-// in German, English, Spanish, French, Polish, European Portuguese (pt), Russian and
-// Simplified Chinese (zh):
+// in German, English, Spanish, French, Hindi, Polish, European Portuguese
+// (pt), Russian and Simplified Chinese (zh):
 // plugins/widget-suite/locales/<lang>.json, read by catalogue.js. The
 // English text is the key (so a missing entry still reads as English); the
 // Siri phrases are "phrase.<name>", the widget gallery's names and
@@ -14,7 +14,7 @@
 // sources is here, in every language, with the same placeholders.
 const { LANGS, read } = require("./catalogue");
 
-// English text → { de, en, es, fr, pl, pt, ru, zh }; the Siri and Shortcuts
+// English text → { de, en, es, fr, hi, pl, pt, ru, zh }; the Siri and Shortcuts
 // phrases (AppShortcuts.strings) the same way; widget → { label: [one per
 // language of LANGS], description: [...] } for the widget gallery on
 // Android (iOS takes them from Localizable.strings, keyed by the English

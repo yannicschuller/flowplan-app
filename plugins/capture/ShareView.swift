@@ -32,7 +32,7 @@ final class FPSShareModel: ObservableObject {
   init(session: FPSSession?, done: @escaping @MainActor (Bool) -> Void) {
     self.session = session
     self.done = done
-    if let lang = session?.lang, ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"].contains(lang) {
+    if let lang = session?.lang, ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"].contains(lang) {
       FPSStrings.lang = lang
     }
   }

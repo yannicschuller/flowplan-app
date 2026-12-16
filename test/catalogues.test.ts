@@ -11,7 +11,7 @@ import { sampleResult } from "../src/widgets/present";
 // format the translation tool writes.
 const root = join(import.meta.dirname, "..");
 const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales"];
-const LANGS = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"] as const;
+const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const;
 
 const read = (folder: string, name: string) => {
   const raw = readFileSync(join(root, folder, `${name}.json`), "utf8");
@@ -79,12 +79,15 @@ test("French says vous", () => {
 // Russian and Portuguese address the reader formally ("вы"; Portuguese
 // with "o seu/a sua", never "tu"), Polish and Spanish informally ("ty",
 // never "Pan"/"Pani"; "tú", never "usted") – as Flowplan's own catalogues do.
-test("Russian says вы, Portuguese never tu, Polish never Pan/Pani, Spanish never usted", () => {
+// Hindi uses the polite "आप", never "तुम" or "तू" and their forms (Devanagari
+// vowel signs are marks, not letters: both count as part of a word here).
+test("Russian says вы, Portuguese never tu, Polish never Pan/Pani, Spanish never usted, Hindi never तुम/तू", () => {
   const rules: [string, RegExp, string[]][] = [
     ["ru", /(?<!\p{L})(?:ты|тебя|тебе|тобой|тво[йяеёи]\p{L}*)(?!\p{L})/iu, ["store/app-store/ru", "store/google-play/ru-RU"]],
     ["pt", /(?<!\p{L})(?:tu|te|ti|contigo|teu|tua|teus|tuas)(?!\p{L})/iu, ["store/app-store/pt-PT", "store/google-play/pt-PT"]],
     ["pl", /(?<!\p{L})(?:Pan|Pani|Państwo|Pana|Panu)(?!\p{L})/u, ["store/app-store/pl", "store/google-play/pl-PL"]],
     ["es", /(?<!\p{L})(?:usted|ustedes|vosotros|vosotras|vuestro|vuestra)(?!\p{L})/iu, ["store/app-store/es-ES", "store/google-play/es-ES"]],
+    ["hi", /(?<![\p{L}\p{M}])(?:तू|तूने|तुम|तुमने|तुम्हें|तुमको|तुमसे|तुम्हारा|तुम्हारी|तुम्हारे|तेरा|तेरी|तेरे|तुझे|तुझको|तुझसे)(?![\p{L}\p{M}])/u, ["store/app-store/hi", "store/google-play/hi-IN"]],
   ];
   const strings = (value: unknown): string[] =>
     typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];

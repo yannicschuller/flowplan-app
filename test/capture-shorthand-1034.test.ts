@@ -71,7 +71,7 @@ test("the chips: 📅 first, then 🏷️ 👤 ❗ 🔗 as typed, with words for
   const doc = draftChips({ ...(parseDraft(answer) as CaptureDraft), due: null, chips: [{ kind: "person", raw: "@anna", label: "Anna Schmidt" }] }, today, "de");
   assert.deepEqual(doc.map((c) => [c.label, c.spoken]), [["👤 Anna Schmidt", "Zuständig: Anna Schmidt"]]);
   // Every language has its words, with the value in them.
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"] as const)
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const)
     for (const chip of draftChips(parseDraft(answer) as CaptureDraft, today, lang).slice(1)) {
       assert.ok(chip.spoken && !chip.spoken.startsWith("captureChip"), `${lang}: ${chip.kind}`);
       assert.ok(chip.spoken.includes(chip.label.split(" ").slice(1).join(" ")), `${lang}: ${chip.spoken}`);

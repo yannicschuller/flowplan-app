@@ -7,9 +7,9 @@ import { buildNumber } from "./src/version";
 import { appLinkHosts, APP_LINK_PATHS } from "./src/app-link-hosts";
 
 // The native texts of the widgets, controls and App Shortcuts (German,
-// English, Spanish, French, Polish, European Portuguese, Russian, Simplified
-// Chinese): Localizable.strings of the app and the widget extension.
-type Lang = "de" | "en" | "es" | "fr" | "pl" | "pt" | "ru" | "zh";
+// English, Spanish, French, Hindi, Polish, European Portuguese, Russian,
+// Simplified Chinese): Localizable.strings of the app and the widget extension.
+type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh";
 const nativeStrings = require("./plugins/widget-suite/strings") as {
   strings: Record<string, Record<Lang, string>>;
   gallery: Record<string, { label: string[]; description: string[] }>;
@@ -26,6 +26,7 @@ const PUSH_PLACEHOLDER = {
   en: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "New notification" },
   es: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nueva notificación" },
   fr: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nouvelle notification" },
+  hi: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "नई सूचना" },
   pl: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nowe powiadomienie" },
   pt: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nova notificação" },
   ru: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Новое уведомление" },
@@ -155,12 +156,14 @@ const config: ExpoConfig = {
   // pt-PT: iOS pt-PT.lproj, Android values-b+pt+PT; Brazilian Portuguese
   // devices get it as their nearest Portuguese, as the app's own texts do.
   // Spanish as plain es (es.lproj, values-es): one neutral Spanish for Spain
-  // and Latin America (es-ES, es-419, es-MX, es-AR …).
+  // and Latin America (es-ES, es-419, es-MX, es-AR …). Hindi as plain hi
+  // (hi.lproj, values-hi), so hi-IN gets it too.
   locales: {
     de: locale("de"),
     en: locale("en"),
     es: locale("es"),
     fr: locale("fr"),
+    hi: locale("hi"),
     pl: locale("pl"),
     "pt-PT": locale("pt"),
     ru: locale("ru"),
@@ -174,7 +177,7 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       CFBundleAllowMixedLocalizations: true,
-      CFBundleLocalizations: ["de", "en", "es", "fr", "pl", "pt-PT", "ru", "zh-Hans"],
+      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"],
       // The web app records audio (voice notes: getUserMedia({ audio })) and
       // takes files with <input type=file accept="image/*"> (pages,
       // whiteboard), for which the web view offers "Take Photo or Video";

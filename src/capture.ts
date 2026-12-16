@@ -271,10 +271,13 @@ export function scanTitle(locale: Locale, date = new Date()) {
 // recognises nothing (modules/flowplan-capture/ios/DocumentScanner.swift,
 // which also drops the languages a device's Vision lacks, e.g. Polish on
 // older iOS). Portuguese is Vision's pt-BR, the one Portuguese it reads.
+// Vision reads no Hindi (Devanagari): Hindi gets English first, the language
+// of most of the documents a Hindi speaker scans that Vision can read.
 // Android's ML Kit (Latin script) needs none.
 export function scanLanguages(locale: Locale) {
   const all = { de: "de-DE", en: "en-US", fr: "fr-FR" } as const;
   if (locale === "es") return ["es-ES", ...Object.values(all)];
+  if (locale === "hi") return [all.en, all.de, all.fr];
   if (locale === "zh") return ["zh-Hans", all.en];
   if (locale === "ru") return ["ru-RU", all.en];
   if (locale === "pl" || locale === "pt") return [locale === "pl" ? "pl-PL" : "pt-BR", ...Object.values(all)];

@@ -11,14 +11,15 @@ const STORE = join(__dirname, "..", "store");
 // (deliver) and zh-CN on Google Play (supply); Polish, European Portuguese
 // and Russian are pl, pt-PT and ru in the App Store, pl-PL, pt-PT and ru-RU
 // on Google Play; the one neutral Spanish is es-ES in both (one folder per
-// language, as flowplan-translate maps them).
-const APP_STORE = ["de-DE", "en-US", "es-ES", "fr-FR", "pl", "pt-PT", "ru", "zh-Hans"];
-const PLAY = ["de-DE", "en-US", "es-ES", "fr-FR", "pl-PL", "pt-PT", "ru-RU", "zh-CN"];
+// language, as flowplan-translate maps them); Hindi is hi in the App Store
+// (Apple's code for it) and hi-IN on Google Play.
+const APP_STORE = ["de-DE", "en-US", "es-ES", "fr-FR", "hi", "pl", "pt-PT", "ru", "zh-Hans"];
+const PLAY = ["de-DE", "en-US", "es-ES", "fr-FR", "hi-IN", "pl-PL", "pt-PT", "ru-RU", "zh-CN"];
 // Listings that have their texts but no pictures of their own yet: until
 // npm run screenshots / store:captures / store:export make them, both stores
 // show the primary language's (en-US) screenshots for them (store/README.md
 // → Languages without screenshots).
-const TEXT_ONLY = new Set(["es-ES", "pl", "pt-PT", "ru", "pl-PL", "ru-RU"]);
+const TEXT_ONLY = new Set(["es-ES", "hi", "hi-IN", "pl", "pt-PT", "ru", "pl-PL", "ru-RU"]);
 const SHOTS = APP_STORE.filter((locale) => !TEXT_ONLY.has(locale));
 const PLAY_SHOTS = PLAY.filter((locale) => !TEXT_ONLY.has(locale));
 const read = (...path: string[]) => readFileSync(join(STORE, ...path), "utf8").trim();

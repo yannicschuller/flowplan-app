@@ -177,6 +177,9 @@ test("the app speaks German, English, French and Simplified Chinese", () => {
   assert.equal(pickLocale(["it-IT", "fr"]), "fr");
   // One neutral Spanish for Spain and Latin America.
   for (const tag of ["es-ES", "es-419", "es-MX", "es-AR", "es_CO", "es-US", "es"]) assert.equal(pickLocale([tag, "en"]), "es", tag);
+  // Hindi: iOS and Android say hi-IN (Android also hi_IN), sometimes plain hi.
+  for (const tag of ["hi-IN", "hi_IN", "hi", "hi-Deva-IN"]) assert.equal(pickLocale([tag, "en"]), "hi", tag);
+  assert.equal(pickLocale(["en-IN", "hi-IN"]), "en");
   assert.equal(pickLocale(["ja", null]), "en");
   assert.equal(pickLocale(["de_DE"]), "de");
   // Simplified Chinese: iOS names the script, Android often only the region.

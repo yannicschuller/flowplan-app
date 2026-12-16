@@ -1,6 +1,6 @@
 // The app's own screens, notifications and widgets speak the languages of
-// Flowplan: German, English, Spanish, French, Polish, European Portuguese
-// (pt-PT), Russian and Simplified Chinese, after the system language (English
+// Flowplan: German, English, Spanish, French, Hindi, Polish, European
+// Portuguese (pt-PT), Russian and Simplified Chinese, after the system language (English
 // otherwise). The texts live in locales/ui/<lang>.json
 // (German is the source, English what translations start from; Simplified
 // Chinese, zh-Hans, uses the terms of Flowplan's own zh catalogue and Apple's
@@ -8,7 +8,9 @@
 // with the terms of Flowplan's pt catalogue, Russian says "вы", Polish "ty"
 // like Flowplan's own catalogues; Spanish is one neutral Spanish for Spain
 // and Latin America with "tú" and Apple's and Google's names: widget,
-// Actividades en vivo, Centro de control, Atajos, Concentración). Translations come in as pull requests
+// Actividades en vivo, Centro de control, Atajos, Concentración; Hindi is
+// standard Hindi in Devanagari with the polite "आप" and Apple's and Google's
+// names: विजेट, लाइव ऐक्टिविटी, शॉर्टकट, कंट्रोल सेंटर, फ़ोकस). Translations come in as pull requests
 // from translate.flowplan.org; test/catalogues.test.ts keeps the files in
 // step.
 //
@@ -26,6 +28,7 @@ const plText: typeof import("../locales/ui/pl.json") = require("../locales/ui/pl
 const ptText: typeof import("../locales/ui/pt.json") = require("../locales/ui/pt.json");
 const ruText: typeof import("../locales/ui/ru.json") = require("../locales/ui/ru.json");
 const esText: typeof import("../locales/ui/es.json") = require("../locales/ui/es.json");
+const hiText: typeof import("../locales/ui/hi.json") = require("../locales/ui/hi.json");
 
 type Key = keyof typeof de;
 
@@ -38,8 +41,9 @@ const pl: Record<Key, string> = plText;
 const pt: Record<Key, string> = ptText;
 const ru: Record<Key, string> = ruText;
 const es: Record<Key, string> = esText;
+const hi: Record<Key, string> = hiText;
 
-export const strings = { de, en, es, fr, pl, pt, ru, zh } as const;
+export const strings = { de, en, es, fr, hi, pl, pt, ru, zh } as const;
 export type Locale = keyof typeof strings;
 export type TextKey = Key;
 
@@ -76,7 +80,7 @@ export const clockTime = (at: number | Date, lang: Locale, extra: Intl.DateTimeF
 
 // Every Portuguese (pt-PT, pt-BR, pt) gets the European Portuguese texts –
 // the only Portuguese Flowplan has; every Spanish (es-ES, es-419, es-MX,
-// es-AR …) the one neutral Spanish.
+// es-AR …) the one neutral Spanish; hi-IN and hi the Hindi.
 export function pickLocale(languages: readonly (string | null | undefined)[]): Locale {
   for (const language of languages) {
     const tag = String(language || "").toLowerCase();
