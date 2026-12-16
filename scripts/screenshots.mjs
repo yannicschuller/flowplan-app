@@ -1,5 +1,6 @@
-// Store screenshots from the real Flowplan web UI, in German, English,
-// French and Simplified Chinese: starts a Flowplan development server per
+// Store screenshots from the real Flowplan web UI, in the listing's
+// languages (German, English, French, Simplified Chinese, Spanish, Hindi,
+// Polish, European Portuguese and Russian – LOCALE_TAGS): starts a Flowplan development server per
 // language (fresh data, the demo workspace in that language), adds a little
 // more made-up content and three made-up people who work along in their own
 // browsers (live cursors, a comment, a chat and a call –
@@ -13,7 +14,9 @@
 //   npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots home
 //
 // Needs the Flowplan repository next to this one (--flowplan ../flowplan)
-// with its dependencies installed. Writes store/.cache/raw/<de|en|fr|zh>/<device>/.
+// with its dependencies installed. Writes store/.cache/raw/<de|en|fr|zh|es|hi|pl|pt|ru>/<device>/.
+// Google Play's images (scripts/store-images.mjs) need the Android devices too:
+//   npm run screenshots -- --locales es --only iphone-69,ipad-13,android-phone,android-7,android-10
 // Options: --port 3150, --chromium <path to a Chromium binary>, --keep (keep
 // the data directories in store/.cache/data-<locale>-<port>).
 import { chromium } from "playwright";
@@ -29,7 +32,7 @@ const STORE_DEVICES = ["iphone-69", "ipad-13"];
 
 const { values: args } = parseArgs({
   options: {
-    locales: { type: "string", default: "de,en,fr,zh" },
+    locales: { type: "string", default: Object.keys(LOCALE_TAGS).join(",") },
     flowplan: { type: "string", default: "../flowplan" },
     port: { type: "string", default: "3150" },
     only: { type: "string", default: "" },
@@ -66,7 +69,7 @@ async function tidySidebar(page) {
 }
 const tab = (page, name) => page.getByRole("button", { name, exact: true }).first().click();
 // The demo database's calendar view, as lib/demo-content.ts names it per language.
-const CALENDAR = { de: "Kalender", en: "Calendar", fr: "Calendrier", zh: "日历" };
+const CALENDAR = { de: "Kalender", en: "Calendar", fr: "Calendrier", zh: "日历", es: "Calendario", hi: "कैलेंडर", pl: "Kalendarz", pt: "Calendário", ru: "Календарь" };
 
 // Every shot: a page of the web app (hash) with steps. The names are the
 // file names the store editor (tools/store-editor) picks up.

@@ -405,7 +405,7 @@ Everything for the store listings is in [`store/`](store), in the layout fastlan
 
 - texts in German, English, Spanish, French, Hindi, Polish, European Portuguese, Russian and Simplified Chinese (App Store `es-ES`, `hi`, `pl`, `pt-PT`, `ru`, `zh-Hans`; Google Play `es-ES`, `hi-IN`, `pl-PL`, `pt-PT`, `ru-RU`, `zh-CN`);
 - screenshots for every required device;
-- the feature graphic, icons and preview video;
+- the feature graphic, icons and preview video (the video in German, English, French and Chinese so far);
 - the App Store's universal creative asset (product page header and search results, iOS 27);
 - privacy answers and the submission checklist.
 
@@ -416,6 +416,7 @@ npm run screenshots                    # all languages; starts a Flowplan dev se
 npm run store:captures                 # whole device screens and the widget home screen for the store editor
 npm run store:editor                   # the store editor (tools/store-editor) on http://127.0.0.1:3300
 npm run store:export                   # App Store screenshots and creative asset, exported by the editor
+npm run store:images                   # Google Play images (needs Play's captures: store/README.md → Screenshots)
 npm run preview                        # App Store preview videos and GIFs, all languages; needs ffmpeg
 ```
 

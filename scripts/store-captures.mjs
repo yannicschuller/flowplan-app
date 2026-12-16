@@ -17,7 +17,7 @@
 // has the widgets screen; the other languages show the inbox in its place
 // (GLANCE below).
 //
-// Writes tools/store-editor/public/screenshots/apple/<iphone|ipad>/<de|en|fr|zh-Hans>/<name>.png.
+// Writes tools/store-editor/public/screenshots/apple/<iphone|ipad>/<de|en|fr|zh-Hans|es|hi|pl|pt-PT|ru>/<name>.png.
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -25,19 +25,19 @@ import { parseArgs } from "node:util";
 import { DEVICES } from "./devices.mjs";
 import { dataUrl, screen } from "./frame.mjs";
 import { homeScreen, widgets } from "./store-widgets.mjs";
-import { BRAND_FONTS } from "./store-style.mjs";
+import { BRAND_FONTS, DECK_LOCALE } from "./store-style.mjs";
 
 const { values: args } = parseArgs({
   options: {
-    locales: { type: "string", default: "de,en,fr,zh" },
+    locales: { type: "string", default: Object.keys(DECK_LOCALE).join(",") },
     chromium: { type: "string", default: process.env.CHROMIUM_PATH || "" },
   },
 });
 const root = new URL("..", import.meta.url).pathname;
 const raw = `${root}store/.cache/raw`;
 const out = `${root}tools/store-editor/public/screenshots/apple`;
-// The editor's language codes are the App Store's (zh-Hans), the raw folders the short ones.
-export const EDITOR_LOCALE = { de: "de", en: "en", fr: "fr", zh: "zh-Hans" };
+// The editor's language codes (zh-Hans, pt-PT; store-style.mjs DECK_LOCALE), the raw folders the short ones.
+export const EDITOR_LOCALE = DECK_LOCALE;
 // Raw device → editor deck (the 6.5" iPhone is exported from the 6.9" deck).
 const DECKS = { "iphone-69": "iphone", "ipad-13": "ipad" };
 

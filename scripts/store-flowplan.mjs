@@ -9,7 +9,10 @@ import { createRequire } from "node:module";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 const root = new URL("..", import.meta.url).pathname;
-export const LOCALE_TAGS = { de: "de-DE", en: "en-US", fr: "fr-FR", zh: "zh-CN" };
+// The store languages by the short code of their raw folders (store/.cache/raw/<short>):
+// the browser's language tag, which picks Flowplan's interface language and
+// the language of its demo workspace (lib/demo-content.ts, ct()).
+export const LOCALE_TAGS = { de: "de-DE", en: "en-US", fr: "fr-FR", zh: "zh-CN", es: "es-ES", hi: "hi-IN", pl: "pl-PL", pt: "pt-PT", ru: "ru-RU" };
 export const acceptLanguage = (locale) => `${LOCALE_TAGS[locale]},${locale};q=0.9`;
 // Hidden: the development overlay, the demo banner, and the editing
 // affordances touch screens always show (cover buttons, block handles).
@@ -65,12 +68,26 @@ async function waitForServer() {
 
 // ---- Content: the demo workspace plus a few things that make it look used ----
 
-export const say = (locale) => (de, en, fr, zh) => ({ de, en, fr, zh })[locale];
-const PEOPLE = [
-  ["Mara Klein", "mara@example.com"],
-  ["Jonas Weber", "jonas@example.com"],
-  ["Aylin Demir", "aylin@example.com"],
-];
+// s(de, en, fr, zh, es, hi, pl, pt, ru): the text in the run's language.
+const SAY = ["de", "en", "fr", "zh", "es", "hi", "pl", "pt", "ru"];
+export const say = (locale) => (...texts) => texts[SAY.indexOf(locale)];
+// The reader and three made-up people, with names of the listing's language
+// (German, English, French and Chinese share one set). The order is their
+// part: the first writes in the kick-off document and starts the call, the
+// second joins it, the third comments (the second is a man, the reader,
+// first and third are women – the Hindi, Polish and Russian verbs follow them).
+const DEFAULT_PEOPLE = { reader: "Alex Morgan", people: [["Mara Klein", "mara@example.com"], ["Jonas Weber", "jonas@example.com"], ["Aylin Demir", "aylin@example.com"]] };
+export const PEOPLE = {
+  de: DEFAULT_PEOPLE,
+  en: DEFAULT_PEOPLE,
+  fr: DEFAULT_PEOPLE,
+  zh: DEFAULT_PEOPLE,
+  es: { reader: "Lucía Fernández", people: [["Marta Gil", "marta@example.com"], ["Javier Molina", "javier@example.com"], ["Elena Castro", "elena@example.com"]] },
+  hi: { reader: "अनन्या शर्मा", people: [["प्रिया वर्मा", "priya@example.com"], ["राहुल मेहता", "rahul@example.com"], ["कविता जोशी", "kavita@example.com"]] },
+  pl: { reader: "Anna Zielińska", people: [["Marta Nowak", "marta@example.com"], ["Jakub Wójcik", "jakub@example.com"], ["Zofia Kamińska", "zofia@example.com"]] },
+  pt: { reader: "Inês Carvalho", people: [["Sofia Martins", "sofia@example.com"], ["Tiago Ferreira", "tiago@example.com"], ["Rita Costa", "rita@example.com"]] },
+  ru: { reader: "Анна Орлова", people: [["Мария Соколова", "maria@example.com"], ["Иван Козлов", "ivan@example.com"], ["Ольга Белова", "olga@example.com"]] },
+};
 const stamp = (msAgo) => new Date(Date.now() - msAgo).toISOString().replace("T", " ").slice(0, 19);
 const HOUR = 3600_000;
 
@@ -94,14 +111,28 @@ export function seed(dataDir, locale) {
     welcome: find((p) => p.icon === "👋"),
   };
 
-  db.prepare("UPDATE users SET name=? WHERE id=?").run("Alex Morgan", user);
-  db.prepare("UPDATE workspaces SET name=? WHERE id=?").run(s("Mein Arbeitsbereich", "My workspace", "Mon espace de travail", "我的工作区"), workspace);
-  const people = PEOPLE.map(([name, email]) => {
+  const reader = PEOPLE[locale].reader;
+  db.prepare("UPDATE users SET name=? WHERE id=?").run(reader, user);
+  db.prepare("UPDATE workspaces SET name=? WHERE id=?").run(
+    s("Mein Arbeitsbereich", "My workspace", "Mon espace de travail", "我的工作区", "Mi espacio de trabajo", "मेरा वर्कस्पेस", "Mój obszar pracy", "O meu espaço de trabalho", "Мое рабочее пространство"),
+    workspace,
+  );
+  const people = PEOPLE[locale].people.map(([name, email]) => {
     const id = randomUUID();
     db.prepare("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)").run(id, `store:${id}`, name, email);
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspace, id, "editor");
     return { id, name };
   });
+  // The demo's team database (lib/demo-content.ts) has the default three
+  // people, whom the projects refer to: they take this language's names.
+  if (PEOPLE[locale] !== DEFAULT_PEOPLE && ids.team) {
+    const rows = db.prepare("SELECT id,cells FROM rows WHERE page_id=?").all(ids.team);
+    DEFAULT_PEOPLE.people.forEach(([name], i) => {
+      const row = rows.find((r) => JSON.parse(r.cells).title === name);
+      const [title, email] = PEOPLE[locale].people[i];
+      if (row) db.prepare("UPDATE rows SET cells=? WHERE id=?").run(JSON.stringify({ ...JSON.parse(row.cells), title, email }), row.id);
+    });
+  }
   // The demo's welcome page talks about the demo; the start page is enough.
   if (ids.welcome) db.prepare("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?").run(ids.welcome);
   // The editor tour's practice tasks ("Überfällige Aufgabe") are not what
@@ -116,46 +147,67 @@ export function seed(dataDir, locale) {
 
   // A kick-off document with a bit of everything.
   const kickoff = randomUUID();
-  const title = s("Kickoff Website-Relaunch", "Website relaunch kickoff", "Lancement de la refonte du site", "网站改版启动会");
+  const title = s("Kickoff Website-Relaunch", "Website relaunch kickoff", "Lancement de la refonte du site", "网站改版启动会", "Kickoff del nuevo sitio web", "वेबसाइट रीलॉन्च किकऑफ़", "Kick-off nowej strony", "Kickoff do novo site", "Старт редизайна сайта");
+  const first = (person) => person.name.split(" ")[0];
   const mention = (person) => `<span data-mention="${person.id}" class="mention">@${person.name}</span>`;
   const task = (text, checked = false, due = "", assignees = "") =>
     `<li data-type="taskItem" data-checked="${checked}"${due ? ` data-due="${due}"` : ""}${assignees ? ` data-assignees='${assignees}'` : ""}><label><input type="checkbox"></label><div><p>${text}</p></div></li>`;
   // Two tasks given to the reader, due today and in two days: My tasks
   // lists them next to the projects' records (lib/doc-tasks.ts).
-  const mine = JSON.stringify([{ id: user, name: "Alex Morgan" }]);
+  const mine = JSON.stringify([{ id: user, name: reader }]);
   const myTasks = [
-    [s("Server für die neue Website bestellen", "Order the server for the new site", "Commander le serveur du nouveau site", "为新网站订购服务器"), localDay(0)],
-    [s("Launch-Termin mit dem Team abstimmen", "Agree on the launch date with the team", "Fixer la date de lancement avec l’équipe", "与团队确定上线日期"), localDay(2)],
+    [
+      s("Server für die neue Website bestellen", "Order the server for the new site", "Commander le serveur du nouveau site", "为新网站订购服务器", "Contratar el servidor para la nueva web", "नई वेबसाइट के लिए सर्वर ऑर्डर करना", "Zamówić serwer dla nowej strony", "Encomendar o servidor para o novo site", "Заказать сервер для нового сайта"),
+      localDay(0),
+    ],
+    [
+      s("Launch-Termin mit dem Team abstimmen", "Agree on the launch date with the team", "Fixer la date de lancement avec l’équipe", "与团队确定上线日期", "Acordar la fecha de lanzamiento con el equipo", "टीम के साथ लॉन्च की तारीख तय करना", "Ustalić z zespołem datę startu", "Combinar a data de lançamento com a equipa", "Согласовать с командой дату запуска"),
+      localDay(2),
+    ],
   ];
+  const present = s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿", "Presentar los diseños", "डिज़ाइन पेश करना", "Zaprezentować projekty", "Apresentar os designs", "Представить макеты");
   const cells = (row, tag = "td") => `<tr>${row.map((cell) => `<${tag}><p>${cell}</p></${tag}>`).join("")}</tr>`;
   const html =
-    s("<h2>Ziel</h2>", "<h2>Goal</h2>", "<h2>Objectif</h2>", "<h2>目标</h2>") +
+    s("<h2>Ziel</h2>", "<h2>Goal</h2>", "<h2>Objectif</h2>", "<h2>目标</h2>", "<h2>Objetivo</h2>", "<h2>लक्ष्य</h2>", "<h2>Cel</h2>", "<h2>Objetivo</h2>", "<h2>Цель</h2>") +
     s(
       "<p>Bis Ende November geht die neue Website live – schneller, klarer und auf jedem Gerät gut lesbar.</p>",
       "<p>The new website goes live by the end of November – faster, clearer and easy to read on every device.</p>",
       "<p>Le nouveau site sera en ligne fin novembre : plus rapide, plus clair et lisible sur tous les appareils.</p>",
       "<p>新网站将在 11 月底上线——更快、更清晰，在任何设备上都易于阅读。</p>",
+      "<p>El nuevo sitio web estará en línea a finales de noviembre: más rápido, más claro y fácil de leer en cualquier dispositivo.</p>",
+      "<p>नई वेबसाइट नवंबर के अंत तक लाइव होगी – तेज़, साफ़ और हर डिवाइस पर पढ़ने में आसान।</p>",
+      "<p>Nowa strona ruszy do końca listopada – szybsza, czytelniejsza i wygodna na każdym urządzeniu.</p>",
+      "<p>O novo site entra no ar até ao fim de novembro – mais rápido, mais claro e fácil de ler em qualquer dispositivo.</p>",
+      "<p>Новый сайт заработает к концу ноября – быстрее, понятнее и удобнее на любом устройстве.</p>",
     ) +
     s(
       '<aside data-callout="tip"><p>Entscheidungen und offene Fragen sammeln wir direkt auf dieser Seite.</p></aside>',
       '<aside data-callout="tip"><p>We collect decisions and open questions right on this page.</p></aside>',
       '<aside data-callout="tip"><p>Les décisions et les questions ouvertes sont réunies sur cette page.</p></aside>',
       '<aside data-callout="tip"><p>决定和待解决的问题都直接记录在这个页面上。</p></aside>',
+      '<aside data-callout="tip"><p>Recogemos las decisiones y las preguntas abiertas directamente en esta página.</p></aside>',
+      '<aside data-callout="tip"><p>फ़ैसले और खुले सवाल हम सीधे इसी पेज पर लिखते हैं।</p></aside>',
+      '<aside data-callout="tip"><p>Decyzje i otwarte pytania zbieramy bezpośrednio na tej stronie.</p></aside>',
+      '<aside data-callout="tip"><p>Reunimos as decisões e as questões em aberto diretamente nesta página.</p></aside>',
+      '<aside data-callout="tip"><p>Решения и открытые вопросы собираем прямо на этой странице.</p></aside>',
     ) +
-    s("<h2>Nächste Schritte</h2>", "<h2>Next steps</h2>", "<h2>Prochaines étapes</h2>", "<h2>后续步骤</h2>") +
+    s("<h2>Nächste Schritte</h2>", "<h2>Next steps</h2>", "<h2>Prochaines étapes</h2>", "<h2>后续步骤</h2>", "<h2>Próximos pasos</h2>", "<h2>अगले कदम</h2>", "<h2>Następne kroki</h2>", "<h2>Próximos passos</h2>", "<h2>Следующие шаги</h2>") +
     '<ul data-type="taskList">' +
-    task(s("Interviews auswerten", "Analyse the interviews", "Analyser les entretiens", "分析访谈结果"), true) +
-    task(s("Sitemap abstimmen", "Agree on the sitemap", "Valider l’arborescence", "确定网站地图"), true) +
-    task(`${s("Texte für die Startseite", "Copy for the home page", "Textes de la page d’accueil", "首页文案")} ${mention(people[0])}`) +
-    task(`${s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿")} ${mention(people[2])}`) +
+    task(s("Interviews auswerten", "Analyse the interviews", "Analyser les entretiens", "分析访谈结果", "Analizar las entrevistas", "इंटरव्यू का विश्लेषण करना", "Przeanalizować wywiady", "Analisar as entrevistas", "Проанализировать интервью"), true) +
+    task(s("Sitemap abstimmen", "Agree on the sitemap", "Valider l’arborescence", "确定网站地图", "Acordar el mapa del sitio", "साइटमैप तय करना", "Uzgodnić mapę strony", "Acordar o mapa do site", "Согласовать карту сайта"), true) +
+    task(`${s("Texte für die Startseite", "Copy for the home page", "Textes de la page d’accueil", "首页文案", "Textos de la página de inicio", "होम पेज के टेक्स्ट", "Teksty na stronę główną", "Textos da página inicial", "Тексты для главной страницы")} ${mention(people[0])}`) +
+    task(`${present} ${mention(people[2])}`) +
     myTasks.map(([text, due]) => task(text, false, due, mine)).join("") +
     "</ul>" +
-    s("<h2>Zeitplan</h2>", "<h2>Schedule</h2>", "<h2>Calendrier</h2>", "<h2>时间安排</h2>") +
+    s("<h2>Zeitplan</h2>", "<h2>Schedule</h2>", "<h2>Calendrier</h2>", "<h2>时间安排</h2>", "<h2>Calendario</h2>", "<h2>समय-सारणी</h2>", "<h2>Harmonogram</h2>", "<h2>Calendário</h2>", "<h2>График</h2>") +
     "<table><tbody>" +
-    cells(s(["Phase", "Wer", "Bis"], ["Phase", "Who", "Due"], ["Phase", "Qui", "Échéance"], ["阶段", "负责人", "截止"]), "th") +
-    cells([s("Konzept", "Concept", "Concept", "方案"), "Mara", s("6. Nov.", "Nov 6", "6 nov.", "11月6日")]) +
-    cells([s("Design", "Design", "Design", "设计"), "Aylin", s("13. Nov.", "Nov 13", "13 nov.", "11月13日")]) +
-    cells([s("Umsetzung", "Build", "Développement", "开发"), "Jonas", s("27. Nov.", "Nov 27", "27 nov.", "11月27日")]) +
+    cells(
+      s(["Phase", "Wer", "Bis"], ["Phase", "Who", "Due"], ["Phase", "Qui", "Échéance"], ["阶段", "负责人", "截止"], ["Fase", "Quién", "Fecha"], ["चरण", "कौन", "कब तक"], ["Etap", "Kto", "Do"], ["Fase", "Quem", "Até"], ["Этап", "Кто", "Срок"]),
+      "th",
+    ) +
+    cells([s("Konzept", "Concept", "Concept", "方案", "Concepto", "कॉन्सेप्ट", "Koncepcja", "Conceito", "Концепция"), first(people[0]), s("6. Nov.", "Nov 6", "6 nov.", "11月6日", "6 nov.", "6 नवंबर", "6 lis.", "6 nov.", "6 нояб.")]) +
+    cells([s("Design", "Design", "Design", "设计", "Diseño", "डिज़ाइन", "Projekt", "Design", "Дизайн"), first(people[2]), s("13. Nov.", "Nov 13", "13 nov.", "11月13日", "13 nov.", "13 नवंबर", "13 lis.", "13 nov.", "13 нояб.")]) +
+    cells([s("Umsetzung", "Build", "Développement", "开发", "Desarrollo", "डेवलपमेंट", "Wdrożenie", "Desenvolvimento", "Разработка"), first(people[1]), s("27. Nov.", "Nov 27", "27 nov.", "11月27日", "27 nov.", "27 नवंबर", "27 lis.", "27 nov.", "27 нояб.")]) +
     "</tbody></table>";
   db.prepare("INSERT INTO pages(id,workspace_id,space_id,parent_id,title,kind,created_by,position,icon,cover) VALUES(?,?,?,?,?,?,?,?,?,?)").run(
     kickoff, workspace, space, null, title, "document", user, -1, "🎯", "",
@@ -174,10 +226,9 @@ export function seed(dataDir, locale) {
   // the subtype, actor and params the inbox builds its line from in the
   // reader's language (lib/notification-display.ts).
   const titleOf = (id) => pages.find((p) => p.id === id).title;
-  const present = s("Entwürfe präsentieren", "Present the designs", "Présenter les maquettes", "展示设计稿");
   const inbox = [
     [people[0], `${people[0].name} hat dich in „${title}“ erwähnt`, kickoff, "mention", "mention", { page: title }, null, 0.3, false],
-    [people[1], `${people[1].name} kommentiert „${titleOf(ids.projects)}“`, ids.projects, "comment", "comment", { page: titleOf(ids.projects) }, s("Der Zeitplan fürs Onboarding passt so.", "The onboarding schedule works for me.", "Le calendrier de l’onboarding me va.", "入职安排的时间表没问题。"), 1.2, false],
+    [people[1], `${people[1].name} kommentiert „${titleOf(ids.projects)}“`, ids.projects, "comment", "comment", { page: titleOf(ids.projects) }, s("Der Zeitplan fürs Onboarding passt so.", "The onboarding schedule works for me.", "Le calendrier de l’onboarding me va.", "入职安排的时间表没问题。", "El calendario del onboarding me parece bien.", "ऑनबोर्डिंग का शेड्यूल मुझे ठीक लगता है।", "Harmonogram onboardingu mi pasuje.", "O calendário do onboarding parece-me bem.", "График онбординга меня устраивает."), 1.2, false],
     [people[2], `${people[2].name} hat dir eine Aufgabe in „${title}“ gegeben: ${present}`, kickoff, "mention", "assignment", { page: title, task: present }, null, 3, false],
     [people[0], `${people[0].name} hat „${titleOf(ids.whiteboard)}“ geändert`, ids.whiteboard, "change", "change", { page: titleOf(ids.whiteboard) }, null, 20, true],
     [people[1], `${people[1].name} hat „${titleOf(ids.team)}“ mit dir geteilt`, ids.team, "share", "share", { page: titleOf(ids.team) }, null, 28, true],
@@ -276,13 +327,21 @@ export async function withFlowplan({ flowplan, port, distDir, locale, browser, k
 
 // What the reader types into "Aufgabe hinzufügen …" on My tasks: a task,
 // a due date and "!1h" – a reminder an hour before (lib/task-reminder-parse.ts).
-// Chinese has no date words there; an ISO date works in every language.
+// Date words are German, English and French only (lib/capture-parse.ts):
+// Chinese takes an ISO date, the others tomorrow's date the way it is
+// written there – day first, "17/12" or "17.12." (both work in every language).
 const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+const dayMonth = (sep, end = "") => tomorrow().slice(5).split("-").reverse().map(Number).join(sep) + end;
 export const QUICK_TASK = {
   de: () => "Angebot senden morgen 10:00 !1h",
   en: () => "Send the quote tomorrow 10am !1h",
   fr: () => "Envoyer le devis demain 10h !1h",
   zh: () => `发送报价 ${tomorrow()} 10:00 !1h`,
+  es: () => `Enviar el presupuesto ${dayMonth("/")} 10:00 !1h`,
+  hi: () => `कोटेशन भेजना ${dayMonth("/")} 10:00 !1h`,
+  pl: () => `Wysłać ofertę ${dayMonth(".", ".")} 10:00 !1h`,
+  pt: () => `Enviar o orçamento ${dayMonth("/")} 10:00 !1h`,
+  ru: () => `Отправить смету ${dayMonth(".", ".")} 10:00 !1h`,
 };
 export async function typeQuickTask(page, locale, delay = 20) {
   const field = page.locator(".my-tasks-add input, .my-tasks-add textarea").first();
@@ -309,22 +368,42 @@ export function sessionFor(dataDir, userId) {
 
 // What the others write, per language.
 export const TOGETHER = {
-  channel: { de: "website-relaunch", en: "website-relaunch", fr: "refonte-du-site", zh: "网站改版" },
-  topic: { de: "Vom Kickoff bis zum Launch", en: "From kickoff to launch", fr: "Du lancement à la mise en ligne", zh: "从启动到上线" },
+  channel: { de: "website-relaunch", en: "website-relaunch", fr: "refonte-du-site", zh: "网站改版", es: "nuevo-sitio-web", hi: "वेबसाइट-रीलॉन्च", pl: "nowa-strona", pt: "novo-site", ru: "редизайн-сайта" },
+  topic: {
+    de: "Vom Kickoff bis zum Launch",
+    en: "From kickoff to launch",
+    fr: "Du lancement à la mise en ligne",
+    zh: "从启动到上线",
+    es: "Del kickoff al lanzamiento",
+    hi: "किकऑफ़ से लॉन्च तक",
+    pl: "Od kick-offu do startu",
+    pt: "Do kickoff ao lançamento",
+    ru: "От старта до запуска",
+  },
   messages: {
     de: ["Die neuen Entwürfe für die Startseite sind fertig 🎉", "Sehen super aus! Im Kickoff-Dokument hab ich eine Frage kommentiert.", "Kurzer Call jetzt? Dann klären wir den Zeitplan.", "Passt, bin gleich dabei 👍"],
     en: ["The new home page designs are ready 🎉", "They look great! I left a question in the kickoff doc.", "Quick call now? Then we can settle the schedule.", "Sounds good, joining in a sec 👍"],
     fr: ["Les nouvelles maquettes de l’accueil sont prêtes 🎉", "Superbes ! J’ai commenté une question dans le document de lancement.", "Un appel rapide maintenant ? On cale le calendrier.", "Parfait, j’arrive 👍"],
     zh: ["首页的新设计稿做好了 🎉", "看起来很棒！我在启动会文档里留了一个问题。", "现在简单通个话？把时间安排定下来。", "好的，马上加入 👍"],
+    es: ["Los nuevos diseños de la página de inicio están listos 🎉", "¡Se ven geniales! Dejé una pregunta en el documento del kickoff.", "¿Una llamada rápida ahora? Así cerramos el calendario.", "Perfecto, me uno enseguida 👍"],
+    hi: ["होम पेज के नए डिज़ाइन तैयार हैं 🎉", "बहुत बढ़िया लग रहे हैं! मैंने किकऑफ़ डॉक्यूमेंट में एक सवाल पूछा है।", "अभी एक छोटी कॉल करें? फिर शेड्यूल तय कर लेते हैं।", "ठीक है, अभी जुड़ती हूं 👍"],
+    pl: ["Nowe projekty strony głównej są gotowe 🎉", "Wyglądają świetnie! Zostawiłam pytanie w dokumencie z kick-offu.", "Krótka rozmowa teraz? Ustalimy harmonogram.", "Pasuje, zaraz dołączam 👍"],
+    pt: ["Os novos designs da página inicial estão prontos 🎉", "Estão ótimos! Deixei uma pergunta no documento do kickoff.", "Uma chamada rápida agora? Assim fechamos o calendário.", "Combinado, já entro 👍"],
+    ru: ["Новые макеты главной страницы готовы 🎉", "Выглядят отлично! Я оставила вопрос в документе со старта.", "Быстрый созвон сейчас? Заодно утвердим график.", "Отлично, сейчас подключусь 👍"],
   },
   // Typed live by Mara at the end of the goal, the phrase Aylin comments on, and her comment.
-  typing: { de: " Mobil zuerst.", en: " Mobile first.", fr: " Mobile d’abord.", zh: "移动端优先。" },
-  anchor: { de: "Ende November", en: "end of November", fr: "fin novembre", zh: "11 月底" },
+  typing: { de: " Mobil zuerst.", en: " Mobile first.", fr: " Mobile d’abord.", zh: "移动端优先。", es: " Primero, el móvil.", hi: " पहले मोबाइल।", pl: " Najpierw telefony.", pt: " Primeiro, o telemóvel.", ru: " Сначала мобильная версия." },
+  anchor: { de: "Ende November", en: "end of November", fr: "fin novembre", zh: "11 月底", es: "finales de noviembre", hi: "नवंबर के अंत", pl: "końca listopada", pt: "fim de novembro", ru: "концу ноября" },
   comment: {
     de: "Schaffen wir das bis zum 20.? Dann bleibt Zeit zum Testen.",
     en: "Can we make it by the 20th? That leaves time for testing.",
     fr: "On peut viser le 20 ? Il resterait du temps pour tester.",
     zh: "能在 20 号前完成吗？这样还有时间测试。",
+    es: "¿Llegamos para el día 20? Así queda tiempo para probar.",
+    hi: "क्या हम 20 तारीख तक कर पाएंगे? तब टेस्टिंग का समय बचेगा।",
+    pl: "Damy radę do 20.? Zostanie czas na testy.",
+    pt: "Conseguimos até dia 20? Assim fica tempo para testar.",
+    ru: "Успеем к 20-му? Тогда останется время на тесты.",
   },
 };
 

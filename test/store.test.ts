@@ -18,8 +18,12 @@ const PLAY = ["de-DE", "en-US", "es-ES", "fr-FR", "hi-IN", "pl-PL", "pt-PT", "ru
 // Listings that have their texts but no pictures of their own yet: until
 // npm run screenshots / store:captures / store:export make them, both stores
 // show the primary language's (en-US) screenshots for them (store/README.md
-// → Languages without screenshots).
-const TEXT_ONLY = new Set(["es-ES", "hi", "hi-IN", "pl", "pt-PT", "ru", "pl-PL", "ru-RU"]);
+// → Screenshots). Every language has its own now.
+const TEXT_ONLY = new Set<string>([]);
+// App Store languages without a preview video of their own yet (npm run
+// preview): App Store Connect shows none for them (store/README.md →
+// Preview video).
+const NO_PREVIEW = new Set(["es-ES", "hi", "pl", "pt-PT", "ru"]);
 const SHOTS = APP_STORE.filter((locale) => !TEXT_ONLY.has(locale));
 const PLAY_SHOTS = PLAY.filter((locale) => !TEXT_ONLY.has(locale));
 const read = (...path: string[]) => readFileSync(join(STORE, ...path), "utf8").trim();
@@ -166,7 +170,8 @@ function mp4(file: string) {
 test("App Store preview video: one per language, 886×1920, 15–30 s, uploaded by fastlane ios previews", () => {
   // App Store Connect Help → App preview specifications; the 6.9" iPhone set
   // is previewType IPHONE_67 in the API (fastlane/Fastfile → App preview videos).
-  for (const locale of SHOTS) {
+  for (const locale of SHOTS.filter((l) => NO_PREVIEW.has(l))) assert.ok(!existsSync(join(STORE, "app-store", "preview", locale)), `${locale} has a preview video now: take it out of NO_PREVIEW`);
+  for (const locale of SHOTS.filter((l) => !NO_PREVIEW.has(l))) {
     const file = join(STORE, "app-store", "preview", locale, "flowplan-preview-iphone.mp4");
     assert.ok(existsSync(file), `${locale} has no preview video`);
     const video = mp4(file);

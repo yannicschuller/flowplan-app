@@ -18,10 +18,11 @@ export const SCREENSHOT_FONTS: Record<ScreenshotFontId, { name: string; family: 
     family: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   },
   "template-serif": { name: "Georgia", family: "Georgia, 'Times New Roman', serif" },
-  // Flowplan's headline font (app/globals.css), Chinese from the system.
+  // Flowplan's headline font (app/globals.css) with its Cyrillic, Hindi in
+  // Noto Sans Devanagari (bundled), Chinese from the system.
   "flowplan": {
     name: "Flowplan (Inter Tight)",
-    family: '"Inter Tight", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", sans-serif',
+    family: '"Inter Tight", "Noto Sans Devanagari", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", sans-serif',
   },
   // Named system fonts ship with macOS; elsewhere they fall back to the listed
   // alternatives, so export on the machine whose fonts you designed with.

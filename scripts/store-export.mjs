@@ -8,8 +8,8 @@
 //   npm run store:export -- --editor http://127.0.0.1:3000 --contact /tmp/review
 //
 // Writes
-//   store/app-store/screenshots/<de-DE|en-US|fr-FR|zh-Hans>/NN-name-<iphone-69|iphone-65|ipad-13>.png
-//   store/app-store/creative/<de-DE|en-US|fr-FR|zh-Hans>/universal.png   (5244×2950)
+//   store/app-store/screenshots/<de-DE|en-US|fr-FR|zh-Hans|es-ES|hi|pl|pt-PT|ru>/NN-name-<iphone-69|iphone-65|ipad-13>.png
+//   store/app-store/creative/<de-DE|…|ru>/universal.png   (5244×2950)
 // replacing what was there, as PNG without alpha, compressed to a palette.
 // --contact also writes one contact sheet per device and language.
 import { chromium } from "playwright";
@@ -29,7 +29,8 @@ const { values: args } = parseArgs({
 const root = new URL("..", import.meta.url).pathname;
 // The zip library the editor itself uses (tools/store-editor/node_modules).
 const JSZip = createRequire(`${root}tools/store-editor/package.json`)("jszip");
-const STORE = { de: "de-DE", en: "en-US", fr: "fr-FR", "zh-Hans": "zh-Hans" };
+// The editor's language codes → the App Store's folders (fastlane deliver).
+const STORE = { de: "de-DE", en: "en-US", fr: "fr-FR", "zh-Hans": "zh-Hans", es: "es-ES", hi: "hi", pl: "pl", "pt-PT": "pt-PT", ru: "ru" };
 // The editor's export sizes → the App Store device slots of the upload.
 const SLOTS = { "iphone/1320x2868": "iphone-69", "iphone/1284x2778": "iphone-65", "ipad/2064x2752": "ipad-13" };
 const project = JSON.parse(readFileSync(`${root}tools/store-editor/app-store-screenshots.json`, "utf8"));

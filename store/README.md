@@ -26,9 +26,9 @@ All icon sizes inside the apps are generated with `npm run icons`: the iOS asset
 
 `npm test` (part of `npm run check`) checks the listing: the language folders of both stores, App Store and Play limits for every language (name and subtitle 30 characters, keywords 100 bytes without spaces after commas, promotional text 170, descriptions 4000, Play short description 80, changelogs 500; characters counted as Unicode code points), no other apps' names, and every screenshot's size, PNG without alpha and count ([`test/store.test.ts`](../test/store.test.ts)). The keywords are checked in bytes, the stricter reading of Apple's limit: a Chinese character is 3 bytes in UTF-8, so the Chinese keywords hold about 30 characters (`zh-Hans/keywords.txt`: 90 bytes).
 
-## Languages without screenshots
+## Spanish, Hindi, Polish, Portuguese and Russian
 
-Spanish, Hindi, Polish, European Portuguese and Russian have their texts (name, subtitle, keywords, promotional text, description, release notes; Play title, descriptions and changelogs) but no screenshots, creative assets or Play images of their own yet (`TEXT_ONLY` in [`test/store.test.ts`](../test/store.test.ts)). Until they exist, App Store Connect and Play Console show the primary language's (en-US) screenshots for these localizations; `fastlane ios metadata` uploads their texts and leaves their screenshots alone. To give them their own, extend the screenshot scripts' languages (`scripts/store-style.mjs`, `scripts/store-flowplan.mjs`, `--locales`), add the language to the editor's deck (`tools/store-editor`, More → Languages), run `npm run screenshots`, `npm run store:captures` and `npm run store:export`, and take the locale out of `TEXT_ONLY`.
+Spanish, Hindi, Polish, European Portuguese and Russian have their texts (name, subtitle, keywords, promotional text, description, release notes; Play title, descriptions and changelogs), their own App Store screenshots, creative asset and Google Play images, made like the others ([Screenshots](#screenshots)). Not yet: their App Store preview videos (`NO_PREVIEW` in [`test/store.test.ts`](../test/store.test.ts); `npm run preview` knows only de, en, fr and zh so far) – App Store Connect shows no preview for them until then.
 
 - **App Store Connect** names them *Spanish (Spain)* (*Spanisch (Spanien)*), *Hindi* (*Hindi*), *Polish* (*Polnisch*), *Portuguese (Portugal)* (*Portugiesisch (Portugal)*) and *Russian* (*Russisch*). `fastlane ios metadata` creates the localizations of the version; check afterwards under the version that all five are there. Latin America (*Spanish (Mexico)*, `es-MX`) has no folder of its own: without a localization there, App Store users in Latin America see the es-ES listing or the primary language, depending on their storefront; add it in App Store Connect by hand (copying es-ES) if wanted.
 - **Play Console** names them *Spanish (Spain) – es-ES*, *Hindi – hi-IN*, *Polish – pl-PL*, *Portuguese (Portugal) – pt-PT* and *Russian – ru-RU* (*Manage translations*).
@@ -50,18 +50,18 @@ Eight per device and language, the same order everywhere, designed and exported 
 | --- | --- |
 | `01-home` | Start page – everything in one place, on your own server |
 | `02-tasks` | My tasks while a task is typed with "morgen 10:00 !1h": the date and reminder chips, magnified |
-| `03-together` | The kick-off document with Mara's and Jonas's live cursors (iPad: with Aylin's comment open); on iPhone behind it the channel with a running call |
+| `03-together` | The kick-off document with Mara's and Jonas's live cursors (iPad: with Aylin's comment open); on iPhone behind it the channel with a running call (the people have names of the listing's language in es, hi, pl, pt-PT and ru) |
 | `04-glance` | German: the home screen with the widgets in two instances' colours (real renders, below); other languages: the inbox |
 | `05-board` | The projects database as board |
 | `06-whiteboard` | Whiteboard with notes, a flow and a mind map |
 | `07-plan` | Phones: the journal; iPad: the projects as timeline |
 | `08-servers` | Closer: one app, several servers (app.flowplan.org and two example.org/.net hosts) |
 
-Everything on the screens is the real Flowplan web app – its demo workspace in the listing's language plus a few made-up pages, people, messages, a call and notifications (`scripts/store-flowplan.mjs`: `seed`, `seedChat`, `othersAtWork`; no real persons or companies). The made-up people get their own sessions in the throwaway data directory and act in their own browsers: they type, comment through the editor and join a call (cameras off, Chromium's fake devices).
+Everything on the screens is the real Flowplan web app – its demo workspace in the listing's language plus a few made-up pages, people, messages, a call and notifications (`scripts/store-flowplan.mjs`: `seed`, `seedChat`, `othersAtWork`, `PEOPLE`; no real persons or companies; Spanish, Hindi, Polish, Portuguese and Russian have made-up names of their own, the others share Mara, Jonas and Aylin). The made-up people get their own sessions in the throwaway data directory and act in their own browsers: they type, comment through the editor and join a call (cameras off, Chromium's fake devices).
 
 The widgets are the real renders of the widget screenshot CI (`tools/widget-snapshots` on `ci/widget-screenshots`: the shipped SwiftUI views drawn in a simulator, flowplan-app#13), fetched from the branch `widget-screenshots` (`scripts/store-widgets.mjs`, `WIDGET_RENDERS`) and placed on a drawn wallpaper. The CI renders German sample content only, so only the German set has the widgets screen; when it renders other languages, point `WIDGET_RENDERS` at them and drop `GLANCE` in `scripts/store-captures.mjs`.
 
-To make them again, with the Flowplan repository next to this one and its dependencies installed (and, for the Chinese images, a font with Simplified Chinese glyphs: on Linux `fonts-noto-cjk`, on macOS PingFang SC):
+To make them again, with the Flowplan repository next to this one and its dependencies installed (and, for the Chinese and Hindi captures, system fonts with Simplified Chinese and Devanagari glyphs: on Linux `fonts-noto-cjk` and any Devanagari font such as FreeSans or Noto Sans Devanagari, on macOS they are there). The headlines need nothing installed: Inter Tight (with its Cyrillic) and Noto Sans Devanagari come with the editor (`tools/store-editor/public/fonts/brand`); in Russian and Hindi the *emphasised* word takes only the accent colour, as in Chinese (Instrument Serif has no Cyrillic or Devanagari).
 
 ```sh
 npm run screenshots            # starts a Flowplan dev server per language, writes store/.cache/raw/
@@ -72,7 +72,11 @@ npm run store:export -- --contact /tmp/review   # also one contact sheet per dev
 npm test                       # sizes, alpha, counts
 ```
 
-`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan; for the creative asset also tasklist, cursors, calendar), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp). Google Play's images (`npm run store:images`) are still the earlier set and were not made again.
+`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan; for the creative asset also tasklist, cursors, calendar), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp).
+
+Google Play's images come from `npm run store:images` (`scripts/store-images.mjs`), not from the editor: the same screens as the App Store set in its order, with the channel in place of the closer (home, tasks, together, inbox, board, whiteboard, plan, chat), each under a headline from `CAPTIONS` (`scripts/store-style.mjs`), plus the feature graphic. They need Play's captures, which the App Store run leaves out: `npm run screenshots -- --locales es --only iphone-69,ipad-13,android-phone,android-7,android-10`, then `npm run store:images -- --locales es`. Spanish, Hindi, Polish, Portuguese and Russian have this set; German, English, French and Chinese still have the earlier one (made from captures that no longer exist; running `store:images` for them replaces it with this set).
+
+The Flowplan dev server's first compile takes several GB of memory and disk (the dist folder `.next/store-screenshots` in the Flowplan checkout grows to 6–14 GB; delete it when done). On a small machine run one language at a time.
 
 ## Preview video
 
