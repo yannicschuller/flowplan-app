@@ -9,22 +9,25 @@
 //
 // The App Store's screenshots and creative asset come from the store editor
 // instead (tools/store-editor, npm run store:export – store/README.md →
-// Screenshots); this script only writes Google Play's images. They are still
-// the earlier set: Play's captures (android-* devices, the old shot names of
-// CAPTIONS) are not part of the App Store run, and shots without a caption
-// here are skipped.
+// Screenshots); this script only writes Google Play's images, from Play's
+// captures (the android-* devices, which the App Store run leaves out):
+//   npm run screenshots -- --locales es --only iphone-69,ipad-13,android-phone,android-7,android-10
+// The screens are those of the App Store set, in its order (PLAY_SHOTS),
+// with the channel in place of the closer. German, English, French and
+// Chinese still have the earlier set (made from captures that no longer
+// exist); running this for them replaces it with this one.
 //
 // Writes the layout fastlane supply reads:
-//   store/google-play/<de-DE|en-US|fr-FR|zh-CN>/images/{phoneScreenshots,sevenInchScreenshots,tenInchScreenshots}/N.png
-//   store/google-play/<de-DE|en-US|fr-FR|zh-CN>/images/{featureGraphic.png,icon.png}
-// A language whose raw screenshots are missing is left as it is.
+//   store/google-play/<de-DE|en-US|…|ru-RU>/images/{phoneScreenshots,sevenInchScreenshots,tenInchScreenshots}/N.png
+//   store/google-play/<de-DE|en-US|…|ru-RU>/images/{featureGraphic.png,icon.png}
+// A language whose Play captures are missing is left as it is.
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { DEVICES } from "./devices.mjs";
 import { dataUrl, screen } from "./frame.mjs";
-import { CAPTIONS, FONTS, PAPER, STORE_LOCALES, esc, headline, htmlLang } from "./store-style.mjs";
+import { BRAND_FONTS, CAPTIONS, FONTS, PAPER, STORE_LOCALES, esc, headline, htmlLang } from "./store-style.mjs";
 
 const { values: args } = parseArgs({
   options: {
@@ -46,12 +49,25 @@ const OUTPUT = {
   "android-10": [1600, 2560],
 };
 const PLAY_FOLDER = { "android-phone": "phoneScreenshots", "android-7": "sevenInchScreenshots", "android-10": "tenInchScreenshots" };
+// The raw shots (scripts/screenshots.mjs) Play shows, in this order.
+const PLAY_SHOTS = ["home", "tasks", "together", "inbox", "board", "whiteboard", "plan", "chat"];
+// Instrument Serif and Sans have no Cyrillic or Devanagari: there the
+// headline and its line are set in the App Store deck's faces (Inter Tight,
+// Noto Sans Devanagari), as the store editor does.
+const SCRIPT_FONTS = `${BRAND_FONTS}
+  :lang(ru) h1,:lang(hi) h1{font-family:"Inter Tight","Noto Sans Devanagari",sans-serif;font-weight:750;letter-spacing:-.025em;line-height:1.2}
+  :lang(ru) p,:lang(hi) p{font-family:"Inter Tight","Noto Sans Devanagari",sans-serif}`;
 
 const FEATURE = {
   de: "Notizen, Projekte und dein Team – auf deinem Server.",
   en: "Notes, projects and your team – on your own server.",
   fr: "Notes, projets et ton équipe – sur ton serveur.",
   zh: "笔记、项目和你的团队——在你自己的服务器上。",
+  es: "Notas, proyectos y tu equipo – en tu propio servidor.",
+  hi: "नोट्स, प्रोजेक्ट और आपकी टीम – आपके अपने सर्वर पर।",
+  pl: "Notatki, projekty i Twój zespół – na Twoim serwerze.",
+  pt: "Notas, projetos e a sua equipa – no seu próprio servidor.",
+  ru: "Заметки, проекты и команда – на вашем сервере.",
 };
 
 // A modern device: thin dark bezel, a light metal edge, a soft shadow.
@@ -68,7 +84,8 @@ function device(dev, meta, shot, screenWidth) {
 
 function poster(width, height, dev, shot, meta, [title, subtitle], lang) {
   const tablet = dev.tablet;
-  const title1 = Math.round(width * (tablet ? 0.062 : 0.086));
+  // The sans faces of Cyrillic and Devanagari run larger than Instrument Serif.
+  const title1 = Math.round(width * (tablet ? 0.062 : 0.086) * (lang === "ru" || lang === "hi" ? 0.78 : 1));
   const sub = Math.round(width * (tablet ? 0.024 : 0.036));
   const top = Math.round(height * (tablet ? 0.055 : 0.062));
   // The same room for the text on every frame (one line of headline, two
@@ -78,7 +95,7 @@ function poster(width, height, dev, shot, meta, [title, subtitle], lang) {
   // The device is as large as fits, running a little off the bottom edge.
   const bleed = height * (tablet ? 0.05 : 0.07);
   const screenWidth = Math.round(Math.min(width * (tablet ? 0.8 : 0.82), ((height - textHeight + bleed) * dev.width) / dev.height));
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${FONTS}
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${FONTS}${SCRIPT_FONTS}
     *{box-sizing:border-box}html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}
     body{background:${PAPER};color:#1d1c22;display:flex;flex-direction:column;align-items:center;font-family:"Instrument Sans",system-ui,sans-serif}
     h1{margin:${top}px ${Math.round(width * 0.07)}px 0;font:400 ${title1}px/1.04 "Instrument Serif",Georgia,serif;letter-spacing:-.012em;text-align:center;text-wrap:balance}
@@ -92,7 +109,7 @@ function poster(width, height, dev, shot, meta, [title, subtitle], lang) {
 
 function featureGraphic(shot, meta, tagline, lang) {
   const dev = DEVICES["android-phone"];
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${FONTS}
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${FONTS}${SCRIPT_FONTS}
     html,body{margin:0;width:1024px;height:500px;overflow:hidden}
     body{background:${PAPER};font-family:"Instrument Sans",system-ui,sans-serif;color:#1d1c22;position:relative}
     .text{position:absolute;left:64px;top:138px;width:540px}
@@ -118,6 +135,19 @@ async function render(html, [width, height], file) {
   await page.setViewportSize({ width, height });
   await page.setContent(html, { waitUntil: "load" });
   await page.evaluate(() => document.fonts.ready);
+  // The header has room for one line of headline (poster()): a longer one
+  // (Polish, Russian, Hindi) gets smaller until it fits.
+  await page.evaluate(() => {
+    const h1 = document.querySelector("header h1");
+    if (!h1) return;
+    const style = getComputedStyle(h1);
+    let size = parseFloat(style.fontSize);
+    const ratio = parseFloat(style.lineHeight) / size;
+    while (h1.getBoundingClientRect().height > size * ratio * 1.5 && size > 24) {
+      size -= 1;
+      h1.style.fontSize = `${size}px`;
+    }
+  });
   await writePng(await page.screenshot({ type: "png" }), file);
 }
 
@@ -143,11 +173,10 @@ for (const [short, { appStore: locale, play }] of Object.entries(STORE_LOCALES))
     if (dev.platform === "ios") continue;
     const dir = `${raw}/${short}/${key}`;
     if (!existsSync(dir)) continue;
-    const shots = readdirSync(dir).filter((f) => f.endsWith(".png")).sort();
     const row = [];
     let n = 0;
-    for (const file of shots) {
-      const name = file.replace(/\.png$/, "");
+    for (const name of PLAY_SHOTS.filter((shot) => existsSync(`${dir}/${shot}.png`))) {
+      const file = `${name}.png`;
       const meta = JSON.parse(readFileSync(`${dir}/${name}.json`, "utf8"));
       const caption = CAPTIONS[dev.width >= 760 && CAPTIONS[`${name}-wide`] ? `${name}-wide` : name]?.[short];
       if (!caption) continue;
@@ -159,7 +188,7 @@ for (const [short, { appStore: locale, play }] of Object.entries(STORE_LOCALES))
     }
     if (key === "android-phone" && row.length) sheet.push(row);
   }
-  const home = `${raw}/${short}/android-phone/01-home`;
+  const home = `${raw}/${short}/android-phone/home`;
   if (existsSync(`${home}.png`)) {
     const images = `${root}store/google-play/${play}/images`;
     await render(featureGraphic(`${home}.png`, JSON.parse(readFileSync(`${home}.json`, "utf8")), FEATURE[short], htmlLang(short)), [1024, 500], `${images}/featureGraphic.png`);

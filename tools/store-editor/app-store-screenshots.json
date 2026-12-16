@@ -8,7 +8,12 @@
     "de",
     "en",
     "fr",
-    "zh-Hans"
+    "zh-Hans",
+    "es",
+    "hi",
+    "pl",
+    "pt-PT",
+    "ru"
   ],
   "locale": "de",
   "device": "iphone",
@@ -23,13 +28,23 @@
           "de": "OPEN SOURCE · SELBST GEHOSTET",
           "en": "OPEN SOURCE · SELF-HOSTED",
           "fr": "OPEN SOURCE · AUTO-HÉBERGÉ",
-          "zh-Hans": "开源 · 自行托管"
+          "zh-Hans": "开源 · 自行托管",
+          "es": "CÓDIGO ABIERTO · AUTOALOJADO",
+          "hi": "ओपन सोर्स · सेल्फ़-होस्टेड",
+          "pl": "OPEN SOURCE · WŁASNY SERWER",
+          "pt-PT": "CÓDIGO ABERTO · AUTOALOJADO",
+          "ru": "ОТКРЫТЫЙ КОД · СВОЙ СЕРВЕР"
         },
         "headline": {
           "de": "Alles an einem Ort.\nAuf *deinem* Server.",
           "en": "All in one place.\nOn *your* server.",
           "fr": "Tout en un.\nSur *votre* serveur.",
-          "zh-Hans": "一切尽在一处，\n数据归*你*所有。"
+          "zh-Hans": "一切尽在一处，\n数据归*你*所有。",
+          "es": "Todo en un lugar.\nEn *tu* servidor.",
+          "hi": "सब कुछ एक जगह।\n*आपके* सर्वर पर।",
+          "pl": "Wszystko w jednym.\nNa *Twoim* serwerze.",
+          "pt-PT": "Tudo num só lugar.\nNo *seu* servidor.",
+          "ru": "Всё в одном месте.\nНа *вашем* сервере."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/home.png",
         "transforms": {
@@ -54,13 +69,23 @@
           "de": "MEINE AUFGABEN",
           "en": "MY TASKS",
           "fr": "MES TÂCHES",
-          "zh-Hans": "我的任务"
+          "zh-Hans": "我的任务",
+          "es": "MIS TAREAS",
+          "hi": "मेरे टास्क",
+          "pl": "MOJE ZADANIA",
+          "pt-PT": "AS MINHAS TAREFAS",
+          "ru": "МОИ ЗАДАЧИ"
         },
         "headline": {
           "de": "Alles Fällige.\nAus *jedem* Bereich.",
           "en": "Everything due.\nFrom *every* project.",
           "fr": "Tout ce qui est dû.\nDe *chaque* projet.",
-          "zh-Hans": "所有待办，\n来自*每个*项目。"
+          "zh-Hans": "所有待办，\n来自*每个*项目。",
+          "es": "Todo lo pendiente.\nDe *cada* proyecto.",
+          "hi": "सारे बाकी काम।\n*हर* प्रोजेक्ट से।",
+          "pl": "Wszystkie terminy.\nZ *każdego* projektu.",
+          "pt-PT": "Todos os prazos.\nDe *cada* projeto.",
+          "ru": "Все сроки.\nИз *каждого* проекта."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/tasks.png",
         "transforms": {
@@ -97,13 +122,23 @@
           "de": "LIVE ZUSAMMEN",
           "en": "LIVE TOGETHER",
           "fr": "EN DIRECT",
-          "zh-Hans": "实时协作"
+          "zh-Hans": "实时协作",
+          "es": "EN VIVO",
+          "hi": "लाइव सहयोग",
+          "pl": "RAZEM NA ŻYWO",
+          "pt-PT": "EM DIRETO",
+          "ru": "ВМЕСТЕ ОНЛАЙН"
         },
         "headline": {
           "de": "Zusammen arbeiten.\n*Live.*",
           "en": "Work together.\n*Live.*",
           "fr": "Travaillez ensemble.\n*En direct.*",
-          "zh-Hans": "一起工作，\n*实时*同步。"
+          "zh-Hans": "一起工作，\n*实时*同步。",
+          "es": "Trabajo en equipo.\n*En vivo.*",
+          "hi": "मिलकर काम करें।\n*लाइव।*",
+          "pl": "Pracujcie razem.\n*Na żywo.*",
+          "pt-PT": "Trabalhe em equipa.\n*Em direto.*",
+          "ru": "Работайте вместе.\n*Вживую.*"
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/together.png",
         "screenshotSecondary": "/screenshots/apple/iphone/{locale}/chat.png",
@@ -137,13 +172,23 @@
           "de": "WIDGETS IN DEINER FARBE",
           "en": "INBOX",
           "fr": "BOÎTE DE RÉCEPTION",
-          "zh-Hans": "收件箱"
+          "zh-Hans": "收件箱",
+          "es": "BANDEJA DE ENTRADA",
+          "hi": "इनबॉक्स",
+          "pl": "SKRZYNKA ODBIORCZA",
+          "pt-PT": "CAIXA DE ENTRADA",
+          "ru": "ВХОДЯЩИЕ"
         },
         "headline": {
           "de": "Dein Tag,\n*auf einen Blick*.",
           "en": "Never miss\na *mention*.",
           "fr": "Ne manquez\n*aucune* mention.",
-          "zh-Hans": "*不再*错过\n任何提及。"
+          "zh-Hans": "*不再*错过\n任何提及。",
+          "es": "No te pierdas\n*ninguna* mención.",
+          "hi": "कोई भी *उल्लेख*\nन छूटे।",
+          "pl": "Nie przegap\n*żadnej* wzmianki.",
+          "pt-PT": "Não perca\n*nenhuma* menção.",
+          "ru": "Не пропустите\n*ни одного* упоминания."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/glance.png",
         "inverted": true,
@@ -169,13 +214,23 @@
           "de": "DATENBANKEN",
           "en": "DATABASES",
           "fr": "BASES DE DONNÉES",
-          "zh-Hans": "数据库"
+          "zh-Hans": "数据库",
+          "es": "BASES DE DATOS",
+          "hi": "डेटाबेस",
+          "pl": "BAZY DANYCH",
+          "pt-PT": "BASES DE DADOS",
+          "ru": "БАЗЫ ДАННЫХ"
         },
         "headline": {
           "de": "Jedes Projekt\n*im Blick*.",
           "en": "Every project,\n*at a glance*.",
           "fr": "Chaque projet,\n*d’un coup d’œil*.",
-          "zh-Hans": "每个项目，\n*一目了然*。"
+          "zh-Hans": "每个项目，\n*一目了然*。",
+          "es": "Cada proyecto,\n*de un vistazo*.",
+          "hi": "हर प्रोजेक्ट,\n*एक नज़र में*।",
+          "pl": "Każdy projekt\n*pod kontrolą*.",
+          "pt-PT": "Cada projeto,\n*num relance*.",
+          "ru": "Каждый проект\n*как на ладони*."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/board.png",
         "transforms": {
@@ -201,13 +256,23 @@
           "de": "WHITEBOARD",
           "en": "WHITEBOARD",
           "fr": "TABLEAU BLANC",
-          "zh-Hans": "白板"
+          "zh-Hans": "白板",
+          "es": "PIZARRA",
+          "hi": "व्हाइटबोर्ड",
+          "pl": "TABLICA",
+          "pt-PT": "QUADRO BRANCO",
+          "ru": "ДОСКА"
         },
         "headline": {
           "de": "Platz für\n*große* Ideen.",
           "en": "Room for\n*big* ideas.",
           "fr": "Place aux\n*grandes* idées.",
-          "zh-Hans": "给*大*想法\n留出空间。"
+          "zh-Hans": "给*大*想法\n留出空间。",
+          "es": "Espacio para\nideas *grandes*.",
+          "hi": "*बड़े* आइडिया के लिए\nपूरी जगह।",
+          "pl": "Miejsce na\n*wielkie* pomysły.",
+          "pt-PT": "Espaço para\n*grandes* ideias.",
+          "ru": "Место для\n*больших* идей."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/whiteboard.png",
         "transforms": {
@@ -232,13 +297,23 @@
           "de": "JOURNAL",
           "en": "JOURNAL",
           "fr": "JOURNAL",
-          "zh-Hans": "日记"
+          "zh-Hans": "日记",
+          "es": "DIARIO",
+          "hi": "जर्नल",
+          "pl": "DZIENNIK",
+          "pt-PT": "DIÁRIO",
+          "ru": "ДНЕВНИК"
         },
         "headline": {
           "de": "Dein Journal.\n*Jeden* Tag.",
           "en": "A journal\nfor *every* day.",
           "fr": "Un journal\npour *chaque* jour.",
-          "zh-Hans": "*每一天*\n都值得记录。"
+          "zh-Hans": "*每一天*\n都值得记录。",
+          "es": "Un diario\npara *cada* día.",
+          "hi": "*हर* दिन के लिए\nएक जर्नल।",
+          "pl": "Dziennik\nna *każdy* dzień.",
+          "pt-PT": "Um diário\npara *cada* dia.",
+          "ru": "Дневник\nна *каждый* день."
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/plan.png",
         "transforms": {
@@ -263,13 +338,23 @@
           "de": "PROFILE",
           "en": "PROFILES",
           "fr": "PROFILS",
-          "zh-Hans": "账户"
+          "zh-Hans": "账户",
+          "es": "PERFILES",
+          "hi": "प्रोफ़ाइल",
+          "pl": "PROFILE",
+          "pt-PT": "PERFIS",
+          "ru": "ПРОФИЛИ"
         },
         "headline": {
           "de": "Eine App.\n*Alle* deine Server.",
           "en": "One app.\n*All* your servers.",
           "fr": "Une app.\n*Tous* vos serveurs.",
-          "zh-Hans": "一个应用，\n连接*所有*服务器。"
+          "zh-Hans": "一个应用，\n连接*所有*服务器。",
+          "es": "Una app.\n*Todos* tus servidores.",
+          "hi": "एक ऐप।\nआपके *सभी* सर्वर।",
+          "pl": "Jedna aplikacja.\n*Wszystkie* Twoje serwery.",
+          "pt-PT": "Uma app.\n*Todos* os seus servidores.",
+          "ru": "Одно приложение.\n*Все* ваши серверы."
         },
         "screenshot": "",
         "inverted": true,
@@ -363,13 +448,23 @@
           "de": "OPEN SOURCE · SELBST GEHOSTET",
           "en": "OPEN SOURCE · SELF-HOSTED",
           "fr": "OPEN SOURCE · AUTO-HÉBERGÉ",
-          "zh-Hans": "开源 · 自行托管"
+          "zh-Hans": "开源 · 自行托管",
+          "es": "CÓDIGO ABIERTO · AUTOALOJADO",
+          "hi": "ओपन सोर्स · सेल्फ़-होस्टेड",
+          "pl": "OPEN SOURCE · WŁASNY SERWER",
+          "pt-PT": "CÓDIGO ABERTO · AUTOALOJADO",
+          "ru": "ОТКРЫТЫЙ КОД · СВОЙ СЕРВЕР"
         },
         "headline": {
           "de": "Alles an einem Ort.\nAuf *deinem* Server.",
           "en": "All in one place.\nOn *your* server.",
           "fr": "Tout en un.\nSur *votre* serveur.",
-          "zh-Hans": "一切尽在一处，\n数据归*你*所有。"
+          "zh-Hans": "一切尽在一处，\n数据归*你*所有。",
+          "es": "Todo en un lugar.\nEn *tu* servidor.",
+          "hi": "सब कुछ एक जगह।\n*आपके* सर्वर पर।",
+          "pl": "Wszystko w jednym.\nNa *Twoim* serwerze.",
+          "pt-PT": "Tudo num só lugar.\nNo *seu* servidor.",
+          "ru": "Всё в одном месте.\nНа *вашем* сервере."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/home.png",
         "transforms": {
@@ -394,13 +489,23 @@
           "de": "MEINE AUFGABEN",
           "en": "MY TASKS",
           "fr": "MES TÂCHES",
-          "zh-Hans": "我的任务"
+          "zh-Hans": "我的任务",
+          "es": "MIS TAREAS",
+          "hi": "मेरे टास्क",
+          "pl": "MOJE ZADANIA",
+          "pt-PT": "AS MINHAS TAREFAS",
+          "ru": "МОИ ЗАДАЧИ"
         },
         "headline": {
           "de": "Alles Fällige.\nAus *jedem* Bereich.",
           "en": "Everything due.\nFrom *every* project.",
           "fr": "Tout ce qui est dû.\nDe *chaque* projet.",
-          "zh-Hans": "所有待办，\n来自*每个*项目。"
+          "zh-Hans": "所有待办，\n来自*每个*项目。",
+          "es": "Todo lo pendiente.\nDe *cada* proyecto.",
+          "hi": "सारे बाकी काम।\n*हर* प्रोजेक्ट से।",
+          "pl": "Wszystkie terminy.\nZ *każdego* projektu.",
+          "pt-PT": "Todos os prazos.\nDe *cada* projeto.",
+          "ru": "Все сроки.\nИз *каждого* проекта."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/tasks.png",
         "transforms": {
@@ -437,13 +542,23 @@
           "de": "LIVE ZUSAMMEN",
           "en": "LIVE TOGETHER",
           "fr": "EN DIRECT",
-          "zh-Hans": "实时协作"
+          "zh-Hans": "实时协作",
+          "es": "EN VIVO",
+          "hi": "लाइव सहयोग",
+          "pl": "RAZEM NA ŻYWO",
+          "pt-PT": "EM DIRETO",
+          "ru": "ВМЕСТЕ ОНЛАЙН"
         },
         "headline": {
           "de": "Zusammen arbeiten.\n*Live.*",
           "en": "Work together.\n*Live.*",
           "fr": "Travaillez ensemble.\n*En direct.*",
-          "zh-Hans": "一起工作，\n*实时*同步。"
+          "zh-Hans": "一起工作，\n*实时*同步。",
+          "es": "Trabajo en equipo.\n*En vivo.*",
+          "hi": "मिलकर काम करें।\n*लाइव।*",
+          "pl": "Pracujcie razem.\n*Na żywo.*",
+          "pt-PT": "Trabalhe em equipa.\n*Em direto.*",
+          "ru": "Работайте вместе.\n*Вживую.*"
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/together.png",
         "transforms": {
@@ -468,13 +583,23 @@
           "de": "WIDGETS IN DEINER FARBE",
           "en": "INBOX",
           "fr": "BOÎTE DE RÉCEPTION",
-          "zh-Hans": "收件箱"
+          "zh-Hans": "收件箱",
+          "es": "BANDEJA DE ENTRADA",
+          "hi": "इनबॉक्स",
+          "pl": "SKRZYNKA ODBIORCZA",
+          "pt-PT": "CAIXA DE ENTRADA",
+          "ru": "ВХОДЯЩИЕ"
         },
         "headline": {
           "de": "Dein Tag,\n*auf einen Blick*.",
           "en": "Never miss\na *mention*.",
           "fr": "Ne manquez\n*aucune* mention.",
-          "zh-Hans": "*不再*错过\n任何提及。"
+          "zh-Hans": "*不再*错过\n任何提及。",
+          "es": "No te pierdas\n*ninguna* mención.",
+          "hi": "कोई भी *उल्लेख*\nन छूटे।",
+          "pl": "Nie przegap\n*żadnej* wzmianki.",
+          "pt-PT": "Não perca\n*nenhuma* menção.",
+          "ru": "Не пропустите\n*ни одного* упоминания."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/glance.png",
         "inverted": true,
@@ -500,13 +625,23 @@
           "de": "DATENBANKEN",
           "en": "DATABASES",
           "fr": "BASES DE DONNÉES",
-          "zh-Hans": "数据库"
+          "zh-Hans": "数据库",
+          "es": "BASES DE DATOS",
+          "hi": "डेटाबेस",
+          "pl": "BAZY DANYCH",
+          "pt-PT": "BASES DE DADOS",
+          "ru": "БАЗЫ ДАННЫХ"
         },
         "headline": {
           "de": "Jedes Projekt\n*im Blick*.",
           "en": "Every project,\n*at a glance*.",
           "fr": "Chaque projet,\n*d’un coup d’œil*.",
-          "zh-Hans": "每个项目，\n*一目了然*。"
+          "zh-Hans": "每个项目，\n*一目了然*。",
+          "es": "Cada proyecto,\n*de un vistazo*.",
+          "hi": "हर प्रोजेक्ट,\n*एक नज़र में*।",
+          "pl": "Każdy projekt\n*pod kontrolą*.",
+          "pt-PT": "Cada projeto,\n*num relance*.",
+          "ru": "Каждый проект\n*как на ладони*."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/board.png",
         "transforms": {
@@ -532,13 +667,23 @@
           "de": "WHITEBOARD",
           "en": "WHITEBOARD",
           "fr": "TABLEAU BLANC",
-          "zh-Hans": "白板"
+          "zh-Hans": "白板",
+          "es": "PIZARRA",
+          "hi": "व्हाइटबोर्ड",
+          "pl": "TABLICA",
+          "pt-PT": "QUADRO BRANCO",
+          "ru": "ДОСКА"
         },
         "headline": {
           "de": "Platz für\n*große* Ideen.",
           "en": "Room for\n*big* ideas.",
           "fr": "Place aux\n*grandes* idées.",
-          "zh-Hans": "给*大*想法\n留出空间。"
+          "zh-Hans": "给*大*想法\n留出空间。",
+          "es": "Espacio para\nideas *grandes*.",
+          "hi": "*बड़े* आइडिया के लिए\nपूरी जगह।",
+          "pl": "Miejsce na\n*wielkie* pomysły.",
+          "pt-PT": "Espaço para\n*grandes* ideias.",
+          "ru": "Место для\n*больших* идей."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/whiteboard.png",
         "transforms": {
@@ -563,13 +708,23 @@
           "de": "ZEITLEISTE",
           "en": "TIMELINE",
           "fr": "CHRONOLOGIE",
-          "zh-Hans": "时间线"
+          "zh-Hans": "时间线",
+          "es": "LÍNEA DE TIEMPO",
+          "hi": "टाइमलाइन",
+          "pl": "OŚ CZASU",
+          "pt-PT": "CRONOLOGIA",
+          "ru": "ВРЕМЕННАЯ ШКАЛА"
         },
         "headline": {
           "de": "Pläne, die\n*aufgehen*.",
           "en": "Plans that\n*hold up*.",
           "fr": "Des plannings\n*qui tiennent*.",
-          "zh-Hans": "计划\n*清清楚楚*。"
+          "zh-Hans": "计划\n*清清楚楚*。",
+          "es": "Planes que\n*se cumplen*.",
+          "hi": "योजनाएं, जो\n*पूरी हों*।",
+          "pl": "Plany, które\n*się sprawdzają*.",
+          "pt-PT": "Planos que\n*se cumprem*.",
+          "ru": "Планы, которые\n*сбываются*."
         },
         "screenshot": "/screenshots/apple/ipad/{locale}/plan.png",
         "transforms": {
@@ -594,13 +749,23 @@
           "de": "PROFILE",
           "en": "PROFILES",
           "fr": "PROFILS",
-          "zh-Hans": "账户"
+          "zh-Hans": "账户",
+          "es": "PERFILES",
+          "hi": "प्रोफ़ाइल",
+          "pl": "PROFILE",
+          "pt-PT": "PERFIS",
+          "ru": "ПРОФИЛИ"
         },
         "headline": {
           "de": "Eine App.\n*Alle* deine Server.",
           "en": "One app.\n*All* your servers.",
           "fr": "Une app.\n*Tous* vos serveurs.",
-          "zh-Hans": "一个应用，\n连接*所有*服务器。"
+          "zh-Hans": "一个应用，\n连接*所有*服务器。",
+          "es": "Una app.\n*Todos* tus servidores.",
+          "hi": "एक ऐप।\nआपके *सभी* सर्वर।",
+          "pl": "Jedna aplikacja.\n*Wszystkie* Twoje serwery.",
+          "pt-PT": "Uma app.\n*Todos* os seus servidores.",
+          "ru": "Одно приложение.\n*Все* ваши серверы."
         },
         "screenshot": "",
         "inverted": true,
@@ -1099,19 +1264,34 @@
           "de": "FLOWPLAN",
           "en": "FLOWPLAN",
           "fr": "FLOWPLAN",
-          "zh-Hans": "FLOWPLAN"
+          "zh-Hans": "FLOWPLAN",
+          "es": "FLOWPLAN",
+          "hi": "FLOWPLAN",
+          "pl": "FLOWPLAN",
+          "pt-PT": "FLOWPLAN",
+          "ru": "FLOWPLAN"
         },
         "headline": {
           "de": "Dein Arbeitsplatz.\n*Dein* Server.",
           "en": "Your workspace.\n*Your* server.",
           "fr": "Votre espace.\n*Votre* serveur.",
-          "zh-Hans": "你的工作区，\n*你的*服务器。"
+          "zh-Hans": "你的工作区，\n*你的*服务器。",
+          "es": "Tu espacio de trabajo.\n*Tu* servidor.",
+          "hi": "आपका वर्कस्पेस।\n*आपका* सर्वर।",
+          "pl": "Twoja praca.\n*Twój* serwer.",
+          "pt-PT": "O seu espaço.\n*O seu* servidor.",
+          "ru": "Ваша работа.\n*Ваш* сервер."
         },
         "subline": {
           "de": "Docs · Datenbanken · Whiteboards",
           "en": "Docs · Databases · Whiteboards",
           "fr": "Docs · Bases de données · Tableaux blancs",
-          "zh-Hans": "文档 · 数据库 · 白板"
+          "zh-Hans": "文档 · 数据库 · 白板",
+          "es": "Docs · Bases de datos · Pizarras",
+          "hi": "डॉक्स · डेटाबेस · व्हाइटबोर्ड",
+          "pl": "Dokumenty · Bazy danych · Tablice",
+          "pt-PT": "Docs · Bases de dados · Quadros brancos",
+          "ru": "Документы · Базы данных · Доски"
         },
         "screenshot": "/screenshots/apple/iphone/{locale}/tasklist.png",
         "typography": {

@@ -137,10 +137,11 @@ function Caption({
 }
 
 // The emphasised word of a headline: Instrument Serif italic in the accent
-// colour, a touch larger so its lighter face holds its own. Chinese has no
-// italics; there only the colour changes.
+// colour, a touch larger so its lighter face holds its own. Chinese and
+// Hindi have no italics, and Instrument Serif has no Cyrillic; there only
+// the colour changes.
 function headlineEmphasis(locale: string, accent: string): React.CSSProperties {
-  if (/^(zh|ja|ko)/i.test(locale)) return { color: accent };
+  if (/^(zh|ja|ko|hi|ru)/i.test(locale)) return { color: accent };
   return { color: accent, fontFamily: '"Instrument Serif", Georgia, serif', fontStyle: "italic", fontWeight: 400, fontSize: "1.1em", letterSpacing: "-0.01em" };
 }
 
