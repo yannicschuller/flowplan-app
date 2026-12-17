@@ -6,3 +6,5 @@ Novedades:
 • Fecha límite con botón “Hecho”, empieza un mazo de estudio directamente y elige cuántos elementos muestra un widget.
 • Cinco widgets más: Panel de la instancia para administradores (una o todas tus instancias de un vistazo), chats sin leer, Próxima llamada con “Unirse”, Tal día como hoy y Progreso con tu racha.
 • Detén el temporizador sin abrir la app: toca “Detener” directamente en la Actividad en vivo de la pantalla bloqueada y en la Dynamic Island.
+• La app ahora también está en español e hindi.
+• Más estable: un error en una pantalla (por ejemplo, en los ajustes de notificaciones) ahora muestra un aviso con una forma de volver, en lugar de cerrar la app.

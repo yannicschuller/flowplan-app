@@ -1,4 +1,10 @@
-Novidades nesta versão:
-• Captura rápida: o campo de texto opcional recolhe-se em «+ Texto» e abre com um toque, deixando mais espaço para o título.
-• O interruptor «Para hoje» passa a chamar-se «Como tarefa», como na app para computador.
-• Atividade em direto das reuniões: só aparecem eventos com hora dentro de um dia, sem eventos de vários dias ou de dia inteiro.
+Novidades:
+• Widgets redesenhados: um aspeto calmo e coerente no iPhone e no iPad, na cor da sua instância.
+• Escolha a instância: por omissão, cada widget segue o último perfil aberto, ou escolhe diretamente uma instância. Um toque abre sempre a instância certa.
+• Novos widgets: Caixa de entrada (marcar como lido no próprio widget) e Estado da instância para administradores.
+• Mais tamanhos: Páginas, O meu dia e Diário no ecrã bloqueado, listas em tamanho extragrande no iPad, StandBy.
+• Prazo com botão «Concluído», iniciar um baralho de estudo diretamente, escolher quantos itens um widget mostra.
+• Mais cinco widgets: Painel de instâncias para administradores (uma ou todas as instâncias num relance), conversas por ler, Próxima chamada com «Entrar», Neste dia e Progresso com a sua sequência.
+• Pare o cronómetro sem abrir a app: toque em «Parar» na Atividade em direto no ecrã bloqueado e na Dynamic Island.
+• A app fala agora também espanhol e hindi.
+• Mais estável: um erro num ecrã (por exemplo, nas definições de notificações) mostra agora uma mensagem com forma de voltar, em vez de fechar a app.

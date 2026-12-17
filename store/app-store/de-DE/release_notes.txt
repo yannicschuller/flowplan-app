@@ -6,3 +6,5 @@ Neu in dieser Version:
 • Frist mit „Erledigt“-Knopf, Lernstapel direkt starten, Anzahl der Einträge einstellbar.
 • Fünf weitere Widgets: Instanz-Cockpit für Administratoren (eine oder alle Instanzen auf einen Blick), ungelesene Chats, Nächster Anruf mit „Beitreten“, An diesem Tag und Fortschritt mit deiner Serie.
 • Timer stoppen ohne die App zu öffnen: mit „Stoppen“ direkt in der Live-Aktivität auf dem Sperrbildschirm und in der Dynamic Island.
+• Die App spricht jetzt auch Spanisch und Hindi.
+• Stabiler: Ein Fehler in einer Ansicht (z. B. in den Benachrichtigungs-Einstellungen) zeigt jetzt einen Hinweis mit Weg zurück, statt die App zu beenden.
