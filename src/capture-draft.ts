@@ -87,6 +87,15 @@ export function parseDraft(value: unknown): CaptureDraft | null {
 }
 
 type Fetch = Parameters<typeof call>[3];
+// The IANA time zone of the device, or undefined where Intl does not say.
+export function deviceZone(): string | undefined {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof zone === "string" && zone && zone.length <= 100 ? zone : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 
 // What the instance reads in the title; nothing is saved.
@@ -94,10 +103,13 @@ const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 // !priority and >record chips.
 export async function captureParse(connection: Connection, text: string, today: string, fetcher: Fetch = defaultFetch, targetId?: string | null): Promise<ApiResult<CaptureDraft>> {
   const target = targetId && UUID_ID.test(targetId) ? { targetId } : {};
+  // The device's time zone: "in 30 min" counts from now there (flowplan#1266);
+  // older instances ignore it.
+  const zone = deviceZone();
   const result = await call<unknown>(
     connection,
     "/api/mobile/capture/parse",
-    { method: "POST", body: JSON.stringify({ text: text.slice(0, MAX_PARSE_TEXT), today, locale: connection.lang, ...target }) },
+    { method: "POST", body: JSON.stringify({ text: text.slice(0, MAX_PARSE_TEXT), today, locale: connection.lang, ...(zone ? { zone } : {}), ...target }) },
     fetcher,
   );
   if (!result.ok) return result;
