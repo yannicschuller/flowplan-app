@@ -3,9 +3,12 @@
 // or 12 hours (#959) – Android's "Use 24-hour format"
 // (DateFormat.is24HourFormat), iOS's "24-Hour Time". Asked again wherever
 // the app, a widget or a background task starts, so a changed setting
-// shows with the next widget update.
+// shows with the next widget update. With the clock, the person's time
+// format as the active profile's instance last said (native/clock.ts,
+// flowplan#1276): their "12"/"24" wins over the device.
 import { getCalendars, getLocales } from "expo-localization";
 import { pickLocale, setClock, setLocale, type Locale } from "../i18n";
+import { applyPersonClock } from "./clock";
 
 export function applyDeviceLocale(): Locale {
   const lang = pickLocale(getLocales().map((l) => l.languageTag));
@@ -24,4 +27,5 @@ export function applyDeviceClock() {
     // Unknown: the language's own clock.
   }
   setClock(uses24);
+  applyPersonClock();
 }

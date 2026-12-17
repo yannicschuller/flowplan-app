@@ -60,15 +60,16 @@ struct FPEvent {
 
   func running(at now: Date) -> Bool { !allDay && start <= now && now < end }
 
-  /// "14:00–15:00", "Tomorrow 09:30", "Friday 09:30", "All day".
-  var when: String {
+  /// "14:00–15:00", "Tomorrow 09:30", "Friday 09:30", "All day" – times in
+  /// the person's clock (hours24, FPClock).
+  func when(_ hours24: Bool?) -> String {
     let calendar = Calendar.current
     let offset = FPWhen.days(from: Date(), to: start)
     let prefix: String = offset == 0 ? "" : FPWhen.name(start, offset: offset)
     if allDay { return prefix.isEmpty ? L("All day") : prefix + " · " + L("All day") }
     let time: String = calendar.isDate(start, inSameDayAs: end) && end > start
-      ? start.formatted(date: .omitted, time: .shortened) + "–" + end.formatted(date: .omitted, time: .shortened)
-      : start.formatted(date: .omitted, time: .shortened)
+      ? FPClock.time(start, hours24: hours24) + "–" + FPClock.time(end, hours24: hours24)
+      : FPClock.time(start, hours24: hours24)
     return prefix.isEmpty ? time : prefix + " " + time
   }
 }
@@ -108,7 +109,7 @@ struct FPEventView: View {
           FPLinkView(url: FPLink.page(next.url)) {
             Text(next.title).font(.headline).lineLimit(family.isLarge ? 2 : 1)
           }
-          Text([next.when, next.location.isEmpty ? next.calendar : next.location].filter { !$0.isEmpty }.joined(separator: " · "))
+          Text([next.when(entry.hours24), next.location.isEmpty ? next.calendar : next.location].filter { !$0.isEmpty }.joined(separator: " · "))
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -124,7 +125,7 @@ struct FPEventView: View {
               RoundedRectangle(cornerRadius: 2).fill(.secondary).frame(width: 3, height: 26).accessibilityHidden(true)
               VStack(alignment: .leading, spacing: 0) {
                 Text(event.title).font(.subheadline).lineLimit(1)
-                Text(event.when).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(event.when(entry.hours24)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
               }
             }
           }
@@ -145,7 +146,7 @@ struct FPEventView: View {
         VStack(alignment: .leading, spacing: 1) {
           FPCountdown(event: next, now: entry.date, font: .caption)
           Text(next.title).font(.headline).lineLimit(1).widgetAccentable()
-          Text(next.when).font(.caption2).lineLimit(1)
+          Text(next.when(entry.hours24)).font(.caption2).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       case .systemSmall:
@@ -154,7 +155,7 @@ struct FPEventView: View {
           Spacer(minLength: 0)
           FPCountdown(event: next, now: entry.date, font: .title3.weight(.bold))
           Text(next.title).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
-          Text(next.when).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          Text(next.when(entry.hours24)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
           if let join = next.join {
             FPJoinButton(url: join, compact: true, inSmall: true).padding(.top, 2)
           }
@@ -246,7 +247,7 @@ struct FPPagesView: View {
             } else if !detail.isEmpty {
               Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             } else if let opened {
-              Text(FPWhen.moment(opened, now: entry.date)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+              Text(FPWhen.moment(opened, now: entry.date, hours24: entry.hours24)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
           }
         }
@@ -553,7 +554,7 @@ struct FPDeadlineView: View {
   private var dueLine: String {
     guard let due = FPDeadline.dueDate(entry.data) else { return "" }
     let allDay: Bool = entry.data["allDay"].bool || (entry.data["due"].string?.count ?? 0) == 10
-    let text: String = allDay ? FPWhen.day(due, now: entry.date).label : FPWhen.moment(due, now: entry.date)
+    let text: String = allDay ? FPWhen.day(due, now: entry.date).label : FPWhen.moment(due, now: entry.date, hours24: entry.hours24)
     return String(format: L("due %@"), text)
   }
 
@@ -701,7 +702,7 @@ struct FPMyDayView: View {
     switch family {
     case .accessoryInline:
       if let next, next["timed"].bool, let start = next["start"].date {
-        Text("\(start, style: .time) \(next["title"].text)")
+        Text(FPClock.time(start, hours24: entry.hours24) + " " + next["title"].text)
       } else {
         Label(counter.isEmpty ? L("Nothing left for today") : counter, systemImage: "sun.max")
       }
@@ -832,7 +833,7 @@ struct FPInboxView: View {
         HStack(spacing: 6) {
           VStack(alignment: .leading, spacing: 0) {
             Text(item["title"].text).font(.subheadline).foregroundStyle(isRead ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary).lineLimit(1)
-            let detail: String = [item["text"].text, at.map { FPWhen.moment($0, now: entry.date) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            let detail: String = [item["text"].text, at.map { FPWhen.moment($0, now: entry.date, hours24: entry.hours24) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
             if !detail.isEmpty { Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
           }
           Spacer(minLength: 2)
@@ -957,7 +958,7 @@ struct FPStatusView: View {
       let off: Bool = data["enabled"].raw != nil && !data["enabled"].bool
       let old: Bool = at.map { entry.date.timeIntervalSince($0) > 2 * 86_400 } ?? true
       let tone: String = !stateTone.isEmpty ? stateTone : failed ? "late" : (off || old) ? "warn" : "good"
-      let value: String = at.map { FPWhen.moment($0, now: entry.date) } ?? L("No backup yet")
+      let value: String = at.map { FPWhen.moment($0, now: entry.date, hours24: entry.hours24) } ?? L("No backup yet")
       let detail: String = failed ? L("Backup failed") : off ? L("Scheduled backup off") : ""
       return Shown(value: value, label: L("Last backup"), tone: tone, detail: detail)
     case "disk", "database", "quota":

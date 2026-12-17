@@ -61,7 +61,8 @@ public class FlowplanNativeModule: Module {
     }
 
     // Instance, device token (nil: signed out – the widgets ask to sign in
-    // and keep their settings), profile and language for the widgets.
+    // and keep their settings), profile, language and clock (hours24, the
+    // person's time format; flowplan#1276) for the widgets.
     // Another profile: the previous one's answers go. Called on every start,
     // foreground and summary: compares with the keychain and writes (and
     // reloads the widgets) only when something is missing or different.
@@ -306,7 +307,7 @@ extension FlowplanNativeModule {
     }
     let token: String? = session["token"] as? String
     let lang: String = (session["lang"] as? String) ?? "en"
-    let next = FPSession(server: server, token: token, profile: profile, lang: lang, headers: FPHeaders.clean(session["headers"]))
+    let next = FPSession(server: server, token: token, profile: profile, lang: lang, headers: FPHeaders.clean(session["headers"]), hours24: session["hours24"] as? Bool)
     // The app hands over the token it uses: a refusal the extension noted
     // for it (a 401 that raced a renewal) no longer counts.
     let refused: Bool = token != nil && FPStore.signedOut(next)

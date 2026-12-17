@@ -16,7 +16,7 @@ export type Connection = { server: string; token: string; lang: string };
 // `detail`: what actually went wrong (src/upload.ts), shown under "Details".
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | { ok: false; status: number; error: string; detail?: string };
 
-type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<{
+export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<{
   status: number;
   ok: boolean;
   json(): Promise<unknown>;

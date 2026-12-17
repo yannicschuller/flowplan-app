@@ -57,7 +57,8 @@ import { openFullScreenSettings } from "../modules/flowplan-calls/src";
 import { relayMismatch, widgetPushField } from "./push-relay";
 import { onLiveTokensChanged } from "./native/live-push";
 import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
-import { clearSuiteAnswers, connection, forgetSuiteProfile, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
+import { clearSuiteAnswers, connection, forgetSuiteProfile, redrawSuite, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
+import { applyPersonClock, syncPersonClocks } from "./native/clock";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
 import { forgetCaptureQueue, startCaptureQueue } from "./native/capture-queue";
 import { wipeOfflineCopy, wipeOrphanCopies } from "./offline/native";
@@ -87,6 +88,16 @@ const LOCK_AFTER_MS = 60_000;
 const LINK_HOSTS: readonly string[] = ((Constants.expoConfig?.extra as { appLinkHosts?: unknown } | undefined)?.appLinkHosts as string[] | undefined)?.filter(
   (host) => typeof host === "string",
 ) ?? [];
+
+// The person's time format from the instances (flowplan#1276): when it
+// changed, the widgets show the new clock at once.
+function followPersonClocks(options: { force?: boolean } = {}) {
+  void syncPersonClocks(options).then((changed) => {
+    if (!changed) return;
+    void redrawSuite();
+    void updateWidgets();
+  });
+}
 
 // iPad: every window is its own App; the first is the main window
 // (windows.ts), the others show a page (screens/PageWindow.tsx).
@@ -210,6 +221,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void updateWidgets();
     // The configurable widgets get the session at once, also offline.
     syncWidgetSession();
+    // The person's time format from every signed-in instance, and this
+    // device's clock for them (flowplan#1276).
+    followPersonClocks({ force: true });
     // Push relay keys of profiles left while the app was not running.
     cleanUpPushKeys();
     // Offline copies of profiles removed while a write was running.
@@ -415,6 +429,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         // written again (and the widgets reload), also offline.
         syncWidgetSession();
         syncButtonSession();
+        // The person's time format, asked again after a few minutes; the
+        // device's clock when it changed.
+        followPersonClocks();
         if (store.deviceToken()) void refresh().then((result) => "signedOut" in result && setSignedIn(false));
         void retryPushOff();
         void syncWidgetPush();
@@ -578,6 +595,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             setLocalRemindersWanted(body.push !== true);
             setSignedIn(true);
             setPushAvailable(body.pushAvailable !== false);
+            // A new sign-in: that person's time format (flowplan#1276).
+            followPersonClocks();
             registered.current = sent.current;
             void refresh();
             // Signed in for sure now: the push relay registration that
@@ -750,6 +769,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (id === store.profiles().active) return;
     deactivate();
     saveProfiles(switchProfile(store.profiles(), id));
+    // That profile's person's time format, as last known and asked again
+    // (flowplan#1276).
+    applyPersonClock();
+    followPersonClocks({ force: true });
     // Signed in there already (its token kept for its widgets): badge,
     // overview and timer follow at once; the page registers again.
     setSignedIn(!!store.deviceToken());

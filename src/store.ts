@@ -31,6 +31,7 @@ import { parseCopyInfo, type CopyInfo } from "./offline-offer";
 import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } from "./certs/pins";
 import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
 import { parseRememberedTarget, serializeTarget, type RememberedTarget } from "./capture-draft";
+import { parseClockRecord, serializeClockRecord, type ClockRecord } from "./clock";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const KEYS = {
@@ -234,6 +235,10 @@ export const store = {
   // reported it (motion.ts); null until it did.
   motion: (id: string): Motion | null => parseMotion(read(lastingKey(id, "motion"))),
   setMotion: (id: string, motion: Motion) => write(lastingKey(id, "motion"), motion),
+  // The person's time format as the profile's instance last said (clock.ts,
+  // flowplan#1276); null until it did.
+  clockOf: (id: string): ClockRecord | null => parseClockRecord(read(lastingKey(id, "clock"))),
+  setClockOf: (id: string, record: ClockRecord) => write(lastingKey(id, "clock"), serializeClockRecord(record)),
   // Whether offline use was offered on this profile (offline-offer.ts):
   // asked once, whatever the answer.
   offlineOffered: (id: string) => read(lastingKey(id, "offlineOffer")) === "1",
