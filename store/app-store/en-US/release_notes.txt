@@ -6,3 +6,5 @@ What's new:
 • Deadline with a “Done” button, start a study deck directly, choose how many items a widget shows.
 • Five more widgets: Instance cockpit for administrators (one or all of your instances at a glance), unread chats, Next call with “Join”, On this day, and Progress with your streak.
 • Stop the timer without opening the app: tap “Stop” right in the Live Activity on the Lock Screen and in the Dynamic Island.
+• The app now also speaks Spanish and Hindi.
+• More stable: an error in one screen (such as the notification settings) now shows a message with a way back instead of closing the app.

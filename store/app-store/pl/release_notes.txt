@@ -1,4 +1,10 @@
-Nowości w tej wersji:
-• Szybkie przechwytywanie: opcjonalne pole tekstowe chowa się pod „+ Tekst” i otwiera jednym dotknięciem – więcej miejsca na tytuł.
-• Przełącznik „Termin dziś” nazywa się teraz „Jako zadanie”, jak w aplikacji na komputer.
-• Aktywność na żywo dla spotkań: widoczne są tylko wydarzenia z godziną w obrębie jednego dnia – bez wielodniowych i całodniowych.
+Nowości:
+• Nowy wygląd widżetów: spokojny, spójny styl na iPhonie i iPadzie, w kolorze Twojej instancji.
+• Wybór instancji: każdy widżet domyślnie pokazuje ostatnio otwarty profil, możesz też wybrać instancję bezpośrednio. Dotknięcie zawsze otwiera właściwą instancję.
+• Nowe widżety: Skrzynka odbiorcza (oznaczanie jako przeczytane w widżecie) oraz Stan instancji dla administratorów.
+• Więcej rozmiarów: Strony, Mój dzień i Dziennik na ekranie blokady, listy w bardzo dużym rozmiarze na iPadzie, StandBy.
+• Termin z przyciskiem „Gotowe”, nauka zestawu jednym dotknięciem, wybór liczby elementów w widżecie.
+• Pięć kolejnych widżetów: Kokpit instancji dla administratorów (jedna lub wszystkie instancje naraz), nieprzeczytane czaty, Następne połączenie z przyciskiem „Dołącz”, Tego dnia oraz Postępy z Twoją serią.
+• Zatrzymaj stoper bez otwierania aplikacji: „Zatrzymaj” bezpośrednio w aktywności na żywo na ekranie blokady i w Dynamic Island.
+• Aplikacja jest teraz dostępna także po hiszpańsku i w hindi.
+• Większa stabilność: błąd na jednym ekranie (np. w ustawieniach powiadomień) pokazuje teraz komunikat z możliwością powrotu zamiast zamykać aplikację.
