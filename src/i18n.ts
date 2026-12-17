@@ -58,23 +58,58 @@ const TRADITIONAL = /^zh(?:[-_](?:hant\b|tw\b|hk\b|mo\b)|(?:[-_][a-z0-9]+)*[-_]h
 // Chinese Simplified Chinese.
 export const intlLocale = (lang: Locale) => (lang === "pt" ? "pt-PT" : lang === "zh" ? "zh-CN" : lang);
 
-// Times of day in widgets, Live Activities and notifications follow the
-// clock the device is set to (#959): Android's "Use 24-hour format", iOS's
-// "24-Hour Time" – Flowplan itself has no clock setting per person, the app
-// asks the system (native/device-locale.ts). Unknown (not asked yet, or
-// a runtime without the setting): what the language uses ("en" alone formats
+// Times of day in widgets, Live Activities, notifications and the capture
+// sheet follow the person's time format in Flowplan (Settings → Appearance
+// & language → Time format, server 0.14.0; flowplan#1276): "24" or "12"
+// win, "Automatic" is the clock the device is set to (#959) – Android's
+// "Use 24-hour format", iOS's "24-Hour Time", asked by the app
+// (native/device-locale.ts). The person's setting comes from the instance
+// whose data is shown (GET /api/me/clock, src/clock.ts): the active
+// profile's for the app, each widget's own profile's while it is drawn
+// (withClock). Unknown (an instance from before, not asked yet, a runtime
+// without the device setting): what the language uses ("en" alone formats
 // with 12 hours, as in the US).
 let hours24: boolean | null = null;
 export const setClock = (uses24: boolean | null | undefined) => {
   hours24 = typeof uses24 === "boolean" ? uses24 : null;
 };
 // What the device says (true: 24 hours, false: 12 hours, null: unknown) – the
-// app also hands it to the page (bridge-script.ts, flowplan#986).
+// app also hands it to the page (bridge-script.ts, flowplan#986), which
+// resolves the person's setting itself.
 export const deviceHours24 = () => hours24;
-export const clockOptions = (): Intl.DateTimeFormatOptions =>
-  hours24 === null ? { hour: "2-digit", minute: "2-digit" } : hours24 ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { hour: "numeric", minute: "2-digit", hourCycle: "h12" };
-// "14:05" or "2:05 PM": a time of day in the language and the device's clock;
-// `extra` adds date parts ("Fri 7 Dec 14:05").
+
+// The person's time format: "auto" follows the device; hours24 is the clock
+// the instance resolved for them (null: it does not know), used on "auto"
+// only while the device says nothing.
+export type ClockSetting = "auto" | "12" | "24";
+export type PersonClock = { clock: ClockSetting; hours24: boolean | null };
+export const resolveHours24 = (person: PersonClock | null | undefined, device: boolean | null): boolean | null =>
+  person?.clock === "24" ? true : person?.clock === "12" ? false : (device ?? person?.hours24 ?? null);
+
+// The active profile's person (null: unknown – the device alone).
+let person: PersonClock | null = null;
+export const setPersonClock = (value: PersonClock | null | undefined) => {
+  person = value ?? null;
+};
+// While one widget of another profile is drawn: that profile's clock.
+let scoped: { hours24: boolean | null } | null = null;
+export function withClock<T>(value: boolean | null, draw: () => T): T {
+  const before = scoped;
+  scoped = { hours24: value };
+  try {
+    return draw();
+  } finally {
+    scoped = before;
+  }
+}
+// The clock times of day are shown with now.
+export const clockHours24 = () => (scoped ? scoped.hours24 : resolveHours24(person, hours24));
+export const clockOptions = (): Intl.DateTimeFormatOptions => {
+  const uses24 = clockHours24();
+  return uses24 === null ? { hour: "2-digit", minute: "2-digit" } : uses24 ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { hour: "numeric", minute: "2-digit", hourCycle: "h12" };
+};
+// "14:05" or "2:05 PM": a time of day in the language and the person's
+// clock; `extra` adds date parts ("Fri 7 Dec 14:05").
 export const clockTime = (at: number | Date, lang: Locale, extra: Intl.DateTimeFormatOptions = {}) =>
   new Intl.DateTimeFormat(intlLocale(lang), { ...extra, ...clockOptions() }).format(typeof at === "number" ? new Date(at) : at);
 

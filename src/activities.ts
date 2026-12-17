@@ -6,7 +6,7 @@
 // kinds focus, meeting, jobs, incident) – finished texts, no null (the
 // props reach a property list on iOS). Pure functions, tested in
 // test/activities.test.ts; native/activities.ts starts, updates and ends.
-import { clockTime, t, type Locale } from "./i18n";
+import { clockHours24, clockTime, t, type Locale } from "./i18n";
 import { appLink } from "./navigation";
 import { pageLink } from "./widgets/present";
 
@@ -75,17 +75,21 @@ export function focusActivity(data: Data, locale: Locale, now = Date.now()): Foc
 // content state on a push, so the instance sends every prop the views read
 // (focusActivity above, timerProps in summary.ts) – with these labels, in
 // this language and time zone ("{time}" is filled in with clock()'s
-// format). Labels only, nothing of the person's data.
+// format) and – hours24, when known – the clock the app shows times of day
+// with: the person's time format, on "Automatic" this device's
+// (flowplan#1276). Labels only, nothing of the person's data.
 export type LiveActivityLabels = {
   locale: Locale;
   timeZone: string;
+  hours24?: boolean;
   focus: { focus: string; break: string; until: string; stop: string };
   timer: { label: string };
 };
-export function liveActivityLabels(locale: Locale, timeZone: string): LiveActivityLabels {
+export function liveActivityLabels(locale: Locale, timeZone: string, hours24: boolean | null = clockHours24()): LiveActivityLabels {
   return {
     locale,
     timeZone,
+    ...(typeof hours24 === "boolean" ? { hours24 } : {}),
     focus: {
       focus: t("focus", {}, locale),
       break: t("focusBreak", {}, locale),

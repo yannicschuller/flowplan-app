@@ -10,8 +10,8 @@ import WidgetKit
 // app target (App Shortcuts) and into the widget extension (widgets,
 // controls, their buttons) – plugins/with-widget-suite.js copies it there.
 //
-// - The session (instance, device token, profile, language) lives in the
-//   keychain under the App Group's access group, readable after the first
+// - The session (instance, device token, profile, language, the person's
+//   clock) lives in the keychain under the App Group's access group, readable after the first
 //   unlock: widgets refresh while the phone is locked. Without a token the
 //   widgets ask to sign in; their settings stay. Besides the active
 //   profile's ("session", which the share extension and Siri use too) every
@@ -44,6 +44,39 @@ struct FPSession: Codable, Equatable {
   var lang: String
   // The profile's custom HTTP headers (FPHeaders, flowplan#860); nil: none.
   var headers: [String: String]? = nil
+  // The clock its times of day show with (FPClock, flowplan#1276): the
+  // person's time format, on "Automatic" the device's; nil: the system's.
+  var hours24: Bool? = nil
+}
+
+/// Times of day in the person's time format (Flowplan's Settings →
+/// Appearance & language → Time format, flowplan#1276). The app hands over
+/// per profile the clock it resolved (FPSession.hours24: "12" or "24" win,
+/// "Automatic" is the device's). Without it (data from an older app,
+/// unknown) the system's own format, as before.
+enum FPClock {
+  /// The clock of a profile's session (nil: the active one).
+  static func hours24(profile: String?) -> Bool? {
+    FPKeychain.session(for: profile)?.hours24
+  }
+
+  /// "14:05" or "2:05 PM" in the language's order and day-period symbols;
+  /// withDay: the day and month too ("17 Nov 14:05").
+  /// The pattern comes from a locale made from the identifier: the system's
+  /// 12/24-hour switch is attached only to the current locale itself and
+  /// would otherwise turn the chosen clock around.
+  static func time(_ date: Date, hours24: Bool?, withDay: Bool = false) -> String {
+    guard let hours24 else {
+      return !withDay
+        ? date.formatted(date: .omitted, time: .shortened)
+        : date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+    }
+    let locale = Locale(identifier: Locale.current.identifier)
+    let format = DateFormatter()
+    format.locale = locale
+    format.dateFormat = DateFormatter.dateFormat(fromTemplate: (withDay ? "dMMM" : "") + (hours24 ? "HHmm" : "hmm"), options: 0, locale: locale) ?? (hours24 ? "HH:mm" : "h:mm a")
+    return format.string(from: date)
+  }
 }
 
 /// Custom HTTP headers of a profile (flowplan#860): what a proxy in front of
@@ -202,7 +235,7 @@ enum FPProfiles {
         active: (entry["active"] as? Bool) ?? false
       )
       infos.append(info)
-      let session = FPSession(server: server, token: entry["token"] as? String, profile: id, lang: (entry["lang"] as? String) ?? "en", headers: FPHeaders.clean(entry["headers"]))
+      let session = FPSession(server: server, token: entry["token"] as? String, profile: id, lang: (entry["lang"] as? String) ?? "en", headers: FPHeaders.clean(entry["headers"]), hours24: entry["hours24"] as? Bool)
       let account = FPKeychain.profileAccount(id)
       let previous: FPSession? = FPKeychain.load(account: account)
       if previous != session {

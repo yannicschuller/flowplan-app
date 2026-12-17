@@ -77,11 +77,11 @@ struct FPTodayIntent: AppIntent {
       let calendar = try await FPWidgets.fresh("calendar", ["range": "today", "tasks": true, "max": 10])
       let items = calendar["items"].array
       if items.isEmpty { return .result(dialog: "Nothing scheduled") }
-      let time = DateFormatter()
-      time.timeStyle = .short
-      time.dateStyle = .none
+      // Times in the person's clock (flowplan#1276), as the app handed it
+      // over with the active session; without it the system's.
+      let hours24: Bool? = FPClock.hours24(profile: nil)
       let lines = items.prefix(5).map { item -> String in
-        if item["timed"].bool, let start = item["start"].date { return "\(time.string(from: start)) \(item["title"].text)" }
+        if item["timed"].bool, let start = item["start"].date { return FPClock.time(start, hours24: hours24) + " " + item["title"].text }
         return item["title"].text
       }
       let more = items.count > 5 ? "\n…" : ""

@@ -17,7 +17,8 @@ import { File, Paths } from "expo-file-system";
 import { getWidgetInfo, requestPinWidget, requestWidgetUpdateById } from "react-native-android-widget";
 import { reloadWidgets, setWidgetProfiles, setWidgetSession, widgetAccents, widgetActionError, type WidgetSession } from "../../modules/flowplan-native/src";
 import { setWidgetPreview, widgetPreviewsSupported } from "../../modules/flowplan-android/src";
-import { locale } from "../i18n";
+import { locale, withClock } from "../i18n";
+import { personHours24 } from "./clock";
 import { PROFILE_COLORS, profileColor, type ProfileState } from "../profiles";
 import { store } from "../store";
 import { localDay } from "../summary";
@@ -99,7 +100,7 @@ let lastReload = 0;
 // What the widget extension needs; null without a profile. A missing token
 // is "signed out": the widgets keep their settings and ask to sign in.
 export function widgetSession(): WidgetSession | null {
-  return widgetSessionFor(store.profiles(), store.deviceToken(), locale(), store.customHeaders, store.shareToken());
+  return widgetSessionFor(store.profiles(), store.deviceToken(), locale(), store.customHeaders, store.shareToken(), personHours24);
 }
 
 // Handed over on every start, every return to the foreground and after every
@@ -114,7 +115,7 @@ export function syncWidgetSession() {
   const state = store.profiles();
   // What the extension learnt of the instances' accents (colour dots).
   for (const [id, accent] of Object.entries(widgetAccents())) if (state.profiles.some((p) => p.id === id)) store.setInstanceAccent(id, accent);
-  const profiles = setWidgetProfiles(widgetProfilesFor(state, (id) => store.deviceTokenOf(id), (id) => profileAccent(state, id), locale(), store.customHeaders));
+  const profiles = setWidgetProfiles(widgetProfilesFor(state, (id) => store.deviceTokenOf(id), (id) => profileAccent(state, id), locale(), store.customHeaders, personHours24));
   const result = setWidgetSession(widgetSession());
   if (result === "failed" || profiles === "failed") console.warn("Flowplan: the widgets' session was not saved");
   if (!sessionReloaded(result) && profiles !== "written") return false;
@@ -258,7 +259,9 @@ export function suiteRender(kind: SuiteKind, widgetId: number, size: { width: nu
     : answer?.ok && typeof answer.at === "number"
       ? answer.at
       : NaN;
-  const view = suiteView(kind, config, answer, {
+  // Times of day in the clock of the widget's profile (flowplan#1276); the
+  // cockpit of all instances in the active one's.
+  const view = withClock(personHours24(instances ? state.active : profile), () => suiteView(kind, config, answer, {
     locale: locale(),
     today: localDay(),
     signedIn: instances ? instances.length > 0 : !!connectionFor(profile),
@@ -268,7 +271,7 @@ export function suiteRender(kind: SuiteKind, widgetId: number, size: { width: nu
     profile: instances ? null : profile,
     badge: instances ? null : profileBadge(state, profile),
     ...(instances ? { instances } : {}),
-  });
+  }));
   const theme = lastTheme(answers, String(widgetId)) ?? (profile ? readThemes()[profile] : null) ?? null;
   const accent = widgetAccent(binding.color, { theme, profile: profile ? profileAccent(state, profile) : null });
   return renderSuite(view, size, widgetId, accent);
@@ -477,6 +480,18 @@ export async function refreshSuite(options: { force?: boolean } = {}) {
     return;
   }
   await refreshAndroidSuite({ fetch: true, force: options.force });
+}
+
+// A person's time format changed (native/clock.ts, flowplan#1276): the
+// widgets are drawn again from what they have – iOS gets the clock with the
+// sessions (written and reloaded only when it changed), Android draws anew.
+export async function redrawSuite() {
+  if (!withWidgets) return;
+  if (Platform.OS === "ios") {
+    syncWidgetSession();
+    return;
+  }
+  await refreshAndroidSuite({ fetch: false });
 }
 
 // A removed profile: its answers and (Android) its widgets' settings go;

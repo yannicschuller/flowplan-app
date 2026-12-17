@@ -495,7 +495,7 @@ struct FPChatView: View {
 
   private func when(_ item: FPJSON) -> String {
     guard let at = item["at"].date else { return "" }
-    return Calendar.current.isDate(at, inSameDayAs: entry.date) ? at.formatted(date: .omitted, time: .shortened) : at.formatted(.dateTime.day().month(.abbreviated))
+    return Calendar.current.isDate(at, inSameDayAs: entry.date) ? FPClock.time(at, hours24: entry.hours24) : at.formatted(.dateTime.day().month(.abbreviated))
   }
 
   private func row(_ item: FPJSON) -> some View {
@@ -585,7 +585,7 @@ struct FPCallView: View {
   private var after: String {
     let item = entry.data["after"]
     guard let start = item["start"].date else { return "" }
-    return String(format: L("Then: %@"), item["title"].text + " · " + FPWhen.moment(start, now: entry.date))
+    return String(format: L("Then: %@"), item["title"].text + " · " + FPWhen.moment(start, now: entry.date, hours24: entry.hours24))
   }
 
   @ViewBuilder private func join(_ event: FPEvent, small: Bool) -> some View {
@@ -605,13 +605,13 @@ struct FPCallView: View {
         if next.running(at: entry.date) {
           Label(L("Now") + " · " + next.title, systemImage: "video")
         } else {
-          Text("\(next.start, style: .time) \(next.title)")
+          Text(FPClock.time(next.start, hours24: entry.hours24) + " " + next.title)
         }
       case .accessoryRectangular:
         VStack(alignment: .leading, spacing: 1) {
           FPCountdown(event: next, now: entry.date, font: .caption)
           Text(next.title).font(.headline).lineLimit(1).widgetAccentable()
-          Text(next.when).font(.caption2).lineLimit(1)
+          Text(next.when(entry.hours24)).font(.caption2).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       case .systemSmall:
@@ -620,7 +620,7 @@ struct FPCallView: View {
           Spacer(minLength: 0)
           FPCountdown(event: next, now: entry.date, font: .title3.weight(.bold))
           Text(next.title).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
-          Text(next.when).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          Text(next.when(entry.hours24)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
           join(next, small: true).padding(.top, 2)
         }
       default:
@@ -632,7 +632,7 @@ struct FPCallView: View {
                 FPLinkView(url: FPLink.page(next.url)) {
                   Text(next.title).font(.headline).lineLimit(2)
                 }
-                Text(next.when).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(next.when(entry.hours24)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
               }
               Spacer(minLength: 4)
               join(next, small: false)
