@@ -40,7 +40,9 @@ test("the instance reads the title: a JSON POST with the device token, the answe
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.headers.Authorization, "Bearer fpd_test");
   assert.equal(calls[0].init.headers["Content-Type"], "application/json");
-  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { text: "Call Anna tomorrow 3pm every Friday !1h", today, locale: "en" });
+  // With the device's time zone (flowplan#1266: "in 30 min" from now there).
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { text: "Call Anna tomorrow 3pm every Friday !1h", today, locale: "en", ...(zone ? { zone } : {}) });
   // An instance from before #1042 (404) or a strange answer: no chips.
   const old = async () => ({ status: 404, ok: false, json: async () => ({ error: "Nicht gefunden" }) });
   assert.equal((await captureParse(connection, "x", today, old)).ok, false);

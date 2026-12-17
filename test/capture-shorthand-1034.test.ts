@@ -38,9 +38,11 @@ test("the sheet's target goes along; without one (or a strange id) the request i
   const calls: { url: string; init: Init }[] = [];
   const result = await captureParse(connection, "Offer tomorrow #Kunde @anna !high >Website", today, fake(answer, calls), TARGET);
   assert.equal(result.ok, true);
-  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { text: "Offer tomorrow #Kunde @anna !high >Website", today, locale: "en", targetId: TARGET });
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const withZone = zone ? { zone } : {};
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { text: "Offer tomorrow #Kunde @anna !high >Website", today, locale: "en", ...withZone, targetId: TARGET });
   await captureParse(connection, "x", today, fake(answer, calls));
-  assert.deepEqual(JSON.parse(String(calls[1].init.body)), { text: "x", today, locale: "en" });
+  assert.deepEqual(JSON.parse(String(calls[1].init.body)), { text: "x", today, locale: "en", ...withZone });
   await captureParse(connection, "x", today, fake(answer, calls), "inbox/../x");
   assert.equal("targetId" in JSON.parse(String(calls[2].init.body)), false);
 });
