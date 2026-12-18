@@ -28,7 +28,7 @@ import { sha256Base64 } from "../sha256";
 import { store } from "../store";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addEdgeSwipeListener, setEdgeSwipe, type PencilAction } from "../../modules/flowplan-native/src";
+import { addEdgeSwipeListener, setEdgeSwipe, setEdgeSwipeHold, type PencilAction } from "../../modules/flowplan-native/src";
 import { addBackProgressListener, setLeftEdgeExclusion, setPredictiveBack, setRightEdgeExclusion } from "../../modules/flowplan-android/src";
 import { scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
 import { scanEntryShown, scanMode } from "../capture";
@@ -908,7 +908,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     else if (message.type === "backState") {
       pageCanGoBack.current = message.canGoBack;
       updateBackable();
-    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "forwardState") setPageForward(message.canGoForward === true); else if (message.type === "back") handleBackAnswer(message.handled);
+    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "edgeHold") {
+      // A block handle held at the left edge (flowplan#1315): the back swipe
+      // leaves that finger to the page until it lets go (main window only,
+      // where the swipe is).
+      if (features.main) setEdgeSwipeHold(message.held === true);
+    } else if (message.type === "forwardState") setPageForward(message.canGoForward === true); else if (message.type === "back") handleBackAnswer(message.handled);
     else if (message.type === "shortcuts") features.shortcuts(message.list);
     else if (message.type === "recognizeInk") handleInk(message);
     else if (message.type === "ai") handleAi(message);

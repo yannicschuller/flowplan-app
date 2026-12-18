@@ -268,6 +268,14 @@ public class FlowplanNativeModule: Module {
       }
     }
 
+    // A finger holds a block handle at the left edge (flowplan#1315): the
+    // swipe leaves it to the page until the page says it let go.
+    Function("setEdgeSwipeHold") { (held: Bool) in
+      Task { @MainActor [weak self] in
+        self?.edgeSwipe?.held = held
+      }
+    }
+
     // The chevron follows the app's motion (src/motion.ts).
     Function("setEdgeSwipeMotion") { (motion: String) in
       Task { @MainActor in
@@ -433,6 +441,20 @@ final class EdgeSwipeObserver: NSObject, UIGestureRecognizerDelegate {
     didSet { recognizer?.isEnabled = enabled }
   }
 
+  // The page holds the finger (flowplan#1315: a block handle at the left
+  // edge, held to drag its block): the swipe does not begin meanwhile. The
+  // page lets go on the finger's release; should that never arrive (the
+  // page reloaded mid-drag), the hold ends by itself after a while.
+  private static let holdLimit: TimeInterval = 20
+  private var heldSince: Date?
+  var held: Bool {
+    get {
+      guard let since = heldSince else { return false }
+      return Date().timeIntervalSince(since) < Self.holdLimit
+    }
+    set { heldSince = newValue ? Date() : nil }
+  }
+
   init(fire: @escaping () -> Void) {
     self.fire = fire
   }
@@ -471,8 +493,10 @@ final class EdgeSwipeObserver: NSObject, UIGestureRecognizerDelegate {
   }
 
   // Only over the web view: the app's own screens (settings, setup) keep
-  // their gestures.
+  // their gestures. Not while the page holds the finger (held).
   func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    // A block handle held at the edge drags its block, it does not go back.
+    if held { return false }
     guard let window = host else { return false }
     let point = gestureRecognizer.location(in: window)
     var view = window.hitTest(point, with: nil)

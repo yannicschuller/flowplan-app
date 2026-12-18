@@ -34,7 +34,9 @@
 //   Android; src/back.ts) and whether the swipe from the right edge goes
 //   forward in the page now (forwardState, flowplan#647: on Android a strip
 //   of the right edge is then kept from the system's back gesture;
-//   src/back.ts forwardExclusion); and it
+//   src/back.ts forwardExclusion); on iOS it takes whether a finger holds a
+//   block handle at the left edge (edgeHold, flowplan#1315: the app's back
+//   swipe leaves that finger alone meanwhile); and it
 //   carries this device's key for the instance (deviceKey, app-device.ts),
 //   which the password sign-in sends so it lasts as long as the app's; and
 //   it prints the page's print copy with the system's print dialog (print,
@@ -92,6 +94,11 @@ export type PageMessage =
   // Whether the swipe from the right edge goes forward in the page now
   // (lib/forward-swipe.ts in Flowplan, back.ts forwardExclusion).
   | { type: "forwardState"; canGoForward: boolean }
+  // A finger holds something at the left edge the page keeps from the edge
+  // swipes (a block handle, flowplan#1315): iOS's back swipe leaves it alone
+  // until the page says it let go (back.ts edgeHoldOf, FlowplanNativeModule
+  // EdgeSwipeObserver.held).
+  | { type: "edgeHold"; held: boolean }
   | { type: "back"; handled: boolean | null }
   // "Scan document" in the page: its page (and record), checked again by
   // the app (capture.ts pageScanRequest).
@@ -274,7 +281,9 @@ export function bridgeScript(options: {
     }
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
     edgeSwipe: (mode, options) => post({ type: "edgeSwipe", mode: mode === "drawer" ? "drawer" : "back", android: !!(options && options.android === true) }),
-    forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),
+    forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
+      options.platform === "ios" ? `\n    edgeHold: (held) => post({ type: "edgeHold", held: held === true }),` : ""
+    }
     get hours24() { return hours24; },${
       options.callToken
         ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken, callToken: typeof context.token === "string" ? context.token.slice(0, 100) : undefined }); return true; } }),`
