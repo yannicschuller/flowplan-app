@@ -87,6 +87,7 @@ type NativeModule = {
   startPencil(): void;
   setEdgeSwipe?(enabled: boolean): void;
   setEdgeSwipeMotion?(motion: string): void;
+  setEdgeSwipeHold?(held: boolean): void;
   offlineRead?(path: string): Promise<string | null>;
   offlineWrite?(path: string, base64: string): Promise<void>;
   offlineReadText?(path: string): Promise<string | null>;
@@ -180,6 +181,15 @@ export function setEdgeSwipeMotion(motion: "normal" | "reduced" | "off") {
   if (Platform.OS !== "ios") return;
   try {
     native?.setEdgeSwipeMotion?.(motion);
+  } catch {}
+}
+// While the page says a finger holds a block handle at the left edge
+// (flowplan#1315), the swipe leaves that finger to the page. Older builds
+// without it keep the swipe as before.
+export function setEdgeSwipeHold(held: boolean) {
+  if (Platform.OS !== "ios") return;
+  try {
+    native?.setEdgeSwipeHold?.(held);
   } catch {}
 }
 export function addEdgeSwipeListener(listener: () => void) {
