@@ -8,8 +8,9 @@ import { appLinkHosts, APP_LINK_PATHS } from "./src/app-link-hosts";
 
 // The native texts of the widgets, controls and App Shortcuts (German,
 // English, Spanish, French, Hindi, Polish, European Portuguese, Russian,
-// Simplified Chinese): Localizable.strings of the app and the widget extension.
-type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh";
+// Simplified and Traditional Chinese): Localizable.strings of the app and the
+// widget extension.
+type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh" | "zh-Hant";
 const nativeStrings = require("./plugins/widget-suite/strings") as {
   strings: Record<string, Record<Lang, string>>;
   gallery: Record<string, { label: string[]; description: string[] }>;
@@ -31,6 +32,7 @@ const PUSH_PLACEHOLDER = {
   pt: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nova notificação" },
   ru: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Новое уведомление" },
   zh: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
+  "zh-Hant": { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
 } as const;
 const locale = (lang: Lang) => {
   const json = JSON.parse(readFileSync(`./locales/${lang}.json`, "utf8")) as { ios: Record<string, string>; android: Record<string, string> };
@@ -150,9 +152,10 @@ const config: ExpoConfig = {
   backgroundColor: BACKGROUND.light,
   primaryColor: BRAND,
   // Simplified Chinese as zh-Hans: iOS zh-Hans.lproj, Android
-  // values-b+zh+Hans – used for zh-CN, zh-SG and zh-Hans, not for Traditional
-  // Chinese (zh-Hant, zh-TW, zh-HK), which falls back to English like the
-  // app's own texts (src/i18n.ts → pickLocale). European Portuguese as
+  // values-b+zh+Hans – used for zh-CN, zh-SG and zh-Hans. Traditional Chinese
+  // (Taiwan's usage) as zh-Hant: iOS zh-Hant.lproj, Android values-b+zh+Hant –
+  // used for zh-TW, zh-HK, zh-MO and zh-Hant, like the app's own texts
+  // (src/i18n.ts → pickLocale). European Portuguese as
   // pt-PT: iOS pt-PT.lproj, Android values-b+pt+PT; Brazilian Portuguese
   // devices get it as their nearest Portuguese, as the app's own texts do.
   // Spanish as plain es (es.lproj, values-es): one neutral Spanish for Spain
@@ -168,6 +171,7 @@ const config: ExpoConfig = {
     "pt-PT": locale("pt"),
     ru: locale("ru"),
     "zh-Hans": locale("zh"),
+    "zh-Hant": locale("zh-Hant"),
   },
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
@@ -177,7 +181,7 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       CFBundleAllowMixedLocalizations: true,
-      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"],
+      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"],
       // The web app records audio (voice notes: getUserMedia({ audio })) and
       // takes files with <input type=file accept="image/*"> (pages,
       // whiteboard), for which the web view offers "Take Photo or Video";

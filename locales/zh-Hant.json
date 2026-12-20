@@ -1,0 +1,17 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Flowplan",
+    "NSCameraUsageDescription": "當你為頁面或白板拍照、掃描文件或在通話中開啟影片時，Flowplan 會使用相機。",
+    "NSMicrophoneUsageDescription": "當你為頁面錄製語音筆記或影片，或在通話中講話時，Flowplan 會使用麥克風。",
+    "NSPhotoLibraryUsageDescription": "當你選擇要新增到頁面的圖片時，Flowplan 會開啟你的照片。",
+    "NSPhotoLibraryAddUsageDescription": "Flowplan 會在你要求時將圖片儲存到你的照片中。",
+    "NSFaceIDUsageDescription": "開啟應用程式鎖定後，Flowplan 會使用 Face ID 解鎖應用程式，並用它確認工作流程核准。",
+    "NSSpeechRecognitionUsageDescription": "Flowplan 會在此裝置上將你的語音筆記轉換為文字。",
+    "NSLocalNetworkUsageDescription": "當你的 Flowplan 實例在區域網路中執行時，Flowplan 會連線到它。"
+  },
+  "android": {
+    "share_label": "儲存到 Flowplan",
+    "restriction_server_title": "Flowplan 實例",
+    "restriction_server_description": "首次啟動時建議的地址，例如 https://flowplan.example.com"
+  }
+}

@@ -91,8 +91,9 @@ enum FPNotificationContent {
     case "pl": return "Nowe powiadomienie"
     case "pt": return "Nova notificação"
     case "ru": return "Новое уведомление"
-    // Simplified Chinese only; Traditional (zh-Hant) stays English, as the app.
+    // Simplified (zh-Hans) and Traditional (zh-Hant) Chinese, as the app.
     case "zh" where preferred.hasPrefix("zh-hans"): return "新通知"
+    case "zh" where preferred.hasPrefix("zh-hant"): return "新通知"
     default: return "New notification"
     }
   }

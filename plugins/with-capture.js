@@ -8,7 +8,7 @@
 //
 // - plugins/capture/*.swift → ios/FlowplanShare, with ShareStrings.swift
 //   (German, English, Spanish, French, Hindi, Polish, European Portuguese,
-//   Russian, Simplified Chinese) from
+//   Russian, Simplified and Traditional Chinese) from
 //   plugins/capture/locales/<lang>.json through plugins/capture/strings.js;
 // - Info.plist (activation rule: up to one link, text, ten images or PDFs),
 //   the entitlements (App Group) and the target, embedded in the app.
@@ -57,7 +57,7 @@ function infoPlist(appGroup) {
     CFBundleExecutable: "$(EXECUTABLE_NAME)",
     CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)",
     CFBundleInfoDictionaryVersion: "6.0",
-    CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"],
+    CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"],
     CFBundleName: "$(PRODUCT_NAME)",
     CFBundlePackageType: "XPC!",
     CFBundleShortVersionString: "$(MARKETING_VERSION)",

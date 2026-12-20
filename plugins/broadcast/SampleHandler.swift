@@ -76,8 +76,9 @@ enum FPBStrings {
     case "pl": return "Udostępnianie ekranu zakończone"
     case "pt": return "Partilha de ecrã terminada"
     case "ru": return "Демонстрация экрана остановлена"
-    // Simplified Chinese only; Traditional (zh-Hant) stays English, as the app.
+    // Simplified (zh-Hans) and Traditional (zh-Hant) Chinese, as the app.
     case "zh" where preferred.hasPrefix("zh-hans"): return "屏幕共享已停止"
+    case "zh" where preferred.hasPrefix("zh-hant"): return "螢幕分享已停止"
     default: return "Screen sharing stopped"
     }
   }
