@@ -7,7 +7,9 @@
     "NSPhotoLibraryAddUsageDescription": "Flowplan 会在你要求时将图片存储到你的照片中。",
     "NSFaceIDUsageDescription": "开启应用锁后，Flowplan 会使用 Face ID 解锁应用，并用它确认工作流审批。",
     "NSSpeechRecognitionUsageDescription": "Flowplan 会在此设备上将你的语音笔记转换为文字。",
-    "NSLocalNetworkUsageDescription": "当你的 Flowplan 实例运行在本地网络中时，Flowplan 会连接到它。"
+    "NSLocalNetworkUsageDescription": "当你的 Flowplan 实例运行在本地网络中时，Flowplan 会连接到它。",
+    "NSCalendarsFullAccessUsageDescription": "Flowplan 读取你选择的日历，并将其中的日程导入你的工作区。它不会更改你日历中的任何内容。",
+    "NSCalendarsUsageDescription": "Flowplan 读取你选择的日历，并将其中的日程导入你的工作区。它不会更改你日历中的任何内容。"
   },
   "android": {
     "share_label": "保存到 Flowplan",

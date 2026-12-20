@@ -48,6 +48,7 @@ import { VoiceNote } from "./screens/VoiceNote";
 import { PageWindow } from "./screens/PageWindow";
 import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
+import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
@@ -390,6 +391,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     },
   );
   useEffect(() => void scheduleBackgroundRefresh(signedIn), [signedIn]);
+  // The chosen device calendars to their instances (at most every 15
+  // minutes; again on every return to the foreground below).
+  useEffect(() => {
+    if (signedIn) void syncDeviceCalendars();
+  }, [signedIn]);
 
   // Back in the foreground: fresh widgets and badge; the app lock asks again
   // after a minute away.
@@ -418,6 +424,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         if (store.deviceToken()) void refresh().then((result) => "signedOut" in result && setSignedIn(false));
         void retryPushOff();
         void syncWidgetPush();
+        void syncDeviceCalendars();
       }
     });
     return () => subscription.remove();

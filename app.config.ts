@@ -34,6 +34,8 @@ const PUSH_PLACEHOLDER = {
   zh: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
   "zh-Hant": { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
 } as const;
+// The calendar permission's text (English; translations in locales/*.json).
+const DEVICE_CALENDARS_TEXT = "Flowplan reads the calendars you choose and brings their events into your workspace. It never changes anything in your calendars.";
 const locale = (lang: Lang) => {
   const json = JSON.parse(readFileSync(`./locales/${lang}.json`, "utf8")) as { ios: Record<string, string>; android: Record<string, string> };
   return {
@@ -204,6 +206,13 @@ const config: ExpoConfig = {
       // An instance in the local network (#62): iOS asks before the app
       // reaches it (local network privacy), over HTTPS or HTTP.
       NSLocalNetworkUsageDescription: "Flowplan connects to your Flowplan instance when it runs in your local network.",
+      // Device calendars (src/native/device-calendars.ts): the chosen
+      // calendars' events go to the instance, read only. iOS 17+ asks for
+      // full access (the only access that can read events), iOS 16 for
+      // calendars; plugins/with-device-calendars.js drops the reminder and
+      // write-only texts expo-calendar's plugin adds.
+      NSCalendarsFullAccessUsageDescription: DEVICE_CALENDARS_TEXT,
+      NSCalendarsUsageDescription: DEVICE_CALENDARS_TEXT,
       // Plain HTTP only in the local network (src/server.ts → plainHttpAllowed):
       // App Transport Security lets IP addresses, names without a dot and
       // .local names through, nothing else (no NSAllowsArbitraryLoads).
@@ -250,6 +259,8 @@ const config: ExpoConfig = {
       "android.permission.POST_PROMOTED_NOTIFICATIONS",
       "android.permission.USE_BIOMETRIC",
       "android.permission.VIBRATE",
+      // Device calendars, read only (src/native/device-calendars.ts).
+      "android.permission.READ_CALENDAR",
       // Hands the downloaded update to Android's installer (modules/flowplan-native AppUpdates.kt).
       ...(ANDROID_UPDATES ? ["android.permission.REQUEST_INSTALL_PACKAGES"] : []),
     ],
@@ -257,6 +268,8 @@ const config: ExpoConfig = {
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.SYSTEM_ALERT_WINDOW",
+      // expo-calendar's plugin declares it; the app never writes to a calendar.
+      "android.permission.WRITE_CALENDAR",
       ...(ANDROID_UPDATES ? [] : ["android.permission.REQUEST_INSTALL_PACKAGES"]),
     ],
     intentFilters: [
@@ -297,6 +310,10 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
   },
   plugins: [
+    // Device calendars, read only: before expo-calendar (mods run
+    // last-added first), so it takes out what expo-calendar adds.
+    "./plugins/with-device-calendars",
+    ["expo-calendar", { calendarPermission: DEVICE_CALENDARS_TEXT }],
     [
       "expo-build-properties",
       {
