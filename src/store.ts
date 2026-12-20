@@ -31,6 +31,7 @@ import { parseCopyInfo, type CopyInfo } from "./offline-offer";
 import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } from "./certs/pins";
 import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
 import { parseRememberedTarget, serializeTarget, type RememberedTarget } from "./capture-draft";
+import { parseState as parseCalendarState, serializeState as serializeCalendarState, type DeviceCalendarState } from "./device-calendars";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const KEYS = {
@@ -46,6 +47,9 @@ const KEYS = {
   fullScreenHintAt: "flowplan.fullScreenHintAt",
   // The capture sheets' text field left open on this device (flowplan#1119, src/capture-text.ts).
   captureTextOpen: "flowplan.captureTextOpen",
+  // The random id the instances know this device's calendars by
+  // (device-calendars.ts), made once.
+  calendarDevice: "flowplan.calendarDevice",
 } as const;
 
 function read(key: string) {
@@ -108,6 +112,19 @@ export const store = {
     }
     return value;
   },
+
+  // This device's id for its calendars on the instances (device-calendars.ts).
+  calendarDeviceId() {
+    let value = read(KEYS.calendarDevice);
+    if (!value) {
+      value = randomUUID();
+      write(KEYS.calendarDevice, value);
+    }
+    return value;
+  },
+  // A profile's device calendars (chosen calendars, workspace, last sync).
+  deviceCalendars: (id: string): DeviceCalendarState => parseCalendarState(read(profileKey(id, "deviceCalendars"))),
+  setDeviceCalendars: (id: string, state: DeviceCalendarState) => write(profileKey(id, "deviceCalendars"), serializeCalendarState(state)),
 
   deviceToken() {
     const key = activeKey("deviceToken");

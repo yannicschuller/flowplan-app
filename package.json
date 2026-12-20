@@ -25,6 +25,7 @@
     "expo-audio": "~58.0.9",
     "expo-background-task": "~58.0.11",
     "expo-build-properties": "~58.0.10",
+    "expo-calendar": "~58.0.6",
     "expo-constants": "~58.0.12",
     "expo-crypto": "~58.0.6",
     "expo-device": "~58.0.5",

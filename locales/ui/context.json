@@ -91,5 +91,9 @@
   "progressDone": "Progress widget: under “3/5”, lower case where the language allows (“3/5 done today”).",
   "progressNothing": "Widgets (flowplan#1158)",
   "progressBest": "Widgets (flowplan#1158)",
-  "crashText": "Shown when a screen of the app (e.g. the settings) failed to render, above the error message that can be copied (flowplan#1241). crashTitle is its title; close closes the sheet, the whole app offers retry."
+  "crashText": "Shown when a screen of the app (e.g. the settings) failed to render, above the error message that can be copied (flowplan#1241). crashTitle is its title; close closes the sheet, the whole app offers retry.",
+  "deviceCalendars": "Settings → the section that reads the phone's own calendars (iPhone, iPad, Android: every account on the device) and brings the chosen calendars' events into a Flowplan workspace, read only. Use the system's word for calendar (iOS Calendar / Android Calendar).",
+  "deviceCalendarsLocal": "Heading of the group of calendars that belong to no account (iOS \"On My iPhone\", Android local calendars).",
+  "deviceCalendarsRefused": "{message} is the instance's own error text, possibly empty.",
+  "deviceCalendarsMove": "{name} is the name of the newly chosen workspace."
 }

@@ -2,7 +2,8 @@
 // the app lock, the active profile's offline copy on this device (#203: iOS
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
-// timer do, the App Store update check (iOS), the active profile's custom
+// timer do, the device calendars synced into a workspace, the App Store
+// update check (iOS), the active profile's custom
 // HTTP headers ("Advanced", flowplan#860), the push service and calls
 // (Android, flowplan#955), and leaving the active profile's
 // instance. Opened from the quick actions, the offline page or
@@ -34,6 +35,7 @@ import { offlineCopy } from "../offline/native";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { CallsSection, PushServiceSection } from "./CallSettings";
+import { DeviceCalendarsSection } from "./DeviceCalendars";
 import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
 
@@ -235,6 +237,14 @@ function SettingsContent({
             </Text>
             {signedIn ? <Button title={t("offlineCopyOpen")} kind="secondary" onPress={onOpenOffline} style={{ marginTop: 12 }} /> : null}
           </View>
+
+          {/* The phone's calendars into a workspace, read only (src/native/device-calendars.ts). */}
+          {signedIn && current ? (
+            <>
+              <Text style={heading}>{t("deviceCalendars")}</Text>
+              <DeviceCalendarsSection key={current.id} profileId={current.id} visible={visible} />
+            </>
+          ) : null}
 
           <Text style={heading}>{t("appLock")}</Text>
           <View style={[section, settingsStyles.switchRow]}>
