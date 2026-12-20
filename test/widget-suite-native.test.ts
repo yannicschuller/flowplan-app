@@ -82,10 +82,10 @@ test("every widget has a gallery name and description in every language", () => 
 
 test("every language has its .lproj: the app's and the extensions' localizations and the config's locales", () => {
   const folders = LANGS.map(lproj);
-  assert.deepEqual(folders, ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"]);
+  assert.deepEqual(folders, ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"]);
   assert.deepEqual(config.ios?.infoPlist?.CFBundleLocalizations, folders);
   assert.deepEqual(Object.keys(config.locales ?? {}), folders);
-  assert.match(readFileSync(join(root, "plugins/with-capture.js"), "utf8"), /CFBundleLocalizations: \["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"\]/);
+  assert.match(readFileSync(join(root, "plugins/with-capture.js"), "utf8"), /CFBundleLocalizations: \["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"\]/);
 });
 
 test("the overview is not called a tasks widget and points to the one that checks off", () => {
@@ -100,6 +100,7 @@ test("the overview is not called a tasks widget and points to the one that check
     pt: ["Visão geral (antigo)", "Tarefas"],
     ru: ["Обзор (старый)", "Задачи"],
     zh: ["概览（旧版）", "任务"],
+    "zh-Hant": ["概覽（舊版）", "任務"],
   };
   assert.deepEqual(Object.keys(expected), [...LANGS]);
   LANGS.forEach((lang, i) => {

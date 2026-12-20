@@ -12,14 +12,15 @@ const STORE = join(__dirname, "..", "store");
 // and Russian are pl, pt-PT and ru in the App Store, pl-PL, pt-PT and ru-RU
 // on Google Play; the one neutral Spanish is es-ES in both (one folder per
 // language, as flowplan-translate maps them); Hindi is hi in the App Store
-// (Apple's code for it) and hi-IN on Google Play.
-const APP_STORE = ["de-DE", "en-US", "es-ES", "fr-FR", "hi", "pl", "pt-PT", "ru", "zh-Hans"];
-const PLAY = ["de-DE", "en-US", "es-ES", "fr-FR", "hi-IN", "pl-PL", "pt-PT", "ru-RU", "zh-CN"];
+// (Apple's code for it) and hi-IN on Google Play; Traditional Chinese
+// (Taiwan) is zh-Hant in the App Store and zh-TW on Google Play.
+const APP_STORE = ["de-DE", "en-US", "es-ES", "fr-FR", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"];
+const PLAY = ["de-DE", "en-US", "es-ES", "fr-FR", "hi-IN", "pl-PL", "pt-PT", "ru-RU", "zh-CN", "zh-TW"];
 // Listings that have their texts but no pictures of their own yet: until
 // npm run screenshots / store:captures / store:export make them, both stores
 // show the primary language's (en-US) screenshots for them (store/README.md
-// → Screenshots). Every language has its own now.
-const TEXT_ONLY = new Set<string>([]);
+// → Screenshots). Traditional Chinese has none of its own yet.
+const TEXT_ONLY = new Set<string>(["zh-Hant", "zh-TW"]);
 // App Store languages without a preview video of their own yet (npm run
 // preview): App Store Connect shows none for them (store/README.md →
 // Preview video).

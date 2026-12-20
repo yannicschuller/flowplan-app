@@ -1,7 +1,7 @@
 // The app's own screens, notifications and widgets speak the languages of
 // Flowplan: German, English, Spanish, French, Hindi, Polish, European
-// Portuguese (pt-PT), Russian and Simplified Chinese, after the system language (English
-// otherwise). The texts live in locales/ui/<lang>.json
+// Portuguese (pt-PT), Russian, Simplified Chinese and Traditional Chinese
+// (zh-Hant), after the system language (English otherwise). The texts live in locales/ui/<lang>.json
 // (German is the source, English what translations start from; Simplified
 // Chinese, zh-Hans, uses the terms of Flowplan's own zh catalogue and Apple's
 // and Google's names: 小组件, 实时活动, 灵动岛, 控制中心; Portuguese is pt-PT
@@ -10,7 +10,11 @@
 // and Latin America with "tú" and Apple's and Google's names: widget,
 // Actividades en vivo, Centro de control, Atajos, Concentración; Hindi is
 // standard Hindi in Devanagari with the polite "आप" and Apple's and Google's
-// names: विजेट, लाइव ऐक्टिविटी, शॉर्टकट, कंट्रोल सेंटर, फ़ोकस). Translations come in as pull requests
+// names: विजेट, लाइव ऐक्टिविटी, शॉर्टकट, कंट्रोल सेंटर, फ़ोकस; Traditional
+// Chinese, zh-Hant, follows Taiwan's usage and the terms of Flowplan's own
+// zh-Hant catalogue (實例, 帳號, 收件匣, 行事曆, 快速擷取, 「」 quotes) and
+// Apple's and Google's names: 小工具, 即時動態, 動態島, 控制中心, 捷徑, 專注模式,
+// 主畫面, 鎖定畫面, 快速設定). Translations come in as pull requests
 // from translate.flowplan.org; test/catalogues.test.ts keeps the files in
 // step.
 //
@@ -29,6 +33,7 @@ const ptText: typeof import("../locales/ui/pt.json") = require("../locales/ui/pt
 const ruText: typeof import("../locales/ui/ru.json") = require("../locales/ui/ru.json");
 const esText: typeof import("../locales/ui/es.json") = require("../locales/ui/es.json");
 const hiText: typeof import("../locales/ui/hi.json") = require("../locales/ui/hi.json");
+const zhHantText: typeof import("../locales/ui/zh-Hant.json") = require("../locales/ui/zh-Hant.json");
 
 type Key = keyof typeof de;
 
@@ -42,21 +47,21 @@ const pt: Record<Key, string> = ptText;
 const ru: Record<Key, string> = ruText;
 const es: Record<Key, string> = esText;
 const hi: Record<Key, string> = hiText;
+const zhHant: Record<Key, string> = zhHantText;
 
-export const strings = { de, en, es, fr, hi, pl, pt, ru, zh } as const;
+export const strings = { de, en, es, fr, hi, pl, pt, ru, zh, "zh-Hant": zhHant } as const;
 export type Locale = keyof typeof strings;
 export type TextKey = Key;
 
 // Chinese in Traditional characters (zh-Hant, and Taiwan, Hong Kong and
-// Macao without a script): not "zh", which is Simplified – the next language
-// of the list, else English, as iOS and Android do for the native texts
-// (zh-Hans.lproj and values-b+zh+Hans are not used for them either).
+// Macao without a script): "zh-Hant", not "zh", which is Simplified – as iOS
+// and Android pick zh-Hant.lproj and values-b+zh+Hant for the native texts.
 const TRADITIONAL = /^zh(?:[-_](?:hant\b|tw\b|hk\b|mo\b)|(?:[-_][a-z0-9]+)*[-_]hant\b)/i;
 
 // The tag for Intl (numbers, dates, relative times): Portuguese is
 // European Portuguese (pt-PT; "pt" alone formats as Brazilian Portuguese),
-// Chinese Simplified Chinese.
-export const intlLocale = (lang: Locale) => (lang === "pt" ? "pt-PT" : lang === "zh" ? "zh-CN" : lang);
+// Chinese Simplified Chinese, zh-Hant Traditional Chinese as in Taiwan.
+export const intlLocale = (lang: Locale) => (lang === "pt" ? "pt-PT" : lang === "zh" ? "zh-CN" : lang === "zh-Hant" ? "zh-Hant-TW" : lang);
 
 // Times of day in widgets, Live Activities and notifications follow the
 // clock the device is set to (#959): Android's "Use 24-hour format", iOS's
@@ -80,12 +85,14 @@ export const clockTime = (at: number | Date, lang: Locale, extra: Intl.DateTimeF
 
 // Every Portuguese (pt-PT, pt-BR, pt) gets the European Portuguese texts –
 // the only Portuguese Flowplan has; every Spanish (es-ES, es-419, es-MX,
-// es-AR …) the one neutral Spanish; hi-IN and hi the Hindi.
+// es-AR …) the one neutral Spanish; hi-IN and hi the Hindi; zh-Hant, zh-TW,
+// zh-HK and zh-MO the Traditional Chinese, zh-Hans, zh-CN and zh-SG the
+// Simplified.
 export function pickLocale(languages: readonly (string | null | undefined)[]): Locale {
   for (const language of languages) {
     const tag = String(language || "").toLowerCase();
     const base = tag.split(/[-_]/)[0];
-    if (base === "zh" && TRADITIONAL.test(tag)) continue;
+    if (base === "zh" && TRADITIONAL.test(tag)) return "zh-Hant";
     if (Object.hasOwn(strings, base)) return base as Locale;
   }
   return "en";

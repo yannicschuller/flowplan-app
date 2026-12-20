@@ -11,7 +11,7 @@ import { sampleResult } from "../src/widgets/present";
 // format the translation tool writes.
 const root = join(import.meta.dirname, "..");
 const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales"];
-const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const;
+const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const;
 
 const read = (folder: string, name: string) => {
   const raw = readFileSync(join(root, folder, `${name}.json`), "utf8");
@@ -101,6 +101,29 @@ test("Russian says вы, Portuguese never tu, Polish never Pan/Pani, Spanish nev
     for (const file of stores.flatMap((dir) => listings(join(root, dir)))) assert.doesNotMatch(readFileSync(file, "utf8"), informal, file);
     for (const kind of SUITE_KINDS)
       for (const text of strings(sampleResult(kind, lang as "ru", "2026-10-22", Date.parse("2026-10-22T10:00:00Z")))) assert.doesNotMatch(text, informal, `sample ${kind} ${lang}: ${text}`);
+  }
+});
+
+// Traditional Chinese (zh-Hant) follows Taiwan's usage: Traditional
+// characters only (none of the Simplified forms) and 「」 as quotation marks,
+// like Flowplan's own zh-Hant catalogue.
+test("Traditional Chinese has no Simplified characters and quotes with 「」", () => {
+  const simplified = /[这个们为会时说对发设务载钮项开关档现应网线击户帐页图标签输择编删]/u;
+  const strings = (value: unknown): string[] =>
+    typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+  const listings = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? listings(join(dir, entry.name)) : entry.name.endsWith(".txt") ? [join(dir, entry.name)] : [],
+    );
+  const texts: [string, string][] = [
+    ...FOLDERS.flatMap((folder) => Object.entries(read(folder, "zh-Hant")).map(([key, text]): [string, string] => [`${folder}: ${key}`, text])),
+    ...strings(JSON.parse(readFileSync(join(root, "locales/zh-Hant.json"), "utf8"))).map((text): [string, string] => ["locales/zh-Hant.json", text]),
+    ...["store/app-store/zh-Hant", "store/google-play/zh-TW"].flatMap((dir) => listings(join(root, dir))).map((file): [string, string] => [file, readFileSync(file, "utf8")]),
+    ...SUITE_KINDS.flatMap((kind) => strings(sampleResult(kind, "zh-Hant", "2026-10-22", Date.parse("2026-10-22T10:00:00Z"))).map((text): [string, string] => [`sample ${kind}`, text])),
+  ];
+  for (const [where, text] of texts) {
+    assert.doesNotMatch(text, simplified, `${where}: ${text}`);
+    assert.doesNotMatch(text, /[“”]/u, `${where}: ${text}`);
   }
 });
 
