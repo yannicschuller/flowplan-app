@@ -1,9 +1,0 @@
-app.flowplan.health.flowplan-health-pngs-0 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/generated/res/pngs/debug
-app.flowplan.health.flowplan-health-updated_navigation_xml-1 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/generated/updated_navigation_xml/debug
-app.flowplan.health.flowplan-health-mergeDebugResources-2 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
-app.flowplan.health.flowplan-health-mergeDebugResources-3 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
-app.flowplan.health.flowplan-health-debug-4 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/intermediates/merged_res/debug/mergeDebugResources
-app.flowplan.health.flowplan-health-debug-5 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/build/intermediates/packaged_res/debug/packageDebugResources
-app.flowplan.health.flowplan-health-debug-6 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/debug/res
-app.flowplan.health.flowplan-health-main-7 /Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/res
-gradleHome-0 /Users/yannic/.gradle
