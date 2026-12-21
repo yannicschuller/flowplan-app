@@ -41,6 +41,7 @@ function windowActivity(packageName) {
   return `package ${packageName}
 
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -53,7 +54,21 @@ class ${WINDOW_ACTIVITY} : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // As MainActivity: React Native's views are made anew, the page comes from the intent.
     super.onCreate(null)
+    // With the predictive back (enableOnBackInvokedCallback) Android 13 to 15 no longer call
+    // onBackPressed, and React Native registers a callback of its own only from Android 16 on:
+    // back would close the window instead of going back in its page.
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        // Off meanwhile: what React Native leaves to the system must not come here again.
+        isEnabled = false
+        onBackPressed()
+        isEnabled = true
+      }
+    })
   }
+
+  // Nothing left to go back to in the page: the window closes.
+  override fun invokeDefaultOnBackPressed() = finish()
 
   override fun getMainComponentName(): String = "main"
 
@@ -68,7 +83,7 @@ ${KEYBOARD_SHORTCUTS}}
 `;
 }
 
-function withWindowActivity(androidManifest) {
+function withWindowActivity(androidManifest, packageName) {
   const main = AndroidConfig.Manifest.getMainActivityOrThrow(androidManifest);
   const application = AndroidConfig.Manifest.getMainApplicationOrThrow(androidManifest);
   const name = `.${WINDOW_ACTIVITY}`;
@@ -76,6 +91,9 @@ function withWindowActivity(androidManifest) {
     "android:name": name,
     "android:exported": "false",
     "android:launchMode": "standard",
+    // Tasks of their own: the launcher icon and links to the app go to the main activity's task,
+    // never on top of a further window's.
+    "android:taskAffinity": `${packageName}.window`,
     "android:theme": "@style/AppTheme",
     "android:resizeableActivity": "true",
   };
@@ -104,7 +122,7 @@ const withAndroidWindows = (config) => {
     },
   ]);
   return withAndroidManifest(config, (config) => {
-    config.modResults = withWindowActivity(config.modResults);
+    config.modResults = withWindowActivity(config.modResults, packageName);
     return config;
   });
 };

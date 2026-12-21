@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { assistantFeature, assistantRequest } from "../src/android/assistant";
 import { androidShortcuts, hasBackFocus } from "../src/android/tablet";
 import { keyCommandsFrom } from "../src/ipad";
+import { windowRegistry } from "../src/windows";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -17,7 +18,7 @@ const { shortcutsXml, APP_ACTIONS } = require("../plugins/with-android-extras") 
 const windowsPlugin = require("../plugins/with-android-windows") as {
   patchMainActivity: (contents: string) => string;
   windowActivity: (pkg: string) => string;
-  withWindowActivity: (manifest: unknown) => { manifest: { application: { activity: { $: Record<string, string> }[] }[] } };
+  withWindowActivity: (manifest: unknown, packageName: string) => { manifest: { application: { activity: { $: Record<string, string> }[] }[] } };
   WINDOW_ACTIVITY: string;
 };
 
@@ -138,6 +139,9 @@ test("the windows plugin: MainActivity gets the delegate and the overlay, a wind
   assert.match(activity, /override fun getMainComponentName\(\): String = "main"/);
   assert.match(activity, /WindowDelegate\(this, mainComponentName\)/);
   assert.match(activity, /onProvideKeyboardShortcuts/);
+  // Back reaches the page also where React Native registers no callback (Android 13 to 15).
+  assert.match(activity, /onBackPressedDispatcher\.addCallback\(this, object : OnBackPressedCallback\(true\)/);
+  assert.match(activity, /override fun invokeDefaultOnBackPressed\(\) = finish\(\)/);
   // The module starts the class by this name, next to MainActivity.
   const kotlin = read("modules/flowplan-android/android/src/main/java/app/flowplan/androidshell/Windows.kt");
   assert.ok(kotlin.includes(`WINDOW_CLASS = "${windowsPlugin.WINDOW_ACTIVITY}"`));
@@ -158,8 +162,8 @@ test("the windows plugin: MainActivity gets the delegate and the overlay, a wind
       ],
     },
   };
-  const once = windowsPlugin.withWindowActivity(manifest);
-  const twice = windowsPlugin.withWindowActivity(once);
+  const once = windowsPlugin.withWindowActivity(manifest, "app.flowplan.mobile");
+  const twice = windowsPlugin.withWindowActivity(once, "app.flowplan.mobile");
   const activities = twice.manifest.application[0].activity;
   assert.equal(activities.length, 2);
   const window = activities[1] as { $: Record<string, string>; "intent-filter"?: unknown };
@@ -167,12 +171,33 @@ test("the windows plugin: MainActivity gets the delegate and the overlay, a wind
     "android:name": ".FlowplanWindowActivity",
     "android:exported": "false",
     "android:launchMode": "standard",
+    "android:taskAffinity": "app.flowplan.mobile.window",
     "android:theme": "@style/AppTheme",
     "android:resizeableActivity": "true",
     "android:configChanges": "keyboard|orientation|screenSize",
     "android:windowSoftInputMode": "adjustResize",
   });
   assert.equal(window["intent-filter"], undefined, "only the app starts it");
+});
+
+test("the main activity is the main window again when it comes back", async () => {
+  const windows = windowRegistry();
+  let changes = 0;
+  windows.subscribe(() => changes++);
+  windows.addMain("window-1");
+  windows.add("scene-a");
+  assert.equal(windows.main(), "window-1");
+  assert.equal(changes, 1);
+  // Closed: the further window takes over, until a link starts the main activity again.
+  windows.remove("window-1");
+  assert.equal(windows.main(), "scene-a");
+  windows.addMain("window-2");
+  assert.equal(windows.main(), "window-2");
+  await Promise.resolve();
+  assert.equal(changes, 3);
+  assert.equal(windows.count(), 2);
+  windows.addMain("window-2");
+  assert.equal(windows.count(), 2);
 });
 
 test("the windows are wired: plugin, module, bridge", () => {

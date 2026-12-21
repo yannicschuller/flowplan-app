@@ -111,6 +111,9 @@ export type ShellHandle = {
 
 type Props = {
   server: string;
+  // The path the web view loads first (a further window's page,
+  // screens/PageWindow.tsx); the instance's start without one.
+  start?: string | null;
   // The active profile: its offline copy (iOS); its name for the switch
   // to it (#428).
   profile: string;
@@ -170,13 +173,13 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
   // WebView<object>: its typings make the props `never` without a type argument.
   const web = useRef<WebView<object>>(null);
-  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>({ uri: server });
+  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>(() => ({ uri: start ? new URL(start, server).href : server }));
   // The profile's offline copy (iOS; null elsewhere and in older builds).
   const copy = useMemo(() => (Platform.OS === "ios" ? offlineCopy(profile) : null), [profile]);
   // This device's key for the profile's instance (app-device.ts): the
@@ -1175,6 +1178,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
             if (features.windows) run(windowsScript(windowsAvailable.current));
+            // A further window on Android starts without a focused view: the
+            // keyboard reaches its page only once the web view has the focus.
+            if (Platform.OS === "android" && !features.main && features.backFocus()) web.current?.requestFocus();
             if (redeemWhenLoaded.current) {
               run(redeemWhenLoaded.current);
               redeemWhenLoaded.current = null;

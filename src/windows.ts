@@ -35,6 +35,17 @@ export function windowRegistry() {
     add(id: string) {
       if (!open.includes(id)) changing(() => open.push(id));
     },
+    // Android: the main activity is the main window also when it comes back
+    // after it was closed and a further window had taken over – links, the
+    // launcher icon and notifications start it. Called while it renders, so
+    // the window that steps back hears it right after.
+    addMain(id: string) {
+      if (open.includes(id)) return;
+      const over = open.length > 0;
+      open.unshift(id);
+      if (over) queueMicrotask(() => listeners.forEach((listener) => listener()));
+      else listeners.forEach((listener) => listener());
+    },
     remove(id: string) {
       urls.delete(id);
       const at = open.indexOf(id);
@@ -63,7 +74,8 @@ export const useAppWindowContext = () => useContext(WindowContext);
 export function useAppWindow(props?: WindowProps["flowplanWindow"]): AppWindow {
   const [id] = useState(() => {
     const id = props?.scene ? `scene-${props.scene}` : `window-${++counter}`;
-    windows.add(id);
+    if (props?.scene) windows.add(id);
+    else windows.addMain(id);
     return id;
   });
   useEffect(() => {

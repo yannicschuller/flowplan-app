@@ -153,8 +153,10 @@ object FlowplanWindows {
     if (entries.none { it.ref.get() === activity }) entries.add(Entry(activity, windowOf(activity)))
   }
 
-  internal fun resumed(activity: ReactActivity) {
+  internal fun resumed(activity: ReactActivity, host: ReactHost?) {
     entry(activity)?.resumed = true
+    // Beside a window that stays resumed, React Native would keep that window's activity.
+    if (host != null && host.lifecycleState == LifecycleState.RESUMED && hostActivity?.get() !== activity) handTo(host, activity, resumed = true)
     hostActivity = WeakReference(activity)
   }
 
@@ -242,7 +244,7 @@ open class WindowDelegate(private val host: ReactActivity, mainComponentName: St
 
   override fun onResume() {
     FlowplanWindows.created(host)
-    FlowplanWindows.resumed(host)
+    FlowplanWindows.resumed(host, reactHost)
     super.onResume()
   }
 

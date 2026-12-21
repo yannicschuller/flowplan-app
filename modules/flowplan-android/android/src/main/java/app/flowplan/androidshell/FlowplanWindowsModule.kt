@@ -2,7 +2,7 @@ package app.flowplan.androidshell
 
 import android.os.Handler
 import android.os.Looper
-import expo.modules.kotlin.Queues
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
