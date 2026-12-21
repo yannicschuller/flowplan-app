@@ -22,6 +22,8 @@ test("the tile: on with the timer's title, off with Start, and what the last tap
   // Not stopped: still running, the tile stays on.
   assert.equal(timerTile(props, "stopFailed", texts).active, true);
   assert.equal(timerTile(props, "stopFailed", texts).subtitle, "Nicht gestoppt");
+  // Started, but the summary did not come: on, so the next tap stops it.
+  assert.deepEqual([timerTile(null, "started", texts).active, timerTile(null, "started", texts).subtitle], [true, ""]);
   assert.equal(timerTile(null, "startFailed", texts).active, false);
   assert.equal(timerTile(null, "startFailed", texts).subtitle, "Nicht gestartet");
   assert.equal(timerTile(null, "noRecent", texts).subtitle, texts.noRecent);

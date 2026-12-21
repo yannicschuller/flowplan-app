@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { t } from "../src/i18n";
 import { pickSpeechLanguage } from "../modules/flowplan-speech/src/language";
 
 const root = join(__dirname, "..");
@@ -49,4 +50,7 @@ test("the Android module: same name and contract as Apple's, on-device only, fro
   const screen = read("src/screens/VoiceNote.tsx");
   assert.match(screen, /onDeviceSpeechLanguage\(speechLanguage\(\)\)/);
   assert.doesNotMatch(screen, /Platform\.OS === "ios"/);
+  // Whose recognizer it is: the text never names Apple on Android.
+  assert.match(screen, /Platform\.OS === "android" \? "voiceOnDeviceAndroid" : "voiceOnDevice"/);
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const) assert.match(t("voiceOnDeviceAndroid", {}, lang), /Android/, lang);
 });

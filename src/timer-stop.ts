@@ -72,7 +72,7 @@ export function timerActivityProps(props: TimerProps, stop: string): TimerProps 
 export const TIMER_TILE_CLICK = "FLOWPLAN_TIMER_TILE";
 
 export type TileAction = "timer.start" | "timer.stop";
-export type TileState = "running" | "idle" | "startFailed" | "stopFailed" | "noRecent";
+export type TileState = "running" | "started" | "idle" | "startFailed" | "stopFailed" | "noRecent";
 export type TileTexts = { start: string; starting: string; stopping: string; startFailed: string; stopFailed: string; noRecent: string };
 
 // The action a tap asked for (clickActionData.action); anything else: none.
@@ -82,9 +82,10 @@ export function tileAction(data: Record<string, unknown> | null | undefined): Ti
 }
 
 // What the tile shows: on with the timer's title while one runs, off with
-// "Start timer", or what went wrong with the last tap.
+// "Start timer", or what went wrong with the last tap. "started": it runs, the
+// summary with its title is still to come.
 export function timerTile(props: TimerProps | null, state: TileState, texts: TileTexts) {
-  const active = state === "stopFailed" ? true : state === "startFailed" || state === "noRecent" ? false : !!props;
+  const active = state === "stopFailed" || state === "started" ? true : state === "startFailed" || state === "noRecent" ? false : !!props;
   const subtitle =
     state === "startFailed"
       ? texts.startFailed
@@ -94,7 +95,9 @@ export function timerTile(props: TimerProps | null, state: TileState, texts: Til
           ? texts.noRecent
           : props
             ? props.title
-            : texts.start;
+            : state === "started"
+              ? ""
+              : texts.start;
   return { active, subtitle: subtitle.slice(0, 80), starting: texts.starting, stopping: texts.stopping };
 }
 

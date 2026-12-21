@@ -491,6 +491,7 @@
   "voiceLimit": "Höchstens {minutes} Minuten",
   "voiceText": "Als Text einfügen",
   "voiceOnDevice": "Auf diesem Gerät mit der Spracherkennung von Apple – die Aufnahme verlässt dafür das Gerät nicht.",
+  "voiceOnDeviceAndroid": "Auf diesem Gerät mit der Spracherkennung von Android – die Aufnahme verlässt dafür das Gerät nicht.",
   "voiceOnServer": "Mit der Transkription deiner Instanz.",
   "voiceSummarize": "Danach mit KI zusammenfassen",
   "voiceInsert": "Einfügen",

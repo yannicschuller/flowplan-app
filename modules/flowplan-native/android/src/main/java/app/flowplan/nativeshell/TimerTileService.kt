@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
@@ -22,7 +24,30 @@ import android.service.quicksettings.TileService
 class TimerTileService : TileService() {
   override fun onStartListening() {
     super.onStartListening()
+    shown = this
     qsTile?.let { TimerTile.draw(this, it) }
+  }
+
+  override fun onStopListening() {
+    if (shown === this) shown = null
+    super.onStopListening()
+  }
+
+  override fun onDestroy() {
+    if (shown === this) shown = null
+    super.onDestroy()
+  }
+
+  companion object {
+    // The tile while Quick Settings shows it, on the main thread only.
+    private var shown: TimerTileService? = null
+
+    /** Draws the tile again while it is on screen; otherwise onStartListening does the next time. */
+    fun redraw() {
+      Handler(Looper.getMainLooper()).post {
+        shown?.let { service -> service.qsTile?.let { TimerTile.draw(service, it) } }
+      }
+    }
   }
 
   override fun onClick() {
@@ -73,7 +98,9 @@ internal object TimerTile {
       .putString("stopping", stopping)
       .putLong("busy", 0L)
       .apply()
-    refresh(context)
+    // The answer to a tap comes while Quick Settings is still open. (requestListeningState
+    // would do nothing here: it is only for tiles that declare themselves active.)
+    TimerTileService.redraw()
   }
 
   /** A tap: the action it asks for, the tile drawn as asking; null while the last tap is answered. */
@@ -101,13 +128,6 @@ internal object TimerTile {
       tile.subtitle = prefs.getString("subtitle", "")?.takeIf { it.isNotEmpty() }
     }
     tile.updateTile()
-  }
-
-  /** The tile asks Android to draw it again (onStartListening) when Quick Settings is open. */
-  private fun refresh(context: Context) {
-    try {
-      TileService.requestListeningState(context, ComponentName(context, TimerTileService::class.java))
-    } catch (_: Exception) {}
   }
 
   /**

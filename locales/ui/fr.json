@@ -491,6 +491,7 @@
   "voiceLimit": "{minutes} minutes au maximum",
   "voiceText": "Insérer comme texte",
   "voiceOnDevice": "Sur cet appareil avec la reconnaissance vocale d’Apple – l’enregistrement ne quitte pas l’appareil pour cela.",
+  "voiceOnDeviceAndroid": "Sur cet appareil avec la reconnaissance vocale d’Android – l’enregistrement ne quitte pas l’appareil pour cela.",
   "voiceOnServer": "Avec la transcription de votre instance.",
   "voiceSummarize": "Puis résumer avec l’IA",
   "voiceInsert": "Insérer",

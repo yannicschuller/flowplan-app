@@ -491,6 +491,7 @@
   "voiceLimit": "最長 {minutes} 分鐘",
   "voiceText": "以文字插入",
   "voiceOnDevice": "在此裝置上使用 Apple 的語音辨識，錄音不會因此離開裝置。",
+  "voiceOnDeviceAndroid": "在此裝置上使用 Android 的語音辨識，錄音不會因此離開裝置。",
   "voiceOnServer": "使用你的實例的轉寫功能。",
   "voiceSummarize": "然後用 AI 產生摘要",
   "voiceInsert": "插入",

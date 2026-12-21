@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -43,6 +44,12 @@ internal class FileTranscription private constructor(
     // Half an hour of recording (VoiceNote.tsx MAX_MINUTES) and some time to spare.
     private const val TIMEOUT_MS = 40L * 60_000L
     private const val DEQUEUE_US = 10_000L
+    // How fast the recognizer gets the audio. It reads the pipe as fast as it is filled and
+    // silently drops what it cannot keep up with: of a 107 s note fed at once 18 of 30 sentences
+    // were missing, at 8 times real time 12, at 4 times none. So the first seconds go at once
+    // (a short note is text right away), the rest at twice real time.
+    private const val LEAD_MS = 10_000L
+    private const val SPEED = 2L
     private val running = mutableMapOf<String, FileTranscription>()
 
     fun start(context: Context, file: File, language: String?, done: (Map<String, Any>?, String?) -> Unit) {
@@ -89,6 +96,7 @@ internal class FileTranscription private constructor(
       val info = MediaCodec.BufferInfo()
       var inputDone = false
       var started = false
+      var firstWrite = 0L
       var chunk = ByteArray(0)
       while (!finished) {
         if (!inputDone) {
@@ -120,6 +128,14 @@ internal class FileTranscription private constructor(
             buffer.limit(info.offset + info.size)
             if (chunk.size < info.size) chunk = ByteArray(info.size)
             buffer.get(chunk, 0, info.size)
+            if (firstWrite == 0L) firstWrite = SystemClock.elapsedRealtime()
+            val due = firstWrite + (info.presentationTimeUs / 1000 - LEAD_MS) / SPEED
+            // In short steps, so a job that ended meanwhile lets go of the file.
+            while (!finished) {
+              val wait = due - SystemClock.elapsedRealtime()
+              if (wait <= 0) break
+              Thread.sleep(minOf(wait, 200L))
+            }
             // Blocks while the recognizer has not read the pipe yet; fails once it closed it.
             out.write(chunk, 0, info.size)
           }

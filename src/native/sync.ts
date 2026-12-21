@@ -375,7 +375,9 @@ export async function toggleTimerFromTile(action: TileAction) {
     if ("start" in next && !(await widgetAction(target, "timer.start", next.start)).ok) return drawTile(null, "startFailed");
     // Running now: the notification, the widgets and the tile from the summary.
     lastTimer = "";
-    await refresh();
+    // The summary did not come (the connection went): the timer runs all the
+    // same, so the tile is on and the next tap stops it.
+    if ("failed" in (await refresh())) drawTile(timerProps(store.summary(), locale()), "started");
   } finally {
     toggling = false;
   }

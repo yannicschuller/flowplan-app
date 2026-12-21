@@ -7,7 +7,7 @@
 // the audio and inserts the text below it; the instance transcribes instead
 // where the phone cannot, and its AI summarises when asked.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, ScrollView, Switch, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import { File } from "expo-file-system";
 import { getLocales } from "expo-localization";
@@ -160,7 +160,7 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.text, { color: p.text }]}>{t("voiceText")}</Text>
-                    <Text style={[styles.small, { color: p.muted }]}>{onDevice ? t("voiceOnDevice") : t("voiceOnServer")}</Text>
+                    <Text style={[styles.small, { color: p.muted }]}>{!onDevice ? t("voiceOnServer") : t(Platform.OS === "android" ? "voiceOnDeviceAndroid" : "voiceOnDevice")}</Text>
                   </View>
                   <Switch value={toText} onValueChange={setToText} disabled={phase === "working"} accessibilityLabel={t("voiceText")} />
                 </View>
