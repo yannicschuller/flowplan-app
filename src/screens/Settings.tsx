@@ -2,7 +2,8 @@
 // the app lock, the active profile's offline copy on this device (#203: iOS
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
-// timer do, the device calendars synced into a workspace, the App Store
+// timer do, the device calendars synced into a workspace, the Apple Watch
+// connected per profile (iOS, flowplan#1471), the App Store
 // update check (iOS), the active profile's custom
 // HTTP headers ("Advanced", flowplan#860), the push service and calls
 // (Android, flowplan#955), and leaving the active profile's
@@ -37,6 +38,8 @@ import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { CallsSection, PushServiceSection } from "./CallSettings";
 import { DeviceCalendarsSection } from "./DeviceCalendars";
+import { WatchSection } from "./WatchSettings";
+import { watchSupported } from "../native/watch";
 import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
 
@@ -244,6 +247,14 @@ function SettingsContent({
             <>
               <Text style={heading}>{t("deviceCalendars")}</Text>
               <DeviceCalendarsSection key={current.id} profileId={current.id} visible={visible} />
+            </>
+          ) : null}
+
+          {/* The Apple Watch app, per profile (src/native/watch.ts, flowplan#1471). */}
+          {signedIn && watchSupported() ? (
+            <>
+              <Text style={heading}>{t("watchTitle")}</Text>
+              <WatchSection profiles={profiles} visible={visible} />
             </>
           ) : null}
 

@@ -145,6 +145,9 @@ final class FPTimerStopBackground: @unchecked Sendable {
 public class FlowplanNativeAppDelegate: ExpoAppDelegateSubscriber {
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     FPTimerStop.observe()
+    // The Apple Watch app's requests wake the app in the background
+    // (FlowplanWatchBridge.swift): the session is active from the launch.
+    FPWatchBridge.shared.activate()
     return true
   }
 }

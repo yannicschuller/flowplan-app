@@ -1,0 +1,332 @@
+// The Apple Watch app (flowplan#1471): the phone's side of pairing
+// (src/watch.ts), the texts of the watch's Swift, and what the config
+// plugin and the release setup add. The Swift itself is compiled only by
+// Xcode (build.yml); here its contract with the phone and the instance is
+// checked by reading it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import config from "../app.config";
+import { call, type Connection } from "../src/widgets/api";
+import { sha256Base64Js, sha256HexJs } from "../src/sha256-js";
+import { toBase64Url } from "../src/approval-key";
+import { PROFILE_KEYS } from "../src/profiles";
+import {
+  connectWatch,
+  decryptedTitles,
+  isUuid,
+  listedWatches,
+  parseTokenAnswer,
+  parseWatchInfo,
+  parseWatchRecord,
+  revokeWatch,
+  serializeWatchRecord,
+  tokenRequest,
+  watchApprovalKey,
+  watchIdFor,
+  watchProfiles,
+  watchStatus,
+  type WatchInfo,
+} from "../src/watch";
+
+const root = join(import.meta.dirname, "..");
+const read = (file: string) => readFileSync(join(root, file), "utf8");
+const sha256Hex = async (value: string) => sha256HexJs(value);
+const sha256Base64 = async (value: string) => sha256Base64Js(value);
+const random = (bytes: number) => Uint8Array.from({ length: bytes }, (_, i) => (i * 37 + 11) & 0xff);
+const connection: Connection = { server: "https://flow.example", token: "fpd_phone", lang: "de" };
+const info: WatchInfo = { installation: "8D2C4A1B-0F3E-4C55-9A77-1E2B3C4D5E6F", name: "Yannics Apple Watch", model: "Apple Watch", appVersion: "1.5.0", profiles: [] };
+
+type Seen = { url: string; method?: string; headers: Record<string, string>; body?: unknown };
+function fakeFetch(status: number, body: unknown, seen: Seen[] = []) {
+  return async (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData }) => {
+    seen.push({ url, method: init.method, headers: init.headers, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+    return { status, ok: status >= 200 && status < 300, json: async () => body };
+  };
+}
+
+test("the watchId is a UUID, stable per installation and profile, different per profile", async () => {
+  const a = await watchIdFor(info.installation, "main", sha256Hex);
+  assert.ok(isUuid(a), a);
+  assert.equal(a[14], "5");
+  assert.match(a[19], /[89ab]/);
+  assert.equal(await watchIdFor(info.installation, "main", sha256Hex), a);
+  assert.notEqual(await watchIdFor(info.installation, "work", sha256Hex), a);
+  assert.notEqual(await watchIdFor("11111111-2222-3333-4444-555555555555", "main", sha256Hex), a);
+});
+
+test("the approval key: a 43-character secret for the watch, its SHA-256 (base64url) for the instance", async () => {
+  const key = await watchApprovalKey(random, sha256Base64);
+  assert.match(key.secret, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(key.approvalKey, toBase64Url(sha256Base64Js(key.secret)));
+  assert.notEqual(key.approvalKey, key.secret);
+});
+
+test("connecting: POST /api/watch/token with the profile's device token; the token goes to the watch, never into the record", async () => {
+  const seen: Seen[] = [];
+  const answer = { id: "w-entry-1", token: "fpw_abcdefghijklmnopqrstuvwxyz012345", scopes: ["tasks.read"], approvals: true, createdAt: 1766300000000 };
+  const outcome = await connectWatch({ connection, profileId: "main", info, fallbackName: "Apple Watch", call, fetcher: fakeFetch(200, answer, seen), sha256Hex, sha256Base64, random, now: 5 });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].method, "POST");
+  assert.equal(seen[0].url, "https://flow.example/api/watch/token?lang=de");
+  assert.equal(seen[0].headers.Authorization, "Bearer fpd_phone");
+  const body = seen[0].body as Record<string, unknown>;
+  assert.equal(body.watchId, await watchIdFor(info.installation, "main", sha256Hex));
+  assert.equal(body.platform, "watchos");
+  assert.equal(body.name, "Yannics Apple Watch");
+  assert.match(String(body.approvalKey), /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(outcome.ok);
+  if (!outcome.ok) return;
+  assert.deepEqual(outcome.record, { entry: "w-entry-1", installation: info.installation, name: "Yannics Apple Watch", at: 5 });
+  assert.ok(!JSON.stringify(outcome.record).includes("fpw_"));
+  assert.equal(outcome.pairing.token, answer.token);
+  assert.equal(outcome.pairing.server, connection.server);
+  assert.equal(outcome.pairing.profile, "main");
+  // The secret's verifier is what the instance got.
+  assert.equal(toBase64Url(sha256Base64Js(outcome.pairing.approvalSecret ?? "")), body.approvalKey);
+});
+
+test("connecting: without registered approvals the watch gets no secret; refusals say why", async () => {
+  const noApprovals = { id: "w2", token: "fpw_abcdefghijklmnopqrstuvwxyz012345", scopes: [], approvals: false, createdAt: 1 };
+  const outcome = await connectWatch({ connection, profileId: "main", info, fallbackName: "Apple Watch", call, fetcher: fakeFetch(200, noApprovals), sha256Hex, sha256Base64, random });
+  assert.ok(outcome.ok && outcome.pairing.approvalSecret === undefined);
+  const reason = async (status: number) => {
+    const result = await connectWatch({ connection, profileId: "main", info, fallbackName: "x", call, fetcher: fakeFetch(status, { error: "nope" }), sha256Hex, sha256Base64, random });
+    return result.ok ? "ok" : result.reason;
+  };
+  assert.equal(await reason(401), "signedOut");
+  assert.equal(await reason(404), "unsupported");
+  assert.equal(await reason(409), "tooMany");
+  assert.equal(await reason(429), "rateLimited");
+  assert.equal(await reason(500), "failed");
+  // A token of another kind (a device or personal token) is never handed on.
+  const wrong = await connectWatch({ connection, profileId: "main", info, fallbackName: "x", call, fetcher: fakeFetch(200, { id: "x", token: "fpd_notawatchtoken000000000" }), sha256Hex, sha256Base64, random });
+  assert.equal(wrong.ok, false);
+});
+
+test("the token answer and the watch's report are checked", () => {
+  assert.equal(parseTokenAnswer({ id: "a", token: "fp_personal0000000000000" }), null);
+  assert.equal(parseTokenAnswer({ token: "fpw_abcdefghijklmnopqrst" }), null);
+  assert.ok(parseTokenAnswer({ id: "a", token: "fpw_abcdefghijklmnopqrst" }));
+  assert.equal(parseWatchInfo({ installation: "x" }), null);
+  const parsed = parseWatchInfo({ installation: info.installation, name: "A\nB", model: 3, profiles: ["main", "../evil", 7] });
+  assert.deepEqual(parsed, { installation: info.installation, name: "A B", model: "", appVersion: "", profiles: ["main"] });
+  assert.deepEqual(tokenRequest({ ...info, name: "" }, "id", null, "Apple Watch"), { watchId: "id", name: "Apple Watch", model: "Apple Watch", platform: "watchos", appVersion: "1.5.0" });
+});
+
+test("the record keeps the entry's id only, and goes with the profile", () => {
+  const record = { entry: "w1", installation: info.installation, name: "W", at: 3 };
+  assert.deepEqual(parseWatchRecord(serializeWatchRecord(record)), record);
+  assert.equal(parseWatchRecord("{"), null);
+  assert.equal(parseWatchRecord(JSON.stringify({ installation: "x" })), null);
+  // A PROFILE_KEYS entry: forgetInstance (signing out, removing) takes it along.
+  assert.ok((PROFILE_KEYS as readonly string[]).includes("watch"));
+});
+
+test("where a profile's watch stands", () => {
+  const record = { entry: "w1", installation: info.installation, name: "W", at: 3 };
+  const base = { available: true, info: { ...info, profiles: ["main"] }, record, profileId: "main", listed: ["w1"] };
+  assert.equal(watchStatus({ ...base, available: false }), "unavailable");
+  assert.equal(watchStatus({ ...base, record: null }), "none");
+  assert.equal(watchStatus(base), "paired");
+  assert.equal(watchStatus({ ...base, info: { ...info, profiles: [] } }), "sending");
+  assert.equal(watchStatus({ ...base, listed: ["other"] }), "revoked");
+  assert.equal(watchStatus({ ...base, listed: null }), "paired");
+  // Another watch than the one the profile was connected to.
+  assert.equal(watchStatus({ ...base, info: { ...info, installation: "AAAAAAAA-0000-0000-0000-000000000000", profiles: ["main"] } }), "none");
+  assert.deepEqual(listedWatches({ watches: [{ id: "a" }, { id: 3 }, null] }), ["a"]);
+  assert.equal(listedWatches({}), null);
+});
+
+test("disconnecting: DELETE /api/watch/token?id=… with the device token; gone or signed out counts as done", async () => {
+  const seen: Seen[] = [];
+  const record = { entry: "w 1", installation: info.installation, name: "W", at: 3 };
+  assert.equal(await revokeWatch(connection, record, call, fakeFetch(200, { ok: true, removed: true }, seen)), true);
+  assert.equal(seen[0].method, "DELETE");
+  assert.equal(seen[0].url, "https://flow.example/api/watch/token?id=w%201&lang=de");
+  assert.equal(seen[0].headers.Authorization, "Bearer fpd_phone");
+  assert.equal(await revokeWatch(connection, record, call, fakeFetch(401, {})), true);
+  assert.equal(await revokeWatch(connection, record, call, fakeFetch(404, {})), true);
+  assert.equal(await revokeWatch(connection, record, call, fakeFetch(500, {})), false);
+});
+
+test("the profiles for the watch carry no tokens", () => {
+  const state = { active: "main", profiles: [{ id: "main", name: "Home", server: "https://a.example" }, { id: "work", name: "Work", server: "https://b.example" }] } as unknown as Parameters<typeof watchProfiles>[0];
+  const list = watchProfiles(state, () => ({ light: "#111111", dark: "#222222" }), "de", (id) => (id === "work" ? [{ name: "CF-Access-Client-Id", value: "x" }] : []));
+  assert.deepEqual(list[0], { id: "main", name: "Home", color: "#111111", colorDark: "#222222", active: true, server: "https://a.example", lang: "de" });
+  assert.deepEqual(list[1].headers, { "CF-Access-Client-Id": "x" });
+  assert.ok(!JSON.stringify(list).includes("fpd_"));
+  assert.ok(list.every((p) => !("token" in p)));
+});
+
+test("titles the page decrypted: task ids of the snapshot only, short, at most 100", () => {
+  const items = decryptedTitles([
+    { id: "d:page:row:0:k", title: "  Secret plan ", page: "Board" },
+    { id: "r:page:row", title: "" },
+    { id: "javascript:alert(1)", title: "x" },
+    { id: "r:p:r2", title: "y".repeat(400) },
+    "nope",
+  ]);
+  assert.deepEqual(items.map((i) => i.id), ["d:page:row:0:k", "r:p:r2"]);
+  assert.equal(items[0].title, "Secret plan");
+  assert.equal(items[1].title.length, 300);
+  assert.deepEqual(decryptedTitles(Array.from({ length: 150 }, (_, i) => ({ id: `r:p:${i}`, title: "t" }))).length, 100);
+  assert.deepEqual(decryptedTitles(null), []);
+});
+
+// ---- the watch's Swift: texts ----
+
+const { swiftKeys, shortcutPhrases } = require("../plugins/widget-suite/swift-keys") as {
+  swiftKeys: (source: string) => Set<string>;
+  shortcutPhrases: (source: string) => Set<string>;
+};
+const watchStrings = require("../plugins/watch/strings") as {
+  localizable: (lang: string) => Record<string, string>;
+  shortcuts: (lang: string) => Record<string, string>;
+  infoPlist: (lang: string) => Record<string, string>;
+  phrases: Record<string, Record<string, string>>;
+};
+const watchSwift = [
+  ...readdirSync(join(root, "plugins/watch/app")).map((f) => `plugins/watch/app/${f}`),
+  ...readdirSync(join(root, "plugins/watch/widgets")).map((f) => `plugins/watch/widgets/${f}`),
+  "plugins/watch/shared/WatchShared.swift",
+].filter((f) => f.endsWith(".swift"));
+const placeholders = (text: string) => [...text.matchAll(/%(?:\d+\$)?[@dfs]|\$\{applicationName\}/g)].map((m) => m[0]).sort();
+
+test("every text of the watch's Swift is in German and English, with the same placeholders", () => {
+  const de = JSON.parse(read("plugins/watch/locales/de.json")) as Record<string, string>;
+  const missing: string[] = [];
+  for (const file of watchSwift)
+    for (const key of swiftKeys(read(file))) {
+      if (!de[key]?.trim()) missing.push(`de: ${key} (${file})`);
+      for (const lang of ["de", "en", "fr"]) {
+        const text = watchStrings.localizable(lang)[key];
+        if (!text) missing.push(`${lang}: ${key}`);
+        else assert.deepEqual(placeholders(text), placeholders(key), `${lang}: ${key}`);
+      }
+    }
+  assert.deepEqual(missing, []);
+});
+
+test("the watch's Siri phrases name the app in every language; the permission texts are there", () => {
+  const used = shortcutPhrases(read("plugins/watch/app/WatchIntents.swift"));
+  assert.ok(used.size >= 6);
+  for (const phrase of used) {
+    assert.ok(phrase in watchStrings.phrases, `phrase not in the catalogue: ${phrase}`);
+    for (const lang of ["de", "en", "fr"]) assert.ok(watchStrings.shortcuts(lang)[phrase]?.includes("${applicationName}"), `${lang}: ${phrase}`);
+  }
+  for (const lang of ["de", "en"]) {
+    const plist = watchStrings.infoPlist(lang);
+    assert.ok(plist.NSHealthUpdateUsageDescription?.trim(), lang);
+    assert.ok(plist.NSMicrophoneUsageDescription?.trim(), lang);
+  }
+  // Write only: no text that would ask to read health data.
+  assert.ok(!("NSHealthShareUsageDescription" in watchStrings.infoPlist("en")));
+});
+
+// ---- the watch's Swift: contract with the phone and the instance ----
+
+test("the watch speaks the instance's API exactly (docs/specs/watch.md)", () => {
+  const api = read("plugins/watch/app/WatchAPI.swift");
+  for (const path of ['"/api/watch/snapshot"', '"/api/watch/actions"', '"/api/watch/audio"', '"/api/watch/token"']) assert.ok(api.includes(path), path);
+  assert.match(api, /If-None-Match/);
+  assert.match(api, /name=\\"file\\"/);
+  const model = read("plugins/watch/app/WatchModel.swift");
+  for (const type of ["task.done", "task.postpone", "capture", "timer.start", "timer.stop", "focus.start", "focus.stop", "chat.reply", "mention.reply", "mention.read", "approval.answer", "journal.answer", "habit.tick", "quick.set"])
+    assert.ok(model.includes(`.make("${type}"`), type);
+  // At most 25 actions per request, each with its clientId.
+  assert.match(model, /by: 25/);
+  assert.match(read("plugins/watch/app/WatchStore.swift"), /out\["clientId"\] = clientId/);
+  // "Approve" never through the phone (it checks the phone's own key).
+  assert.match(read("plugins/watch/app/WatchStore.swift"), /type == "approval\.answer" && \(fields\["approve"\] as\? Bool\) == true/);
+});
+
+test("phone and watch share one set of message keys; each profile only with its own session", () => {
+  const bridge = read("modules/flowplan-native/ios/FlowplanWatchBridge.swift");
+  const connector = read("plugins/watch/app/WatchConnector.swift");
+  const model = read("plugins/watch/app/WatchModel.swift");
+  for (const kind of ["FPWatchKind.snapshot", "FPWatchKind.actions"]) {
+    assert.ok(bridge.includes(kind), kind);
+    assert.ok(model.includes(kind), kind);
+  }
+  for (const kind of ["FPWatchKind.pair", "FPWatchKind.unpair"]) {
+    assert.ok(bridge.includes(kind), kind);
+    assert.ok(connector.includes(kind), kind);
+  }
+  // Never the active profile's session in place of the asked one.
+  assert.match(bridge, /session\.profile == profile/);
+  // Decrypted titles stay in memory: never written anywhere.
+  assert.doesNotMatch(bridge, /defaults|UserDefaults|write\(to/);
+  // A token for an instance never goes to another address.
+  assert.ok(/credential\.server != profile\.server \{[^}]*forget\(profile\.id\)/.test(connector));
+  // Tokens in the watch's keychain, this device only.
+  assert.match(read("plugins/watch/app/WatchStore.swift"), /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/);
+  assert.match(read("plugins/watch/app/WatchStore.swift"), /kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly/);
+  // The complications never ask an instance.
+  assert.doesNotMatch(read("plugins/watch/widgets/WatchComplications.swift"), /URLSession|FWAPI/);
+  assert.match(read("modules/flowplan-native/expo-module.config.json"), /"FlowplanWatchModule"/);
+});
+
+test("Apple Health: write only, off until switched on", () => {
+  const health = read("plugins/watch/app/WatchHealth.swift");
+  assert.match(health, /requestAuthorization\(toShare: \[mindful\], read: \[\]\)/);
+  assert.match(health, /UserDefaults\.standard\.bool\(forKey: onKey\)/);
+  assert.doesNotMatch(health, /HKSampleQuery|HKStatisticsQuery|HKAnchoredObjectQuery/);
+});
+
+test("Double Tap, complications and the Smart Stack", () => {
+  const app = read("plugins/watch/app/FlowplanWatchApp.swift");
+  assert.match(app, /handGestureShortcut\(\.primaryAction\)/);
+  assert.match(read("plugins/watch/app/WatchTodayView.swift"), /\.fwPrimaryAction\(primary\)/);
+  const widgets = read("plugins/watch/widgets/WatchComplications.swift");
+  for (const family of [".accessoryCircular", ".accessoryRectangular", ".accessoryInline", ".accessoryCorner"]) assert.ok(widgets.includes(family), family);
+  assert.match(widgets, /TimelineEntryRelevance/);
+  assert.equal((widgets.match(/StaticConfiguration\(/g) ?? []).length, 4);
+});
+
+// ---- the targets ----
+
+const plugin = require("../plugins/with-watch") as {
+  APP: string;
+  WIDGETS: string;
+  appInfoPlist: (o: { appGroup: string; companion: string }) => string;
+  appEntitlements: (group: string) => string;
+  appSources: () => [string, string][];
+  widgetSources: () => [string, string][];
+};
+
+test("the watch app: companion of the iPhone app, in the App Group, HealthKit, its sources", () => {
+  const info = plugin.appInfoPlist({ appGroup: "group.app.flowplan.mobile", companion: "app.flowplan.mobile" });
+  assert.match(info, /<key>WKCompanionAppBundleIdentifier<\/key>\s*<string>app\.flowplan\.mobile<\/string>/);
+  assert.match(info, /<key>WKApplication<\/key>\s*<true\/>/);
+  assert.match(info, /NSHealthUpdateUsageDescription/);
+  assert.doesNotMatch(info, /NSHealthShareUsageDescription/);
+  const entitlements = plugin.appEntitlements("group.app.flowplan.mobile");
+  assert.match(entitlements, /com\.apple\.developer\.healthkit/);
+  assert.match(entitlements, /group\.app\.flowplan\.mobile/);
+  const sources = plugin.appSources().map(([name]) => name);
+  assert.ok(sources.includes("WatchProtocol.swift") && sources.includes("WatchShared.swift") && sources.includes("FlowplanWatchApp.swift"));
+  assert.deepEqual(plugin.widgetSources().map(([name]) => name).sort(), ["WatchComplications.swift", "WatchShared.swift"]);
+});
+
+test("app.config.ts: the watch plugin runs after the widget suite; personal builds leave it out", () => {
+  const names = (config.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
+  const watch = names.indexOf("./plugins/with-watch");
+  assert.ok(watch >= 0);
+  assert.ok(watch < names.indexOf("./plugins/with-intents") && watch < names.indexOf("./plugins/with-widget-suite"));
+  const entry = (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === "./plugins/with-watch") as [string, Record<string, string>];
+  assert.equal(entry[1].bundleIdentifier, `${config.ios?.bundleIdentifier}.watchkitapp`);
+  assert.equal(entry[1].appGroup, `group.${config.ios?.bundleIdentifier}`);
+  assert.match(read("app.config.ts"), /const WATCH = WIDGETS && !PERSONAL && process\.env\.FLOWPLAN_WATCH !== "0";/);
+});
+
+test("fastlane registers the watch's App IDs and profiles; the simulator build has no -sdk", () => {
+  const fastfile = read("fastlane/Fastfile");
+  assert.match(fastfile, /target: "FlowplanWatch", bundle_id: WATCH_ID, name: "Flowplan Watch", capabilities: %w\[APP_GROUPS HEALTHKIT\]/);
+  assert.match(fastfile, /target: "FlowplanWatchWidgets", bundle_id: WATCH_WIDGETS_ID/);
+  assert.match(fastfile, /WATCH_WIDGETS_ID = "#\{WATCH_ID\}\.complications"/);
+  const build = read(".github/workflows/build.yml");
+  assert.ok(!/\n\s+-sdk iphonesimulator/.test(build));
+  assert.ok(!read("package.json").includes("-sdk iphonesimulator"));
+});

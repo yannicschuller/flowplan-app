@@ -118,6 +118,11 @@ const APP_GROUP = `group.${IOS_BUNDLE_ID}`;
 // in the App Group like the others. Not in personal builds (no App Group
 // of their own); FLOWPLAN_IOS_BROADCAST=0 leaves it out.
 const BROADCAST = WIDGETS && !PERSONAL && process.env.FLOWPLAN_IOS_BROADCAST !== "0";
+// The Apple Watch app (flowplan#1471, plugins/with-watch.js): a watchOS
+// target with its complications, App IDs of their own, embedded in the
+// iPhone app. Not in personal builds (no App Group, no HealthKit with a free
+// account); FLOWPLAN_WATCH=0 leaves it out.
+const WATCH = WIDGETS && !PERSONAL && process.env.FLOWPLAN_WATCH !== "0";
 const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const BRAND = "#4146e6";
 // Android push needs a Firebase project (README → Push notifications); the
@@ -380,6 +385,10 @@ const config: ExpoConfig = {
     // iOS: Siri and Shortcuts, the Focus filter and two more controls, on
     // top of the suite (plugins/with-intents.js) – listed before it, so it
     // runs after it.
+    // iOS: the Apple Watch app and its complications (plugins/with-watch.js) –
+    // listed first of these, so it runs after the widget suite linked
+    // AppIntents.framework.
+    WATCH && ["./plugins/with-watch", { appGroup: APP_GROUP, bundleIdentifier: `${IOS_BUNDLE_ID}.watchkitapp` }],
     WIDGETS && "./plugins/with-intents",
     WIDGETS && ["./plugins/with-widget-suite", { apsEnvironment: PERSONAL ? null : APS_ENVIRONMENT }],
     // iOS: the share extension (links, text, images and PDFs from other apps
@@ -581,6 +590,8 @@ const config: ExpoConfig = {
     pushRelay: PUSH_RELAY,
     // iOS: the broadcast extension for screen sharing is built in (src/native/calls.ts).
     broadcast: BROADCAST,
+    // iOS: the Apple Watch app is built in (src/native/watch.ts).
+    watch: WATCH,
     // Android outside the stores: look for a newer APK on the website and
     // install it (src/android-update.ts); FLOWPLAN_ANDROID_UPDATES=0 for a store build.
     androidUpdates: ANDROID_UPDATES,

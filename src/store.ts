@@ -31,6 +31,7 @@ import { parseCopyInfo, type CopyInfo } from "./offline-offer";
 import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } from "./certs/pins";
 import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
 import { parseRememberedTarget, serializeTarget, type RememberedTarget } from "./capture-draft";
+import { parseWatchRecord, serializeWatchRecord, type WatchRecord } from "./watch";
 import { parseState as parseCalendarState, serializeState as serializeCalendarState, type DeviceCalendarState } from "./device-calendars";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
@@ -151,6 +152,10 @@ export const store = {
   },
   shareTokenOf: (id: string) => read(profileKey(id, "shareToken")),
   setDeviceTokenOf: (id: string, token: string | null) => write(profileKey(id, "deviceToken"), token),
+
+  // The Apple Watch a profile is connected to (watch.ts; the entry's id, no token).
+  watchRecord: (id: string): WatchRecord | null => parseWatchRecord(read(profileKey(id, "watch"))),
+  setWatchRecord: (id: string, record: WatchRecord | null) => write(profileKey(id, "watch"), record ? serializeWatchRecord(record) : null),
 
   // The widgets' WidgetKit push registration of a profile (iOS 26).
   widgetPushRecord: (id: string): WidgetPushRecord | null => parseWidgetPushRecord(read(profileKey(id, "widgetPush"))),

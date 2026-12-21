@@ -132,6 +132,10 @@ jobs:
           IOS_NOTIFICATIONS_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_NOTIFICATIONS_PROVISIONING_PROFILE_NAME }}
           IOS_BROADCAST_PROVISIONING_PROFILE: ${{ secrets.IOS_BROADCAST_PROVISIONING_PROFILE }}
           IOS_BROADCAST_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_BROADCAST_PROVISIONING_PROFILE_NAME }}
+          IOS_WATCH_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
+          IOS_WATCH_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_WATCH_PROVISIONING_PROFILE_NAME }}
+          IOS_WATCH_WIDGETS_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_WIDGETS_PROVISIONING_PROFILE }}
+          IOS_WATCH_WIDGETS_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_WATCH_WIDGETS_PROVISIONING_PROFILE_NAME }}
         run: bundle exec fastlane ios ${{ inputs.upload && 'beta' || 'build' }}
       - name: Unsigned build
         if: env.SIGNED != 'true'
@@ -144,8 +148,10 @@ jobs:
           mkdir -p ios/build/Payload
           cp -R ios/build/Flowplan.xcarchive/Products/Applications/Flowplan.app ios/build/Payload/
           (cd ios/build && zip -qry Flowplan.ipa Payload)
+          # The destination alone, no -sdk: -sdk iphonesimulator would build the
+          # embedded Apple Watch app (plugins/with-watch.js) with the iPhone's SDK.
           xcodebuild -workspace ios/Flowplan.xcworkspace -scheme Flowplan -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO build | tail -n 10
           (cd ios/build/sim/Build/Products/Release-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/ios/build/Flowplan-simulator.zip" Flowplan.app)
       - name: Name the files
