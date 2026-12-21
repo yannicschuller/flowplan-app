@@ -13,11 +13,12 @@
 //   opens an address of the instance in the browser (a configuration
 //   profile installs only from Safari) and has the app record a voice
 //   note (src/voice-bridge.ts; lib/native-app.ts in Flowplan); where the
-//   device can (iOS, Vision) it reads the handwriting of the page's ink
-//   (recognizeInk, src/ink-bridge.ts) and answers with the event
-//   "flowplan:ink-recognized"; on iOS with the on-device AI module
-//   (modules/flowplan-ai) window.FlowplanApp.ai – Apple's on-device model
-//   for the page's light AI actions (src/ai-bridge.ts), answering with the
+//   device can (iOS: Vision; Android: ML Kit Digital Ink Recognition) it
+//   reads the handwriting of the page's ink (recognizeInk, src/ink-bridge.ts)
+//   and answers with the event "flowplan:ink-recognized"; with the on-device
+//   AI module (modules/flowplan-ai) window.FlowplanApp.ai – Apple's on-device
+//   model on iOS, Gemini Nano on Android – for the page's light AI actions
+//   (src/ai-bridge.ts), answering with the
 //   event "flowplan:ai"; and it opens the app's profiles (openProfiles: switch
 //   to or add another instance, or – for a profile never signed in – change
 //   its address; the sign-in pages' "Other server?", #69), with the page's
@@ -166,8 +167,8 @@ export function bridgeScript(options: {
   scanner?: boolean;
   windows?: boolean;
   inkRecognition?: boolean;
-  // iOS: Apple's on-device model (modules/flowplan-ai; availability() says
-  // whether it runs on this device).
+  // The on-device model (modules/flowplan-ai: Apple's on iOS, Gemini Nano on
+  // Android; availability() says whether it runs on this device).
   ai?: boolean;
   // iOS: the app keeps the offline copy (src/offline/loader.ts).
   offline?: boolean;

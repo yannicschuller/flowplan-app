@@ -260,7 +260,11 @@ test("answers reach the page as data, whatever the text holds", () => {
 
 test("the native module is autolinked for iOS, guarded for older systems and matches its JavaScript side", () => {
   const config = JSON.parse(read("modules/flowplan-ai/expo-module.config.json"));
-  assert.deepEqual(config, { platforms: ["apple"], apple: { modules: ["FlowplanAIModule"], appDelegateSubscribers: ["FlowplanWritingToolsSubscriber"] } });
+  assert.deepEqual(config, {
+    platforms: ["apple", "android"],
+    apple: { modules: ["FlowplanAIModule"], appDelegateSubscribers: ["FlowplanWritingToolsSubscriber"] },
+    android: { modules: ["app.flowplan.ai.FlowplanAIModule"] },
+  });
   const resolved = JSON.parse(
     execFileSync(process.execPath, [require.resolve("expo/bin/autolinking"), "resolve", "--platform", "apple", "--json"], { cwd: root, encoding: "utf8" }),
   ) as { modules: { packageName: string; pods: { podName: string; podspecDir: string }[]; modules: { class: string }[]; appDelegateSubscribers?: string[] }[] };

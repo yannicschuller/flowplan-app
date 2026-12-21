@@ -22,8 +22,9 @@
       </intent-filter>
     </service>
     <!-- expo-notifications' receiver with the app's presentation (FlowplanNotificationsService.kt):
-         the buttons made for a bridged Wear OS watch too (flowplan#1471). expo-notifications sends
-         each of its events to the receiver with the highest priority for the action; its own has -1. -->
+         chat messages as conversations (flowplan#1468) and the buttons made for a bridged Wear OS
+         watch too (flowplan#1471). expo-notifications sends each of its events to the receiver
+         with the highest priority for the action; its own has -1. -->
     <receiver
       android:name="app.flowplan.push.FlowplanNotificationsService"
       android:enabled="true"
@@ -32,5 +33,13 @@
         <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
       </intent-filter>
     </receiver>
+    <!-- A chat conversation in a bubble (flowplan#1468, Conversations.kt). -->
+    <activity
+      android:name="app.flowplan.push.ConversationBubbleActivity"
+      android:exported="false"
+      android:allowEmbedded="true"
+      android:resizeableActivity="true"
+      android:documentLaunchMode="always"
+      android:theme="@android:style/Theme.DeviceDefault.DayNight" />
   </application>
 </manifest>

@@ -101,7 +101,7 @@ test("Android: the notification's Stop reaches the widget task, which stops the 
   assert.match(library, /getStringExtra\("clickAction"\)/);
   assert.match(library, /getBundleExtra\("clickActionData"\)/);
   const task = read("src/native/widget-task.ts");
-  assert.match(task, /widgetAction === "WIDGET_CLICK" && clickAction === TIMER_STOP_CLICK\) return stopTimerFromNotification\(\)/);
+  assert.match(task, /widgetAction === "WIDGET_CLICK" && clickAction === TIMER_STOP_CLICK\) return void \(await stopTimerFromNotification\(\)\)/);
   // Before the configurable widgets' clicks: the provider may be any widget.
   assert.ok(task.indexOf("TIMER_STOP_CLICK) return") < task.indexOf("const kind = kindOfWidget"));
 });

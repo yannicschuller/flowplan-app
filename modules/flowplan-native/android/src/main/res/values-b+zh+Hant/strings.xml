@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="flowplan_tile_note">新增筆記</string>
+  <string name="flowplan_tile_timer">計時器</string>
 </resources>

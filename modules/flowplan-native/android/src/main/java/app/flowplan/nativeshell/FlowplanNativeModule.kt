@@ -3,7 +3,6 @@ package app.flowplan.nativeshell
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -31,7 +30,8 @@ import expo.modules.kotlin.records.Record
  *   "Stop" (flowplan#1165, stopIntent);
  * - the same for what else runs now: focus, the meeting now, imports and exports, a voice
  *   memo being recorded, an incident of the instance (src/native/activities.ts);
- * - "New note" as a Quick Settings tile (CaptureTileService);
+ * - "New note" as a Quick Settings tile (CaptureTileService), and "Timer", which starts and
+ *   stops the timer (TimerTileService, flowplan#1467);
  * - certificates the person trusted for a self-hosted instance (CertificatePins, PinnedWebViewClient);
  * - installing an update of the APK build in the app (AppUpdates).
  *
@@ -175,6 +175,12 @@ class FlowplanNativeModule : Module() {
       NotificationManagerCompat.from(context).cancel(TIMER_ID)
     }
 
+    // What the "Timer" tile in Quick Settings shows (TimerTileService): src/native/sync.ts after
+    // every look at the timer, and the widget task after a tap was answered.
+    Function("setTimerTile") { options: TimerTileOptions ->
+      TimerTile.set(context.applicationContext, options.active, options.subtitle, options.starting, options.stopping)
+    }
+
     Function("showOngoing") { options: OngoingOptions ->
       showOngoing(options)
     }
@@ -248,12 +254,7 @@ class FlowplanNativeModule : Module() {
    * notification. Without a widget provider (a build without widgets) the app opens and stops it.
    */
   private fun stopIntent(): PendingIntent {
-    val provider: ComponentName? = try {
-      val providers = AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName, null)
-      (providers.firstOrNull { it.provider.className.endsWith(".FlowplanTasks") } ?: providers.firstOrNull())?.provider
-    } catch (_: Exception) {
-      null
-    }
+    val provider: ComponentName? = TimerTile.widgetProvider(context)
     if (provider == null) return linkIntent("flowplan://do?action=timer.stop", TIMER_ID + 1)
     val tap = Intent("${context.packageName}.WIDGET_CLICK")
       .setComponent(provider)
@@ -337,13 +338,8 @@ class FlowplanNativeModule : Module() {
    * Marked as showing no interface, so a Wear OS watch confirms it instead of "Opened on phone".
    */
   private fun backgroundAction(label: String, click: String, request: Int, fallbackUrl: String): NotificationCompat.Action {
-    val provider: ComponentName? = try {
-      val providers = AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName, null)
-      (providers.firstOrNull { it.provider.className.endsWith(".FlowplanTasks") } ?: providers.firstOrNull())?.provider
-    } catch (_: Exception) {
-      null
-    }
-    if (provider == null) return NotificationCompat.Action.Builder(0, label, linkIntent(fallbackUrl, request)).build()
+    val provider: ComponentName = TimerTile.widgetProvider(context)
+      ?: return NotificationCompat.Action.Builder(0, label, linkIntent(fallbackUrl, request)).build()
     val tap = Intent("${context.packageName}.WIDGET_CLICK")
       .setComponent(provider)
       .putExtra("widgetId", -1)
@@ -394,6 +390,14 @@ class OngoingOptions : Record {
   @Field val actions: List<OngoingAction> = emptyList()
   // Also on a Wear OS watch (flowplan#1471): not ongoing, so that Wear OS bridges it.
   @Field val bridge: Boolean = false
+}
+
+class TimerTileOptions : Record {
+  @Field val active: Boolean = false
+  // The line under the tile's name; the texts while a tap is answered.
+  @Field val subtitle: String = ""
+  @Field val starting: String = ""
+  @Field val stopping: String = ""
 }
 
 class TimerOptions : Record {

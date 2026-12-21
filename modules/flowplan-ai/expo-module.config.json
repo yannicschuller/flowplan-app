@@ -1,7 +1,10 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["FlowplanAIModule"],
     "appDelegateSubscribers": ["FlowplanWritingToolsSubscriber"]
+  },
+  "android": {
+    "modules": ["app.flowplan.ai.FlowplanAIModule"]
   }
 }

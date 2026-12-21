@@ -130,6 +130,24 @@ internal object PushKeys {
     return false
   }
 
+  /** The profile whose key is for this instance (one profile per instance); null when none is. */
+  @Synchronized
+  fun profileOf(context: Context, origin: String): String? {
+    if (!ORIGIN.matches(origin)) return null
+    for ((name, raw) in prefs(context).all) {
+      if (!name.startsWith(PREFIX)) continue
+      val profile = name.removePrefix(PREFIX)
+      if (!PROFILE.matches(profile)) continue
+      val stored = try {
+        JSONObject(raw as? String ?: continue).optString("origin")
+      } catch (e: JSONException) {
+        continue
+      }
+      if (stored == origin) return profile
+    }
+    return null
+  }
+
   @Synchronized
   fun delete(context: Context, profile: String): Boolean {
     if (!PROFILE.matches(profile)) return false

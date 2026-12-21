@@ -1,7 +1,8 @@
 // A voice note for the open page (the editor's "Voice note" in the app,
 // lib/native-voice.ts in Flowplan): recorded here with expo-audio – it goes on
-// with the screen locked – and, on iOS, turned into text on the device with
-// Apple Speech (modules/flowplan-speech) where the language allows. The
+// with the screen locked – and turned into text on the device with Apple
+// Speech (iOS) or Android's on-device recognizer (Android 13+,
+// modules/flowplan-speech) where the language allows. The
 // audio and the text go back to the page (src/voice-bridge.ts), which uploads
 // the audio and inserts the text below it; the instance transcribes instead
 // where the phone cannot, and its AI summarises when asked.
@@ -10,7 +11,7 @@ import { Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import { File } from "expo-file-system";
 import { getLocales } from "expo-localization";
-import { canTranscribeOnDevice, transcribeOnDevice } from "../../modules/flowplan-speech/src";
+import { onDeviceSpeechLanguage, transcribeOnDevice } from "../../modules/flowplan-speech/src";
 import { t } from "../i18n";
 import { voiceScripts, voiceStamp, wordsToSegments, type VoiceRequest, type VoiceResult, type VoiceTranscript } from "../voice-bridge";
 import { Button, SheetBody, styles, usePalette } from "../ui";
@@ -43,8 +44,24 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
   const [summarize, setSummarize] = useState(false);
   const [message, setMessage] = useState("");
   const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const onDevice = Platform.OS === "ios" && !!request && canTranscribeOnDevice(speechLanguage());
+  // The language the phone turns into text itself (null: it cannot; Android
+  // asks its recognizer which models are installed, so this comes a moment
+  // after the sheet opens).
+  const [speech, setSpeech] = useState<string | null>(null);
+  const onDevice = !!request && speech !== null;
   const canText = onDevice || !!request?.serverTranscription;
+
+  useEffect(() => {
+    setSpeech(null);
+    if (!request) return;
+    let live = true;
+    void onDeviceSpeechLanguage(speechLanguage()).then((language) => {
+      if (live) setSpeech(language);
+    });
+    return () => {
+      live = false;
+    };
+  }, [request]);
 
   useEffect(() => {
     if (!request) return;
@@ -98,7 +115,7 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
     if (toText && onDevice) {
       setMessage(t("voiceTranscribing"));
       try {
-        const result = await transcribeOnDevice(uri, speechLanguage());
+        const result = await transcribeOnDevice(uri, speech);
         const segments = wordsToSegments(result.words);
         const end = segments.length ? segments[segments.length - 1].end : undefined;
         transcript = result.text.trim() ? { text: result.text, segments, ...(end !== undefined ? { duration: end } : {}) } : null;
@@ -143,7 +160,7 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.text, { color: p.text }]}>{t("voiceText")}</Text>
-                    <Text style={[styles.small, { color: p.muted }]}>{onDevice ? t("voiceOnDevice") : t("voiceOnServer")}</Text>
+                    <Text style={[styles.small, { color: p.muted }]}>{!onDevice ? t("voiceOnServer") : t(Platform.OS === "android" ? "voiceOnDeviceAndroid" : "voiceOnDevice")}</Text>
                   </View>
                   <Switch value={toText} onValueChange={setToText} disabled={phase === "working"} accessibilityLabel={t("voiceText")} />
                 </View>

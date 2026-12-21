@@ -20,6 +20,7 @@ import { t } from "./i18n";
 import { applyDeviceClock, applyDeviceLocale } from "./native/device-locale";
 import { infoOfStatus, OFFLINE_SETTINGS_PATH, parseOfflineStatus, shouldOffer, type OfflineStatus } from "./offline-offer";
 import { reportMotion, setMotionProfile } from "./native/motion";
+import { assistantRequest } from "./android/assistant";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
@@ -92,8 +93,8 @@ const LINK_HOSTS: readonly string[] = ((Constants.expoConfig?.extra as { appLink
   (host) => typeof host === "string",
 ) ?? [];
 
-// iPad: every window is its own App; the first is the main window
-// (windows.ts), the others show a page (screens/PageWindow.tsx).
+// iPad and Android tablets: every window is its own App; the first is the
+// main window (windows.ts), the others show a page (screens/PageWindow.tsx).
 export default function App(props: WindowProps) {
   const appWindow = useAppWindow(props.flowplanWindow);
   return (
@@ -193,7 +194,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // The quick action that started the app (iOS): its page opens as the
   // first one, its link (capture) once the app is there.
   const started = useRef<QuickAction | null>(startAction(shortcut));
-  const pendingPath = useRef<string | null>(pathOn(initialUrl, server) ?? ((server && started.current?.path) || null));
+  const [startPath] = useState(() => pathOn(initialUrl, server));
+  const pendingPath = useRef<string | null>(startPath ?? ((server && started.current?.path) || null));
   const registered = useRef<string | null>(null);
   // The registration last sent to the page, and whether the push relay
   // waits for its answer (push.ts → pushFields: pending).
@@ -307,6 +309,15 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       // a meeting's note – each checked before anything happens.
       const request = captureRequest(link);
       if (request) return setCapture(request);
+      // Google Assistant (flowplan#1469): the capture sheet with the spoken
+      // text, or a page (the app's search) – android/assistant.ts.
+      const assistant = assistantRequest(link);
+      if (assistant?.kind === "capture") return setCapture(assistant.request);
+      if (assistant?.kind === "open") {
+        if (switched) pendingPath.current = assistant.path;
+        else open(assistant.path);
+        return;
+      }
       const scanning = scanRequest(link);
       if (scanning) return setScan(scanning);
       const step = doLink(link);
@@ -996,6 +1007,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         <Shell
           ref={shell}
           server={server}
+          // A window that took over as the main one: its page at once.
+          start={startPath}
           profile={activeProfile(profiles)?.id ?? ""}
           profileName={activeProfile(profiles)?.name ?? ""}
           onMessage={(message) => void onMessage(message)}

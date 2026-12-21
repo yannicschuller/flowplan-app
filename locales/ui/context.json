@@ -2,6 +2,7 @@
   "actionInbox": "Quick actions (long press on the icon)",
   "channelInbox": "Notification channels (Android)",
   "timerStopping": "The running timer's notification (Android) after its button \"Stop\" (timerStop) was tapped, while the instance is asked; timerStopFailed replaces it when that did not work (the button is there again). timerStopFailedTitle and timerStopFailedBody: iPhone, the notification after \"Stop\" in the timer's Live Activity did not work.",
+  "timerStarting": "Android Quick Settings tile \"Timer\": the line under the tile while a tap starts the timer (the instance is asked); timerStartFailed when that did not work. Stopping uses timerStopping and timerStopFailed.",
   "widgetTasks": "Widgets and Live Activity",
   "widgetOverview": "The overview widget (FlowplanTasks): not \"Aufgaben\" – that is the suite's widget that checks off.",
   "suiteCapture": "Configurable widgets, capture, Live Activities",

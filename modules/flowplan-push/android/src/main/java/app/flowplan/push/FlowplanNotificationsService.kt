@@ -14,13 +14,16 @@ import expo.modules.notifications.notifications.model.Notification as ExpoNotifi
  * findDesignatedBroadcastReceiver), which is this one (priority 10 in the module's manifest; its
  * own has -1). Everything works as before – scheduling, categories, responses, dismissing –
  * except that the buttons are made for a bridged Wear OS watch too (flowplan#1471,
- * WearNotifications).
+ * WearNotifications) and a chat message's notification is shown as a conversation
+ * (flowplan#1468, Conversations). Conversations recovers the builder, so the watch's buttons stay.
  */
 class FlowplanNotificationsService : NotificationsService() {
   override fun getPresentationDelegate(context: Context): PresentationDelegate = FlowplanPresentationDelegate(context)
 }
 
 internal class FlowplanPresentationDelegate(context: Context) : ExpoPresentationDelegate(context) {
-  override suspend fun createNotification(notification: ExpoNotification, notificationBehavior: NotificationBehaviorRecord?): Notification =
-    WearNotifications.build(context, notification, notificationBehavior)
+  override suspend fun createNotification(notification: ExpoNotification, notificationBehavior: NotificationBehaviorRecord?): Notification {
+    val built = WearNotifications.build(context, notification, notificationBehavior)
+    return Conversations.decorate(context, notification.notificationRequest, built)
+  }
 }

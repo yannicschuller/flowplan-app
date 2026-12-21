@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { requestWidgetUpdate } from "react-native-android-widget";
-import { addTimerStopListener, hideTimer, setTimerStopTexts, showTimer } from "../../modules/flowplan-native/src";
+import { addTimerStopListener, hideTimer, setTimerStopTexts, setTimerTile, showTimer } from "../../modules/flowplan-native/src";
 import { locale, t } from "../i18n";
 import { timeoutSignal } from "../server";
 import { instanceFetch } from "../custom-headers";
@@ -19,8 +19,8 @@ import { setQuickActions } from "./actions";
 import { syncShortcuts } from "../android/shortcuts";
 import type * as IosWidgets from "../widgets/ios";
 import { clearSuiteAnswers, connection, refreshSuite, timeZone } from "./suite";
-import { stopOutcome, timerActivityProps, timerNotification, type TimerState } from "../timer-stop";
-import { widgetAction } from "../widgets/api";
+import { stopOutcome, tileStart, timerActivityProps, timerNotification, timerTile, type StopOutcome, type TileAction, type TileState, type TimerState } from "../timer-stop";
+import { widgetAction, widgetData } from "../widgets/api";
 import { http } from "./push";
 import { leaveWidgetPush, syncWidgetPush } from "./widget-push";
 import { setDevicePush } from "../push-relay";
@@ -258,11 +258,26 @@ function drawTimer(props: TimerProps, state: TimerState) {
   });
 }
 
+// The "Timer" tile in Quick Settings (Android, timer-stop.ts timerTile).
+function drawTile(props: TimerProps | null, state: TileState) {
+  setTimerTile(
+    timerTile(props, state, {
+      start: t("timerStart"),
+      starting: t("timerStarting"),
+      stopping: t("timerStopping"),
+      startFailed: t("timerStartFailed"),
+      stopFailed: t("timerStopFailed"),
+      noRecent: t("noRecentTimer"),
+    }),
+  );
+}
+
 // The running timer: Live Activity on iOS, ongoing notification on Android.
 export async function updateTimer(summary: Summary | null) {
   const props = timerProps(summary, locale());
   const key = props ? `${props.start}|${props.title}|${props.database}|${watchCopies()}` : "";
   if (Platform.OS === "android") {
+    drawTile(props, props ? "running" : "idle");
     if (key === lastTimer) return;
     lastTimer = key;
     if (!props) return hideTimer();
@@ -313,8 +328,8 @@ async function timerStopped() {
 // keeps running and the notification stays with "Not stopped" and the button
 // to try again; the next refresh shows it as before.
 let stopping = false;
-export async function stopTimerFromNotification() {
-  if (stopping) return;
+export async function stopTimerFromNotification(): Promise<StopOutcome | null> {
+  if (stopping) return null;
   stopping = true;
   try {
     const props = timerProps(store.summary(), locale());
@@ -326,12 +341,48 @@ export async function stopTimerFromNotification() {
     if (outcome === "stopped") {
       hideTimer();
       await timerStopped();
-      return;
+      return outcome;
     }
     if (__DEV__) console.warn(`Flowplan: timer not stopped from the notification (${outcome})`);
     if (props) drawTimer(props, "failed");
+    return outcome;
   } finally {
     stopping = false;
+  }
+}
+
+// A tap on the "Timer" tile in Quick Settings (Android, flowplan#1467;
+// widget-task.ts runs it in the background): "stop" as the notification's
+// button, "start" with the most recent timer of the "Time" widget's answer
+// (one request, one Idempotency-Key). A timer that already runs (started
+// elsewhere) is only drawn; what does not work is said on the tile, which
+// the next refresh draws as the instance says.
+let toggling = false;
+export async function toggleTimerFromTile(action: TileAction) {
+  if (toggling) return;
+  toggling = true;
+  try {
+    if (action === "timer.stop") {
+      const outcome = await stopTimerFromNotification();
+      if (outcome === "stopped") drawTile(null, "idle");
+      else if (outcome) drawTile(timerProps(store.summary(), locale()), "stopFailed");
+      return;
+    }
+    const target = connection();
+    if (!target) return drawTile(null, "startFailed");
+    const answer = await widgetData(target, [{ id: "tile", kind: "time", config: {} }], { today: localDay(), zone: timeZone() });
+    const result = answer.ok ? answer.value.get("tile") : undefined;
+    const next = result?.ok ? tileStart(result.data) : undefined;
+    if (next === undefined) return drawTile(null, "startFailed");
+    if (next === null) return drawTile(null, "noRecent");
+    if ("start" in next && !(await widgetAction(target, "timer.start", next.start)).ok) return drawTile(null, "startFailed");
+    // Running now: the notification, the widgets and the tile from the summary.
+    lastTimer = "";
+    // The summary did not come (the connection went): the timer runs all the
+    // same, so the tile is on and the next tap stops it.
+    if ("failed" in (await refresh())) drawTile(timerProps(store.summary(), locale()), "started");
+  } finally {
+    toggling = false;
   }
 }
 

@@ -2,4 +2,5 @@
 <resources>
   <!-- A notification of the push relay that could not be decrypted. -->
   <string name="flowplan_push_placeholder">Neue Mitteilung</string>
+  <string name="flowplan_push_me">Ich</string>
 </resources>
