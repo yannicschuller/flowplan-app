@@ -1,7 +1,7 @@
 {
   "name": "flowplan-ai",
   "version": "1.0.0",
-  "description": "Apple's on-device model and Writing Tools for the Flowplan app (iOS)",
+  "description": "The on-device model for the Flowplan app (iOS: Apple's Foundation Models and Writing Tools, Android: Gemini Nano through ML Kit)",
   "private": true,
   "main": "src/index.ts",
   "license": "AGPL-3.0-only",
