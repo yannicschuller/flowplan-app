@@ -253,8 +253,9 @@ final class FWModel: ObservableObject {
   func done(_ task: FWTask) {
     perform(.make("task.done", ["task": task.id])) { snapshot in
       snapshot.tasks?.items?.removeAll { $0.id == task.id }
-      if task.group == "overdue" { snapshot.tasks?.overdue = max(0, (snapshot.tasks?.overdue ?? 1) - 1) }
-      if task.group == "today" { snapshot.tasks?.dueToday = max(0, (snapshot.tasks?.dueToday ?? 1) - 1) }
+      let overdue = snapshot.tasks?.overdue ?? 1, dueToday = snapshot.tasks?.dueToday ?? 1
+      if task.group == "overdue" { snapshot.tasks?.overdue = max(0, overdue - 1) }
+      if task.group == "today" { snapshot.tasks?.dueToday = max(0, dueToday - 1) }
     }
   }
 
@@ -262,8 +263,9 @@ final class FWModel: ObservableObject {
   func postpone(_ task: FWTask, until: String) {
     perform(.make("task.postpone", ["task": task.id, "until": until])) { snapshot in
       snapshot.tasks?.items?.removeAll { $0.id == task.id }
-      if task.group == "overdue" { snapshot.tasks?.overdue = max(0, (snapshot.tasks?.overdue ?? 1) - 1) }
-      if task.group == "today" { snapshot.tasks?.dueToday = max(0, (snapshot.tasks?.dueToday ?? 1) - 1) }
+      let overdue = snapshot.tasks?.overdue ?? 1, dueToday = snapshot.tasks?.dueToday ?? 1
+      if task.group == "overdue" { snapshot.tasks?.overdue = max(0, overdue - 1) }
+      if task.group == "today" { snapshot.tasks?.dueToday = max(0, dueToday - 1) }
     }
   }
 
@@ -336,7 +338,8 @@ final class FWModel: ObservableObject {
   func read(mention: FWMention) {
     perform(.make("mention.read", ["notification": mention.id])) { snapshot in
       snapshot.mentions?.items?.removeAll { $0.id == mention.id }
-      snapshot.mentions?.unread = max(0, (snapshot.mentions?.unread ?? 1) - 1)
+      let unread = snapshot.mentions?.unread ?? 1
+      snapshot.mentions?.unread = max(0, unread - 1)
     }
   }
 
@@ -373,7 +376,8 @@ final class FWModel: ObservableObject {
       guard let list = snapshot.habits?.firstIndex(where: { $0.pageId == habits.pageId }),
             let item = snapshot.habits?[list].items?.firstIndex(where: { $0.fieldId == habit.fieldId }) else { return }
       snapshot.habits?[list].items?[item].done = done
-      snapshot.habits?[list].done = max(0, (snapshot.habits?[list].done ?? 0) + (done ? 1 : -1))
+      let count = snapshot.habits?[list].done ?? 0
+      snapshot.habits?[list].done = max(0, count + (done ? 1 : -1))
     }
   }
 

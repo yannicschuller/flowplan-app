@@ -48,8 +48,8 @@ struct FWChatView: View {
                   .foregroundStyle(.secondary)
                   .lineLimit(2)
               }
+              .fwBadge(conversation.unread ?? 0)
             }
-            .badge(conversation.unread ?? 0)
           }
         }
       }

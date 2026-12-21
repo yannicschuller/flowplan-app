@@ -143,9 +143,23 @@ struct FWLinkRow: View {
 
   var body: some View {
     NavigationLink(value: screen) {
-      Label(title, systemImage: icon)
+      Label(title, systemImage: icon).fwBadge(count)
     }
-    .badge(count)
+  }
+}
+
+extension View {
+  /// List badges are not available on watchOS: the count trails the row.
+  func fwBadge(_ count: Int) -> some View {
+    HStack {
+      self
+      Spacer(minLength: 4)
+      if count > 0 {
+        Text("\(count)")
+          .font(.footnote.monospacedDigit())
+          .foregroundStyle(.secondary)
+      }
+    }
   }
 }
 
