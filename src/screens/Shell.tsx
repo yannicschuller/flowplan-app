@@ -54,6 +54,8 @@ import { deviceHours24, t } from "../i18n";
 import { applyDeviceClock } from "../native/device-locale";
 import { inkFailure, inkId, inkRequest, inkScript, InkRuns, type InkDetail } from "../ink-bridge";
 import { aiCall, aiFailure, aiScript, type AiDetail } from "../ai-bridge";
+import { biometricAllowed, biometricCall, biometricFailure, BiometricGate, biometricScript, runBiometricCall, type BiometricDetail } from "../biometric-unlock";
+import { biometricStore } from "../native/biometric-unlock";
 import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationState, pageRendered } from "../navigation";
 import { checkServer, fetchRequest, instanceAnswers, originOf, shortServer } from "../server";
 import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, signInAnswerScript, SignInStarts, signInVia } from "../sign-in";
@@ -297,6 +299,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // once per window; the page proxy makes the call layer's requests through
   // this page where the app cannot read its session (src/calls/network.ts).
   const [callToken] = useState(() => (callsAvailable() ? base64Url(Crypto.getRandomBytes(24)) : ""));
+  // "Mit Face ID entsperren" (biometric-unlock.ts): the token of
+  // window.FlowplanApp.biometricUnlock, made once per window, and the one
+  // request that may wait for the system's prompt.
+  const [biometricToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
+  const biometricGate = useRef(new BiometricGate());
   const proxy = useMemo(
     () =>
       callToken
@@ -875,6 +882,29 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     }
   };
 
+  // Face ID, Touch ID or the fingerprint for the page's locks
+  // (biometric-unlock.ts): only the live page of the instance with the top
+  // frame's token, one prompt at a time; the answer only while that page
+  // is still showing.
+  const handleBiometric = (message: Extract<PageMessage, { type: "biometric" }>, url: string) => {
+    if (!biometricAllowed({ server, messageUrl: url, pageUrl: pageUrl.current, showingCopy: showingCopyRef.current, token: message.token, expected: biometricToken })) return;
+    const call = biometricCall(message);
+    if (!call) return;
+    const forServer = server;
+    const answer = (detail: BiometricDetail) => {
+      if (serverRef.current === forServer && biometricAllowed({ server: forServer, messageUrl: pageUrl.current, pageUrl: pageUrl.current, showingCopy: showingCopyRef.current, token: biometricToken, expected: biometricToken }))
+        run(biometricScript(detail));
+    };
+    if (call.op === "refused") return answer(biometricFailure(call.id, "refused"));
+    const store = biometricStore(profile, t("unlockPrompt"));
+    if (call.op === "status") return void runBiometricCall(call, store).then(answer);
+    if (!biometricGate.current.start(call.id)) return answer(biometricFailure(call.id, "busy"));
+    void runBiometricCall(call, store).then((detail) => {
+      biometricGate.current.finish(call.id);
+      answer(detail);
+    });
+  };
+
   const handleMessage = (event: WebViewMessageEvent) => {
     // Only the instance's pages talk to the app.
     if (!fromInstance(event.nativeEvent.url)) return;
@@ -900,6 +930,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     }
     if (message.type === "callProxy" || message.type === "callStream") {
       proxy?.deliver(message);
+      return;
+    }
+    if (message.type === "biometric") {
+      handleBiometric(message, event.nativeEvent.url);
       return;
     }
     if (message.type === "callJoin") {
@@ -1072,6 +1106,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             switcherToken,
             callToken: callToken || undefined,
             hours24,
+            biometricToken,
           })}
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly
