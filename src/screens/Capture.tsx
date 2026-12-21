@@ -105,7 +105,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // offline), else the person's capture default. The choices load alongside.
   useEffect(() => {
     if (!request) return;
-    setTitle("");
+    setTitle(request.text ?? "");
     setText("");
     setMessage("");
     setDetail("");

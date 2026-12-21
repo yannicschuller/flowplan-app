@@ -111,6 +111,9 @@ export type ShellHandle = {
 
 type Props = {
   server: string;
+  // The path the web view loads first (a further window's page,
+  // screens/PageWindow.tsx); the instance's start without one.
+  start?: string | null;
   // The active profile: its offline copy (iOS); its name for the switch
   // to it (#428).
   profile: string;
@@ -170,13 +173,13 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
   // WebView<object>: its typings make the props `never` without a type argument.
   const web = useRef<WebView<object>>(null);
-  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>({ uri: server });
+  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>(() => ({ uri: start ? new URL(start, server).href : server }));
   // The profile's offline copy (iOS; null elsewhere and in older builds).
   const copy = useMemo(() => (Platform.OS === "ios" ? offlineCopy(profile) : null), [profile]);
   // This device's key for the profile's instance (app-device.ts): the
@@ -728,7 +731,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // Android: back to the system (the launcher). The predictive back
   // callback steps aside first, or the system's back would come to it again.
   const leaveApp = () => {
-    setPredictiveBack(false);
+    if (features.main) setPredictiveBack(false);
     BackHandler.exitApp();
   };
   const handleBackAnswer = (handled: boolean | null) => {
@@ -749,24 +752,29 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     if (event.phase === "commit" && !goBack()) leaveApp();
   };
 
-  // Android's back button and gesture.
+  // Android's back button and gesture – in the window with the focus when
+  // there are several (flowplan#1469, window-features.ts backFocus); the
+  // others leave it to the next listener.
+  const backFocusRef = useRef(features.backFocus);
+  backFocusRef.current = features.backFocus;
   useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => goBackRef.current());
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => backFocusRef.current() && goBackRef.current());
     return () => subscription.remove();
   }, []);
   // With a step back in the page, the gesture (and its preview) is the app's;
-  // without one, the system's.
+  // without one, the system's. It is the main window's (the main activity's
+  // back callback); further windows have the plain back above.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     const subscription = addBackProgressListener((event) => backProgressRef.current(event));
     return () => {
       subscription.remove();
       setPredictiveBack(false);
     };
-  }, []);
+  }, [features.main]);
   useEffect(() => {
-    if (Platform.OS === "android") setPredictiveBack(active && backable && !offline);
-  }, [active, backable, offline]);
+    if (Platform.OS === "android" && features.main) setPredictiveBack(active && backable && !offline);
+  }, [features.main, active, backable, offline]);
 
   // iOS: the swipe from the left edge (modules/flowplan-native) instead of
   // the web view's own, which walks its history – in the main window (it is
@@ -787,24 +795,26 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // Android: the system's back gesture leaves a strip of the left edge to
   // the page while it opens its sidebar from there (#285, edgeExclusion in
   // back.ts); otherwise the edge is the system's back as before.
+  // The main window's, like the predictive back.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     setLeftEdgeExclusion(edgeExclusion({ active, offline: !!offline, pageEdge }));
-  }, [active, offline, pageEdge]);
-  useEffect(() => (Platform.OS === "android" ? () => void setLeftEdgeExclusion(false) : undefined), []);
+  }, [features.main, active, offline, pageEdge]);
+  useEffect(() => (Platform.OS === "android" && features.main ? () => void setLeftEdgeExclusion(false) : undefined), [features.main]);
   // Android: likewise a strip of the right edge while the page's swipe from
   // there goes forward (flowplan#647, forwardExclusion in back.ts). iOS has
   // no gesture of its own there: the page's swipe gets the edge as it is.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     setRightEdgeExclusion(forwardExclusion({ active, offline: !!offline, pageForward }));
-  }, [active, offline, pageForward]);
-  useEffect(() => (Platform.OS === "android" ? () => void setRightEdgeExclusion(false) : undefined), []);
+  }, [features.main, active, offline, pageForward]);
+  useEffect(() => (Platform.OS === "android" && features.main ? () => void setRightEdgeExclusion(false) : undefined), [features.main]);
 
   // Android draws edge to edge: the page makes room for the keyboard itself.
   useEffect(() => {
     if (Platform.OS !== "android") return;
-    const show = Keyboard.addListener("keyboardDidShow", (event) => setKeyboard(event.endCoordinates.height));
+    // Several windows: the keyboard is the focused one's (flowplan#1469).
+    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(event.endCoordinates.height));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
     return () => {
       show.remove();
@@ -1168,6 +1178,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
             if (features.windows) run(windowsScript(windowsAvailable.current));
+            // A further window on Android starts without a focused view: the
+            // keyboard reaches its page only once the web view has the focus.
+            if (Platform.OS === "android" && !features.main && features.backFocus()) web.current?.requestFocus();
             if (redeemWhenLoaded.current) {
               run(redeemWhenLoaded.current);
               redeemWhenLoaded.current = null;

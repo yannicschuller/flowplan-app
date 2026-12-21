@@ -67,7 +67,8 @@ class FlowplanAndroidModule : Module() {
     // otherwise the system's (back to the launcher). Later callbacks come first, so this one
     // goes before React Native's own.
     Function("setPredictiveBack") { enabled: Boolean ->
-      val activity = appContext.currentActivity as? ComponentActivity ?: return@Function false
+      // The main activity's, also while another window has the focus (Windows.kt).
+      val activity = (FlowplanWindows.mainActivity() ?: appContext.currentActivity) as? ComponentActivity ?: return@Function false
       activity.runOnUiThread { predictiveBack(activity, enabled) }
       true
     }
@@ -77,7 +78,7 @@ class FlowplanAndroidModule : Module() {
     // rects do nothing with three-button navigation); the right edge stays the system's back.
     Function("setLeftEdgeExclusion") { enabled: Boolean ->
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@Function false
-      val activity = appContext.currentActivity ?: return@Function false
+      val activity = FlowplanWindows.mainActivity() ?: appContext.currentActivity ?: return@Function false
       activity.runOnUiThread { edgeExclusion(activity.window.decorView, left = enabled) }
       true
     }
@@ -87,7 +88,7 @@ class FlowplanAndroidModule : Module() {
     // the system's back.
     Function("setRightEdgeExclusion") { enabled: Boolean ->
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@Function false
-      val activity = appContext.currentActivity ?: return@Function false
+      val activity = FlowplanWindows.mainActivity() ?: appContext.currentActivity ?: return@Function false
       activity.runOnUiThread { edgeExclusion(activity.window.decorView, right = enabled) }
       true
     }
