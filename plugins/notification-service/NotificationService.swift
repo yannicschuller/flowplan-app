@@ -77,7 +77,8 @@ enum FPNotificationContent {
     // answers them with the notification's id).
     content.categoryIdentifier = message.category ?? ""
     content.userInfo = message.userInfo
-    return content
+    // A chat message or mention: from its sender (Conversation.swift).
+    return FPConversation.communication(content, data: message.data, profile: opened.key.profile)
   }
 
   static func placeholderText() -> String {
