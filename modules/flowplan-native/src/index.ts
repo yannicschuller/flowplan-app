@@ -15,6 +15,10 @@ export type TimerOptions = {
   // "Stop" (flowplan#1165, src/timer-stop.ts): the button's text; empty or
   // left out: no button (while the instance is asked).
   stopLabel?: string;
+  // A Wear OS watch shows it too (flowplan#1471, src/native/wear.ts): an
+  // ordinary silent notification instead of an ongoing one, which Wear OS
+  // does not bridge.
+  bridge?: boolean;
 };
 
 // The "Timer" tile in Quick Settings (Android, TimerTileService.kt): whether
@@ -69,8 +73,12 @@ export type OngoingOptions = {
   end?: number;
   // 0–100, or -1 for indeterminate; left out without a bar.
   progress?: number;
-  // Buttons that open the app with a link.
-  actions?: { label: string; url: string }[];
+  // Buttons that open the app with a link – or, with `click`, run in the
+  // background through the widget task (src/native/widget-task.ts), also
+  // from a watch; the link is the fallback without a widget provider.
+  actions?: { label: string; url: string; click?: string }[];
+  // A Wear OS watch shows it too (TimerOptions.bridge).
+  bridge?: boolean;
 };
 
 type NativeModule = {
