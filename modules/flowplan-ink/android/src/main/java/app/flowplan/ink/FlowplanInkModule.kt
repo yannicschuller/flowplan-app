@@ -1,5 +1,6 @@
 package app.flowplan.ink
 
+import android.net.ConnectivityManager
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
@@ -27,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong
  * asks through window.FlowplanApp.recognizeInk (src/ink-bridge.ts); src/index.ts groups the
  * strokes into lines (ink.ts inkLineGroups) – ML Kit reads one line at a time and gives no
  * boxes – and this module reads each line with the model of the first of the phone's languages
- * ML Kit has one for (English otherwise). The model (about 20 MB) is downloaded once, on the
+ * ML Kit has one for (English otherwise). The model (about 25 MB) is downloaded once, on the
  * first recognition in that language; only the model comes from Google, the ink stays here.
  *
  * The answer is the same as from iOS: { lines: [{ text, box }] }. Recognitions run one after
@@ -92,7 +93,7 @@ class FlowplanInkModule : Module() {
       val line = lines.optJSONObject(index) ?: continue
       val box = line.optJSONArray("box") ?: continue
       if (box.length() != 4) continue
-      val x = box.optDouble(0), y = box.optDouble(1), w = box.optDouble(2), h = box.optDouble(3)
+      val (x, y, w, h) = List(4) { box.optDouble(it) }
       if (!x.isFinite() || !y.isFinite() || !w.isFinite() || !h.isFinite()) continue
       val ink = ink(line.optJSONArray("strokes") ?: continue, x.toFloat(), y.toFloat()) ?: continue
       val context = RecognitionContext.builder()
@@ -116,7 +117,8 @@ class FlowplanInkModule : Module() {
       var points = 0
       var i = 0
       while (i + 1 < flat.length()) {
-        val px = flat.optDouble(i), py = flat.optDouble(i + 1)
+        val px = flat.optDouble(i)
+        val py = flat.optDouble(i + 1)
         i += 2
         if (!px.isFinite() || !py.isFinite()) continue
         stroke.addPoint(Ink.Point.create(px.toFloat() - originX, py.toFloat() - originY))
@@ -156,15 +158,27 @@ class FlowplanInkModule : Module() {
     recognizers[key]?.let { return it }
     val manager = RemoteModelManager.getInstance()
     val downloaded = Tasks.await(manager.isModelDownloaded(model), CHECK_SECONDS, TimeUnit.SECONDS)
-    if (downloaded != true) Tasks.await(manager.download(model, DownloadConditions.Builder().build()), DOWNLOAD_SECONDS, TimeUnit.SECONDS)
+    if (downloaded != true) {
+      // Without a network ML Kit's download waits for one instead of failing, and the requests
+      // behind this one would wait with it.
+      if (!online()) throw IllegalStateException("The handwriting model is not downloaded yet and there is no network")
+      Tasks.await(manager.download(model, DownloadConditions.Builder().build()), DOWNLOAD_SECONDS, TimeUnit.SECONDS)
+    }
     val recognizer = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
     recognizers[key] = recognizer
     return recognizer
   }
 
+  // Unknown counts as online: the download's own time limit holds then.
+  private fun online(): Boolean {
+    val manager = appContext.reactContext?.getSystemService(ConnectivityManager::class.java) ?: return true
+    return runCatching { manager.activeNetwork != null }.getOrDefault(true)
+  }
+
   private companion object {
     const val MAX_LINES = 500
-    const val CHECK_SECONDS = 10L
+    // The first check of a run also sets up ML Kit's model store, seconds on a slow phone.
+    const val CHECK_SECONDS = 30L
     const val DOWNLOAD_SECONDS = 120L
     const val RECOGNIZE_SECONDS = 15L
   }

@@ -106,6 +106,8 @@ test("both modules are autolinked for Android and their Kotlin matches the JavaS
   assert.match(ink, /mapOf\("lines" to lines\)/);
   assert.match(ink, /mapOf\("text" to text, "box" to listOf\(x, y, w, h\)\)/);
   assert.match(ink, /RemoteModelManager/);
+  // Offline before the first download: fails at once, the requests behind it do not wait.
+  assert.match(ink, /if \(!online\(\)\) throw/);
   assert.match(read("modules/flowplan-ink/android/build.gradle"), /implementation 'com\.google\.mlkit:digital-ink-recognition:[\d.]+'/);
   assert.match(read("modules/flowplan-ink/src/index.ts"), /Platform\.OS === "android" \? androidInkPayload\(request, languages\(\)\)/);
 
@@ -120,6 +122,12 @@ test("both modules are autolinked for Android and their Kotlin matches the JavaS
   assert.match(ai, /"ERR_AI_" \+ code\.uppercase\(\)\.replace\('-', '_'\)/);
   for (const [, code] of ai.matchAll(/-> "([a-z-]+)"$/gm)) assert.ok(["unavailable", "context-too-long", "guardrail", "cancelled", "busy", "error"].includes(code), code);
   for (const [, reason] of ai.matchAll(/"reason" to "([a-z-]+)"/g)) assert.ok(["device-not-eligible", "model-not-ready"].includes(reason), reason);
+  // ML Kit's constants themselves: names read by reflection do not survive R8 in release builds.
+  assert.doesNotMatch(ai, /Class\.forName|getMethod\(/);
+  // Refused by ML Kit's policy checks: "guardrail", so the page does not send the text to the server.
+  for (const name of ["REQUEST_PROCESSING_ERROR", "RESPONSE_PROCESSING_ERROR", "RESPONSE_GENERATION_ERROR"]) assert.match(ai, new RegExp(`ErrorCode\\.${name}\\b.* -> "guardrail"$`, "m"), name);
+  // A request cancelled before it started is answered too, and none stays "running".
+  assert.match(ai, /CoroutineStart\.ATOMIC/);
   // The schema never goes to the model as such: guided.ts handles it on Android.
   assert.doesNotMatch(ai, /optJSONObject\("schema"\)/);
   assert.match(read("modules/flowplan-ai/android/build.gradle"), /implementation 'com\.google\.mlkit:genai-prompt:[\w.-]+'/);

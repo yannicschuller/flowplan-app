@@ -2,6 +2,8 @@ package app.flowplan.ai
 
 import android.os.SystemClock
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
@@ -12,6 +14,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -33,8 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   go in front of the prompt (the Prompt API takes one text). A schema never reaches this side:
  *   src/guided.ts puts it into the instructions and checks the answer. The streamed text goes
  *   out as "onChunk" (the text so far) at most every 60 ms.
- * - Errors are ERR_AI_<CODE> like on iOS; GenAiException's code is read by name, so the mapping
- *   holds across versions of the library.
+ * - Errors are ERR_AI_<CODE> like on iOS (code() maps GenAiException's).
  */
 class FlowplanAIModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -114,12 +116,15 @@ class FlowplanAIModule : Module() {
     }
   }
 
+  @OptIn(DelicateCoroutinesApi::class)
   private fun respondTo(json: String, promise: Promise, streaming: Boolean) {
     val request = Request.parse(json) ?: return promise.reject("ERR_AI_ERROR", "Invalid request.", null)
     if (request.text.length > MAX_INPUT_CHARS) return promise.reject("ERR_AI_CONTEXT_TOO_LONG", "The text is too long for the on-device model.", null)
     synchronized(lock) {
       if (running != null) return promise.reject("ERR_AI_BUSY", "Another request is running.", null)
-      val job = scope.launch(start = CoroutineStart.LAZY) {
+      // ATOMIC: the body runs even when cancel comes before it was started, so the promise is
+      // always answered and the next request never finds a dead one "running".
+      val job = scope.launch(start = CoroutineStart.ATOMIC) {
         try {
           val text = respond(request, streaming)
           promise.resolve(mapOf("text" to text))
@@ -131,7 +136,6 @@ class FlowplanAIModule : Module() {
         }
       }
       running = request.id to job
-      job.start()
     }
   }
 
@@ -166,21 +170,16 @@ class FlowplanAIModule : Module() {
     return text.toString()
   }
 
-  // GenAiException's code by the name of its constant (GenAiException.ErrorCode), else "error".
-  private fun code(error: Throwable): String {
-    val name = runCatching {
-      val value = error.javaClass.getMethod("getErrorCode").invoke(error) as? Int ?: return@runCatching null
-      Class.forName("com.google.mlkit.genai.common.GenAiException\$ErrorCode").fields
-        .firstOrNull { it.type == Int::class.javaPrimitiveType && it.getInt(null) == value }?.name
-    }.getOrNull()?.uppercase() ?: return "error"
-    return when {
-      "CANCEL" in name -> "cancelled"
-      "TOO_LARGE" in name || "TOO_LONG" in name || "TOKEN" in name -> "context-too-long"
-      "BUSY" in name || "QUOTA" in name || "BACKGROUND" in name -> "busy"
-      "SAFETY" in name || "BLOCKED" in name -> "guardrail"
-      "NOT_AVAILABLE" in name || "AICORE" in name || "NEEDS_SYSTEM_UPDATE" in name || "NOT_ENABLED" in name -> "unavailable"
-      else -> "error"
-    }
+  // The library's constants, not their names by reflection: R8 renames and removes those in
+  // release builds. The three "guardrail" codes are ML Kit's policy checks of the request and
+  // of the answer – the page must not hand such a text to the server.
+  private fun code(error: Throwable): String = when ((error as? GenAiException)?.errorCode) {
+    ErrorCode.CANCELLED -> "cancelled"
+    ErrorCode.REQUEST_TOO_LARGE -> "context-too-long"
+    ErrorCode.BUSY, ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED, ErrorCode.BACKGROUND_USE_BLOCKED -> "busy"
+    ErrorCode.REQUEST_PROCESSING_ERROR, ErrorCode.RESPONSE_PROCESSING_ERROR, ErrorCode.RESPONSE_GENERATION_ERROR -> "guardrail"
+    ErrorCode.NOT_AVAILABLE, ErrorCode.NEEDS_SYSTEM_UPDATE, ErrorCode.AICORE_INCOMPATIBLE -> "unavailable"
+    else -> "error"
   }
 
   private class Request(val id: String, val text: String, val temperature: Float?, val maxTokens: Int?) {
