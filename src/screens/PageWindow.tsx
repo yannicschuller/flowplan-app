@@ -1,5 +1,6 @@
 // A further window on the iPad (Split View, Slide Over, Stage Manager, "Open
-// in new window"): a page of the active profile's instance, without what
+// in new window") or an Android tablet, foldable or Chromebook (split screen,
+// a desktop window; flowplan#1469): a page of the active profile's instance, without what
 // belongs to the main window (windows.ts) – setup, app settings, push,
 // widgets, the timer. It follows the profile and the app lock of the main
 // window; files, haptic taps and changes for the widgets work as there. Its
@@ -28,8 +29,12 @@ export function PageWindow({ url }: { url: string | null }) {
   const profile = activeProfile(profiles);
   const server = profile?.server ?? null;
   const shell = useRef<ShellHandle>(null);
-  // The page this window opens with, once the instance has loaded.
-  const pendingPath = useRef(pathOn(url, server));
+  // The page this window opens with: loaded at once – a change of the
+  // address right after loading the start page got lost when the page had not
+  // started yet (flowplan#1469) – and asked for again once the instance has
+  // loaded (after a sign-in or from the offline copy).
+  const [start] = useState(() => pathOn(url, server));
+  const pendingPath = useRef(start);
   const [appState, setAppState] = useState<AppStateStatus>((AppState.currentState as AppStateStatus | null) || "active");
   useEffect(() => {
     // expo-splash-screen covers every new window until it is told.
@@ -70,6 +75,7 @@ export function PageWindow({ url }: { url: string | null }) {
       <Shell
         ref={shell}
         server={server}
+        start={start}
         profile={profile.id}
         onMessage={onMessage}
         // flowplan:// links of the page go through the system to the main

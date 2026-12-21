@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.flowplan'
+version = '1.0.0'
+
+android {
+  namespace "app.flowplan.ink"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // ML Kit Digital Ink Recognition: reads handwriting from the strokes on the device, no Google
+  // Play services needed. The library adds a few MB of native code per ABI to the APK; the
+  // recognition model of a language (about 25 MB) is not in the APK but downloaded once, on the
+  // first recognition in that language (RemoteModelManager).
+  implementation 'com.google.mlkit:digital-ink-recognition:18.1.0'
+}

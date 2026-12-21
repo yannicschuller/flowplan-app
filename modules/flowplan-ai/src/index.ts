@@ -1,10 +1,15 @@
-// Apple's on-device language model (Foundation Models, iOS 26+ with Apple
-// Intelligence) for the page's light AI actions (ios/FlowplanAIModule.swift).
-// iOS only; without the native module there is no window.FlowplanApp.ai at
-// all, with it on an older system or device it answers "unavailable".
+// The on-device language model for the page's light AI actions. iOS: Apple's
+// Foundation Models (iOS 26+ with Apple Intelligence, ios/FlowplanAIModule.swift).
+// Android: Gemini Nano through ML Kit's Prompt API, where the phone has it
+// in AICore (android/…/FlowplanAIModule.kt); it has no guided generation, so
+// a schema goes into the instructions and the answer is checked here
+// (guided.ts). Without the native module there is no window.FlowplanApp.ai
+// at all, with it on a system or device that cannot run a model it answers
+// "unavailable".
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { aiAvailability, aiErrorCode, aiPayload, aiResult, type AiAvailability, type AiRequest } from "./ai";
+import { guidedRequest, guidedResult } from "./guided";
 
 export * from "./ai";
 
@@ -21,7 +26,8 @@ type NativeModule = {
   addListener(event: "onChunk", listener: (event: { id?: unknown; text?: unknown }) => void): Subscription;
 };
 
-const native = Platform.OS === "ios" ? requireOptionalNativeModule<NativeModule>("FlowplanAI") : null;
+const android = Platform.OS === "android";
+const native = Platform.OS === "ios" || android ? requireOptionalNativeModule<NativeModule>("FlowplanAI") : null;
 
 // Whether the app has the module (the page then gets window.FlowplanApp.ai).
 export const deviceAiLinked = () => !!native;
@@ -49,6 +55,10 @@ const failure = (error: unknown) => new DeviceAiError(aiErrorCode(error), error 
 export async function deviceAiGenerate(request: AiRequest) {
   if (!native) throw new DeviceAiError("unavailable", "unavailable");
   try {
+    if (android && request.schema) {
+      const answer = aiResult(await native.generate(aiPayload(guidedRequest(request))), false) as { text: string };
+      return guidedResult(answer.text, request.schema);
+    }
     return aiResult(await native.generate(aiPayload(request)), !!request.schema);
   } catch (error) {
     throw error instanceof DeviceAiError ? error : failure(error);

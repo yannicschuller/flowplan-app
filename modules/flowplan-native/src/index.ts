@@ -17,6 +17,11 @@ export type TimerOptions = {
   stopLabel?: string;
 };
 
+// The "Timer" tile in Quick Settings (Android, TimerTileService.kt): whether
+// a timer runs, the line under the tile's name, and what it says while a tap
+// is answered (src/timer-stop.ts timerTile).
+export type TimerTileOptions = { active: boolean; subtitle: string; starting: string; stopping: string };
+
 // What Swift did with "Stop" in the timer's Live Activity (iOS,
 // FlowplanTimerStop.swift): ok – stopped, its Live Activity ended – or not
 // (the Live Activity stays, a notification says so).
@@ -83,6 +88,7 @@ type NativeModule = {
   hideOngoing?(id: string): void;
   showTimer(options: TimerOptions): void;
   hideTimer(): void;
+  setTimerTile?(options: TimerTileOptions): void;
   setTimerStopTexts?(texts: { title: string; body: string }): void;
   startPencil(): void;
   setEdgeSwipe?(enabled: boolean): void;
@@ -137,6 +143,13 @@ export function showTimer(options: TimerOptions) {
 }
 export function hideTimer() {
   if (Platform.OS === "android") native?.hideTimer();
+}
+// Android: the "Timer" tile in Quick Settings (older builds have none).
+export function setTimerTile(options: TimerTileOptions) {
+  if (Platform.OS !== "android") return;
+  try {
+    native?.setTimerTile?.(options);
+  } catch {}
 }
 
 // iOS: the texts of the notification Swift sends when "Stop" in the timer's

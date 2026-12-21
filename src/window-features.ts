@@ -14,9 +14,27 @@
 //   still opens none, the page opens in this window.
 //
 // On the iPhone the shortcuts and Handoff work the same (with a keyboard,
-// from the iPhone to the Mac); Android has none of it.
+// from the iPhone to the Mac).
+//
+// Android tablets, foldables and ChromeOS (flowplan#1469,
+// modules/flowplan-android/src/windows.ts, decisions in android/tablet.ts):
+// "Open in new window" opens a window of its own beside this one (split
+// screen, a desktop window) – where the window can now: split screen, a
+// desktop window or a large screen; Android may still open none, then the
+// page opens here. The page's shortcuts are listed in the overlay of
+// Meta + / (the keys themselves reach the page in the web view, so nothing
+// runs them here; no ⇧⌘P either). Back goes to the window with the focus
+// (backFocus). No Handoff.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
+import {
+  addAndroidWindowFocusListener,
+  androidWindowsAvailable,
+  androidWindowsSupported,
+  focusedAndroidWindow,
+  openAndroidWindow,
+  setAndroidKeyboardShortcuts,
+} from "../modules/flowplan-android/src/windows";
 import {
   addContinuePageListener,
   addKeyCommandListener,
@@ -29,11 +47,25 @@ import {
   windowsAvailable,
   type KeyCommand,
 } from "../modules/flowplan-ipad/src";
+import { androidShortcuts, hasBackFocus } from "./android/tablet";
 import { handoffPage, handoffTarget, keyCommandsFrom, shortcutScript } from "./ipad";
 import { SWITCHER_ACTION, withSwitcherCommand } from "./profile-picker";
 import type { ProfileState } from "./profiles";
 import { originOf } from "./server";
 import { useAppWindowContext, windows } from "./windows";
+
+// Android: the window with the input focus (its scene, null: the main
+// activity; undefined before any had it), kept from the first window on.
+let androidFocus: string | null | undefined;
+let androidFocusHeard = false;
+function followAndroidFocus() {
+  if (androidFocusHeard || Platform.OS !== "android") return;
+  androidFocusHeard = true;
+  androidFocus = focusedAndroidWindow();
+  addAndroidWindowFocusListener((scene) => {
+    androidFocus = scene;
+  });
+}
 
 export function useWindowFeatures({
   run,
@@ -54,7 +86,8 @@ export function useWindowFeatures({
   switcher?: { title: string; open: () => void };
 }) {
   const appWindow = useAppWindowContext();
-  const multiple = useMemo(supportsWindows, []);
+  const android = Platform.OS === "android";
+  const multiple = useMemo(() => (android ? androidWindowsSupported() : supportsWindows()), [android]);
   const [available, setAvailable] = useState(false);
   const onRefused = useRef(refused);
   onRefused.current = refused;
@@ -70,10 +103,11 @@ export function useWindowFeatures({
     setWindowPage(appWindow.scene, active && page.current ? { ...page.current, restore: !main } : null);
   }, [appWindow.scene]);
   const publishCommands = useCallback(() => {
+    if (android) return setAndroidKeyboardShortcuts(appWindow.scene, state.current.active ? androidShortcuts(commands.current) : []);
     const own = onSwitcher.current;
     const list = own ? withSwitcherCommand(commands.current, own.title) : commands.current;
     setKeyCommands(appWindow.scene, state.current.active ? list : []);
-  }, [appWindow.scene]);
+  }, [android, appWindow.scene]);
 
   useEffect(() => {
     publishPage();
@@ -90,28 +124,30 @@ export function useWindowFeatures({
     () => () => {
       setWindowPage(appWindow.scene, null);
       setKeyCommands(appWindow.scene, []);
+      if (android) setAndroidKeyboardShortcuts(appWindow.scene, []);
     },
-    [appWindow.scene],
+    [android, appWindow.scene],
   );
+  useEffect(followAndroidFocus, []);
 
   useEffect(() => {
     if (!multiple) return;
     let current = true;
-    void windowsAvailable(appWindow.scene).then((next) => {
+    void (android ? Promise.resolve(androidWindowsAvailable()) : windowsAvailable(appWindow.scene)).then((next) => {
       if (current) setAvailable(next);
     });
     return () => {
       current = false;
     };
-  }, [multiple, appWindow.scene, size.width, size.height]);
+  }, [android, multiple, appWindow.scene, size.width, size.height]);
   useEffect(() => {
-    if (!multiple) return;
+    if (!multiple || android) return;
     const subscription = addWindowRefusedListener((scene, url) => {
       const mine = appWindow.scene ? scene === appWindow.scene : state.current.main;
       if (mine && originOf(url) === server) onRefused.current(url);
     });
     return () => subscription.remove();
-  }, [multiple, appWindow.scene, server]);
+  }, [android, multiple, appWindow.scene, server]);
 
   // A key command pressed in this window (or, without window ids, in the
   // main window).
@@ -146,9 +182,16 @@ export function useWindowFeatures({
     // True when a new window opens for the address.
     openWindow: (url: string) => {
       if (!multiple || !available || originOf(url) !== server) return false;
-      openWindow(url, appWindow.scene);
+      // Android answers later: no window opened, the page opens here.
+      if (android)
+        void openAndroidWindow(url).then((opened) => {
+          if (!opened) onRefused.current(url);
+        });
+      else openWindow(url, appWindow.scene);
       return true;
     },
+    // Android: whether back (button, gesture) belongs to this window.
+    backFocus: () => !android || hasBackFocus(androidFocus, appWindow),
   };
 }
 
