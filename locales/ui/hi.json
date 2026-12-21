@@ -139,6 +139,8 @@
   "timerStopFailed": "नहीं रुका",
   "timerStopFailedTitle": "टाइमर नहीं रुका",
   "timerStopFailedBody": "टाइमर अब भी चल रहा है। इसे रोकने के लिए Flowplan खोलें।",
+  "timerStarting": "शुरू हो रहा है…",
+  "timerStartFailed": "शुरू नहीं हुआ",
   "widgetTasks": "टास्क",
   "widgetOverview": "अवलोकन",
   "widgetDue": "{count} देय",

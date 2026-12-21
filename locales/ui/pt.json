@@ -139,6 +139,8 @@
   "timerStopFailed": "Não parado",
   "timerStopFailedTitle": "Temporizador não parado",
   "timerStopFailedBody": "O temporizador continua em curso. Abra o Flowplan para o parar.",
+  "timerStarting": "A iniciar…",
+  "timerStartFailed": "Não iniciado",
   "widgetTasks": "Tarefas",
   "widgetOverview": "Visão geral",
   "widgetDue": "Para hoje: {count}",

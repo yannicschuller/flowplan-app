@@ -139,6 +139,8 @@
   "timerStopFailed": "Nicht gestoppt",
   "timerStopFailedTitle": "Timer nicht gestoppt",
   "timerStopFailedBody": "Der Timer läuft weiter. Öffne Flowplan, um ihn zu stoppen.",
+  "timerStarting": "Wird gestartet …",
+  "timerStartFailed": "Nicht gestartet",
   "widgetTasks": "Aufgaben",
   "widgetOverview": "Übersicht",
   "widgetDue": "{count} fällig",

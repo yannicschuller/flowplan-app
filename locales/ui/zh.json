@@ -139,6 +139,8 @@
   "timerStopFailed": "未能停止",
   "timerStopFailedTitle": "计时器未停止",
   "timerStopFailedBody": "计时器仍在运行。请打开 Flowplan 来停止它。",
+  "timerStarting": "正在开始…",
+  "timerStartFailed": "未能开始",
   "widgetTasks": "任务",
   "widgetOverview": "概览",
   "widgetDue": "{count} 项到期",

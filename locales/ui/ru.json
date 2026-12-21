@@ -139,6 +139,8 @@
   "timerStopFailed": "Не остановлен",
   "timerStopFailedTitle": "Таймер не остановлен",
   "timerStopFailedBody": "Таймер всё ещё идёт. Откройте Flowplan, чтобы остановить его.",
+  "timerStarting": "Запуск…",
+  "timerStartFailed": "Не запущен",
   "widgetTasks": "Задачи",
   "widgetOverview": "Обзор",
   "widgetDue": "Срок сегодня: {count}",

@@ -139,6 +139,8 @@
   "timerStopFailed": "Non arrêté",
   "timerStopFailedTitle": "Chronomètre non arrêté",
   "timerStopFailedBody": "Le chronomètre tourne toujours. Ouvrez Flowplan pour l’arrêter.",
+  "timerStarting": "Démarrage…",
+  "timerStartFailed": "Non démarré",
   "widgetTasks": "Tâches",
   "widgetOverview": "Aperçu",
   "widgetDue": "{count} à faire",
