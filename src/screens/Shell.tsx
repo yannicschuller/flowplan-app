@@ -60,6 +60,9 @@ import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, sig
 import { openPasskeySheet, passkeyAnswerScript, passkeySheetUrl, passkeyState, PendingPasskey, type PasskeyStatus } from "../passkey";
 import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
 import { BACKGROUND, usePalette } from "../ui";
+import { mailWatchScript, parseMailWatchCall } from "../mail-watch";
+import { answerMailWatch, mailWatchAvailable } from "../native/mail-watch";
+import { scheduleBackgroundRefresh } from "../native/background";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
 import { PageProxy } from "../calls/page-proxy";
@@ -132,6 +135,7 @@ const version = Application.nativeApplicationVersion || "1.0.0";
 // Checked once: Vision's text recognition does not come and go.
 const inkRecognition = inkRecognitionAvailable();
 const deviceAi = deviceAiLinked();
+const mailWatch = mailWatchAvailable();
 const FADE = 14;
 
 function luminance(color: string) {
@@ -903,6 +907,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       if (callToken && message.token === callToken) calls.joinFromPage({ kind: message.kind, id: message.id, token: message.callToken });
       return;
     }
+    // The mail client's background check: only from the live page of this
+    // profile's instance (never the stored copy), checked again in
+    // mail-watch.ts.
+    if (message.type === "mailWatch") {
+      const call = showingCopyRef.current || !onServer() ? null : parseMailWatchCall(message);
+      if (call) void answerMailWatch(call, profile, () => void scheduleBackgroundRefresh(!!store.deviceToken())).then((detail) => run(mailWatchScript(detail)));
+      return;
+    }
     if (message.type === "edges") handleEdges(message);
     else if (message.type === "signedOut") signedOut.current?.();
     else if (message.type === "backState") {
@@ -1064,6 +1076,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             switcherToken,
             callToken: callToken || undefined,
             hours24,
+            mailWatch,
           })}
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly

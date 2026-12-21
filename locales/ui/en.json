@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Change workspace?",
   "deviceCalendarsMove": "From now on the chosen calendars sync into “{name}”. Their previous databases stay but are no longer updated.",
   "deviceCalendarsMoveConfirm": "Change",
-  "deviceCalendarsMoveFailed": "The instance couldn’t be reached. The workspace stays as it is."
+  "deviceCalendarsMoveFailed": "The instance couldn’t be reached. The workspace stays as it is.",
+  "channelMail": "Mail",
+  "channelMailText": "New mail of the accounts Flowplan checks in the background on this device.",
+  "mailNoSubject": "(no subject)",
+  "mailMore": "{count} more new mails",
+  "mailUnknownSender": "Unknown sender"
 }

@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Mudar de espaço de trabalho?",
   "deviceCalendarsMove": "A partir de agora, os calendários escolhidos são sincronizados em “{name}”. As bases de dados anteriores mantêm-se, mas deixam de ser atualizadas.",
   "deviceCalendarsMoveConfirm": "Mudar",
-  "deviceCalendarsMoveFailed": "Não foi possível contactar a instância. O espaço de trabalho mantém-se."
+  "deviceCalendarsMoveFailed": "Não foi possível contactar a instância. O espaço de trabalho mantém-se.",
+  "channelMail": "Correio",
+  "channelMailText": "Novos e-mails das contas que o Flowplan verifica em segundo plano neste dispositivo.",
+  "mailNoSubject": "(sem assunto)",
+  "mailMore": "Mais {count} e-mails novos",
+  "mailUnknownSender": "Remetente desconhecido"
 }

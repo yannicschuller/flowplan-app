@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Changer d’espace de travail ?",
   "deviceCalendarsMove": "Désormais, les calendriers choisis sont synchronisés dans « {name} ». Leurs anciennes bases de données restent, mais ne sont plus mises à jour.",
   "deviceCalendarsMoveConfirm": "Changer",
-  "deviceCalendarsMoveFailed": "L’instance n’était pas joignable. L’espace de travail reste inchangé."
+  "deviceCalendarsMoveFailed": "L’instance n’était pas joignable. L’espace de travail reste inchangé.",
+  "channelMail": "E-mail",
+  "channelMailText": "Nouveaux e-mails des comptes que Flowplan vérifie en arrière-plan sur cet appareil.",
+  "mailNoSubject": "(sans objet)",
+  "mailMore": "{count} autres nouveaux e-mails",
+  "mailUnknownSender": "Expéditeur inconnu"
 }

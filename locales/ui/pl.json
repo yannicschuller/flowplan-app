@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Zmienić obszar roboczy?",
   "deviceCalendarsMove": "Od teraz wybrane kalendarze będą synchronizowane z „{name}”. Ich dotychczasowe bazy danych zostaną, ale nie będą już aktualizowane.",
   "deviceCalendarsMoveConfirm": "Zmień",
-  "deviceCalendarsMoveFailed": "Instancja była nieosiągalna. Obszar roboczy pozostaje bez zmian."
+  "deviceCalendarsMoveFailed": "Instancja była nieosiągalna. Obszar roboczy pozostaje bez zmian.",
+  "channelMail": "Poczta",
+  "channelMailText": "Nowe wiadomości z kont, które Flowplan sprawdza w tle na tym urządzeniu.",
+  "mailNoSubject": "(bez tematu)",
+  "mailMore": "{count} kolejnych nowych wiadomości",
+  "mailUnknownSender": "Nieznany nadawca"
 }
