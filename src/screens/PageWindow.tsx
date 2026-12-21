@@ -1,5 +1,6 @@
 // A further window on the iPad (Split View, Slide Over, Stage Manager, "Open
-// in new window"): a page of the active profile's instance, without what
+// in new window") or an Android tablet, foldable or Chromebook (split screen,
+// a desktop window; flowplan#1469): a page of the active profile's instance, without what
 // belongs to the main window (windows.ts) – setup, app settings, push,
 // widgets, the timer. It follows the profile and the app lock of the main
 // window; files, haptic taps and changes for the widgets work as there. Its

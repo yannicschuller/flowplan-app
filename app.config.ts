@@ -551,13 +551,17 @@ const config: ExpoConfig = {
       },
     ],
     "./plugins/with-managed-config",
-    // Android: static app shortcuts, the share sheet's name for several files.
+    // Android: static app shortcuts with the App Actions of the Assistant,
+    // the share sheet's name for several files.
     "./plugins/with-android-extras",
     // Android: trusts the CAs the person installed besides the system's
     // (self-hosted instances, #271); plain HTTP stays as it is.
     "./plugins/with-network-security",
     // iPad: several windows and Handoff of the open page (modules/flowplan-ipad).
     "./plugins/with-ipad",
+    // Android tablets, foldables and ChromeOS: several windows and the
+    // keyboard shortcut overlay (modules/flowplan-android's Windows.kt).
+    "./plugins/with-android-windows",
     "./plugins/with-android-signing",
     // Android: the push relay's messages are decrypted by modules/flowplan-push
     // (the only FCM service).
