@@ -133,6 +133,8 @@ internal object PushContent {
         data["categoryId"] = it
       }
       data["body"] = body.toString()
+      // Stacked by conversation or workspace (PushGroup.kt, flowplan#1467).
+      PushGroup.of(opened.origin, message.path, message.data)?.let { data["threadIdentifier"] = it }
     } else {
       data["title"] = "Flowplan"
       data["message"] = context.getString(R.string.flowplan_push_placeholder)

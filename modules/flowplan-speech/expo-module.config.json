@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["FlowplanSpeechModule"]
+  },
+  "android": {
+    "modules": ["app.flowplan.speech.FlowplanSpeechModule"]
   }
 }
