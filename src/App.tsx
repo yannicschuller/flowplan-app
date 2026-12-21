@@ -48,6 +48,7 @@ import { VoiceNote } from "./screens/VoiceNote";
 import { PageWindow } from "./screens/PageWindow";
 import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
+import { checkWatchedMail, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
@@ -332,6 +333,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void Linking.getInitialURL().then((url) => url && appLink(url));
     const links = Linking.addEventListener("url", ({ url }) => appLink(url));
     const opened = onNotificationOpened(open);
+    // New mail of a watched inbox (native/mail-watch.ts): the mail, in its
+    // profile.
+    const mailOpened = onMailNotificationOpened(appLink);
     const received = onNotificationReceived(() => void refresh());
     const buttons = onNotificationButton(open);
     // "Switch profile": the profile switcher (the profile screen before there is a profile).
@@ -365,6 +369,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       pencil.remove();
       links.remove();
       opened.remove();
+      mailOpened.remove();
       received.remove();
       buttons.remove();
       actions.remove();
@@ -425,6 +430,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         void retryPushOff();
         void syncWidgetPush();
         void syncDeviceCalendars();
+        // Watched inboxes: state and badge only (the app is in front).
+        void checkWatchedMail(false).catch(() => {});
       }
     });
     return () => subscription.remove();
@@ -494,6 +501,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       void leavePush(id);
       // Its widgets' push registration ends with the device token.
       leaveWidgetPush(id);
+      // Its inboxes are no longer watched: the sign-ins go.
+      forgetMailWatches(id);
     }
     store.setDeviceToken(null);
     store.setShareToken(null);
@@ -864,6 +873,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const dropProfile = (id: string) => {
     store.setEverSignedIn(id, false);
     store.forgetAppDevice(id);
+    forgetMailWatches(id);
     forgetApprovalKey(id);
     leaveWidgetPush(id);
     void forgetSuiteProfile(id);

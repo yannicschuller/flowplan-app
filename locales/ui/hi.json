@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "वर्कस्पेस बदलें?",
   "deviceCalendarsMove": "अब से चुने गए कैलेंडर “{name}” में सिंक होंगे। उनके पिछले डेटाबेस बने रहेंगे, लेकिन अब अपडेट नहीं होंगे।",
   "deviceCalendarsMoveConfirm": "बदलें",
-  "deviceCalendarsMoveFailed": "इंस्टेंस तक नहीं पहुंचा जा सका। वर्कस्पेस वैसा ही रहेगा।"
+  "deviceCalendarsMoveFailed": "इंस्टेंस तक नहीं पहुंचा जा सका। वर्कस्पेस वैसा ही रहेगा।",
+  "channelMail": "मेल",
+  "channelMailText": "उन खातों के नए मेल जिन्हें Flowplan इस डिवाइस पर बैकग्राउंड में जांचता है।",
+  "mailNoSubject": "(कोई विषय नहीं)",
+  "mailMore": "{count} और नए मेल",
+  "mailUnknownSender": "अज्ञात प्रेषक"
 }

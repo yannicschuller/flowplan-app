@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "更换工作区？",
   "deviceCalendarsMove": "从现在起，所选日历将同步到“{name}”。它们之前的数据库会保留，但不再更新。",
   "deviceCalendarsMoveConfirm": "更换",
-  "deviceCalendarsMoveFailed": "无法连接实例。工作区保持不变。"
+  "deviceCalendarsMoveFailed": "无法连接实例。工作区保持不变。",
+  "channelMail": "邮件",
+  "channelMailText": "Flowplan 在此设备上于后台检查的帐户中的新邮件。",
+  "mailNoSubject": "（无主题）",
+  "mailMore": "另有 {count} 封新邮件",
+  "mailUnknownSender": "未知发件人"
 }

@@ -5,6 +5,7 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
+import { watchedMailUnread } from "./mail-watch";
 import { requestWidgetUpdate } from "react-native-android-widget";
 import { addTimerStopListener, hideTimer, setTimerStopTexts, showTimer } from "../../modules/flowplan-native/src";
 import { locale, t } from "../i18n";
@@ -171,7 +172,8 @@ export async function apply(summary: Summary | null, admin: AdminState = null) {
   await Promise.allSettled([
     updateWidgets(summary, summary ? admin : null),
     updateTimer(summary),
-    Notifications.setBadgeCountAsync(summary?.unread ?? 0),
+    // Plus the unread mail of inboxes watched on this device (mail-watch.ts).
+    Notifications.setBadgeCountAsync((summary?.unread ?? 0) + watchedMailUnread()),
     // The configurable widgets: one batched request (Android) or a reload
     // of the extension (iOS); signed out they ask to sign in.
     refreshSuite(),

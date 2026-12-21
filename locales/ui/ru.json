@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Сменить рабочее пространство?",
   "deviceCalendarsMove": "Теперь выбранные календари будут синхронизироваться в «{name}». Их прежние базы данных останутся, но больше не будут обновляться.",
   "deviceCalendarsMoveConfirm": "Сменить",
-  "deviceCalendarsMoveFailed": "Экземпляр был недоступен. Рабочее пространство остаётся прежним."
+  "deviceCalendarsMoveFailed": "Экземпляр был недоступен. Рабочее пространство остаётся прежним.",
+  "channelMail": "Почта",
+  "channelMailText": "Новые письма в аккаунтах, которые Flowplan проверяет в фоне на этом устройстве.",
+  "mailNoSubject": "(без темы)",
+  "mailMore": "Ещё новых писем: {count}",
+  "mailUnknownSender": "Неизвестный отправитель"
 }

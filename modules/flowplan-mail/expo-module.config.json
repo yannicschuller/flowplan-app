@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["FlowplanMailModule"]
+  },
+  "android": {
+    "modules": ["app.flowplan.mail.FlowplanMailModule"]
+  }
+}

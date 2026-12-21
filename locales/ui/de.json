@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "Arbeitsbereich wechseln?",
   "deviceCalendarsMove": "Die gewählten Kalender werden ab jetzt in „{name}“ abgeglichen. Ihre bisherigen Datenbanken bleiben, werden aber nicht mehr aktualisiert.",
   "deviceCalendarsMoveConfirm": "Wechseln",
-  "deviceCalendarsMoveFailed": "Die Instanz war nicht erreichbar. Der Arbeitsbereich bleibt, wie er ist."
+  "deviceCalendarsMoveFailed": "Die Instanz war nicht erreichbar. Der Arbeitsbereich bleibt, wie er ist.",
+  "channelMail": "Mail",
+  "channelMailText": "Neue Mails der Konten, die Flowplan auf diesem Gerät im Hintergrund prüft.",
+  "mailNoSubject": "(ohne Betreff)",
+  "mailMore": "{count} weitere neue Mails",
+  "mailUnknownSender": "Unbekannter Absender"
 }

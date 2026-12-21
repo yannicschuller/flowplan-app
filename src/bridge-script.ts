@@ -48,6 +48,10 @@
 //   "24-Hour Time"), which the page's "Time format: Automatic" follows;
 //   a change (back in the foreground) comes as the event "flowplan:clock"
 //   with the new value (clockScript) – an instance from before ignores both;
+//   and, where the build has the mail socket (modules/flowplan-mail), it
+//   takes the mail client's "Neue Mails im Hintergrund prüfen" (mailWatch:
+//   one account's IMAP sign-in, handed over once and kept on this device
+//   only, src/mail-watch.ts), answering with the event "flowplan:mail-watch";
 // - on iOS the offline copy: window.FlowplanApp.offline, the caches the
 //   page's offline module fills, kept by the app, and the loader that runs
 //   the stored page without a connection (src/offline/loader.ts);
@@ -138,7 +142,10 @@ export type PageMessage =
   // callToken: the instance's call token for the app (flowplan#955), not the bridge's token.
   | { type: "callJoin"; kind: unknown; id: unknown; token: unknown; callToken?: unknown }
   | { type: "callProxy"; id: unknown; status: unknown; body: unknown; token: unknown }
-  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown };
+  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown }
+  // The mail client's background check (src/mail-watch.ts parseMailWatchCall
+  // checks it; Shell.tsx takes it only from the live page).
+  | { type: "mailWatch"; id?: unknown; op?: unknown; account?: unknown; accountId?: unknown; quiet?: unknown };
 
 export function parsePageMessage(data: string): PageMessage | null {
   try {
@@ -175,6 +182,8 @@ export function bridgeScript(options: {
   callToken?: string;
   // The device's clock (flowplan#986): true 24 hours, false 12, null unknown.
   hours24?: boolean | null;
+  // The mail socket is in this build (modules/flowplan-mail).
+  mailWatch?: boolean;
 }) {
   return `(() => {
   // The document's own origin as well: one the instance serves with a
@@ -269,6 +278,37 @@ export function bridgeScript(options: {
   });`
       : ""
   }
+${
+    options.mailWatch
+      ? `
+  // The mail client's background check (src/mail-watch.ts): each call waits
+  // for the event "flowplan:mail-watch" { id, ok, … } (a minute at most).
+  const mailPending = new Map();
+  let mailCount = 0;
+  addEventListener("flowplan:mail-watch", (event) => {
+    const detail = event.detail || {};
+    const done = mailPending.get(detail.id);
+    if (!done) return;
+    mailPending.delete(detail.id);
+    done(detail);
+  });
+  const mailCall = (op, extra) => new Promise((resolve) => {
+    const id = "m" + ++mailCount;
+    mailPending.set(id, resolve);
+    setTimeout(() => { if (mailPending.delete(id)) resolve({ id, ok: false, error: "timeout" }); }, 60000);
+    post(Object.assign({ type: "mailWatch", id, op }, extra));
+  });
+  const mailCopy = (value) => { try { return JSON.parse(JSON.stringify(value)); } catch (e) { return null; } };
+  const mailWatch = Object.freeze({
+    version: 1,
+    status: () => mailCall("status", {}),
+    watch: (account) => mailCall("watch", { account: account && typeof account === "object" ? mailCopy(account) : null }),
+    unwatch: (accountId) => mailCall("unwatch", { accountId: String(accountId || "") }),
+    unwatchAll: () => mailCall("unwatchAll", {}),
+    quiet: (quiet) => mailCall("quiet", { quiet: quiet && typeof quiet === "object" ? mailCopy(quiet) : null }),
+  });`
+      : ""
+  }
   window.FlowplanApp = Object.freeze({
     platform: ${JSON.stringify(options.platform)},
     version: ${JSON.stringify(options.version)},
@@ -291,7 +331,7 @@ export function bridgeScript(options: {
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
         : ""
-    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}
+    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}${options.mailWatch ? `\n    mailWatch,` : ""}
     quickCapture: () => post({ type: "quickCapture" }),
     openInBrowser: (url) => post({ type: "openInBrowser", url: String(url) }),
     signIn: (via) => post({ type: "signIn", via: via === "sso" ? "sso" : null }),

@@ -34,6 +34,7 @@ import { store } from "../store";
 import { localDay } from "../summary";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../idempotency";
 import { instanceFetch } from "../custom-headers";
+import { watchedMailUnread } from "./mail-watch";
 
 const TASK = "flowplan-notification-button";
 // Android may report a button twice (background task and listener).
@@ -111,7 +112,7 @@ export async function answerButton(response: Notifications.NotificationResponse)
   // with a spinner after a reply, until it is replaced or dismissed).
   await Notifications.dismissNotificationAsync(identifier).catch(() => {});
   if (result.ok) {
-    if (result.unread !== null) await Notifications.setBadgeCountAsync(result.unread).catch(() => {});
+    if (result.unread !== null) await Notifications.setBadgeCountAsync(result.unread + watchedMailUnread()).catch(() => {});
     return;
   }
   const url = (response.notification.request.content.data as { url?: unknown } | undefined)?.url;
@@ -179,7 +180,7 @@ export async function answerApproval(response: Notifications.NotificationRespons
   const outcome = approvalOutcome(result.status, result.body as { error?: unknown; decision?: unknown } | null);
   if (outcome.kind === "approved") {
     await Notifications.dismissNotificationAsync(identifier).catch(() => {});
-    if (result.ok && result.unread !== null) await Notifications.setBadgeCountAsync(result.unread).catch(() => {});
+    if (result.ok && result.unread !== null) await Notifications.setBadgeCountAsync(result.unread + watchedMailUnread()).catch(() => {});
     await notice(t("approvedTitle"), t("approvedBody"));
     return;
   }

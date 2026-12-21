@@ -1,6 +1,8 @@
 // Refreshes widgets, badge, timer and the chosen device calendars while the app is closed, as often as the
-// system allows (at least 30 minutes apart; iOS decides by usage). Defined at
-// start-up (index.ts), before the app's UI.
+// system allows (at least 30 minutes apart – 15 while inboxes are watched for
+// new mail, native/mail-watch.ts; iOS decides by usage and runs it as a
+// processing task when it sees fit). Defined at start-up (index.ts), before
+// the app's UI.
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { applyDeviceLocale } from "./device-locale";
@@ -8,6 +10,8 @@ import { refresh } from "./sync";
 import { refreshActivities } from "./activities";
 import { requestOfflineRefresh } from "../offline/refresh-hook";
 import { syncDeviceCalendars } from "./device-calendars";
+import { checkWatchedMail, hasMailWatches } from "./mail-watch";
+import * as SecureStore from "expo-secure-store";
 
 const TASK = "flowplan-refresh";
 
@@ -15,6 +19,9 @@ export function defineBackgroundRefresh() {
   TaskManager.defineTask(TASK, async () => {
     try {
       applyDeviceLocale();
+      // Watched inboxes first: the badge of the summary below counts their
+      // unread mail too.
+      await checkWatchedMail().catch(() => {});
       const result = await refresh();
       // Running Live Activities and ongoing notifications follow (iOS does
       // not start new ones in the background).
@@ -32,10 +39,33 @@ export function defineBackgroundRefresh() {
   });
 }
 
-export async function scheduleBackgroundRefresh(on: boolean) {
+// The interval the task was registered with (expo-background-task keeps one
+// for all of the app's tasks: a change registers it again).
+const INTERVAL_KEY = "flowplan.backgroundInterval";
+const intervalOptions: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+
+// Signed in to the active profile or inboxes watched for new mail (of any
+// profile): the task runs.
+export async function scheduleBackgroundRefresh(signedIn: boolean) {
   try {
-    const registered = await TaskManager.isTaskRegisteredAsync(TASK);
-    if (on && !registered) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 30 });
+    const mail = hasMailWatches();
+    const on = signedIn || mail;
+    const minutes = mail ? 15 : 30;
+    let registered = await TaskManager.isTaskRegisteredAsync(TASK);
+    let before: string | null = null;
+    try {
+      before = SecureStore.getItem(INTERVAL_KEY, intervalOptions);
+    } catch {}
+    if (on && registered && before !== String(minutes)) {
+      await BackgroundTask.unregisterTaskAsync(TASK);
+      registered = false;
+    }
+    if (on && !registered) {
+      await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: minutes });
+      try {
+        SecureStore.setItem(INTERVAL_KEY, String(minutes), intervalOptions);
+      } catch {}
+    }
     if (!on && registered) await BackgroundTask.unregisterTaskAsync(TASK);
   } catch {}
 }

@@ -657,5 +657,10 @@
   "deviceCalendarsMoveTitle": "更換工作區？",
   "deviceCalendarsMove": "從現在起，所選行事曆將同步到「{name}」。它們之前的資料庫會保留，但不再更新。",
   "deviceCalendarsMoveConfirm": "更換",
-  "deviceCalendarsMoveFailed": "無法連線到實例。工作區維持不變。"
+  "deviceCalendarsMoveFailed": "無法連線到實例。工作區維持不變。",
+  "channelMail": "郵件",
+  "channelMailText": "Flowplan 在此裝置上於背景檢查的帳號中的新郵件。",
+  "mailNoSubject": "（無主旨）",
+  "mailMore": "另有 {count} 封新郵件",
+  "mailUnknownSender": "未知寄件者"
 }

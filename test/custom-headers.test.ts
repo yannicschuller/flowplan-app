@@ -174,8 +174,10 @@ test("every request of the app to an instance goes through instanceFetch", () =>
   // Store), in scripts that run inside the instance's page (its own cookies),
   // in server.ts's health check (custom headers added there) and in
   // instanceFetch itself. The call layer's page proxy is such a script too
-  // (src/calls/page-proxy.ts, flowplan#955).
-  const allowed = new Set(["src/custom-headers.ts", "src/android-update.ts", "src/ios-update.ts", "src/bridge-script.ts", "src/sign-in.ts", "src/server.ts", "src/calls/page-proxy.ts"]);
+  // (src/calls/page-proxy.ts, flowplan#955). The background mail check
+  // refreshes OAuth tokens at the mail provider only (src/native/mail-watch.ts,
+  // token endpoints checked by mail-watch.ts tokenEndpointAllowed).
+  const allowed = new Set(["src/custom-headers.ts", "src/android-update.ts", "src/ios-update.ts", "src/bridge-script.ts", "src/sign-in.ts", "src/server.ts", "src/calls/page-proxy.ts", "src/native/mail-watch.ts"]);
   for (const file of files) {
     if (allowed.has(file)) continue;
     const text = src(file).replace(/instanceFetch\(/g, "");

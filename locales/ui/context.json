@@ -95,5 +95,10 @@
   "deviceCalendars": "Settings → the section that reads the phone's own calendars (iPhone, iPad, Android: every account on the device) and brings the chosen calendars' events into a Flowplan workspace, read only. Use the system's word for calendar (iOS Calendar / Android Calendar).",
   "deviceCalendarsLocal": "Heading of the group of calendars that belong to no account (iOS \"On My iPhone\", Android local calendars).",
   "deviceCalendarsRefused": "{message} is the instance's own error text, possibly empty.",
-  "deviceCalendarsMove": "{name} is the name of the newly chosen workspace."
+  "deviceCalendarsMove": "{name} is the name of the newly chosen workspace.",
+  "channelMail": "Android notification channel name for new mail found by the app's background mail check.",
+  "channelMailText": "Android notification channel description: new mail of the mail accounts the app checks in the background on this device.",
+  "mailNoSubject": "Notification body for a new mail without a subject.",
+  "mailMore": "Notification for more new mails than shown one by one; {count} is the number.",
+  "mailUnknownSender": "Notification title for a new mail whose sender is not known."
 }
