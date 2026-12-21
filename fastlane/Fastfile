@@ -45,10 +45,10 @@ APP_GROUP = "group.#{BUNDLE_ID}"
 # (plugins/with-capture.js: App Group, reads that keychain item) and the
 # Notification Service Extension (plugins/with-notification-service.js: App
 # Group, whose keychain holds the push relay's keys; no push capability of
-# its own). The document scanner and Spotlight need no capability. The app has Associated Domains for app.flowplan.org (Universal Links, flowplan#972); no iCloud or Sign in with Apple. A new
+# its own). The document scanner and Spotlight need no capability. The app has Associated Domains for app.flowplan.org (Universal Links, flowplan#972) and Communication Notifications (chat messages from their sender, flowplan#1468: the entitlement is the app's, the extension donates the intent); no iCloud or Sign in with Apple. A new
 # target or capability in app.config.ts belongs here too.
 IOS_TARGETS = [
-  { target: "Flowplan", bundle_id: BUNDLE_ID, name: "Flowplan", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS ASSOCIATED_DOMAINS] },
+  { target: "Flowplan", bundle_id: BUNDLE_ID, name: "Flowplan", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS ASSOCIATED_DOMAINS USERNOTIFICATIONS_COMMUNICATION] },
   { target: "ExpoWidgetsTarget", bundle_id: WIDGETS_ID, name: "Flowplan Widgets", capabilities: %w[APP_GROUPS PUSH_NOTIFICATIONS] },
   { target: "FlowplanShare", bundle_id: SHARE_ID, name: "Flowplan Share", capabilities: %w[APP_GROUPS] },
   { target: "FlowplanNotifications", bundle_id: NOTIFICATIONS_ID, name: "Flowplan Notifications", capabilities: %w[APP_GROUPS] },
@@ -794,6 +794,7 @@ platform :ios do
       gaps = []
       gaps << "#{t[:bundle_id]}: App Group #{APP_GROUP} missing" unless Array(entitlements["com.apple.security.application-groups"]).include?(APP_GROUP)
       gaps << "#{t[:bundle_id]}: push (aps-environment) missing" if t[:capabilities].include?("PUSH_NOTIFICATIONS") && !entitlements.key?("aps-environment")
+      gaps << "#{t[:bundle_id]}: Communication Notifications missing" if t[:capabilities].include?("USERNOTIFICATIONS_COMMUNICATION") && !entitlements.key?("com.apple.developer.usernotifications.communication")
       gaps
     end
   end

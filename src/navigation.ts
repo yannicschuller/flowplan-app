@@ -257,7 +257,9 @@ export function meetingLink(link: string): { pageId: string; rowId: string; date
 
 // The capture screen (screens/Capture.tsx) from widgets, controls, Siri and
 // quick actions.
-export type CaptureRequest = { mode: "note" | "task" | "voice" | "photo"; target?: string; record?: boolean };
+// text: the title to start with (Google Assistant's "create a note …",
+// android/assistant.ts) – the person still saves it.
+export type CaptureRequest = { mode: "note" | "task" | "voice" | "photo"; target?: string; record?: boolean; text?: string };
 
 // flowplan://capture?mode=voice&target=<uuid>&record=1 → what to capture.
 export function captureRequest(link: string): CaptureRequest | null {

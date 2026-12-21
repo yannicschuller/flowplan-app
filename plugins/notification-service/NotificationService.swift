@@ -77,9 +77,11 @@ enum FPNotificationContent {
     // answers them with the notification's id).
     content.categoryIdentifier = message.category ?? ""
     content.userInfo = message.userInfo
-    // Stacked by conversation or workspace (FPNotificationThread, flowplan#1467).
+    // Stacked by conversation or workspace (FPNotificationThread, flowplan#1467),
+    // set first: the sender's version below is a copy and keeps it.
     content.threadIdentifier = FPNotificationThread.of(message) ?? ""
-    return content
+    // A chat message or mention: from its sender (Conversation.swift).
+    return FPConversation.communication(content, data: message.data, profile: opened.key.profile)
   }
 
   static func placeholderText() -> String {

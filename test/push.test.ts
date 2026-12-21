@@ -532,7 +532,7 @@ test("the Notification Service Extension is wired: target, Info.plist, App Group
   assert.match(info, /<key>NSExtensionPointIdentifier<\/key>\s*<string>com\.apple\.usernotifications\.service<\/string>/);
   assert.match(info, /<key>NSExtensionPrincipalClass<\/key>\s*<string>\$\(PRODUCT_MODULE_NAME\)\.NotificationService<\/string>/);
   assert.match(info, /<key>FlowplanPushAppGroup<\/key>\s*<string>group\.app\.flowplan\.mobile<\/string>/);
-  assert.deepEqual(plugin.swiftFiles(), ["NotificationService.swift", "PushShared.swift"]);
+  assert.deepEqual(plugin.swiftFiles(), ["Conversation.swift", "NotificationService.swift", "PushShared.swift"]);
   const service = read("plugins/notification-service/NotificationService.swift");
   assert.match(service, /final class NotificationService: UNNotificationServiceExtension/);
   assert.match(service, /serviceExtensionTimeWillExpire/);
