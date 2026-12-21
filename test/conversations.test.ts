@@ -88,6 +88,12 @@ test("Android: the bubble loads only its instance's pages", () => {
   assert.match(bubble, /if \(ownOrigin\(url, origin\)\) return false/);
   assert.match(bubble, /allowFileAccess = false/);
   assert.match(kotlin, /PendingIntent\.FLAG_MUTABLE/);
+  // Desired height in dp (BubbleMetadata.Builder.setDesiredHeight), not pixels.
+  assert.match(kotlin, /\.setDesiredHeight\(BUBBLE_HEIGHT_DP\)/);
+  // Named as the app, so the page leaves the bars to it: it keeps clear of them and the keyboard.
+  assert.match(bubble, /FlowplanMobile\/\$version/);
+  assert.match(bubble, /FEATURE_NO_TITLE/);
+  assert.match(bubble, /Type\.systemBars\(\) or WindowInsets\.Type\.displayCutout\(\) or WindowInsets\.Type\.ime\(\)/);
 });
 
 test("iOS: a communication notification from the decrypted data, per profile", () => {
@@ -95,7 +101,8 @@ test("iOS: a communication notification from the decrypted data, per profile", (
   assert.match(extension, /return FPConversation\.communication\(content, data: message\.data, profile: opened\.key\.profile\)/);
   assert.match(swift, /INSendMessageIntent\(/);
   assert.match(swift, /interaction\.direction = \.incoming/);
-  assert.match(swift, /try content\.updating\(from: intent\)/);
+  // The message's text only together with the sender: a failure keeps the plain sentence.
+  assert.match(swift, /if let text = chat\.text \{ spoken\.body = text \}\s*do \{\s*return try spoken\.updating\(from: intent\)\s*\} catch \{[\s\S]*?return content/);
   assert.match(swift, /let conversation = "chat:\\\(profile\):\\\(chat\.id\)"/);
   assert.match(swift, /let senderKey = "\\\(profile\):"/);
   const plugin = require("../plugins/with-notification-service") as { infoPlist: (group: string) => string; COMMUNICATION: string };

@@ -43,7 +43,7 @@ internal object Conversations {
   private val SENDER_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
   private const val NAME = 80
   private const val TEXT = 1000
-  // Bubbles: the height Android starts with (it may choose another).
+  // Bubbles: the height Android starts with, in dp (it may choose another).
   private const val BUBBLE_HEIGHT_DP = 600
 
   class Chat(
@@ -150,9 +150,8 @@ internal object Conversations {
       .putExtra(ConversationBubbleActivity.PATH, path)
     // Bubbles need a mutable PendingIntent (Android 12+).
     val pending = PendingIntent.getActivity(context, chat.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-    val density = context.resources.displayMetrics.density
     return Notification.BubbleMetadata.Builder(pending, icon)
-      .setDesiredHeight((BUBBLE_HEIGHT_DP * density).toInt())
+      .setDesiredHeight(BUBBLE_HEIGHT_DP)
       .setSuppressNotification(false)
       .setAutoExpandBubble(false)
       .build()

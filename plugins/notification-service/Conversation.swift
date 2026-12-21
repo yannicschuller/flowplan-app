@@ -87,13 +87,15 @@ enum FPConversation {
     if chat.group, let image = initials(chat.title ?? chat.sender, key: conversation) {
       intent.setImage(INImage(imageData: image), forParameterNamed: \.speakableGroupName)
     }
-    // The message's own text rather than "Ed wrote to you".
-    if let text = chat.text { content.body = text }
     let interaction = INInteraction(intent: intent, response: nil)
     interaction.direction = .incoming
     interaction.donate(completion: nil)
+    // The message's own text rather than "Ed wrote to you" – only together
+    // with the sender: the plain notification keeps the sentence naming them.
+    let spoken = (content.mutableCopy() as? UNMutableNotificationContent) ?? content
+    if let text = chat.text { spoken.body = text }
     do {
-      return try content.updating(from: intent)
+      return try spoken.updating(from: intent)
     } catch {
       // Without the entitlement (a build without the capability) or
       // refused: the plain notification.
