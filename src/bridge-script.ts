@@ -64,6 +64,7 @@
 // - no zooming into form fields on iOS (it zooms into text below 16px).
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
+import { postFromApp } from "./bridge-token";
 
 export type PageMessage =
   // insets: what the web view reports as env(safe-area-inset-*); safeAreas:
@@ -176,19 +177,25 @@ export function bridgeScript(options: {
   hours24?: boolean | null;
 }) {
   return `(() => {
-  if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;
-  const post = (message) => {
+  // The document's own origin as well: one the instance serves with a
+  // sandbox policy (an uploaded file's preview) keeps the instance's address
+  // but has the opaque origin "null", and gets no bridge.
+  if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}
+  // Every message carries the window's token (switcherToken), which only
+  // this top frame's bridge knows: the app takes no message without it
+  // (fromBridge), also not from a frame inside the page.
+  const post = (message) => {${options.switcherToken ? `\n    if (!("token" in message)) message.token = switcherToken;` : ""}
     try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (e) {}
   };
   // The device's clock (flowplan#986); clockScript brings a change.
   let hours24 = ${typeof options.hours24 === "boolean" ? String(options.hours24) : "null"};
   try {
     addEventListener("flowplan:clock", (event) => { hours24 = typeof event.detail === "boolean" ? event.detail : null; }, true);
-  } catch (e) {}${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${
+  } catch (e) {}${
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
       : ""
-  }${options.offline ? offlineScript() : ""}${
+  }${options.offline ? offlineScript(options.switcherToken) : ""}${
     options.windows
       ? `
   // Whether this window can open another one now (windowsScript: the app
@@ -354,7 +361,7 @@ ${options.platform === "android" ? androidSafeAreas : ""}
     reportMotion();
     const page = document.scrollingElement || document.documentElement;
     const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
-    const message = JSON.stringify({
+    const data = {
       type: "edges",
       top: row(1) || base,
       bottom: row(innerHeight - 2) || base,
@@ -369,10 +376,11 @@ ${options.platform === "android" ? androidSafeAreas : ""}
       insets: safeInsets(),
       safeAreas,` : ""
       }
-    });
+    };
+    const message = JSON.stringify(data);
     if (message === last) return;
     last = message;
-    try { window.ReactNativeWebView.postMessage(message); } catch (e) {}
+    post(data);
   };
   const changed = () => {
     if (frame) return;
@@ -445,7 +453,7 @@ export function safeAreasScript(mode: "app" | "page") {
 // Registers this installation for the page's session (lib/mobile-devices.ts
 // in Flowplan); the answer comes back as a "registered" message. Instances
 // without the endpoint answer 404 – the app then simply has no widgets data.
-export function registerScript(body: Record<string, unknown>) {
+export function registerScript(body: Record<string, unknown>, token?: string) {
   return `(async () => {
   try {
     const response = await fetch("/api/mobile/register", {
@@ -455,9 +463,9 @@ export function registerScript(body: Record<string, unknown>) {
       body: JSON.stringify(${JSON.stringify(body)}),
     });
     const answer = await response.json().catch(() => null);
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "registered", status: response.status, body: answer }));
+    ${postFromApp(`{ type: "registered", status: response.status, body: answer }`, token)};
   } catch (e) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "registered", status: 0, body: null }));
+    ${postFromApp(`{ type: "registered", status: 0, body: null }`, token)};
   }
 })();
 true;`;
@@ -483,10 +491,12 @@ export function pencilScript(action: { gesture: string; preferred: string }) {
 }
 
 // Signs the web view out of the instance (Settings → forget the server).
-export const signOutScript = `fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
+export function signOutScript(token?: string) {
+  return `fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
   .catch(() => {})
-  .then(() => window.ReactNativeWebView.postMessage(JSON.stringify({ type: "signedOut" })));
+  .then(() => ${postFromApp(`{ type: "signedOut" }`, token)});
 true;`;
+}
 
 export function unregisterScript(installationId: string) {
   return `fetch("/api/mobile/unregister", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(${JSON.stringify({ installationId })}) }).catch(() => {}); true;`;
@@ -494,7 +504,7 @@ export function unregisterScript(installationId: string) {
 
 // A download the web view cannot do itself (iOS): the page fetches it with its
 // cookies and hands it to the share sheet.
-export function downloadScript(url: string) {
+export function downloadScript(url: string, token?: string) {
   return `(async () => {
   const name = decodeURIComponent((${JSON.stringify(url)}.split("?")[0].split("/").pop()) || "download");
   try {
@@ -508,7 +518,7 @@ export function downloadScript(url: string) {
     reader.onload = () => window.FlowplanApp.saveFile(file, String(reader.result).split(",")[1] || "", blob.type);
     reader.readAsDataURL(blob);
   } catch (e) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "downloadFailed", name }));
+    ${postFromApp(`{ type: "downloadFailed", name }`, token)};
   }
 })();
 true;`;
@@ -518,15 +528,17 @@ true;`;
 // way its interface is built and says whether it did (lib/app-back.ts in
 // Flowplan). Instances without it answer null; the app then uses the web
 // view's history.
-export const backScript = `(() => {
+export function backScript(token?: string) {
+  return `(() => {
   const nav = window.FlowplanNavigation;
   let handled = null;
   if (nav && typeof nav.back === "function") {
     try { handled = nav.back() === true; } catch (e) { handled = false; }
   }
-  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: "back", handled })); } catch (e) {}
+  try { ${postFromApp(`{ type: "back", handled }`, token)}; } catch (e) {}
 })();
 true;`;
+}
 
 // The predictive back gesture's progress for the page (Android; src/back.ts
 // parseBackProgress has checked it). Instances without backProgress ignore it.

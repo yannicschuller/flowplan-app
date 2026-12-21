@@ -35,6 +35,7 @@ function runBridge(options: { origin?: string; top?: boolean; switcherToken?: st
   };
   page.window = page;
   page.top = options.top === false ? {} : page;
+  page.origin = options.origin ?? server;
   vm.runInNewContext(bridgeScript({ server, platform: "ios", version: "1.1.0", switcherToken: options.switcherToken }), page);
   return { app: page.FlowplanApp as { openProfileSwitcher?: (...args: unknown[]) => unknown } | undefined, posted };
 }

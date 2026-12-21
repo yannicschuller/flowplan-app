@@ -29,6 +29,7 @@ function page(options: { inkRecognition?: boolean }) {
   const posted: unknown[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) } };
   window.top = window;
+  window.origin = server;
   const script = bridgeScript({ server, platform: "android", version: "1", ...options });
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", script)(
     window,

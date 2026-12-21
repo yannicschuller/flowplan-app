@@ -159,7 +159,7 @@ test("the page scripts are valid and stay on the instance", () => {
   }
   for (const script of [registerScript({ installationId: "x", pushToken: null }), unregisterScript("x"), downloadScript(`${server}/api/files/1?x="y"`)])
     assert.doesNotThrow(() => new Function(script));
-  assert.doesNotThrow(() => new Function(signOutScript));
+  assert.doesNotThrow(() => new Function(signOutScript()));
   // Apple Pencil: the page gets a "flowplan:pencil" event with the action.
   const events: { type: string; detail: unknown }[] = [];
   new Function("window", "CustomEvent", pencilScript({ gesture: "squeeze", preferred: "switchEraser" }))(
