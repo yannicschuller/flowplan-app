@@ -72,6 +72,10 @@ test("focus: End runs in the background through the widget task, also from a wat
   const task = read("src/native/widget-task.ts");
   assert.match(task, /widgetAction === "WIDGET_CLICK" && clickAction === FOCUS_STOP_CLICK\) return stopFocusFromNotification\(\)/);
   assert.ok(task.indexOf("FOCUS_STOP_CLICK) return") < task.indexOf("const kind = kindOfWidget"));
+  // The widget task's fresh process drew no focus itself: an End the instance took removes the
+  // notification there too (it stayed in the emulator before).
+  const stop = activities.slice(activities.indexOf("export async function stopFocusFromNotification"));
+  assert.match(stop.slice(0, 600), /const stopped = await runAppAction\("focus\.stop"\);[\s\S]*if \(stopped && Platform\.OS === "android"[\s\S]*hideOngoing\("activity-focus"\)/);
   // On the watch too: not ongoing (Wear OS bridges none), no Live Update then.
   assert.match(kotlin, /\.setOngoing\(!options\.bridge\)/);
   assert.equal(kotlin.match(/Build\.VERSION\.SDK_INT >= 36 && !options\.bridge/g)?.length, 2);

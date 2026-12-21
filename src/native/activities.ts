@@ -182,14 +182,19 @@ export function onStopRecording(handler: (() => void) | null) {
 
 // flowplan://do?action=… (controls, notification buttons, Siri; checked
 // by navigation.ts → doLink).
-export async function runAppAction(action: (typeof DO_ACTIONS)[number], minutes = 25) {
-  if (action === "recording.stop") return stopRecording?.();
+// Answers whether the instance took it (false for the recording's "Stop").
+export async function runAppAction(action: (typeof DO_ACTIONS)[number], minutes = 25): Promise<boolean> {
+  if (action === "recording.stop") {
+    stopRecording?.();
+    return false;
+  }
   const target = connection();
-  if (!target) return;
+  if (!target) return false;
   const result = await widgetAction(target, action as ActionName, action === "focus.start" ? { minutes, breakMinutes: 5 } : {});
   if (action === "focus.start") donateShortcut("focus");
   if (action === "focus.stop" && result.ok) noteFocus(undefined, Date.now());
   await refreshActivities({ foreground: true });
+  return result.ok;
 }
 
 // "End" on the focus notification (Android, flowplan#1471): widget-task.ts
@@ -198,7 +203,13 @@ export async function runAppAction(action: (typeof DO_ACTIONS)[number], minutes 
 // stays as it is, with the button.
 export const FOCUS_STOP_CLICK = "FLOWPLAN_FOCUS_STOP";
 export async function stopFocusFromNotification() {
-  await runAppAction("focus.stop");
+  const stopped = await runAppAction("focus.stop");
+  // The widget task often runs in a fresh process that drew no focus itself: show() then sees
+  // nothing change and would leave the ended focus on the phone (and the watch).
+  if (stopped && Platform.OS === "android" && !activitiesFrom(answers, { locale: locale(), choices: activityChoices(), recording: recordingSince }).focus) {
+    hideOngoing("activity-focus");
+    lastKeys.focus = "";
+  }
 }
 
 // The "End" and "Stop" buttons of the Live Activities (iOS 17+). The
