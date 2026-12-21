@@ -105,6 +105,9 @@ struct FWEvent: Codable, Identifiable, Equatable, Sendable {
 
 struct FWTimer: Codable, Equatable, Sendable {
   var start: Double?
+  var pageId: String? = nil
+  var rowId: String? = nil
+  var fieldId: String? = nil
   var title: String?
   var database: String?
   var url: String?
@@ -121,15 +124,26 @@ struct FWRecentTimer: Codable, Identifiable, Equatable, Sendable {
   var id: String { pageId + ":" + rowId + ":" + fieldId }
 }
 
+/// The task a focus session is about (where it was started from).
+struct FWFocusTask: Codable, Equatable, Sendable {
+  var title: String?
+  var database: String?
+  var url: String?
+}
+
+/// Always sent; phase "idle" when no session runs.
 struct FWFocus: Codable, Equatable, Sendable {
   var phase: String?
   var startedAt: Double?
   var focusEndsAt: Double?
   var breakEndsAt: Double?
-  var title: String?
+  var task: FWFocusTask? = nil
 
+  var active: Bool { phase == "focus" || phase == "break" }
   var isBreak: Bool { phase == "break" }
+  var title: String? { task?.title }
   var endsAt: Date? {
+    guard active else { return nil }
     let ms = isBreak ? breakEndsAt : focusEndsAt
     return ms.map { Date(timeIntervalSince1970: $0 / 1000) }
   }

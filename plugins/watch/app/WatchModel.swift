@@ -279,9 +279,8 @@ final class FWModel: ObservableObject {
   func capture(_ text: String, target: String) {
     let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
     guard !clean.isEmpty else { return }
-    var fields: [String: Any] = ["text": clean, "target": target]
-    if target == "task" { fields["parse"] = true }
-    perform(.make("capture", fields))
+    // A task's text is read like "Add task" reads it ("tomorrow 3pm", #tag).
+    perform(.make("capture", ["text": clean, "target": target]))
   }
 
   func captureVoice(_ file: URL, text: String) {
@@ -293,7 +292,7 @@ final class FWModel: ObservableObject {
 
   func startTimer(_ recent: FWRecentTimer) {
     perform(.make("timer.start", ["pageId": recent.pageId, "rowId": recent.rowId, "fieldId": recent.fieldId])) { snapshot in
-      snapshot.timer = FWTimer(start: Date().timeIntervalSince1970 * 1000, title: recent.title, database: recent.database, url: nil)
+      snapshot.timer = FWTimer(start: Date().timeIntervalSince1970 * 1000, pageId: recent.pageId, rowId: recent.rowId, fieldId: recent.fieldId, title: recent.title, database: recent.database, url: nil)
     }
   }
 
@@ -303,7 +302,7 @@ final class FWModel: ObservableObject {
 
   func startFocus(minutes: Int, breakMinutes: Int = 5) {
     let now = Date().timeIntervalSince1970 * 1000
-    let focus = FWFocus(phase: "focus", startedAt: now, focusEndsAt: now + Double(minutes) * 60_000, breakEndsAt: now + Double(minutes + breakMinutes) * 60_000, title: nil)
+    let focus = FWFocus(phase: "focus", startedAt: now, focusEndsAt: now + Double(minutes) * 60_000, breakEndsAt: now + Double(minutes + breakMinutes) * 60_000)
     FWFocusAlerts.ask()
     perform(.make("focus.start", ["minutes": minutes, "breakMinutes": breakMinutes])) { snapshot in snapshot.focus = focus }
     FWFocusAlerts.schedule(focus)
@@ -311,7 +310,7 @@ final class FWModel: ObservableObject {
 
   func stopFocus() {
     let previous = snapshot?.focus
-    perform(.make("focus.stop")) { snapshot in snapshot.focus = nil }
+    perform(.make("focus.stop")) { snapshot in snapshot.focus = FWFocus(phase: "idle") }
     focusEnded(previous: previous, now: nil)
     FWFocusAlerts.schedule(nil)
   }
@@ -433,7 +432,7 @@ enum FWFocusAlerts {
   static func schedule(_ focus: FWFocus?) {
     let center = UNUserNotificationCenter.current()
     center.removePendingNotificationRequests(withIdentifiers: ids)
-    guard let focus else { return }
+    guard let focus, focus.active else { return }
     let now = Date()
     var plan: [(String, Date, String)] = []
     if focus.phase == "focus", let end = focus.focusEndsAt.map({ Date(timeIntervalSince1970: $0 / 1000) }), end > now {

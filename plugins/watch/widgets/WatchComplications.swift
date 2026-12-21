@@ -47,7 +47,7 @@ struct FWProvider: TimelineProvider {
     var entry = FWEntry(date: date, snapshot: snapshot, paired: profile != nil)
     switch kind {
     case FWKinds.timer:
-      if snapshot?.timer != nil || snapshot?.focus != nil { entry.relevance = TimelineEntryRelevance(score: 90, duration: 3600) }
+      if snapshot?.timer != nil || snapshot?.focus?.active == true { entry.relevance = TimelineEntryRelevance(score: 90, duration: 3600) }
     case FWKinds.event:
       if let start = snapshot?.nextEvent(now: date)?.startDate, start.timeIntervalSince(date) < 30 * 60 {
         entry.relevance = TimelineEntryRelevance(score: 80, duration: max(60, start.timeIntervalSince(date) + 15 * 60))

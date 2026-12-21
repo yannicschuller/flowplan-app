@@ -115,7 +115,7 @@ struct FWHomeView: View {
       }
       FWLinkRow(screen: .today, title: L("Today"), icon: "checklist", count: snapshot?.countToday ?? 0)
       FWLinkRow(screen: .capture, title: L("Capture"), icon: "plus.circle", count: 0)
-      FWLinkRow(screen: .time, title: L("Timer and focus"), icon: snapshot?.timer != nil || snapshot?.focus != nil ? "timer.circle.fill" : "timer", count: 0)
+      FWLinkRow(screen: .time, title: L("Timer and focus"), icon: snapshot?.timer != nil || snapshot?.focus?.active == true ? "timer.circle.fill" : "timer", count: 0)
       FWLinkRow(screen: .agenda, title: L("Calendar"), icon: "calendar", count: snapshot?.agenda?.filter { $0.day == "today" }.count ?? 0)
       FWLinkRow(screen: .chat, title: L("Chat"), icon: "bubble.left.and.bubble.right", count: (snapshot?.chat?.unread ?? 0) + (snapshot?.mentions?.unread ?? 0))
       if !(snapshot?.approvals ?? []).isEmpty {

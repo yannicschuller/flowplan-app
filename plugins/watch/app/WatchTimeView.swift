@@ -9,7 +9,7 @@ struct FWTimeView: View {
 
   var body: some View {
     let timer = model.snapshot?.timer
-    let focus = model.snapshot?.focus
+    let focus = model.snapshot?.focus.flatMap { $0.active ? $0 : nil }
     List {
       Section(L("Timer")) {
         if let timer, let start = timer.startDate {
