@@ -117,6 +117,14 @@ The web view cannot create passkeys for a self-hosted instance either (WebAuthn 
 
 Older apps (no `addPasskey`) keep **Add in the browser**, which opens the settings in Safari or Chrome.
 
+### Unlocking with Face ID, Touch ID or the fingerprint
+
+Journals with a PIN, protected pages and the mail vault unlock with a passkey in a browser – the web view has no WebAuthn, so the app offers its own way ([`src/biometric-unlock.ts`](src/biometric-unlock.ts), [`src/native/biometric-unlock.ts`](src/native/biometric-unlock.ts); instances with flowplan's app unlock):
+
+- **The bridge**: `window.FlowplanApp.biometricUnlock` (`{ version: 1, status, save, read, remove }`, only on the instance's own top frame, with a token only that frame's bridge knows) answers with the event `flowplan:biometric`. `status()` says whether the device has enrolled biometrics, which kind (`face`, `fingerprint`, `iris`) and which slots hold a secret – without a prompt. `save(slot, secret)` keeps a 32-byte secret the page made (base64url), `read(slot)` gives it back after the system's prompt, `remove(slot)` forgets it. Slots: `unlock` (the key of the PIN and the protection passwords – the instance keeps only its SHA-256, bound to the session it was set up in) and `mail` (wraps the mail vault's key in the vault itself – the instance never sees it).
+- **The keychain**: per profile and slot under `flowplan.profile.<id>.biometric.<slot>`, with expo-secure-store's `requireAuthentication` – iOS `biometryCurrentSet` (no passcode fallback), Android a Keystore key with BIOMETRIC_STRONG; both are invalidated when the enrolled faces or fingers change, and the page then hears `missing`. `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`: never in a backup or on another device. A removed profile takes its secrets along.
+- **Checks**: the app answers only while the instance's live page is showing (its origin for the message and the page, never the stored offline copy or a page of another origin), one prompt at a time (`busy` otherwise); a closed prompt answers `cancelled`, a request it does not take `refused`.
+
 ### How long the app stays signed in
 
 The instance gives the app its long sign-in (Administration → Anmeldung & SSO → Sitzungen, by default 90 days without use) only when the app proves the sign-in its own – the user agent alone, which any browser can send, does not count (Flowplan's `lib/app-devices.ts`):

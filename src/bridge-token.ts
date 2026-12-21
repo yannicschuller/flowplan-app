@@ -15,10 +15,11 @@ export function postFromApp(message: string, token?: string): string {
 // Whether a message of the page came from the top frame's bridge or the
 // app's own scripts. The call layer's messages carry their own token (the
 // call token, checked where they are handled: page-proxy.ts, Shell's
-// callJoin); staleCopy comes from the instance's own check
+// callJoin), and so does the biometric unlock (its own per-window token,
+// checked by biometric-unlock.ts biometricAllowed); staleCopy comes from the instance's own check
 // (lib/stale-copy.ts in Flowplan), which posts without the bridge, and asks
 // for no more than a reload.
-const OWN_TOKEN = new Set(["callProxy", "callStream", "callJoin"]);
+const OWN_TOKEN = new Set(["callProxy", "callStream", "callJoin", "biometric"]);
 export function fromBridge(message: { type: string; token?: unknown }, token: string): boolean {
   if (OWN_TOKEN.has(message.type) || message.type === "staleCopy") return true;
   return token.length >= 16 && message.token === token;
