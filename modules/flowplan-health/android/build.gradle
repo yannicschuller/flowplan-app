@@ -15,7 +15,7 @@ android {
 }
 
 dependencies {
-  // Health Connect (flowplan#1471): MindfulnessSessionRecord is stable from 1.1.0 on; whether the
+  // Health Connect (flowplan#1471): MindfulnessSessionRecord (experimental in 1.1.0, FlowplanHealthModule opts in); whether the
   // Health Connect on the phone takes it is asked at run time (FEATURE_MINDFULNESS_SESSION).
   implementation 'androidx.health.connect:connect-client:1.1.0'
 }

@@ -1,0 +1,73 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="app.flowplan.health" >
+4
+5    <uses-sdk android:minSdkVersion="26" />
+5-->INJECTED
+5-->INJECTED
+6    <!-- Write only (flowplan#1471): focus sessions as mindful minutes. Flowplan never reads health data. -->
+7    <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" />
+7-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:3:3-81
+7-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:3:20-78
+8
+9    <queries>
+9-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:5:3-8:13
+10
+11        <!-- Health Connect as an app (Android 13 and older). -->
+12        <package android:name="com.google.android.apps.healthdata" />
+12-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:7:5-66
+12-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:7:14-63
+13    </queries>
+14
+15    <application>
+15-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:10:3-34:17
+16
+17        <!--
+18         Why Flowplan asks (Health Connect shows the link in its permission screen): the privacy
+19         notice. Android 13 and older ask with SHOW_PERMISSIONS_RATIONALE, Android 14 and newer with
+20         VIEW_PERMISSION_USAGE in the category HEALTH_PERMISSIONS (activity-alias below).
+21        -->
+22        <activity
+22-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:14:5-23:16
+23            android:name="app.flowplan.health.HealthRationaleActivity"
+23-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:15:7-65
+24            android:excludeFromRecents="true"
+24-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:17:7-40
+25            android:exported="true"
+25-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:16:7-30
+26            android:noHistory="true"
+26-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:18:7-31
+27            android:theme="@android:style/Theme.Translucent.NoTitleBar" >
+27-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:19:7-66
+28            <intent-filter>
+28-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:20:7-22:23
+29                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+29-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:21:9-84
+29-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:21:17-81
+30            </intent-filter>
+31        </activity>
+32
+33        <activity-alias
+33-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:24:5-33:22
+34            android:name="app.flowplan.health.ViewPermissionUsageActivity"
+34-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:25:7-69
+35            android:exported="true"
+35-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:26:7-30
+36            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+36-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:28:7-74
+37            android:targetActivity="app.flowplan.health.HealthRationaleActivity" >
+37-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:27:7-75
+38            <intent-filter>
+38-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:29:7-32:23
+39                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+39-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:30:9-78
+39-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:30:17-75
+40
+41                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+41-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:31:9-79
+41-->/Users/yannic/Antigravity/flowplan-app-wear/modules/flowplan-health/android/src/main/AndroidManifest.xml:31:19-76
+42            </intent-filter>
+43        </activity-alias>
+44    </application>
+45
+46</manifest>

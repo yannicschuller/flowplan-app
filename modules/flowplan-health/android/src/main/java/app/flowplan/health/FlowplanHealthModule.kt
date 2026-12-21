@@ -1,9 +1,14 @@
+// MindfulnessSessionRecord is still marked experimental in connect-client 1.1.0; whether the phone's
+// Health Connect takes it is asked at run time (FEATURE_MINDFULNESS_SESSION).
+@file:OptIn(ExperimentalMindfulnessSessionApi::class)
+
 package app.flowplan.health
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.MindfulnessSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
