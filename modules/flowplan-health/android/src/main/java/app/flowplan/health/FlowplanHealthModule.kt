@@ -5,6 +5,7 @@
 package app.flowplan.health
 
 import android.content.Context
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
@@ -12,6 +13,7 @@ import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.MindfulnessSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -71,6 +73,15 @@ class FlowplanHealthModule : Module() {
     AsyncFunction("requestPermission") { promise: Promise ->
       val activity = appContext.currentActivity ?: return@AsyncFunction promise.resolve(false)
       if (client() == null) return@AsyncFunction promise.resolve(false)
+      // Android 14 and newer: health permissions are runtime permissions of the system. The
+      // contract's intent there is only a placeholder for an ActivityResultRegistry, which
+      // startActivityForResult cannot resolve (seen in the emulator: nothing opened), so they are
+      // asked like any other runtime permission.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val permissions = appContext.permissions ?: return@AsyncFunction promise.resolve(false)
+        permissions.askForPermissions({ result -> promise.resolve(result[permission]?.status == PermissionsStatus.GRANTED) }, permission)
+        return@AsyncFunction
+      }
       pendingPermission?.resolve(false)
       pendingPermission = promise
       try {

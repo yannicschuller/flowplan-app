@@ -92,6 +92,9 @@ test("Health Connect: write only, mindfulness only, with the rationale Health Co
   const kotlin = read("modules/flowplan-health/android/src/main/java/app/flowplan/health/FlowplanHealthModule.kt");
   assert.match(kotlin, /HealthPermission\.getWritePermission\(MindfulnessSessionRecord::class\)/);
   assert.match(kotlin, /FEATURE_MINDFULNESS_SESSION/);
+  // Android 14 and newer ask as a runtime permission: the contract's intent opened nothing there.
+  assert.match(kotlin, /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.UPSIDE_DOWN_CAKE[\s\S]*askForPermissions\(/);
+  assert.match(kotlin, /@file:OptIn\(ExperimentalMindfulnessSessionApi::class\)/);
   assert.doesNotMatch(kotlin, /readRecords|aggregate\(|getReadPermission/);
   assert.match(read("modules/flowplan-health/android/build.gradle"), /androidx\.health\.connect:connect-client:1\.1\.0/);
   // Off by default; nothing of the task goes to Health Connect.
