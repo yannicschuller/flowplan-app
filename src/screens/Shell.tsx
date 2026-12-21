@@ -121,6 +121,10 @@ type Props = {
   // keyboard and "Switch server" on the offline screen (#539).
   onProfileSwitcher: (from: "page" | "app" | "keyboard") => void;
   onPageLoaded: () => void;
+  // Whether the instance's live page is there (not connecting, not the
+  // stored copy, not the offline or error screen): Apple's rating prompt
+  // waits for it (src/ios-review.ts).
+  onLiveChange?: (live: boolean) => void;
   // The window is in front (no app settings, lock or setup over it): only
   // then does the edge swipe go back in the page.
   active: boolean;
@@ -164,7 +168,7 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
@@ -196,6 +200,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // mark no longer takes over from the splash (flowplan#851).
   const [started, setStarted] = useState(false);
   const [connectRun, setConnectRun] = useState(0);
+  const live = !connecting && !offline && !showingCopy;
+  useEffect(() => onLiveChange?.(live), [live, onLiveChange]);
   const connectEvent = useRef<((event: ConnectEvent) => void) | null>(null);
   // Another profile (#428, motion.ts switchTransition): the cover names it
   // and fades in over the leaving page before the next instance loads.

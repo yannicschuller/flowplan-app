@@ -20,6 +20,7 @@ import { checkServer, fetchRequest, ServerError, shortServer } from "../server";
 import { checkHeaders, headerNames, type HeaderProblem } from "../custom-headers";
 import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
 import { store } from "../store";
+import { openWriteReview } from "../ios-review";
 import { Button, SheetBody, styles, usePalette } from "../ui";
 import { askForPush, pushPermission, type PushState } from "../native/notifications";
 import { ProfileList } from "./Profiles";
@@ -386,6 +387,11 @@ function SettingsContent({
                   trackColor={{ true: p.brand }}
                   accessibilityLabel={t("appStoreUpdates")}
                 />
+              </View>
+              <Text style={heading}>{t("rateApp")}</Text>
+              <View style={section}>
+                <Text style={[styles.text, { color: p.text }]}>{t("rateAppText")}</Text>
+                <Button title={t("rateAppWrite")} kind="secondary" onPress={openWriteReview} style={{ marginTop: 12 }} />
               </View>
             </>
           ) : null}

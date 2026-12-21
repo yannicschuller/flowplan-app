@@ -41,6 +41,9 @@ const KEYS = {
   updateCheck: "flowplan.updateCheck",
   storeCheck: "flowplan.storeCheck",
   storeUpdatesOff: "flowplan.storeUpdatesOff",
+  // iPhone and iPad: the days the app was used and when it last asked for a
+  // rating (src/ios/review.ts); only on this device.
+  review: "flowplan.review",
   // Android (flowplan#955, src/unifiedpush.ts): "auto", "fcm" or "unifiedpush".
   pushService: "flowplan.pushService",
   // When the person said "Not now" to Android 14's full-screen setting.
@@ -210,6 +213,9 @@ export const store = {
   setStoreCheck: (value: string) => write(KEYS.storeCheck, value),
   storeUpdates: () => read(KEYS.storeUpdatesOff) !== "1",
   setStoreUpdates: (on: boolean) => write(KEYS.storeUpdatesOff, on ? null : "1"),
+  // iPhone and iPad: Apple's rating prompt (src/ios-review.ts).
+  review: () => read(KEYS.review),
+  setReview: (value: string) => write(KEYS.review, value),
 
   // Android: which push service delivers (src/unifiedpush.ts; automatic
   // unless chosen), and when the full-screen hint was put off (calls).

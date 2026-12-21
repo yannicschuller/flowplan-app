@@ -10,6 +10,7 @@
   "updateProgress": "Progress of the update download in megabytes (fr: Mo).",
   "appStoreUpdateText": "iPhone/iPad: the notice when the App Store has a newer version of the app (title: updateTitle, buttons: updateNow and updateLater). \"App Store\" is Apple's name and stays as it is.",
   "appStoreUpdatesText": "iPhone/iPad settings: the switch for the daily App Store check (heading: appStoreUpdates).",
+  "rateAppText": "iPhone/iPad settings: the section that opens the App Store's \"Write a Review\" page of the app (heading: rateApp, button: rateAppWrite). \"App Store\" is Apple's name and stays as it is; rateAppWrite is the App Store's own button name (de: \"Bewertung schreiben\", fr: \"Rédiger un avis\", zh: \"撰写评论\").",
   "errorDetails": "Small line under a failed save (scan, share, photo, voice memo). {detail} is an untranslated technical message, e.g. \"HTTP 502\" or \"ERR_UNABLE_TO_UPLOAD: …\", for the person to pass on in a bug report.",
   "scanNeedsPlayServices": "Android without Google Play services (ML Kit's document scanner runs there). Google's own name of the service: de \"Google Play-Dienste\", fr \"services Google Play\", zh \"Google Play 服务\". The file is a PDF or a photo the person picks instead.",
   "sharePagesSaved": "Android share sheet, after files were saved as pages of their own (one page per file) in a space. {count} is a number, {target} the space's name.",
