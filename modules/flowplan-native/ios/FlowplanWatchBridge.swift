@@ -11,9 +11,8 @@ import WatchConnectivity
 ///   profile's own device token (the widgets' session in the App Group's
 ///   keychain, WidgetShared.swift): one profile never answers for another,
 ///   and a profile the phone does not know answers 401.
-/// - Titles of end-to-end encrypted tasks: the instance sends them empty.
-///   What the page decrypted on this phone (setDecrypted, kept in memory
-///   only, never written) fills them in before the snapshot goes on.
+/// - Nothing of end-to-end encrypted spaces reaches the watch: the instance
+///   has no tasks of them, and the watch drops any entry marked encrypted.
 /// - Pairing: the app issues the watch token (POST /api/watch/token,
 ///   src/native/watch.ts) and hands it over here; it goes to the watch with
 ///   transferUserInfo (in order, also when the watch is not reachable now).
@@ -23,8 +22,6 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
 
   private let log = OSLog(subsystem: "app.flowplan.mobile", category: "watch")
   private let lock = NSLock()
-  // profile → task id → { title, page }: decrypted on this phone.
-  private var decrypted: [String: [String: [String: String]]] = [:]
   // The profiles last handed to the watch (sent again after activation).
   private var profiles: [[String: Any]]?
 
@@ -119,7 +116,6 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
     }
     lock.lock()
     profiles = clean
-    for id in decrypted.keys where !clean.contains(where: { ($0["id"] as? String) == id }) { decrypted[id] = nil }
     lock.unlock()
     return sendProfiles()
   }
@@ -137,20 +133,6 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
       os_log("Watch profiles not handed over: %{public}@", log: log, type: .error, String(describing: error))
       return false
     }
-  }
-
-  /// What the page decrypted on this phone: [{ id, title, page }] of the
-  /// snapshot's encrypted tasks. Memory only; an empty list clears.
-  func setDecrypted(_ profile: String, _ items: [[String: Any]]) {
-    guard let id = FPWatchID.valid(profile) else { return }
-    var map: [String: [String: String]] = [:]
-    for item in items.prefix(100) {
-      guard let task = item["id"] as? String, let title = item["title"] as? String, !title.isEmpty else { continue }
-      map[task] = ["title": String(title.prefix(300)), "page": String(((item["page"] as? String) ?? "").prefix(120))]
-    }
-    lock.lock()
-    decrypted[id] = map.isEmpty ? nil : map
-    lock.unlock()
   }
 
   // MARK: WCSessionDelegate
@@ -203,7 +185,7 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
     return session
   }
 
-  private func request(_ path: String, query: [URLQueryItem], session: FPSession, timeout: TimeInterval = 15) -> URLRequest? {
+  private func makeRequest(_ path: String, query: [URLQueryItem], session: FPSession, timeout: TimeInterval = 15) -> URLRequest? {
     guard let token = session.token, var components = URLComponents(string: session.server) else { return nil }
     components.path = path
     components.queryItems = query + [URLQueryItem(name: "lang", value: session.lang)]
@@ -219,14 +201,10 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
     guard let session = profileSession(for: message) else { return [FPWatchKey.status: 401] }
     let today: String = (message[FPWatchKey.today] as? String) ?? FPAPI.today()
     let zone: String = (message[FPWatchKey.zone] as? String) ?? TimeZone.current.identifier
-    guard var request = request("/api/watch/snapshot", query: [URLQueryItem(name: "today", value: today), URLQueryItem(name: "zone", value: zone)], session: session) else {
+    guard var request = makeRequest("/api/watch/snapshot", query: [URLQueryItem(name: "today", value: today), URLQueryItem(name: "zone", value: zone)], session: session) else {
       return [FPWatchKey.status: 0]
     }
-    lock.lock()
-    let overlay: [String: [String: String]]? = decrypted[session.profile]
-    lock.unlock()
-    // With decrypted titles the answer differs from the instance's: always the full one.
-    if overlay == nil, let etag = message[FPWatchKey.etag] as? String, !etag.isEmpty {
+    if let etag = message[FPWatchKey.etag] as? String, !etag.isEmpty {
       request.setValue(etag, forHTTPHeaderField: "If-None-Match")
     }
     do {
@@ -236,7 +214,7 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
       if status == 401 { FPStore.markSignedOut(session) }
       var reply: [String: Any] = [FPWatchKey.status: status]
       if let etag = http?.value(forHTTPHeaderField: "ETag") { reply[FPWatchKey.etag] = etag }
-      if status == 200, let overlay { reply[FPWatchKey.body] = Self.fillIn(data, overlay) } else if status != 304 { reply[FPWatchKey.body] = data }
+      if status != 304 { reply[FPWatchKey.body] = data }
       return reply
     } catch {
       os_log("Watch snapshot failed: %{public}@", log: log, type: .error, String(describing: error))
@@ -247,7 +225,7 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
   private func actions(_ message: [String: Any]) async -> [String: Any] {
     guard let session = profileSession(for: message) else { return [FPWatchKey.status: 401] }
     guard let body = message[FPWatchKey.body] as? Data, body.count <= 64 * 1024,
-          var request = request("/api/watch/actions", query: [], session: session, timeout: 20) else { return [FPWatchKey.status: 400] }
+          var request = makeRequest("/api/watch/actions", query: [], session: session, timeout: 20) else { return [FPWatchKey.status: 400] }
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = body
@@ -262,22 +240,5 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
       os_log("Watch actions failed: %{public}@", log: log, type: .error, String(describing: error))
       return [FPWatchKey.status: 0]
     }
-  }
-
-  /// The snapshot with the titles this phone decrypted in its encrypted tasks.
-  static func fillIn(_ data: Data, _ overlay: [String: [String: String]]) -> Data {
-    guard var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-          var tasks = root["tasks"] as? [String: Any],
-          let items = tasks["items"] as? [[String: Any]] else { return data }
-    tasks["items"] = items.map { item -> [String: Any] in
-      guard (item["encrypted"] as? Bool) == true, let id = item["id"] as? String, let known = overlay[id] else { return item }
-      var out = item
-      out["title"] = known["title"] ?? ""
-      out["page"] = known["page"] ?? ""
-      out["decrypted"] = true
-      return out
-    }
-    root["tasks"] = tasks
-    return (try? JSONSerialization.data(withJSONObject: root)) ?? data
   }
 }

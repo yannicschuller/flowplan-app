@@ -65,9 +65,6 @@
 //   (src/offline-offer.ts) – instances without the hook never call it;
 // - the person's "Animations" (data-motion on <html>, #260): the app's own
 //   screens follow it (src/motion.ts), reported when the workspace is there;
-// - iOS: the titles of end-to-end encrypted tasks the page decrypted, for
-//   the Apple Watch (watchTitles([{ id, title, page }]), flowplan#1471) –
-//   the instance never has them; the phone keeps them in memory only;
 // - no zooming into form fields on iOS (it zooms into text below 16px).
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
@@ -136,10 +133,7 @@ export type PageMessage =
   // checks it), and the person's "Animations" (src/motion.ts parseMotion).
   | { type: "offlineStatus"; status: unknown }
   | { type: "motion"; value: unknown }
-  // iOS: titles of end-to-end encrypted tasks the page decrypted on this
-  // phone, for the Apple Watch's snapshot (flowplan#1471, native/watch.ts:
-  // memory only, checked by watch.ts decryptedTitles).
-  | { type: "watchTitles"; items: unknown }
+
   // "Print / PDF" (#424): the page's lean print copy as one HTML document,
   // for the system's print dialog (print.ts printRequest checks it).
   | { type: "print"; html: unknown; title?: unknown; paper?: unknown }
@@ -316,9 +310,7 @@ export function bridgeScript(options: {
     addPasskey: (url) => post({ type: "addPasskey", url: String(url) }),
     recordVoiceNote: (request) => post({ type: "voiceNote", id: String(request && request.id), summarize: !!(request && request.summarize), serverTranscription: !!(request && request.serverTranscription) }),
     shortcuts: (list) => post({ type: "shortcuts", list: Array.isArray(list) ? list.slice(0, 40) : [] }),
-    offlineStatus: (status) => post({ type: "offlineStatus", status: status && typeof status === "object" ? status : null }),${
-      options.platform === "ios" ? `\n    watchTitles: (items) => post({ type: "watchTitles", items: Array.isArray(items) ? items.slice(0, 100) : [] }),` : ""
-    }
+    offlineStatus: (status) => post({ type: "offlineStatus", status: status && typeof status === "object" ? status : null }),
     print: (request) => post({ type: "print", html: request && typeof request.html === "string" ? request.html : "", title: request && typeof request.title === "string" ? request.title : "", paper: request && (request.paper === "a4" || request.paper === "letter") ? request.paper : null }),${
       options.deviceKey ? `\n    deviceKey: Object.freeze(${JSON.stringify({ id: String(options.deviceKey.id), secret: String(options.deviceKey.secret) })}),` : ""
     }${options.offline ? `\n    offline,` : ""}${

@@ -6,7 +6,7 @@ import Foundation
 //
 // - The snapshot (GET /api/watch/snapshot, docs/specs/watch.md §4 in
 //   Flowplan) is kept per profile in the watch's App Group, as the instance
-//   (or the phone, with the titles it decrypted) sent it. The complications
+//   sent it. The complications
 //   draw from it; they never ask an instance themselves.
 // - The profiles (names, colours, instances; no tokens) come from the
 //   phone's application context. Tokens live in the watch app's keychain
@@ -69,14 +69,10 @@ struct FWTask: Codable, Identifiable, Equatable, Sendable {
   var due: String?
   var group: String?
   var page: String?
+  // Only as a guard: tasks of end-to-end encrypted spaces never show.
   var encrypted: Bool?
-  // The phone filled in the title it decrypted (FlowplanWatchBridge.swift).
-  var decrypted: Bool?
   var canEdit: Bool?
   var url: String?
-
-  /// Encrypted and not decrypted on the phone: "Open on iPhone".
-  var closed: Bool { encrypted == true && decrypted != true }
   var overdue: Bool { group == "overdue" }
 }
 
@@ -272,7 +268,9 @@ struct FWSnapshot: Codable, Equatable, Sendable {
     try? JSONDecoder().decode(FWSnapshot.self, from: data)
   }
 
-  var taskItems: [FWTask] { tasks?.items ?? [] }
+  /// Nothing of end-to-end encrypted spaces is shown on the watch (the
+  /// instance sends none; an entry marked encrypted is dropped).
+  var taskItems: [FWTask] { (tasks?.items ?? []).filter { $0.encrypted != true } }
   /// The next task to do: overdue first, then today's (the instance's order).
   var nextTask: FWTask? { taskItems.first { $0.group == "overdue" || $0.group == "today" } }
   var countToday: Int { (tasks?.dueToday ?? 0) + (tasks?.overdue ?? 0) }

@@ -7,14 +7,14 @@
 // (modules/flowplan-native/ios/FlowplanWatchBridge.swift).
 import { Platform } from "react-native";
 import { getRandomBytes } from "expo-crypto";
-import { addWatchStateListener, pairWatch, setWatchDecrypted, setWatchProfiles, unpairWatch, watchState, type WatchState } from "../../modules/flowplan-native/src/watch";
+import { addWatchStateListener, pairWatch, setWatchProfiles, unpairWatch, watchState, type WatchState } from "../../modules/flowplan-native/src/watch";
 import { locale, t } from "../i18n";
 import { store } from "../store";
 import { sha256Base64, sha256Hex } from "../sha256";
 import { call } from "../widgets/api";
 import { instanceFetch } from "../custom-headers";
 import { connectionFor, profileAccent } from "./suite";
-import { connectWatch, decryptedTitles, listedWatches, parseWatchInfo, revokeWatch, watchProfiles, watchStatus, type PairOutcome, type WatchInfo, type WatchStatus } from "../watch";
+import { connectWatch, listedWatches, parseWatchInfo, revokeWatch, watchProfiles, watchStatus, type PairOutcome, type WatchInfo, type WatchStatus } from "../watch";
 
 const fetcher = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => instanceFetch(url, init as RequestInit);
 
@@ -101,13 +101,6 @@ export async function disconnectProfileWatch(profileId: string): Promise<boolean
   unpairWatch(profileId);
   if (revoked) store.setWatchRecord(profileId, null);
   return revoked;
-}
-
-// The page hands over what it decrypted of the encrypted tasks the watch
-// shows (bridge message "watchTitles"); kept in the phone's memory only.
-export function takeDecryptedTitles(profileId: string | null, items: unknown) {
-  if (Platform.OS !== "ios" || !profileId) return;
-  setWatchDecrypted(profileId, decryptedTitles(items));
 }
 
 export const onWatchState = (listener: () => void) => addWatchStateListener(listener);

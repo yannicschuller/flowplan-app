@@ -10,8 +10,7 @@ import Foundation
 //   background for it):
 //   - "snapshot" { profile, etag?, today, zone, lang } → { status, etag?, body? }:
 //     GET /api/watch/snapshot with the profile's own device token (fpd_);
-//     body is the instance's JSON, with the titles of end-to-end encrypted
-//     tasks the phone decrypted filled in (never by the instance).
+//     body is the instance's JSON as it came.
 //   - "actions" { profile, body } → { status, body? }: POST /api/watch/actions,
 //     body the same JSON the watch would send itself (clientIds included).
 //   status 0: the phone could not reach the instance; 401: that profile is

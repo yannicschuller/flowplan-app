@@ -18,7 +18,7 @@ enum FWLink: Equatable {
 /// The watch app's state: the profile shown, its snapshot, the actions on
 /// their way. Every change goes through the queue with a clientId
 /// (WatchStore.swift): through the phone while it is reachable (it uses its
-/// own device token and fills in what it decrypted), otherwise straight to
+/// own device token), otherwise straight to
 /// the instance with the watch token; "Approve" and voice notes always
 /// straight. What was tapped is drawn at once and corrected by the next
 /// snapshot.
@@ -270,7 +270,7 @@ final class FWModel: ObservableObject {
   /// The next task of today ticked off (Siri, Action button, Double Tap).
   @discardableResult
   func doneNext() -> FWTask? {
-    guard let task = snapshot?.nextTask, !task.closed, task.canEdit != false else { return nil }
+    guard let task = snapshot?.nextTask, task.canEdit != false else { return nil }
     done(task)
     return task
   }

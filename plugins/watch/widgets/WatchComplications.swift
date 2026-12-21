@@ -140,7 +140,7 @@ struct FWNextTaskView: View {
 
   var body: some View {
     let task = entry.snapshot?.nextTask
-    let title = task.map { $0.closed ? L("Encrypted task") : ($0.title ?? "") } ?? (entry.paired ? L("Nothing due") : L("Not connected"))
+    let title = task.map { $0.title ?? "" } ?? (entry.paired ? L("Nothing due") : L("Not connected"))
     switch family {
     case .accessoryCircular:
       ZStack {

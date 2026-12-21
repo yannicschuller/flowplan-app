@@ -24,7 +24,7 @@ enum FWAPI {
     return URLSession(configuration: configuration)
   }()
 
-  private static func request(_ path: String, query: [URLQueryItem] = [], credential: FWCredential) -> URLRequest? {
+  private static func makeRequest(_ path: String, query: [URLQueryItem] = [], credential: FWCredential) -> URLRequest? {
     guard var components = URLComponents(string: credential.server) else { return nil }
     components.path = path
     components.queryItems = query + [URLQueryItem(name: "lang", value: credential.lang)]
@@ -52,13 +52,13 @@ enum FWAPI {
 
   static func snapshot(_ credential: FWCredential, etag: String?) async -> FWAnswer {
     let query = [URLQueryItem(name: "today", value: FWFormat.today()), URLQueryItem(name: "zone", value: TimeZone.current.identifier)]
-    guard var request = request("/api/watch/snapshot", query: query, credential: credential) else { return FWAnswer(status: 0, data: nil) }
+    guard var request = makeRequest("/api/watch/snapshot", query: query, credential: credential) else { return FWAnswer(status: 0, data: nil) }
     if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
     return await send(request)
   }
 
   static func actions(_ credential: FWCredential, body: Data) async -> FWAnswer {
-    guard var request = request("/api/watch/actions", credential: credential) else { return FWAnswer(status: 0, data: nil) }
+    guard var request = makeRequest("/api/watch/actions", credential: credential) else { return FWAnswer(status: 0, data: nil) }
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = body
@@ -67,7 +67,7 @@ enum FWAPI {
 
   /// A voice note's audio (POST /api/watch/audio): its audioId, or the status.
   static func upload(_ credential: FWCredential, file: URL) async -> (audioId: String?, status: Int) {
-    guard var request = request("/api/watch/audio", credential: credential), let audio = try? Data(contentsOf: file) else { return (nil, 400) }
+    guard var request = makeRequest("/api/watch/audio", credential: credential), let audio = try? Data(contentsOf: file) else { return (nil, 400) }
     let boundary = "flowplan-" + UUID().uuidString
     request.httpMethod = "POST"
     request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -86,7 +86,7 @@ enum FWAPI {
 
   /// Signs this watch out of the profile on its instance.
   static func signOut(_ credential: FWCredential) async {
-    guard var request = request("/api/watch/token", credential: credential) else { return }
+    guard var request = makeRequest("/api/watch/token", credential: credential) else { return }
     request.httpMethod = "DELETE"
     _ = await send(request)
   }

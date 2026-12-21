@@ -36,7 +36,6 @@ type NativeModule = {
   pair(entry: WatchPairing): boolean;
   unpair(profile: string): boolean;
   setProfiles(profiles: WatchProfile[]): boolean;
-  setDecrypted(profile: string, items: { id: string; title: string; page: string }[]): void;
   addListener(event: "onWatchState", listener: () => void): EventSubscription;
 };
 
@@ -72,12 +71,6 @@ export function setWatchProfiles(profiles: WatchProfile[]): boolean {
   } catch {
     return false;
   }
-}
-
-export function setWatchDecrypted(profile: string, items: { id: string; title: string; page: string }[]) {
-  try {
-    native?.setDecrypted(profile, items);
-  } catch {}
 }
 
 export function addWatchStateListener(listener: () => void) {

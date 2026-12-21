@@ -14,7 +14,6 @@ import { toBase64Url } from "../src/approval-key";
 import { PROFILE_KEYS } from "../src/profiles";
 import {
   connectWatch,
-  decryptedTitles,
   isUuid,
   listedWatches,
   parseTokenAnswer,
@@ -160,19 +159,10 @@ test("the profiles for the watch carry no tokens", () => {
   assert.ok(list.every((p) => !("token" in p)));
 });
 
-test("titles the page decrypted: task ids of the snapshot only, short, at most 100", () => {
-  const items = decryptedTitles([
-    { id: "d:page:row:0:k", title: "  Secret plan ", page: "Board" },
-    { id: "r:page:row", title: "" },
-    { id: "javascript:alert(1)", title: "x" },
-    { id: "r:p:r2", title: "y".repeat(400) },
-    "nope",
-  ]);
-  assert.deepEqual(items.map((i) => i.id), ["d:page:row:0:k", "r:p:r2"]);
-  assert.equal(items[0].title, "Secret plan");
-  assert.equal(items[1].title.length, 300);
-  assert.deepEqual(decryptedTitles(Array.from({ length: 150 }, (_, i) => ({ id: `r:p:${i}`, title: "t" }))).length, 100);
-  assert.deepEqual(decryptedTitles(null), []);
+test("nothing of end-to-end encrypted spaces reaches the watch", () => {
+  assert.match(read("plugins/watch/shared/WatchShared.swift"), /filter \{ \$0\.encrypted != true \}/);
+  assert.doesNotMatch(read("src/bridge-script.ts"), /watchTitles/);
+  assert.doesNotMatch(read("modules/flowplan-native/ios/FlowplanWatchBridge.swift"), /decrypted|fillIn/);
 });
 
 // ---- the watch's Swift: texts ----
@@ -256,8 +246,6 @@ test("phone and watch share one set of message keys; each profile only with its 
   }
   // Never the active profile's session in place of the asked one.
   assert.match(bridge, /session\.profile == profile/);
-  // Decrypted titles stay in memory: never written anywhere.
-  assert.doesNotMatch(bridge, /defaults|UserDefaults|write\(to/);
   // A token for an instance never goes to another address.
   assert.ok(/credential\.server != profile\.server \{[^}]*forget\(profile\.id\)/.test(connector));
   // Tokens in the watch's keychain, this device only.

@@ -152,20 +152,6 @@ export function watchProfiles(
   });
 }
 
-// The titles the page decrypted on this phone, for the watch: only ids of
-// the snapshot's shape, short texts.
-export function decryptedTitles(raw: unknown): { id: string; title: string; page: string }[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const { id, title, page } = item as Record<string, unknown>;
-      if (typeof id !== "string" || !/^(?:d|r):/.test(id) || id.length > 300 || typeof title !== "string" || !title.trim()) return [];
-      return [{ id, title: title.trim().slice(0, 300), page: typeof page === "string" ? page.slice(0, 120) : "" }];
-    })
-    .slice(0, 100);
-}
-
 type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
 type Call = <T>(connection: Connection, path: string, init: { method?: string; body?: string | FormData; idempotencyKey?: string }, fetcher: Fetch) => Promise<ApiResult<T>>;
 

@@ -2,8 +2,7 @@ import SwiftUI
 
 // Today: overdue, due today and later of "My tasks". Swipe right to tick
 // off, left to postpone (tomorrow, next week); Double Tap ticks off the
-// next one. Tasks of end-to-end encrypted spaces show their title only
-// when the iPhone decrypted it, else "Open on iPhone".
+// next one. Nothing of end-to-end encrypted spaces is shown.
 
 struct FWTodayView: View {
   @EnvironmentObject private var model: FWModel
@@ -48,7 +47,7 @@ struct FWTaskRow: View {
   let primary: Bool
 
   var body: some View {
-    let editable = !task.closed && task.canEdit != false
+    let editable = task.canEdit != false
     NavigationLink {
       FWTaskDetail(task: task)
     } label: {
@@ -64,13 +63,13 @@ struct FWTaskRow: View {
           .accessibilityLabel(L("Done"))
           .fwPrimaryAction(primary)
         } else {
-          Image(systemName: task.closed ? "lock" : "circle.dashed")
+          Image(systemName: "circle.dashed")
             .foregroundStyle(.secondary)
         }
         VStack(alignment: .leading, spacing: 2) {
-          Text(task.closed ? L("Encrypted task") : (task.title ?? ""))
+          Text(task.title ?? "")
             .lineLimit(3)
-          let line = [FWFormat.due(task.due), task.closed ? "" : (task.page ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+          let line = [FWFormat.due(task.due), task.page ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
           if !line.isEmpty {
             Text(line)
               .font(.footnote)
@@ -105,22 +104,16 @@ struct FWTaskDetail: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 10) {
-        if task.closed {
-          Label(L("End-to-end encrypted"), systemImage: "lock")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        } else {
-          Text(task.title ?? "")
-            .font(.headline)
-          if let page = task.page, !page.isEmpty {
-            Text(page).font(.footnote).foregroundStyle(.secondary)
-          }
+        Text(task.title ?? "")
+          .font(.headline)
+        if let page = task.page, !page.isEmpty {
+          Text(page).font(.footnote).foregroundStyle(.secondary)
         }
         if !FWFormat.due(task.due).isEmpty {
           Text(FWFormat.due(task.due))
             .foregroundStyle(task.overdue ? Color.red : Color.secondary)
         }
-        if !task.closed && task.canEdit != false {
+        if task.canEdit != false {
           Button {
             model.done(task)
             dismiss()

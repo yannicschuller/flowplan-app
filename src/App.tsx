@@ -68,7 +68,7 @@ import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities,
 import { widgetAction } from "./widgets/api";
 import { addFocusFilterListener } from "../modules/flowplan-intents/src";
 import { sendFocusRule, syncIntentProfiles, takeFocusStep } from "./native/intents";
-import { syncWatch, takeDecryptedTitles } from "./native/watch";
+import { syncWatch } from "./native/watch";
 import { onNotificationButton, setUpNotificationButtons, syncButtonSession } from "./native/notification-actions";
 import { forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
 import { forgetBiometricKeys } from "./native/biometric-unlock";
@@ -691,10 +691,6 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           if (request) setVoice(request);
           return;
         }
-        // What the page decrypted for the Apple Watch (native/watch.ts).
-        case "watchTitles":
-          takeDecryptedTitles(store.profiles().active, message.items);
-          return;
         // The person's "Animations" in Flowplan (#260, motion.ts).
         case "motion":
           reportMotion(store.profiles().active, message.value);
