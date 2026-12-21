@@ -68,6 +68,7 @@ import { addFocusFilterListener } from "../modules/flowplan-intents/src";
 import { sendFocusRule, syncIntentProfiles, takeFocusStep } from "./native/intents";
 import { onNotificationButton, setUpNotificationButtons, syncButtonSession } from "./native/notification-actions";
 import { forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
+import { forgetBiometricKeys } from "./native/biometric-unlock";
 import { setLocalRemindersWanted } from "./native/local-reminders";
 import { originOf } from "./server";
 import { voiceRequest, type VoiceRequest } from "./voice-bridge";
@@ -865,6 +866,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     store.setEverSignedIn(id, false);
     store.forgetAppDevice(id);
     forgetApprovalKey(id);
+    forgetBiometricKeys(id);
     leaveWidgetPush(id);
     void forgetSuiteProfile(id);
     // The offline copy of the instance's content goes with the profile, and

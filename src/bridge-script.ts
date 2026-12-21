@@ -48,6 +48,10 @@
 //   "24-Hour Time"), which the page's "Time format: Automatic" follows;
 //   a change (back in the foreground) comes as the event "flowplan:clock"
 //   with the new value (clockScript) – an instance from before ignores both;
+//   and it keeps the secrets of the page's locks behind Face ID, Touch ID
+//   or the fingerprint (biometricUnlock, src/biometric-unlock.ts), with a
+//   token only this top frame's bridge knows, answering with the event
+//   "flowplan:biometric";
 // - on iOS the offline copy: window.FlowplanApp.offline, the caches the
 //   page's offline module fills, kept by the app, and the loader that runs
 //   the stored page without a connection (src/offline/loader.ts);
@@ -137,7 +141,10 @@ export type PageMessage =
   // callToken: the instance's call token for the app (flowplan#955), not the bridge's token.
   | { type: "callJoin"; kind: unknown; id: unknown; token: unknown; callToken?: unknown }
   | { type: "callProxy"; id: unknown; status: unknown; body: unknown; token: unknown }
-  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown };
+  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown }
+  // "Mit Face ID entsperren" (biometric-unlock.ts checks it): the page's
+  // call of window.FlowplanApp.biometricUnlock with the top frame's token.
+  | { type: "biometric"; id: unknown; op: unknown; slot?: unknown; secret?: unknown; token: unknown };
 
 export function parsePageMessage(data: string): PageMessage | null {
   try {
@@ -174,6 +181,10 @@ export function bridgeScript(options: {
   callToken?: string;
   // The device's clock (flowplan#986): true 24 hours, false 12, null unknown.
   hours24?: boolean | null;
+  // Unlocking with Face ID, Touch ID or the fingerprint (biometric-unlock.ts):
+  // the token of window.FlowplanApp.biometricUnlock, made once per window;
+  // none where the device has no biometrics.
+  biometricToken?: string;
 }) {
   return `(() => {
   if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;
@@ -188,7 +199,7 @@ export function bridgeScript(options: {
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
       : ""
-  }${options.offline ? offlineScript() : ""}${
+  }${options.biometricToken ? biometricScriptPart(options.biometricToken) : ""}${options.offline ? offlineScript() : ""}${
     options.windows
       ? `
   // Whether this window can open another one now (windowsScript: the app
@@ -284,7 +295,7 @@ export function bridgeScript(options: {
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
         : ""
-    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}
+    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}${options.biometricToken ? `\n    biometricUnlock,` : ""}
     quickCapture: () => post({ type: "quickCapture" }),
     openInBrowser: (url) => post({ type: "openInBrowser", url: String(url) }),
     signIn: (via) => post({ type: "signIn", via: via === "sso" ? "sso" : null }),
@@ -389,6 +400,37 @@ ${options.platform === "android" ? androidSafeAreas : ""}
   changed();
 })();
 true;`;
+}
+
+// window.FlowplanApp.biometricUnlock (biometric-unlock.ts): every call
+// waits for the event "flowplan:biometric" { id, ok, result | code }; a
+// failure rejects with an Error whose code is "cancelled", "unavailable",
+// "missing", "busy", "refused" or "failed".
+function biometricScriptPart(token: string) {
+  return `
+  const biometricToken = ${JSON.stringify(String(token))};
+  const biometricPending = new Map();
+  let biometricCount = 0;
+  addEventListener("flowplan:biometric", (event) => {
+    const detail = event.detail || {};
+    const entry = biometricPending.get(detail.id);
+    if (!entry) return;
+    biometricPending.delete(detail.id);
+    if (detail.ok === true) entry.resolve(detail.result);
+    else entry.reject(Object.assign(new Error(String(detail.code || "failed")), { code: String(detail.code || "failed") }));
+  }, true);
+  const biometricCall = (op, slot, secret) => new Promise((resolve, reject) => {
+    const id = "b" + ++biometricCount;
+    biometricPending.set(id, { resolve, reject });
+    post({ type: "biometric", id, op, slot: slot === undefined ? undefined : String(slot), secret: secret === undefined ? undefined : String(secret), token: biometricToken });
+  });
+  const biometricUnlock = Object.freeze({
+    version: 1,
+    status: () => biometricCall("status"),
+    save: (slot, secret) => biometricCall("save", slot, secret).then(() => undefined),
+    read: (slot) => biometricCall("read", slot).then((result) => result && result.secret),
+    remove: (slot) => biometricCall("remove", slot).then(() => undefined),
+  });`;
 }
 
 // Android: who keeps the page clear of the system bars (src/safe-areas.ts).
