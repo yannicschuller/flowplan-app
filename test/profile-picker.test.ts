@@ -30,6 +30,7 @@ function runBridge(location: { pathname: string; search: string; hash: string })
   };
   page.window = page;
   page.top = page;
+  page.origin = (page.location as { origin: string }).origin;
   vm.runInNewContext(bridgeScript({ server, platform: "ios", version: "1.1.0" }), page);
   return { app: page.FlowplanApp as { openProfiles?: () => void }, posted };
 }

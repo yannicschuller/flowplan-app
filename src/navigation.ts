@@ -25,6 +25,16 @@ export const SIGN_IN_WINDOW_MS = 3 * 60_000;
 // for the apps. Everything else under /api/auth/ (logout, verify, password,
 // …) stays on the instance and opens no window.
 const SIGN_IN_PATH = /^\/api\/auth\/(login|callback|desktop)(\/|$)/;
+// The instance's API as the window's document or a new window: only the
+// endpoints a person is sent to at the top level – the sign-in (/api/auth/…),
+// connecting a calendar account (its OAuth redirect and callback,
+// app/api/calendar-sync in Flowplan) and the bug report form without
+// JavaScript (/api/report, which answers with a redirect). Anything else
+// there – an uploaded file, its preview, an export – is fetched by the page
+// and handed to the share sheet ("download"), never shown as the window's
+// document: it would run with the app's bridge in the instance's place.
+const TOP_LEVEL_API = /^\/api\/(auth\/|calendar-sync\/(connect|callback)\/[^/]+\/?$|report\/?$)/;
+export const isApiDocument = (path: string) => path.startsWith("/api/") && !TOP_LEVEL_API.test(path);
 
 export type Decision =
   | { kind: "allow" }
@@ -32,6 +42,7 @@ export type Decision =
   | { kind: "signIn"; via: string | null }
   | { kind: "open"; url: string }
   | { kind: "external"; url: string }
+  | { kind: "download"; url: string }
   | { kind: "appLink"; url: string };
 
 export type NavigationState = {
@@ -133,6 +144,7 @@ export function decide(
   if (server && web && originOf(url) === server) {
     const path = new URL(url).pathname;
     if (path === "/api/auth/desktop" && options.mainFrame) return { kind: "signIn", via: new URL(url).searchParams.get("via") };
+    if ((options.mainFrame || options.newWindow) && isApiDocument(path)) return { kind: "download", url };
     if (options.mainFrame) {
       if (!options.newWindow) state.instanceLoading = true;
       if (SIGN_IN_PATH.test(path)) {
