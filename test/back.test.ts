@@ -40,12 +40,12 @@ const run = (script: string, window: Record<string, unknown>) => {
 
 test("backScript asks the page and reports its answer", () => {
   let backs = 0;
-  assert.deepEqual(run(backScript, { FlowplanNavigation: { back: () => (++backs, true) } }), [{ type: "back", handled: true }]);
+  assert.deepEqual(run(backScript(), { FlowplanNavigation: { back: () => (++backs, true) } }), [{ type: "back", handled: true }]);
   assert.equal(backs, 1);
-  assert.deepEqual(run(backScript, { FlowplanNavigation: { back: () => false } }), [{ type: "back", handled: false }]);
-  assert.deepEqual(run(backScript, { FlowplanNavigation: { back: () => { throw new Error("x"); } } }), [{ type: "back", handled: false }]);
+  assert.deepEqual(run(backScript(), { FlowplanNavigation: { back: () => false } }), [{ type: "back", handled: false }]);
+  assert.deepEqual(run(backScript(), { FlowplanNavigation: { back: () => { throw new Error("x"); } } }), [{ type: "back", handled: false }]);
   // Older instances: no answer, the app uses the history.
-  assert.deepEqual(run(backScript, {}), [{ type: "back", handled: null }]);
+  assert.deepEqual(run(backScript(), {}), [{ type: "back", handled: null }]);
 });
 
 test("the page reports whether back does something through FlowplanApp.backState", () => {
@@ -53,6 +53,7 @@ test("the page reports whether back does something through FlowplanApp.backState
   const posted: unknown[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) } };
   window.top = window;
+  window.origin = "https://flowplan.example.com";
   // Only the part up to FlowplanApp matters here; the rest needs a document.
   const head = script.slice(0, script.indexOf("// Vibrations")) + "})();";
   new Function("window", "location", "navigator", head)(window, { origin: "https://flowplan.example.com" }, {});
@@ -67,6 +68,7 @@ const bridgeHead = (platform: "ios" | "android") => {
   const posted: unknown[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (data: string) => posted.push(parsePageMessage(data)) } };
   window.top = window;
+  window.origin = "https://flowplan.example.com";
   const head = script.slice(0, script.indexOf("// Vibrations")) + "})();";
   new Function("window", "location", "navigator", head)(window, { origin: "https://flowplan.example.com" }, {});
   return { app: window.FlowplanApp as { edgeSwipe?: (mode: unknown, options?: unknown) => void; forwardState?: (value: unknown) => void }, posted };

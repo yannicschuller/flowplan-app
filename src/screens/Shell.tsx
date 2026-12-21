@@ -64,6 +64,7 @@ import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
 import { BACKGROUND, usePalette } from "../ui";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
+import { fromBridge } from "../bridge-token";
 import { PageProxy } from "../calls/page-proxy";
 import { calls, callsAvailable, setPageProxy } from "../native/calls";
 import { printPage } from "../native/actions";
@@ -506,7 +507,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       signInLink,
       passkeyLink,
       register: (body) => {
-        if (onServer()) run(registerScript(body));
+        if (onServer()) run(registerScript(body, switcherToken));
       },
       unregister: (installationId) => {
         if (onServer()) run(unregisterScript(installationId));
@@ -529,7 +530,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
           };
           signedOut.current = done;
           setTimeout(done, 3000);
-          run(signOutScript);
+          run(signOutScript(switcherToken));
         }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -662,7 +663,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       if (answer.ok) {
         run(reachedScript);
         if (copyOnReach(copyBuild.current, answer.build) === "now") goLive();
-        else run(returnScript);
+        else run(returnScript(switcherToken));
         return;
       }
       if (again) {
@@ -712,7 +713,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   const updateBackable = () => setBackable(backAction(backState()) !== "system");
   const goBack = () => {
     const action = backAction(backState());
-    if (action === "page") run(backScript);
+    if (action === "page") run(backScript(switcherToken));
     else if (action === "history") web.current?.goBack();
     return action !== "system";
   };
@@ -908,7 +909,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     // Only the instance's pages talk to the app.
     if (!fromInstance(event.nativeEvent.url)) return;
     const message = parsePageMessage(event.nativeEvent.data);
-    if (!message) return;
+    // Only the top frame's bridge and the app's own scripts: a frame inside
+    // the page reports the same address, but not the window's token.
+    if (!message || !fromBridge(message, switcherToken)) return;
     // The page runs: it is there.
     settle();
     if (message.type === "offline") {
@@ -987,6 +990,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
         return false;
       case "external":
         void Linking.openURL(decision.url).catch(() => {});
+        return false;
+      // A file or another answer of the instance's API: never the window's
+      // document; the page fetches it and hands it to the share sheet.
+      case "download":
+        run(downloadScript(decision.url, switcherToken));
         return false;
       case "open":
         setSource({ uri: decision.url });
@@ -1224,7 +1232,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
           // hands them to the share sheet (iOS web views cannot download).
           onFileDownload={(event) => {
             const url = event.nativeEvent.downloadUrl;
-            if (originOf(url) === server) run(downloadScript(url));
+            if (originOf(url) === server) run(downloadScript(url, switcherToken));
             else void Linking.openURL(url).catch(() => {});
           }}
           sharedCookiesEnabled

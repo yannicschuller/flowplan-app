@@ -53,6 +53,8 @@ function page(options: { biometricToken?: string }) {
     dispatchEvent: (event: FakeEvent) => (listeners.get(event.type) || []).forEach((listener) => listener(event)),
   };
   window.top = window;
+  // The document's own origin: the bridge exists only where it is the instance.
+  window.origin = server;
   const script = bridgeScript({ server, platform: "ios", version: "1", ...options });
   const style = { textContent: "" };
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", script)(

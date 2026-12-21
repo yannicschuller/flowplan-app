@@ -42,6 +42,7 @@ function page(options: { ai?: boolean; platform?: "ios" | "android" }) {
     dispatchEvent: (event: FakeEvent) => (listeners.get(event.type) || []).forEach((listener) => listener(event)),
   };
   window.top = window;
+  window.origin = server;
   const script = bridgeScript({ server, platform: options.platform || "ios", version: "1", ...options });
   const style = { textContent: "" };
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", script)(

@@ -119,6 +119,7 @@ function runBridge(platform: "ios" | "android", options: { stored?: string; env?
   };
   page.window = page;
   page.top = page;
+  page.origin = server;
   vm.runInNewContext(bridgeScript({ server, platform, version: "1.0.0" }), page);
   const report = () => {
     while (frames.length) frames.shift()!();

@@ -69,6 +69,7 @@ test("the bridge offers print on both platforms and sends only strings and a kno
     const posted: string[] = [];
     const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) } };
     window.top = window;
+    window.origin = "https://plan.example";
     const run = new Function("window", "location", "navigator", "document", "addEventListener", "getComputedStyle", "innerWidth", "innerHeight", "requestAnimationFrame", "MutationObserver", `with (window) { ${script} }`);
     try {
       run(window, { origin: "https://plan.example", pathname: "/", search: "", hash: "" }, {}, { documentElement: null, readyState: "loading", addEventListener() {} }, () => {}, () => ({}), 400, 800, () => 0, class { observe() {} });
