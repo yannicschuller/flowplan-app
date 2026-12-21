@@ -27,6 +27,8 @@ import type { CustomHeader } from "./custom-headers";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
+import { askForReview, reviewUse } from "./ios-review";
+import { ACTIVE_BEFORE_ASKING } from "./ios/review";
 import { store } from "./store";
 import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
@@ -471,6 +473,22 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     }, 1500);
     return () => clearTimeout(timer);
   }, [activeId, status, signedIn, front, pushAsking]);
+
+  // Apple's rating prompt (iOS, src/ios-review.ts): a day counts when the
+  // live page is in front and signed in; after two minutes of it in one go
+  // (no lock, no error or offline page, no sheet, no other question) the
+  // app may ask, if the rules of src/ios/review.ts allow. Anything in
+  // between starts the two minutes again.
+  const [live, setLive] = useState(false);
+  const reviewMoment = Platform.OS === "ios" && front && live && signedIn && !pushAsking;
+  const reviewMomentRef = useRef(false);
+  reviewMomentRef.current = reviewMoment;
+  useEffect(() => {
+    if (!reviewMoment) return;
+    reviewUse();
+    const timer = setTimeout(() => void askForReview(() => reviewMomentRef.current), ACTIVE_BEFORE_ASKING);
+    return () => clearTimeout(timer);
+  }, [reviewMoment]);
 
   // With the app lock on, nothing of the page shows while the app is not in
   // front (app switcher, Face ID prompt, a system sheet): an opaque cover, and
@@ -985,6 +1003,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
           onProfileSwitcher={(from) => openSwitcher.current(from)}
           onPageLoaded={onPageLoaded}
+          onLiveChange={setLive}
           active={!settings && !switcher && !locked && !covered}
           headersVersion={headersVersion}
         />
