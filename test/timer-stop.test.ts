@@ -90,7 +90,9 @@ test("Android: the notification's Stop reaches the widget task, which stops the 
   assert.match(kotlin, /putExtra\("clickAction", TIMER_STOP_CLICK\)/);
   assert.match(kotlin, /putExtra\("clickActionData", Bundle\(\)/);
   assert.match(kotlin, /PendingIntent\.getBroadcast\(/);
-  assert.match(kotlin, /if \(options\.stopLabel\.isNotEmpty\(\)\) builder\.addAction\(0, options\.stopLabel, stopIntent\(\)\)/);
+  // The button, in the background also on a watch (flowplan#1471): no interface of its own.
+  assert.match(kotlin, /if \(options\.stopLabel\.isNotEmpty\(\)\) NotificationCompat\.Action\.Builder\(0, options\.stopLabel, stopIntent\(\)\)\.setShowsUserInterface\(false\)\.build\(\)/);
+  assert.match(kotlin, /stop\?\.let \{ builder\.addAction\(it\) \}/);
   assert.match(kotlin, /@Field val stopLabel: String = ""/);
   // Without a widget provider the app opens and stops it (navigation.ts doLink).
   assert.match(kotlin, /flowplan:\/\/do\?action=timer\.stop/);

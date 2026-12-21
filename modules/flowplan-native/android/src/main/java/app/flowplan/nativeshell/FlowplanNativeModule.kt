@@ -216,18 +216,21 @@ class FlowplanNativeModule : Module() {
       .setWhen(options.start.toLong())
       .setShowWhen(true)
       .setUsesChronometer(true)
-      .setOngoing(true)
+      .setOngoing(!options.bridge)
       .setOnlyAlertOnce(true)
       .setSilent(true)
       .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
       .setContentIntent(contentIntent)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     // "Stop" without opening the app; left out while the instance is asked (stopLabel "").
-    if (options.stopLabel.isNotEmpty()) builder.addAction(0, options.stopLabel, stopIntent())
+    // Shows no interface: a Wear OS watch confirms the tap instead of "Opened on phone" (flowplan#1471).
+    val stop = if (options.stopLabel.isNotEmpty()) NotificationCompat.Action.Builder(0, options.stopLabel, stopIntent()).setShowsUserInterface(false).build() else null
+    stop?.let { builder.addAction(it) }
     if (color != 0) builder.setColor(context.getColor(color))
+    if (options.bridge) forWatch(builder, listOfNotNull(stop))
     val notification = builder.build()
     // Android 16: a Live Update in the status bar chip and on the lock screen.
-    if (Build.VERSION.SDK_INT >= 36) notification.extras.putBoolean("android.requestPromotedOngoing", true)
+    if (Build.VERSION.SDK_INT >= 36 && !options.bridge) notification.extras.putBoolean("android.requestPromotedOngoing", true)
     try {
       NotificationManagerCompat.from(context).notify(TIMER_ID, notification)
     } catch (_: SecurityException) {
@@ -293,7 +296,7 @@ class FlowplanNativeModule : Module() {
       .setContentTitle(options.title)
       .setContentText(options.text)
       .setSubText(options.label)
-      .setOngoing(true)
+      .setOngoing(!options.bridge)
       .setOnlyAlertOnce(true)
       .setSilent(true)
       .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -308,18 +311,56 @@ class FlowplanNativeModule : Module() {
     // A bar: 0–100, or moving without an estimate (-1).
     if (options.progress >= 0) builder.setProgress(100, options.progress.toInt().coerceIn(0, 100), false)
     else if (options.progress > -2 && options.progress < 0) builder.setProgress(0, 0, true)
-    options.actions.take(2).forEachIndexed { index, action ->
-      builder.addAction(0, action.label, linkIntent(action.url, id * 4 + index + 1))
+    val buttons = options.actions.take(2).mapIndexed { index, action ->
+      val request = id * 4 + index + 1
+      // With a click action: in the background (flowplan#1471), also from a watch.
+      if (action.click.isNotEmpty()) backgroundAction(action.label, action.click, request, action.url)
+      else NotificationCompat.Action.Builder(0, action.label, linkIntent(action.url, request)).build()
     }
+    buttons.forEach { builder.addAction(it) }
     if (color != 0) builder.setColor(context.getColor(color))
+    if (options.bridge) forWatch(builder, buttons)
     val notification = builder.build()
     // Android 16: a Live Update in the status bar chip and on the lock screen.
-    if (Build.VERSION.SDK_INT >= 36) notification.extras.putBoolean("android.requestPromotedOngoing", true)
+    if (Build.VERSION.SDK_INT >= 36 && !options.bridge) notification.extras.putBoolean("android.requestPromotedOngoing", true)
     try {
       NotificationManagerCompat.from(context).notify(id, notification)
     } catch (_: SecurityException) {
       // Notifications not allowed: it shows in the app only.
     }
+  }
+
+  /**
+   * A button that runs in the background (flowplan#1471): the tap goes to the app's widget task
+   * like the timer's "Stop" (stopIntent), with [click] as its click action
+   * (src/native/widget-task.ts); without a widget provider the app opens with [fallbackUrl].
+   * Marked as showing no interface, so a Wear OS watch confirms it instead of "Opened on phone".
+   */
+  private fun backgroundAction(label: String, click: String, request: Int, fallbackUrl: String): NotificationCompat.Action {
+    val provider: ComponentName? = try {
+      val providers = AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName, null)
+      (providers.firstOrNull { it.provider.className.endsWith(".FlowplanTasks") } ?: providers.firstOrNull())?.provider
+    } catch (_: Exception) {
+      null
+    }
+    if (provider == null) return NotificationCompat.Action.Builder(0, label, linkIntent(fallbackUrl, request)).build()
+    val tap = Intent("${context.packageName}.WIDGET_CLICK")
+      .setComponent(provider)
+      .putExtra("widgetId", -1)
+      .putExtra("clickAction", click)
+      .putExtra("clickActionData", Bundle().apply { putString("source", "notification") })
+    val intent = PendingIntent.getBroadcast(context, request, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    return NotificationCompat.Action.Builder(0, label, intent).setShowsUserInterface(false).build()
+  }
+
+  /**
+   * The copy for a Wear OS watch (flowplan#1471, src/native/wear.ts): Wear OS bridges no ongoing
+   * notification, so with "On the watch too" this one is an ordinary silent one (the caller leaves
+   * out setOngoing and the Live Update), never local only, with its buttons in the watch's list.
+   */
+  private fun forWatch(builder: NotificationCompat.Builder, actions: List<NotificationCompat.Action>) {
+    builder.setLocalOnly(false)
+    if (actions.isNotEmpty()) builder.extend(NotificationCompat.WearableExtender().addActions(actions))
   }
 
   companion object {
@@ -333,6 +374,8 @@ class FlowplanNativeModule : Module() {
 class OngoingAction : Record {
   @Field val label: String = ""
   @Field val url: String = ""
+  // A click action for the widget task (flowplan#1471): the button runs in the background.
+  @Field val click: String = ""
 }
 
 class OngoingOptions : Record {
@@ -349,6 +392,8 @@ class OngoingOptions : Record {
   // Left out: no bar (-2); -1: indeterminate.
   @Field val progress: Double = -2.0
   @Field val actions: List<OngoingAction> = emptyList()
+  // Also on a Wear OS watch (flowplan#1471): not ongoing, so that Wear OS bridges it.
+  @Field val bridge: Boolean = false
 }
 
 class TimerOptions : Record {
@@ -362,4 +407,6 @@ class TimerOptions : Record {
   @Field val channelDescription: String = ""
   // "Stop": the button's text; empty: no button.
   @Field val stopLabel: String = ""
+  // Also on a Wear OS watch (flowplan#1471): not ongoing, so that Wear OS bridges it.
+  @Field val bridge: Boolean = false
 }

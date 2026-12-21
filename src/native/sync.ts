@@ -27,6 +27,7 @@ import { setDevicePush } from "../push-relay";
 import { syncSpotlight } from "./spotlight";
 import { syncLocalReminders } from "./local-reminders";
 import { endLiveActivity, watchLiveActivity, type PushTokenActivity } from "./live-push";
+import { watchCopies } from "./wear";
 
 // expo-widgets only on iOS: Android draws its widgets with
 // react-native-android-widget, the timer as notification.
@@ -252,13 +253,15 @@ function drawTimer(props: TimerProps, state: TimerState) {
     channelId: "timer",
     channelName: t("channelTimer"),
     channelDescription: t("channelTimerText"),
+    // On a Wear OS watch too, if the person wants (flowplan#1471, wear.ts).
+    bridge: watchCopies(),
   });
 }
 
 // The running timer: Live Activity on iOS, ongoing notification on Android.
 export async function updateTimer(summary: Summary | null) {
   const props = timerProps(summary, locale());
-  const key = props ? `${props.start}|${props.title}|${props.database}` : "";
+  const key = props ? `${props.start}|${props.title}|${props.database}|${watchCopies()}` : "";
   if (Platform.OS === "android") {
     if (key === lastTimer) return;
     lastTimer = key;

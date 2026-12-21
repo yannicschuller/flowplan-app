@@ -1,0 +1,10 @@
+{
+  "name": "flowplan-health",
+  "version": "1.0.0",
+  "description": "Focus sessions of the Flowplan app as mindful minutes in Health Connect (Android), write only",
+  "private": true,
+  "main": "src/index.ts",
+  "license": "AGPL-3.0-only",
+  "author": "Flowplan",
+  "homepage": "https://flowplan.org"
+}

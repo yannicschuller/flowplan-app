@@ -100,5 +100,10 @@ class FlowplanPushModule : Module() {
     Function("unifiedPushEndpoint") {
       UnifiedPushState.endpoint(context)
     }
+
+    // The quick replies of "Reply" on a watch (flowplan#1471, WearNotifications), in the app's language.
+    Function("setWearReplies") { replies: List<String> ->
+      WearNotifications.setQuickReplies(context, replies)
+    }
   }
 }

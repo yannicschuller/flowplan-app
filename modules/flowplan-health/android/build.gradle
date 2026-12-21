@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.flowplan'
+version = '1.0.0'
+
+android {
+  namespace "app.flowplan.health"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Health Connect (flowplan#1471): MindfulnessSessionRecord is stable from 1.1.0 on; whether the
+  // Health Connect on the phone takes it is asked at run time (FEATURE_MINDFULNESS_SESSION).
+  implementation 'androidx.health.connect:connect-client:1.1.0'
+}

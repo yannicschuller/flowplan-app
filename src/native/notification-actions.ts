@@ -34,6 +34,7 @@ import { store } from "../store";
 import { localDay } from "../summary";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../idempotency";
 import { instanceFetch } from "../custom-headers";
+import { setUpWearReplies } from "./wear";
 
 const TASK = "flowplan-notification-button";
 // Android may report a button twice (background task and listener).
@@ -54,6 +55,8 @@ export async function setUpNotificationButtons() {
   };
   setActionTexts({ failedTitle: t("actionFailedTitle"), failedBody: t("actionFailedBody") });
   await Promise.allSettled(categoryButtons(texts).map((category) => Notifications.setNotificationCategoryAsync(category.identifier, category.actions)));
+  // A Wear OS watch's quick replies under "Reply" (flowplan#1471).
+  setUpWearReplies();
 }
 
 // The session the iOS buttons act with: the active profile's instance and

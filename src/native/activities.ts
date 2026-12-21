@@ -22,6 +22,8 @@ import { widgetAction, widgetData, type ActionName } from "../widgets/api";
 import type * as IosWidgets from "../widgets/ios";
 import { connection, timeZone } from "./suite";
 import { endLiveActivity, stopWatchingLiveActivities, watchLiveActivity, type PushTokenActivity } from "./live-push";
+import { noteFocus } from "./mindful";
+import { watchCopies } from "./wear";
 
 const withWidgets = (Constants.expoConfig?.extra as { widgets?: boolean } | undefined)?.widgets !== false;
 const ios: typeof IosWidgets | null = Platform.OS === "ios" && withWidgets ? require("../widgets/ios") : null;
@@ -72,6 +74,8 @@ export async function refreshActivities(options: { foreground?: boolean } = {}) 
       const answer = result.value.get(kind);
       if (answer?.ok) answers[kind] = answer.data;
     }
+    // Mindful minutes (flowplan#1471): a focus that is over is written once.
+    noteFocus(result.value.get("focus")?.ok ? (answers.focus as Record<string, unknown> | undefined) : undefined);
   }
   await show(activitiesFrom(answers, { locale: locale(), choices: activityChoices(), recording: recordingSince }), options.foreground ?? false);
 }
@@ -87,7 +91,8 @@ export function setRecording(since: number | null) {
 async function show(next: Activities, foreground: boolean) {
   for (const kind of ACTIVITY_KINDS) {
     const props = next[kind];
-    const key = props ? JSON.stringify(props) : "";
+    // With the watch's copy (wear.ts) switched, drawn again.
+    const key = props ? JSON.stringify(props) + (watchCopies() ? "|watch" : "") : "";
     if (key === (lastKeys[kind] ?? "") && (kind !== "recording" || !!props === !!last[kind])) continue;
     try {
       if (Platform.OS === "android") showAndroid(kind, next);
@@ -143,7 +148,10 @@ function showAndroid(kind: ActivityKind, next: Activities) {
       label: a.focus.label,
       url: a.focus.url,
       end: a.focus.endsAt,
-      actions: [{ label: a.focus.stopLabel, url: "flowplan://do?action=focus.stop" }],
+      // "End" in the background (the widget task, stopFocusFromNotification), also from a watch;
+      // the link opens the app where that is not possible.
+      actions: [{ label: a.focus.stopLabel, url: "flowplan://do?action=focus.stop", click: FOCUS_STOP_CLICK }],
+      bridge: watchCopies(),
     };
   if (kind === "meeting" && a.meeting)
     options = { ...common, id, title: a.meeting.title, text: a.meeting.endsLabel, label: a.meeting.label, url: a.meeting.url, end: a.meeting.end, actions: [{ label: a.meeting.notesLabel, url: a.meeting.notesUrl }] };
@@ -178,9 +186,19 @@ export async function runAppAction(action: (typeof DO_ACTIONS)[number], minutes 
   if (action === "recording.stop") return stopRecording?.();
   const target = connection();
   if (!target) return;
-  await widgetAction(target, action as ActionName, action === "focus.start" ? { minutes, breakMinutes: 5 } : {});
+  const result = await widgetAction(target, action as ActionName, action === "focus.start" ? { minutes, breakMinutes: 5 } : {});
   if (action === "focus.start") donateShortcut("focus");
+  if (action === "focus.stop" && result.ok) noteFocus(undefined, Date.now());
   await refreshActivities({ foreground: true });
+}
+
+// "End" on the focus notification (Android, flowplan#1471): widget-task.ts
+// runs it in the background, also while the app is closed and when it was
+// tapped on a watch. Not taken – offline, an error – the notification
+// stays as it is, with the button.
+export const FOCUS_STOP_CLICK = "FLOWPLAN_FOCUS_STOP";
+export async function stopFocusFromNotification() {
+  await runAppAction("focus.stop");
 }
 
 // The "End" and "Stop" buttons of the Live Activities (iOS 17+). The
