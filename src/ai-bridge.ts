@@ -1,5 +1,6 @@
 // On-device AI for the page (Apple's Foundation Models, iOS 26+ with Apple
-// Intelligence): the page calls window.FlowplanApp.ai (bridge-script.ts,
+// Intelligence; Gemini Nano through ML Kit on Android phones with AICore):
+// the page calls window.FlowplanApp.ai (bridge-script.ts,
 // only on the instance's own pages), the app checks every call here,
 // modules/flowplan-ai runs the model and aiScript hands answers and the
 // streamed text back as the event "flowplan:ai". Nothing of the text

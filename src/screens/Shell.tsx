@@ -136,7 +136,8 @@ type Props = {
 };
 
 const version = Application.nativeApplicationVersion || "1.0.0";
-// Checked once: Vision's text recognition does not come and go.
+// Checked once: Vision's text recognition (iOS) and ML Kit's ink recognition
+// (Android) do not come and go.
 const inkRecognition = inkRecognitionAvailable();
 const deviceAi = deviceAiLinked();
 const FADE = 14;

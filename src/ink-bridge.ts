@@ -1,7 +1,8 @@
 // Handwriting recognition for the page's ink (notebooks, PDF annotations,
 // drawings): the page asks through window.FlowplanApp.recognizeInk (only
 // there where the device can recognise, bridge-script.ts), the app checks
-// the request (inkRequest), modules/flowplan-ink reads it with Vision and
+// the request (inkRequest), modules/flowplan-ink reads it (iOS: Vision,
+// Android: ML Kit Digital Ink Recognition) and
 // inkScript hands the answer back as the event "flowplan:ink-recognized".
 // Pure functions; screens/Shell.tsx wires them up.
 import type { InkLine, InkRequest, InkStroke } from "../modules/flowplan-ink/src/ink";
