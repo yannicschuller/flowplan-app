@@ -75,7 +75,8 @@ enum FPConversation {
     let conversation = "chat:\(profile):\(chat.id)"
     let groupName = chat.group ? INSpeakableString(spokenPhrase: chat.title ?? chat.sender) : nil
     let intent = INSendMessageIntent(
-      recipients: chat.group ? [me] : nil,
+      // iOS shows the name of a group only with two recipients or more.
+      recipients: chat.group ? [me, sender] : nil,
       outgoingMessageType: .outgoingMessageText,
       content: chat.text ?? content.body,
       speakableGroupName: groupName,

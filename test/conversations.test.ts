@@ -101,6 +101,8 @@ test("iOS: a communication notification from the decrypted data, per profile", (
   assert.match(extension, /return FPConversation\.communication\(content, data: message\.data, profile: opened\.key\.profile\)/);
   assert.match(swift, /INSendMessageIntent\(/);
   assert.match(swift, /interaction\.direction = \.incoming/);
+  // A group shows its name only with two recipients or more.
+  assert.match(swift, /recipients: chat\.group \? \[me, sender\] : nil/);
   // The message's text only together with the sender: a failure keeps the plain sentence.
   assert.match(swift, /if let text = chat\.text \{ spoken\.body = text \}\s*do \{\s*return try spoken\.updating\(from: intent\)\s*\} catch \{[\s\S]*?return content/);
   assert.match(swift, /let conversation = "chat:\\\(profile\):\\\(chat\.id\)"/);
@@ -123,4 +125,12 @@ test("pictures only from the device: initials drawn there, nothing fetched", () 
     assert.match(source, /initials\(/, name);
   }
   assert.doesNotMatch(swift, /%@|%\{public\}/);
+});
+
+test("the notifications' buttons: one category after the other", () => {
+  // expo-notifications on iOS reads the categories, adds one and writes them back: at the same
+  // time only the last one stays, and Reply and Mark as read are gone.
+  const actions = read("src/native/notification-actions.ts");
+  assert.match(actions, /for \(const category of categoryButtons\(texts\)\) await Notifications\.setNotificationCategoryAsync\(/);
+  assert.doesNotMatch(actions, /Promise\.all(Settled)?\(categoryButtons/);
 });
