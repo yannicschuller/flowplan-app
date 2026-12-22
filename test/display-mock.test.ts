@@ -254,3 +254,41 @@ test("a call that is sent here: joined by its id, no right to send before call/s
   assert.equal((await call("/api/display/call/speak", { callId: "call0" })).status, 403);
   await call("/mock/sent/off");
 });
+
+test("a shared screen: another laptop has another id and media room, only a full read has a new token", async () => {
+  for (const path of ["/mock/scene/share", "/mock/sharetoken/60"]) await call(path);
+  await pairAgain();
+  const room = (media: { token: string }) => JSON.parse(Buffer.from(media.token.split(".")[1], "base64url").toString()).video.room;
+  const first = await call("/api/display/state");
+  const ben = first.body.share.active;
+  assert.ok(ben.id);
+  // The token is not part of the tag.
+  await call("/mock/sharetoken/120");
+  assert.equal((await call("/api/display/state", undefined, { "If-None-Match": first.etag! })).status, 304);
+  const full = (await call("/api/display/state")).body.share.active;
+  assert.equal(full.id, ben.id);
+  assert.ok(full.media.expiresAt > ben.media.expiresAt);
+  await call("/mock/laptop/Mara");
+  const next = await call("/api/display/state", undefined, { "If-None-Match": first.etag! });
+  assert.equal(next.status, 200);
+  assert.notEqual(next.body.share.active.id, ben.id);
+  assert.notEqual(room(next.body.share.active.media), room(ben.media));
+});
+
+test("a slide that changes keeps its index and gets another tag; the heartbeat's word is kept", async () => {
+  await call("/mock/scene/present");
+  await pairAgain();
+  const { id, index } = (await call("/api/display/state")).body.present;
+  const path = `/api/display/present/${id}/slides/${index}`;
+  const slide = await call(path);
+  assert.equal((await call(path, undefined, { "If-None-Match": slide.etag! })).status, 304);
+  await call("/mock/slide/Neu");
+  const changed = await call(path, undefined, { "If-None-Match": slide.etag! });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.index, index);
+  assert.equal(changed.body.blocks[0].spans[0].text, "Neu");
+  await call("/mock/slide/original");
+  assert.equal((await call(path)).etag, slide.etag);
+  await call("/api/display/heartbeat", { showing: "notes" });
+  assert.equal((await call("/mock")).body.showing, "notes");
+});

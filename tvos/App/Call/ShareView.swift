@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A laptop shares its screen (`state.share.active`, §8): full screen, view
 /// only. A press of the remote shows "End sharing"; Back hides it again and
-/// never leaves the app. The view connects again by itself with the newest
-/// media of the state.
+/// never leaves the app. ShareLink connects, again when the connection is
+/// gone and to the other room when another laptop shares.
 struct ShareView: View {
     let model: DisplayModel
     let share: ShareActive
@@ -36,12 +36,21 @@ struct ShareView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
             if let track = viewer.track {
-                SwiftUIVideoView(track, layoutMode: .fit)
-                    .ignoresSafeArea()
-                    .accessibilityLabel(L("Screen of %@", share.name ?? ""))
-            } else {
+                // Placed on the screen itself: while the burn-in shift moves
+                // everything, `ignoresSafeArea` does not reach every edge and
+                // the picture would lose one. Above the transcription notice.
+                GeometryReader { geometry in
+                    let screen = UIScreen.main.bounds.size
+                    let place = geometry.frame(in: .global)
+                    let bottom = model.notes.transcribing ? place.maxY : screen.height
+                    SwiftUIVideoView(track, layoutMode: .fit)
+                        .frame(width: screen.width, height: bottom)
+                        .position(x: screen.width / 2 - place.minX, y: bottom / 2 - place.minY)
+                }
+                .accessibilityLabel(L("Screen of %@", share.name ?? ""))
+            }
+            if viewer.track == nil {
                 VStack(spacing: 28) {
                     ProgressView()
                     Text(L("Connecting to the shared screen …"))
@@ -76,7 +85,8 @@ struct ShareView: View {
                         .accessibilityIdentifier("share.stop")
                     } else if offer == nil {
                         Button { pressed() } label: { Color.clear.frame(width: 1, height: 1) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(NoFace())
+                            .focusEffectDisabled()
                             .focused($focus, equals: .wake)
                             .accessibilityLabel(L("Show the controls"))
                             .accessibilityIdentifier("share.wake")
@@ -85,6 +95,7 @@ struct ShareView: View {
                 .padding(TV.margin)
             }
         }
+        .background { Color.black.padding(-200).ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
         .onMoveCommand { _ in pressed() }
         .onExitCommand {
@@ -99,16 +110,16 @@ struct ShareView: View {
             focus = resting
         }
         .onChange(of: resting) { _, next in focus = next }
-        .task(id: share.media?.token) {
-            // Again every few seconds while the connection is gone.
-            while !Task.isCancelled {
-                await viewer.follow(model.state?.share?.active?.media ?? share.media)
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
+        // Another id is another laptop; a new token for the same one is not.
+        .task(id: share.id) { await viewer.follow(model) }
         .onDisappear {
             let viewer = viewer
-            Task { await viewer.stop() }
+            Task { await viewer.disconnect() }
         }
     }
+}
+
+/// Not even the focus shows: the plain style draws a pill over the picture.
+private struct NoFace: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }

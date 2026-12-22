@@ -296,7 +296,7 @@ struct PresentTests {
         #expect(Screen.decide(busy, now: now).showing == "room")
         let notes = Screen.decide(busy, now: now, notes: true)
         guard case .notes = notes else { Issue.record("no notes: \(notes)"); return }
-        #expect(notes.showing == "room")
+        #expect(notes.showing == "notes")
         // The room view, when asked for; a door display keeps its room view.
         guard case .room = Screen.decide(busy, now: now, roomAsked: true, notes: true) else { Issue.record("not the room"); return }
         var door = busy
@@ -306,5 +306,132 @@ struct PresentTests {
         var presenting = busy
         presenting.present = present()
         #expect(Screen.decide(presenting, now: now, notes: true).showing == "present")
+    }
+
+    // MARK: - The shown slide once a minute (§7)
+
+    /// A server whose slides change, and a minute that passes on demand.
+    @MainActor
+    final class Changing {
+        var asked: [(index: Int, tag: String?)] = []
+        var version = 1
+        var status = 0
+        var held = false
+        var refreshed = 0
+        let minute = Minute()
+
+        func model(ready: @escaping @MainActor () -> Bool = { true }) -> PresentModel {
+            let minute = minute
+            let model = PresentModel(sleep: { try await minute.wait($0) })
+            model.prepare = { _ in ready() }
+            model.configure(
+                loader: { [self] _, index, tag in
+                    asked.append((index, tag))
+                    let text = "Folie \(index + 1) v\(version)", now = "\"s\(index)-\(version)\"", status = status
+                    while held { try await Task.sleep(for: .milliseconds(5)) }
+                    if status != 0 { throw APIError.status(status, code: "ended", retryAfter: nil) }
+                    if tag == now { return .notModified }
+                    return .fresh(try JSONDecoder.display.decode(Slide.self, from: Data(#"{"index":\#(index),"type":"slide","blocks":[{"type":"heading","level":1,"spans":[{"text":"\#(text)"}]}]}"#.utf8)), etag: now)
+                },
+                mover: { _, _ in },
+                refresh: { [self] in refreshed += 1 }
+            )
+            return model
+        }
+    }
+
+    final class Minute: @unchecked Sendable {
+        private let lock = NSLock()
+        private var passed = 0
+        func pass() { lock.withLock { passed += 1 } }
+        func wait(_ seconds: TimeInterval) async throws {
+            #expect(seconds == PresentModel.revalidateAfter)
+            while !lock.withLock({ if passed > 0 { passed -= 1; return true }; return false }) { try await Task.sleep(for: .milliseconds(5)) }
+        }
+    }
+
+    private func text(_ slide: Slide?) -> String {
+        slide.map { String(describing: $0.kind) } ?? ""
+    }
+
+    @Test func theShownSlideIsAskedForEveryMinuteAnd304ChangesNothing() async throws {
+        let server = Changing()
+        let model = server.model()
+        model.update(present(index: 1))
+        await until { model.slides.count == 3 }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(server.asked.count == 3, "nothing before the minute is over")
+        let before = model.slides
+        for round in 1...2 {
+            server.minute.pass()
+            await until { server.asked.count == 3 + round }
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(server.asked.count == 3 + round, "one request a minute")
+            #expect(server.asked.last?.index == 1)
+            #expect(server.asked.last?.tag == "\"s1-1\"")
+        }
+        #expect(model.slides == before)
+        model.clear()
+        server.minute.pass()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(server.asked.count == 5, "nothing after the presentation")
+    }
+
+    @Test func aChangedSlideTakesThePlaceOfTheOldOneWhenItsPicturesAreThere() async throws {
+        let server = Changing()
+        var ready = false
+        let model = server.model(ready: { ready })
+        model.update(present(index: 1))
+        await until { model.slides.count == 3 }
+        server.version = 2
+        server.minute.pass()
+        await until { server.asked.count == 4 }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(text(model.slides[1]).contains("v1"), "the old one stays until the pictures are there")
+        #expect(model.shownIndex == 1)
+        ready = true
+        server.minute.pass()
+        await until { text(model.slides[1]).contains("v2") }
+        #expect(server.asked.last?.tag == "\"s1-1\"", "asked again with the tag of what is shown")
+        #expect(text(model.slides[1]).contains("v2"))
+        #expect(model.shownIndex == 1)
+        #expect(!model.isWaiting)
+        model.clear()
+    }
+
+    @Test func aLateAnswerForAnotherSlideIsDropped() async throws {
+        let server = Changing()
+        let model = server.model()
+        model.update(present(index: 1))
+        await until { model.slides.count == 3 }
+        server.version = 2
+        server.held = true
+        server.minute.pass()
+        await until { server.asked.count == 4 }
+        model.apply(move(index: 2))
+        #expect(model.shownIndex == 2)
+        server.held = false
+        await until { model.slides[3] != nil }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(text(model.slides[1]).contains("v1"), "dropped")
+        #expect(model.shownIndex == 2)
+        // Back on it: asked for again at once.
+        model.apply(move(index: 1))
+        await until { text(model.slides[1]).contains("v2") }
+        #expect(text(model.slides[1]).contains("v2"))
+        model.clear()
+    }
+
+    @Test func anEndedPresentationIsNoticedByTheMinute() async throws {
+        let server = Changing()
+        let model = server.model()
+        model.update(present(index: 1))
+        await until { model.slides.count == 3 }
+        server.status = 410
+        server.minute.pass()
+        await until { server.refreshed == 1 }
+        #expect(server.refreshed == 1, "410: the state is read")
+        #expect(model.shownIndex == 1, "until then nothing changes")
+        model.clear()
     }
 }

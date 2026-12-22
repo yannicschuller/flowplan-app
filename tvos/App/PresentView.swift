@@ -21,6 +21,8 @@ struct PresentView: View {
     @FocusState private var joinFocused: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.images) private var images
+    @Environment(\.displayScale) private var scale
 
     private var player: PresentModel { model.present }
 
@@ -47,6 +49,8 @@ struct PresentView: View {
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .onAppear { player.prepare = { await prepare($0, space: geometry.size) } }
+            .onDisappear { player.prepare = nil }
             .overlay(alignment: .bottomTrailing) {
                 SlidePosition(index: player.index, count: player.count, title: presentation.title, by: presentation.by, waiting: player.isWaiting, shown: local.timeIntervalSince(player.changedAt) < 5 || player.isWaiting)
                     .padding(.trailing, max(0, (geometry.size.width - size.width) / 2) + 24)
@@ -111,6 +115,25 @@ struct PresentView: View {
     private func press(_ action: () -> Void) {
         action()
         if offerPossible { model.showJoinOffer() }
+    }
+
+    /// The pictures of a slide that changed while it is shown: loaded before
+    /// it takes the old one's place, so nothing flickers.
+    private func prepare(_ slide: Slide, space: CGSize) async -> Bool {
+        guard let images else { return true }
+        switch slide.kind {
+        case .picture(let picture):
+            let width = SlideCanvas.fit(space, aspect: SlideCanvas.aspect(slide)).width * max(1, scale)
+            return await images.image(picture.imageUrl, width: Int(width.rounded(.up))) != nil
+        case .slide(let blocks):
+            let width = SlideCanvas.fit(space, aspect: 16 / 9).width / 2 * max(1, scale)
+            for path in ContentPictures.blocks(blocks).prefix(8) where images.cached(path) == nil {
+                _ = await images.image(path, width: Int(width))
+            }
+            return true
+        case .unknown:
+            return true
+        }
     }
 
     /// The slide on screen and the ones loaded around it.

@@ -24,6 +24,11 @@ final class ImageStore {
 
     func cached(_ path: String, width: Int) -> UIImage? { cache.value(key(path, width)) }
 
+    /// In whatever width it is there, until the right one is loaded.
+    func cached(_ path: String) -> UIImage? {
+        MediaWidth.steps.reversed().lazy.compactMap { self.cache.value(self.key(path, $0)) }.first
+    }
+
     func image(_ path: String, width: Int) async -> UIImage? {
         let key = key(path, width)
         if let image = cache.value(key) { return image }
@@ -110,8 +115,9 @@ struct RemoteImage: View {
     var body: some View {
         GeometryReader { geometry in
             let pixels = Int((geometry.size.width * max(1, scale)).rounded(.up))
-            // A picture loaded ahead is there in the first frame already.
-            let shown = image ?? images?.cached(path, width: pixels)
+            // A picture loaded ahead is there in the first frame already, also
+            // in place of the one before.
+            let shown = images?.cached(path, width: pixels) ?? images?.cached(path) ?? image
             ZStack {
                 if let image = shown {
                     Image(uiImage: image)

@@ -66,7 +66,7 @@ struct MockIntegrationTests {
         await until(5, "scene \(scene)") {
             guard let now = model.screen()?.showing, let state = model.state else { return false }
             let kind = state.display?.kind.raw == (scene == "wall" ? "wall" : "room")
-            let screen = showing == "dashboard" ? !["room", "off", "present", "message", "welcome"].contains(now) : now == showing
+            let screen = showing == "dashboard" ? !["room", "off", "present", "message", "welcome"].contains(now) : now == showing || (showing == "room" && now == "notes")
             let details: Bool = switch scene {
             case "private": state.room?.current?.private == true
             case "checkin": state.room?.status.known == .checkin

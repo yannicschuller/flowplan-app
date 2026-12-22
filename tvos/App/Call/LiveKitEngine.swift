@@ -204,32 +204,44 @@ enum CenterStage {
 /// Watches a laptop's shared screen (`state.share.active`, view only).
 @MainActor
 @Observable
-final class ShareViewer {
+final class ShareViewer: ShareEngine {
     let room = LiveKit.Room()
     private(set) var track: VideoTrack?
     private(set) var connected = false
     @ObservationIgnored private let delegate = Delegate()
-    @ObservationIgnored private var token: String?
+    @ObservationIgnored private var link: ShareLink?
 
     init() {
         delegate.viewer = self
         room.add(delegate: delegate)
     }
 
-    /// Connects (again) when the media changed or the connection is gone.
-    func follow(_ media: Media?) async {
-        guard let url = media?.url, let token = media?.token, !url.isEmpty, !token.isEmpty else { return }
-        if room.connectionState == .connected || room.connectionState == .connecting || room.connectionState == .reconnecting { return }
-        self.token = token
-        do {
-            try await room.connect(url: url, token: token, connectOptions: ConnectOptions(autoSubscribe: true))
-            refresh()
-        } catch {
-            log.error("share connect failed")
+    var isConnected: Bool {
+        switch room.connectionState {
+        case .connected, .connecting, .reconnecting: true
+        default: false
         }
     }
 
-    func stop() async {
+    /// The laptop of the state, as long as the view is there (ShareLink).
+    func follow(_ model: DisplayModel) async {
+        let link = self.link ?? ShareLink(
+            engine: self,
+            active: { model.state?.share?.active },
+            refresh: { await model.refreshState(full: true) },
+            now: { model.serverNow() }
+        )
+        self.link = link
+        await link.run()
+    }
+
+    func connect(url: String, token: String) async throws {
+        try await room.connect(url: url, token: token, connectOptions: ConnectOptions(autoSubscribe: true))
+        refresh()
+    }
+
+    func disconnect() async {
+        track = nil
         await room.disconnect()
         track = nil
     }

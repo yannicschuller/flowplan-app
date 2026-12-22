@@ -106,6 +106,10 @@ public final class DisplayModel {
 
     @ObservationIgnored var api: DisplayAPI?
     @ObservationIgnored private var etag: String?
+    /// The slide the state of that tag names, and how many `present` events
+    /// have moved the kept state on since.
+    @ObservationIgnored private var taggedIndex: Int?
+    @ObservationIgnored private var moves = 0
     @ObservationIgnored private var pairingTask: Task<Void, Never>?
     @ObservationIgnored private var stateTask: Task<Void, Never>?
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
@@ -407,10 +411,7 @@ public final class DisplayModel {
                     throw error
                 }
             },
-            refresh: { [weak self] in
-                self?.etag = nil
-                self?.trigger.fire()
-            }
+            refresh: { [weak self] in self?.trigger.fire() }
         )
         notes.configure(
             loader: { [weak self] etag in
@@ -491,14 +492,23 @@ public final class DisplayModel {
     }
 
     /// Reads the state; 304 keeps it.
-    public func refreshState() async {
+    /// - Parameter full: without `If-None-Match`, only for a fresh token of a
+    ///   shared screen: the token is not part of the tag, a 304 has none (§8).
+    public func refreshState(full: Bool = false) async {
         guard let api else { return }
+        let before = moves
         do {
-            switch try await api.state(etag: etag) {
+            switch try await api.state(etag: full ? nil : etag) {
             case .fresh(let fresh, let tag):
                 apply(fresh, etag: tag)
             case .notModified:
                 health.succeeded(at: now())
+                // The server is where its tag was made; an event may have
+                // moved the kept state on, and the one back was lost.
+                if moves == before, let taggedIndex, let present = state?.present, present.index != taggedIndex {
+                    state?.present?.index = taggedIndex
+                    self.present.update(state?.present)
+                }
             }
         } catch {
             handle(error, during: "state")
@@ -523,6 +533,7 @@ public final class DisplayModel {
         etag = tag
         health.succeeded(at: received)
         state = fresh
+        taggedIndex = fresh.present?.index
         call.stateChanged(fresh)
         content.update(fresh.playlist)
         present.update(fresh.present)
@@ -622,8 +633,7 @@ public final class DisplayModel {
             guard state?.present?.id == move.id else { return }
             if let index = move.index {
                 state?.present?.index = index
-                // The kept state differs from the server's tag now.
-                etag = nil
+                moves += 1
             }
             present.apply(move)
         case .notes(let rev):

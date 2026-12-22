@@ -199,6 +199,8 @@ public struct Share: Codable, Sendable, Equatable {
 }
 
 public struct ShareActive: Codable, Sendable, Equatable {
+    /// Of this share: another id is another laptop in another media room.
+    @Safe public var id: String?
     @Safe public var name: String?
     @Safe public var media: Media?
 }
