@@ -39,6 +39,10 @@ for (const folder of FOLDERS)
         if (lang === "de" || lang === "en") assert.ok(text.trim(), `${lang}: ${key} is empty`);
         if (text) assert.deepEqual(placeholders(text), placeholders(catalogues.en[key]), `${lang}: ${key}`);
       }
+      // A few new texts may wait for their translation, a whole catalogue may
+      // not: the watch app read as English in eight languages, unnoticed.
+      const empty = keys.filter((key) => !catalogues[lang][key].trim());
+      assert.ok(empty.length <= keys.length / 10, `${lang}: ${empty.length} of ${keys.length} texts are not translated`);
     }
     if (existsSync(join(root, folder, "context.json"))) {
       const context = read(folder, "context");
