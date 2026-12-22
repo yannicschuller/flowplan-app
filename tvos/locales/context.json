@@ -1,0 +1,13 @@
+{
+  "Server: %@": "%@ is the server's address, e.g. app.flowplan.org",
+  "%@ does not answer. This Apple TV keeps trying.": "%@ is the server's address",
+  "%@ presents": "%@ is the name of the person presenting on the TV",
+  "No connection since %@": "%@ is a time of day, e.g. 14:05",
+  "until %@": "A meeting room is free or busy until a time of day (%@, e.g. 14:30)",
+  "Busy": "A meeting room that is booked",
+  "Free": "A meeting room that is not booked",
+  "Next": "Heading over the next bookings of a meeting room",
+  "In Flowplan, open Settings → Instance → Displays and enter this code, or scan the QR code.": "Use the names of Flowplan's settings in your language",
+  "Pair this display": "Pairing connects the Apple TV to a Flowplan server, like pairing a device",
+  "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)"
+}

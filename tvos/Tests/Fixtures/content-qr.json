@@ -1,0 +1,23 @@
+{
+  "id": "qr",
+  "type": "qr",
+  "title": "Für Gäste",
+  "rev": "85a7e26d",
+  "updatedAt": 0,
+  "body": {
+    "items": [
+      {
+        "id": "q1",
+        "title": "Gäste-WLAN",
+        "text": "Netz: Gast",
+        "qr": "WIFI:T:WPA;S:Gast;P:willkommen;;"
+      },
+      {
+        "id": "q2",
+        "title": "Feedback",
+        "text": "Wie war das Meeting?",
+        "qr": "https://flowplan.example/forms/feedback"
+      }
+    ]
+  }
+}

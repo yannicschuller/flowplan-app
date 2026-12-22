@@ -1,0 +1,199 @@
+{
+  "id": "dashboard",
+  "type": "dashboard",
+  "title": "Vertrieb",
+  "rev": "e280522f",
+  "updatedAt": 0,
+  "body": {
+    "tiles": [
+      {
+        "id": "t1",
+        "size": "small",
+        "title": "Umsatz im Dezember",
+        "type": "number",
+        "text": "12.400 €",
+        "value": 12400,
+        "target": 20000,
+        "progress": 0.62,
+        "caption": "Ziel 20.000 €"
+      },
+      {
+        "id": "t2",
+        "size": "small",
+        "title": "Offene Anfragen",
+        "type": "number",
+        "text": "17",
+        "value": 17,
+        "target": null,
+        "progress": null
+      },
+      {
+        "id": "t3",
+        "size": "medium",
+        "title": "Anfragen pro Tag",
+        "type": "chart",
+        "kind": "bar",
+        "unit": "",
+        "points": [
+          {
+            "label": "Mo",
+            "value": 4,
+            "text": "4",
+            "color": "blue"
+          },
+          {
+            "label": "Di",
+            "value": 9,
+            "text": "9",
+            "color": "blue"
+          },
+          {
+            "label": "Mi",
+            "value": 6,
+            "text": "6",
+            "color": "blue"
+          },
+          {
+            "label": "Do",
+            "value": 12,
+            "text": "12",
+            "color": "blue"
+          },
+          {
+            "label": "Fr",
+            "value": 7,
+            "text": "7",
+            "color": "blue"
+          }
+        ]
+      },
+      {
+        "id": "t4",
+        "size": "medium",
+        "title": "Quellen",
+        "type": "chart",
+        "kind": "donut",
+        "unit": "%",
+        "points": [
+          {
+            "label": "Web",
+            "value": 52,
+            "text": "52 %",
+            "color": "blue"
+          },
+          {
+            "label": "Empfehlung",
+            "value": 31,
+            "text": "31 %",
+            "color": "green"
+          },
+          {
+            "label": "Messe",
+            "value": 17,
+            "text": "17 %",
+            "color": "orange"
+          }
+        ]
+      },
+      {
+        "id": "t5",
+        "size": "medium",
+        "title": "Nächste Abschlüsse",
+        "type": "table",
+        "columns": [
+          {
+            "id": "a",
+            "name": "Firma",
+            "align": "start"
+          },
+          {
+            "id": "b",
+            "name": "Status",
+            "align": "start"
+          },
+          {
+            "id": "c",
+            "name": "Wert",
+            "align": "end"
+          }
+        ],
+        "rows": [
+          {
+            "id": "r0",
+            "cells": [
+              {
+                "text": "ACME"
+              },
+              {
+                "text": "Verhandlung",
+                "color": "yellow"
+              },
+              {
+                "text": "8.000 €"
+              }
+            ]
+          },
+          {
+            "id": "r1",
+            "cells": [
+              {
+                "text": "Novak KG"
+              },
+              {
+                "text": "Zugesagt",
+                "color": "green"
+              },
+              {
+                "text": "4.400 €"
+              }
+            ]
+          },
+          {
+            "id": "r2",
+            "cells": [
+              {
+                "text": "Ein Unternehmen mit einem sehr langen Namen GmbH & Co. KG"
+              },
+              {
+                "text": "Offen",
+                "color": "gray"
+              },
+              {
+                "text": "1.200 €"
+              }
+            ]
+          }
+        ],
+        "more": 14
+      },
+      {
+        "id": "t6",
+        "size": "full",
+        "title": "Hinweis",
+        "type": "text",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Am Freitag schließt das Lager um 14 Uhr."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t7",
+        "size": "small",
+        "title": "Entzogen",
+        "type": "unavailable"
+      },
+      {
+        "id": "t8",
+        "size": "small",
+        "title": "Neuer Typ",
+        "type": "somethingNew"
+      }
+    ]
+  }
+}

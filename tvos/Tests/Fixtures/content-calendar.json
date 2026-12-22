@@ -1,0 +1,32 @@
+{
+  "id": "calendar",
+  "type": "calendar",
+  "title": "Diese Woche",
+  "rev": "b753c0e3",
+  "updatedAt": 0,
+  "body": {
+    "from": "2026-12-22",
+    "days": 7,
+    "events": [
+      {
+        "id": "e1",
+        "day": "2026-12-22",
+        "endDay": "2026-12-22",
+        "start": 1797906167110,
+        "end": 1797907967110,
+        "title": "Sprint-Planung",
+        "color": "blue",
+        "location": "Alster"
+      },
+      {
+        "id": "e2",
+        "day": "2026-12-23",
+        "endDay": "2026-12-25",
+        "start": null,
+        "end": null,
+        "title": "Messe Hannover",
+        "color": "orange"
+      }
+    ]
+  }
+}

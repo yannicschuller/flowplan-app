@@ -1,0 +1,76 @@
+{
+  "id": "board",
+  "type": "board",
+  "title": "Team-Board",
+  "rev": "d0961fda",
+  "updatedAt": 0,
+  "body": {
+    "columns": [
+      {
+        "id": "c1",
+        "name": "Offen",
+        "color": "gray",
+        "count": 12,
+        "cards": [
+          {
+            "id": "k1",
+            "title": "Angebot für ACME",
+            "due": "2026-12-22",
+            "people": [
+              "Anna"
+            ]
+          },
+          {
+            "id": "k2",
+            "title": "Messestand buchen",
+            "due": "2026-12-21",
+            "overdue": true
+          },
+          {
+            "id": "k3",
+            "title": "Preisliste prüfen"
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "name": "In Arbeit",
+        "color": "blue",
+        "count": 2,
+        "cards": [
+          {
+            "id": "k4",
+            "title": "Release 2.4",
+            "people": [
+              "Ben",
+              "Cem"
+            ],
+            "fields": [
+              {
+                "name": "Priorität",
+                "text": "Hoch",
+                "color": "red"
+              }
+            ]
+          },
+          {
+            "id": "k5",
+            "title": "Neue Startseite"
+          }
+        ]
+      },
+      {
+        "id": "c3",
+        "name": "Fertig",
+        "color": "green",
+        "count": 31,
+        "cards": [
+          {
+            "id": "k6",
+            "title": "Newsletter Dezember"
+          }
+        ]
+      }
+    ]
+  }
+}

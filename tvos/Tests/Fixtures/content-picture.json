@@ -1,0 +1,12 @@
+{
+  "id": "picture",
+  "type": "picture",
+  "title": "Whiteboard",
+  "rev": "6c76c325",
+  "updatedAt": 0,
+  "body": {
+    "imageUrl": "/api/display/media/board",
+    "width": 1920,
+    "height": 1080
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "index": 1,
+  "type": "slide",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "spans": [
+        {
+          "text": "Folie 2"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        {
+          "spans": [
+            {
+              "text": "Umsatz"
+            }
+          ],
+          "depth": 0
+        },
+        {
+          "spans": [
+            {
+              "text": "Kosten"
+            }
+          ],
+          "depth": 0
+        },
+        {
+          "spans": [
+            {
+              "text": "Ausblick"
+            }
+          ],
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "imageUrl": "/api/display/media/photo",
+      "width": 1600,
+      "height": 900
+    }
+  ]
+}
