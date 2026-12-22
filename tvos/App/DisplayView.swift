@@ -2,12 +2,18 @@ import FlowplanCore
 import SwiftUI
 
 /// What the display shows, decided by `Screen.decide` (Core) every second.
-/// Black screen, messages, the display's name and the room (RoomView) are
-/// done; the playlist, presenting, sharing and calls are placeholders for
-/// the next blocks.
+/// Black screen, messages, the display's name, the room (RoomView) and the
+/// playlist (PlaylistView) are done; presenting, sharing and calls are
+/// placeholders for the next blocks.
 struct DisplayView: View {
     let model: DisplayModel
+    @State private var images: ImageStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(model: DisplayModel) {
+        self.model = model
+        _images = State(initialValue: ImageStore(model: model))
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -17,8 +23,9 @@ struct DisplayView: View {
                     ScreenView(model: model, state: state, screen: screen, now: now)
                         .id(key(screen))
                         .transition(.opacity)
-                    if case .playlist = screen, let room = state.room, state.display?.kind.known != .wall {
+                    if case .playlist = screen, let room = state.room, RoomShortcut.shown(state) {
                         RoomShortcut(model: model, room: room)
+                            .playlistRemote(model.content)
                     }
                     if let banner = Screen.banner(state, screen: screen, now: now) {
                         InfoBanner(message: banner)
@@ -35,8 +42,19 @@ struct DisplayView: View {
                         .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: model.screen(at: context.date).map(key))
+            // A dissolve, never a movement: also with Reduce Motion.
+            .animation(.easeInOut(duration: reduceMotion ? 0.3 : 0.6), value: model.screen(at: context.date).map(key))
+            .onChange(of: model.screen(at: context.date).map(isPlaylist) ?? false, initial: true) { _, playing in
+                // The playlist turns (and loads) only while it is on screen.
+                model.content.setActive(playing)
+            }
         }
+        .environment(\.images, images)
+        .onChange(of: model.content.generation) { _, _ in images.removeAll() }
+    }
+
+    private func isPlaylist(_ screen: Screen) -> Bool {
+        if case .playlist = screen { true } else { false }
     }
 
     private func key(_ screen: Screen) -> String {
@@ -62,7 +80,7 @@ private struct ScreenView: View {
         case .room(let room):
             RoomView(model: model, state: state, room: room, now: now, local: Date())
         case .playlist(let item):
-            Placeholder(icon: "rectangle.on.rectangle", title: item.title ?? "", detail: item.type.raw)
+            PlaylistView(model: model, state: state, item: item, now: now, takesFocus: !RoomShortcut.shown(state))
         case .present(let present):
             Placeholder(icon: "play.rectangle", title: present.title ?? "", detail: present.by.map { L("%@ presents", $0) } ?? "")
         case .share(let share):

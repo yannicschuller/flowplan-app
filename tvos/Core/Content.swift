@@ -336,13 +336,16 @@ public struct Span: Codable, Sendable, Equatable {
 public struct ListItem: Codable, Sendable, Equatable {
     @Lossy public var spans: [Span]
     @Default<ZeroInt> public var depth: Int
+    /// Differs from the list's only for nested lists; nil: as the list.
+    @Safe public var ordered: Bool?
     @Safe public var checked: Bool?
 }
 
 public indirect enum Block: Codable, Sendable, Equatable {
     case heading(level: Int, spans: [Span])
     case paragraph(spans: [Span])
-    case list(ordered: Bool, items: [ListItem])
+    /// `start`: the number an ordered list goes on with; nil is 1.
+    case list(ordered: Bool, start: Int?, items: [ListItem])
     case quote(blocks: [Block])
     case callout(color: ColorName, icon: String?, blocks: [Block])
     case code(text: String, language: String?)
@@ -358,6 +361,7 @@ public indirect enum Block: Codable, Sendable, Equatable {
         @Safe var level: Int? = nil
         @Lossy var spans: [Span] = []
         @Default<False> var ordered: Bool = false
+        @Safe var start: Int? = nil
         @Lossy var items: [ListItem] = []
         @Lossy var blocks: [Block] = []
         var color = ColorName(raw: "")
@@ -383,7 +387,7 @@ public indirect enum Block: Codable, Sendable, Equatable {
         switch type {
         case "heading": self = .heading(level: min(3, max(1, f.level ?? 1)), spans: f.spans)
         case "paragraph": self = .paragraph(spans: f.spans)
-        case "list": self = .list(ordered: f.ordered, items: f.items)
+        case "list": self = .list(ordered: f.ordered, start: f.start, items: f.items)
         case "quote": self = .quote(blocks: f.blocks)
         case "callout": self = .callout(color: f.color, icon: f.icon, blocks: f.blocks)
         case "code": self = .code(text: f.text ?? "", language: f.language)
@@ -401,7 +405,7 @@ public indirect enum Block: Codable, Sendable, Equatable {
         switch self {
         case .heading(let level, let spans): type = "heading"; f.level = level; f.spans = spans
         case .paragraph(let spans): type = "paragraph"; f.spans = spans
-        case .list(let ordered, let items): type = "list"; f.ordered = ordered; f.items = items
+        case .list(let ordered, let start, let items): type = "list"; f.ordered = ordered; f.start = start; f.items = items
         case .quote(let blocks): type = "quote"; f.blocks = blocks
         case .callout(let color, let icon, let blocks): type = "callout"; f.color = color; f.icon = icon; f.blocks = blocks
         case .code(let text, let language): type = "code"; f.text = text; f.language = language
