@@ -205,9 +205,10 @@ const config: ExpoConfig = {
       NSPhotoLibraryUsageDescription: "Flowplan opens your photos when you choose pictures to add to a page.",
       NSPhotoLibraryAddUsageDescription: "Flowplan saves images to your photos when you ask it to.",
       NSFaceIDUsageDescription: "Flowplan uses Face ID to unlock the app when the app lock is on, and to confirm approvals of workflows.",
-      // Voice notes of the page become text on the phone itself
-      // (modules/flowplan-speech, on-device only).
-      NSSpeechRecognitionUsageDescription: "Flowplan turns your voice notes into text on this device.",
+      // Voice notes, live captions and the own microphone of meeting
+      // recordings become text on the phone itself (modules/flowplan-speech,
+      // on-device only; src/speech-bridge.ts).
+      NSSpeechRecognitionUsageDescription: "Flowplan turns your voice notes, and what you say in calls and meeting recordings, into text on this device.",
       // An instance in the local network (#62): iOS asks before the app
       // reaches it (local network privacy), over HTTPS or HTTP.
       NSLocalNetworkUsageDescription: "Flowplan connects to your Flowplan instance when it runs in your local network.",

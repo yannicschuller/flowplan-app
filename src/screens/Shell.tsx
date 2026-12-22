@@ -28,7 +28,7 @@ import { sha256Base64 } from "../sha256";
 import { store } from "../store";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addEdgeSwipeListener, setEdgeSwipe, type PencilAction } from "../../modules/flowplan-native/src";
+import { addEdgeSwipeListener, setEdgeSwipe, setEdgeSwipeHold, type PencilAction } from "../../modules/flowplan-native/src";
 import { addBackProgressListener, setLeftEdgeExclusion, setPredictiveBack, setRightEdgeExclusion } from "../../modules/flowplan-android/src";
 import { scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
 import { scanEntryShown, scanMode } from "../capture";
@@ -54,6 +54,8 @@ import { deviceHours24, t } from "../i18n";
 import { applyDeviceClock } from "../native/device-locale";
 import { inkFailure, inkId, inkRequest, inkScript, InkRuns, type InkDetail } from "../ink-bridge";
 import { aiCall, aiFailure, aiScript, type AiDetail } from "../ai-bridge";
+import { SpeechHost, speechScript, type SpeechDetail } from "../speech-bridge";
+import { nativeSpeech, speechLinked } from "../native/speech";
 import { biometricAllowed, biometricCall, biometricFailure, BiometricGate, biometricScript, runBiometricCall, type BiometricDetail } from "../biometric-unlock";
 import { biometricStore } from "../native/biometric-unlock";
 import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationState, pageRendered } from "../navigation";
@@ -314,6 +316,28 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // request that may wait for the system's prompt.
   const [biometricToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
   const biometricGate = useRef(new BiometricGate());
+  // Speech recognition on the device (speech-bridge.ts): answers and events
+  // only to the instance's page; a reload, another page, the window going or
+  // the app in the background end every recognition.
+  const speechAnswer = useRef<(detail: SpeechDetail) => void>(() => {});
+  speechAnswer.current = (detail) => {
+    if (onServer()) run(speechScript(detail));
+  };
+  const speechHost = useRef<SpeechHost | null>(null);
+  useEffect(() => {
+    if (!speechLinked) return;
+    const host = new SpeechHost(nativeSpeech, (detail) => speechAnswer.current(detail));
+    speechHost.current = host;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background") host.interrupt();
+      else if (state === "active") host.changed();
+    });
+    return () => {
+      subscription.remove();
+      host.dispose();
+      if (speechHost.current === host) speechHost.current = null;
+    };
+  }, []);
   const proxy = useMemo(
     () =>
       callToken
@@ -962,10 +986,16 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     else if (message.type === "backState") {
       pageCanGoBack.current = message.canGoBack;
       updateBackable();
-    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "forwardState") setPageForward(message.canGoForward === true); else if (message.type === "back") handleBackAnswer(message.handled);
+    } else if (message.type === "edgeSwipe") setPageEdge(pageEdgeOf(Platform.OS, message)); else if (message.type === "edgeHold") {
+      // A block handle held at the left edge (flowplan#1315): the back swipe
+      // leaves that finger to the page until it lets go (main window only,
+      // where the swipe is).
+      if (features.main) setEdgeSwipeHold(message.held === true);
+    } else if (message.type === "forwardState") setPageForward(message.canGoForward === true); else if (message.type === "back") handleBackAnswer(message.handled);
     else if (message.type === "shortcuts") features.shortcuts(message.list);
     else if (message.type === "recognizeInk") handleInk(message);
     else if (message.type === "ai") handleAi(message);
+    else if (message.type === "speech") speechHost.current?.handle(message);
     else if (message.type === "signIn") void startSignIn(signInVia(message), "bridge");
     else if (message.type === "addPasskey") void addPasskey(message.url);
     // "Print / PDF" (#424): the system's print dialog, in every window.
@@ -1118,6 +1148,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             windows: features.windows,
             inkRecognition,
             ai: deviceAi,
+            speech: speechLinked,
             offline: !!copy,
             deviceKey,
             switcherToken,
@@ -1142,8 +1173,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             // Another document (not just another #route): it reports anew
             // whether back does something; until then the history counts.
             if (url.split("#")[0] !== pageUrl.current.split("#")[0]) {
-              // The call layer's requests through the old page are gone with it.
+              // The call layer's requests through the old page are gone with it,
+              // and so is every recognition of its sound.
               proxy?.reset();
+              speechHost.current?.reset();
               pageCanGoBack.current = null;
               setPageEdge(null);
               setPageForward(false);
@@ -1241,10 +1274,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           }}
           // The page loads again from scratch: "Connecting" until it is there.
           onContentProcessDidTerminate={() => {
+            speechHost.current?.reset();
             setConnectRun((value) => value + 1);
             web.current?.reload();
           }}
           onRenderProcessGone={() => {
+            speechHost.current?.reset();
             setConnectRun((value) => value + 1);
             web.current?.reload();
           }}

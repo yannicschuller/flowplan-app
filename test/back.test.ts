@@ -71,7 +71,7 @@ const bridgeHead = (platform: "ios" | "android") => {
   window.origin = "https://flowplan.example.com";
   const head = script.slice(0, script.indexOf("// Vibrations")) + "})();";
   new Function("window", "location", "navigator", head)(window, { origin: "https://flowplan.example.com" }, {});
-  return { app: window.FlowplanApp as { edgeSwipe?: (mode: unknown, options?: unknown) => void; forwardState?: (value: unknown) => void }, posted };
+  return { app: window.FlowplanApp as { edgeSwipe?: (mode: unknown, options?: unknown) => void; forwardState?: (value: unknown) => void; edgeHold?: (value: unknown) => void }, posted };
 };
 
 test("the page says what the swipe from the left edge does (FlowplanApp.edgeSwipe), on iOS and Android", () => {
@@ -230,4 +230,29 @@ test("Android: a strip of the right edge is kept from the system's back only whi
   // The left strip stays as it was when only the right one changes.
   assert.match(kotlin, /if \(left != null\) edgeExcluded = left/);
   assert.match(kotlin, /if \(right != null\) rightExcluded = right/);
+});
+
+// flowplan#1315: a block handle at the very left edge of an iPhone, held to
+// drag its block, lost the finger to the app's back swipe. The page says
+// while it holds one (FlowplanApp.edgeHold, iOS only: Android's back gesture
+// is the system's), the swipe does not begin meanwhile and lets go by
+// itself should the release never come.
+test("iOS: the page holds the finger at the left edge while it drags a block (FlowplanApp.edgeHold)", () => {
+  const ios = bridgeHead("ios");
+  assert.equal(typeof ios.app.edgeHold, "function");
+  ios.app.edgeHold?.(true);
+  ios.app.edgeHold?.("yes");
+  ios.app.edgeHold?.(false);
+  assert.deepEqual(ios.posted, [
+    { type: "edgeHold", held: true },
+    { type: "edgeHold", held: false },
+    { type: "edgeHold", held: false },
+  ]);
+  assert.equal(bridgeHead("android").app.edgeHold, undefined);
+  const shell = readFileSync(join(__dirname, "../src/screens/Shell.tsx"), "utf8");
+  assert.match(shell, /message\.type === "edgeHold"[\s\S]{0,300}setEdgeSwipeHold\(message\.held === true\)/);
+  const swift = readFileSync(join(__dirname, "../modules/flowplan-native/ios/FlowplanNativeModule.swift"), "utf8");
+  assert.match(swift, /Function\("setEdgeSwipeHold"\)/);
+  assert.match(swift, /func gestureRecognizerShouldBegin[^{]*\{\s*(\/\/[^\n]*\n\s*)*if held \{ return false \}/);
+  assert.match(swift, /holdLimit: TimeInterval = \d+/);
 });

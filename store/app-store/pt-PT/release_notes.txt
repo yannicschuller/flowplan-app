@@ -1,6 +1,7 @@
 Novidades:
 • Novo: Flowplan para o Apple Watch. Conclua as tarefas de hoje, capture por voz, inicie o temporizador e o foco e veja eventos, chat, aprovações, diário e hábitos no pulso, com complicações e Siri.
 • As mensagens do chat e as menções aparecem como conversas com o remetente. Responder, Concluído e Amanhã funcionam diretamente na notificação.
+• Legendas em direto, notas de voz e transcrições de reuniões: o dispositivo pode reconhecer a fala por si próprio e o som não sai dele.
 • Abra diários com PIN, páginas protegidas e o cofre de correio com Face ID ou Touch ID.
 • Calendários do dispositivo: traga os calendários do iPhone ou iPad para um espaço de trabalho, incluindo iCloud e Exchange. O Flowplan apenas os lê.
 • As horas nos widgets e nas Atividades em direto seguem agora o formato de hora do seu perfil.

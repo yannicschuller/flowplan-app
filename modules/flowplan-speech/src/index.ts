@@ -4,7 +4,7 @@
 // can recognise by itself; elsewhere the instance transcribes (Whisper) or
 // the audio stays alone.
 import { Platform } from "react-native";
-import { requireOptionalNativeModule } from "expo";
+import { requireOptionalNativeModule, type EventSubscription } from "expo";
 import { pickSpeechLanguage } from "./language";
 
 export type SpeechWord = { text: string; start: number; duration: number };
@@ -15,6 +15,20 @@ type NativeModule = {
   // Android only: the languages with an installed on-device model.
   onDeviceLanguages?(): Promise<string[] | null>;
   transcribe(uri: string, language: string | null): Promise<SpeechResult>;
+  // Live recognition of the page's sound (src/speech-bridge.ts, flowplan#1481):
+  // one id at a time, 16-bit PCM mono 16 kHz in Base64, events "onSpeech"
+  // { id, type: "partial" | "final" | "error" | "end", text?, start?, end?, code? }
+  // ("end": the last final after liveStop is out). Rejections carry the
+  // contract's code as their message.
+  liveSupported?(): boolean;
+  liveAvailability?(): Promise<unknown>;
+  livePermission?(): Promise<string>;
+  liveStart?(id: string, language: string, purpose: string): Promise<void>;
+  liveAudio?(id: string, base64: string): void;
+  liveStop?(id: string): Promise<void>;
+  liveCancel?(id: string): void;
+  liveDownload?(language: string): Promise<void>;
+  addListener?(event: "onSpeech", listener: (event: Record<string, unknown>) => void): EventSubscription;
 };
 
 const native = requireOptionalNativeModule<NativeModule>("FlowplanSpeech");
@@ -44,3 +58,30 @@ export async function transcribeOnDevice(uri: string, language: string | null): 
   if (!native) throw new Error("unavailable");
   return native.transcribe(uri, language || null);
 }
+
+// ---- Live recognition (window.FlowplanApp.speech, src/speech-bridge.ts) ----
+
+// Whether this build and OS version can recognise the page's sound at all
+// (iOS 17+; Android 13+); which languages, and the permission, come from
+// liveAvailability.
+export function liveSpeechSupported(): boolean {
+  try {
+    return !!native?.liveSupported?.() && typeof native.liveStart === "function";
+  } catch {
+    return false;
+  }
+}
+
+const missing = () => Promise.reject(new Error("unavailable"));
+export const liveSpeech = {
+  availability: (): Promise<unknown> => native?.liveAvailability?.() ?? missing(),
+  // iOS: speech recognition (asked here); Android: the microphone, which the
+  // recognizer checks also for sound it is handed (asked in JavaScript).
+  permission: (): Promise<string> => native?.livePermission?.() ?? Promise.resolve("prompt"),
+  start: (id: string, language: string, purpose: string): Promise<void> => native?.liveStart?.(id, language, purpose) ?? missing(),
+  audio: (id: string, base64: string) => native?.liveAudio?.(id, base64),
+  stop: (id: string): Promise<void> => native?.liveStop?.(id) ?? Promise.resolve(),
+  cancel: (id: string) => native?.liveCancel?.(id),
+  download: (language: string): Promise<void> => native?.liveDownload?.(language) ?? missing(),
+  listen: (listener: (event: Record<string, unknown>) => void): EventSubscription => native?.addListener?.("onSpeech", listener) ?? { remove() {} },
+};
