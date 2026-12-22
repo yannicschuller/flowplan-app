@@ -91,25 +91,32 @@ public enum DashboardGrid {
         row.allSatisfy { if case .number = $0.kind { true } else { false } }
     }
 
-    /// Heights in points: a low row has `low`, the others at least `tall`
-    /// (and share what is left on their page).
+    /// The least a row needs, in points: a low row `low`, the others
+    /// `tall` (a title, a chart's bars and labels, a table's first rows at
+    /// the fixed type sizes; nothing is drawn smaller). Small enough that two
+    /// rows fit on a page of a 1080p screen inside the overscan margins, also
+    /// with the transcription strip below (about 700 points).
     public static let low: Double = 300
-    public static let tall: Double = 400
+    public static let tall: Double = 320
 
-    /// Rows packed into pages of `available` height.
+    /// Rows packed into pages of `available` height: as many as fit at their
+    /// least height before the next page begins.
     public static func pages(_ rows: [[Tile]], available: Double, spacing: Double) -> [Range<Int>] {
         Fit.pages(heights: rows.map { isLow($0) ? low : tall }, available: available, spacing: spacing)
     }
 
-    /// The height of each row of a page: low rows keep theirs, tall rows
-    /// share the rest. What is left stays empty at the bottom.
+    /// The height of each row of a page, filling it: low rows keep theirs
+    /// and tall rows share the rest; a page of low rows only shares it
+    /// among them. A row never gets less than its least height.
     public static func heights(_ rows: [[Tile]], available: Double, spacing: Double) -> [Double] {
+        guard !rows.isEmpty else { return [] }
+        let free = available - spacing * Double(rows.count - 1)
         let talls = rows.filter { !isLow($0) }.count
-        let lows = Double(rows.count - talls) * low
-        let free = available - lows - spacing * Double(max(0, rows.count - 1))
-        var share = talls > 0 ? max(tall, free / Double(talls)) : tall
-        // A row alone on its page keeps the height of half a page.
-        if rows.count == 1 { share = max(tall, min(share, (available - spacing) / 2)) }
+        guard talls > 0 else {
+            let share = max(low, free / Double(rows.count))
+            return rows.map { _ in share }
+        }
+        let share = max(tall, (free - Double(rows.count - talls) * low) / Double(talls))
         return rows.map { isLow($0) ? low : share }
     }
 }

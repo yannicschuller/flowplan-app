@@ -32,11 +32,43 @@ struct LayoutTests {
         // small + small + medium | medium + medium | full
         #expect(rows.map { $0.map(\.id) } == [["t1", "t2", "t3"], ["t4", "t5"], ["t6"]])
         #expect(rows.map(DashboardGrid.isLow) == [false, false, false])
-        // Two tall rows on a 1080p screen, the third on a page of its own.
-        #expect(DashboardGrid.pages(rows, available: 830, spacing: 28) == [0..<2, 2..<3])
-        #expect(DashboardGrid.heights(Array(rows[0..<2]), available: 830, spacing: 28) == [401, 401])
-        // Alone on its page it keeps its height, at the top.
-        #expect(DashboardGrid.heights([rows[2]], available: 830, spacing: 28) == [401])
+        // The playlist's body on a 1080p screen (and in 4K, the same points)
+        // is 763 points high inside the overscan margins, 699 with the
+        // transcription strip: two tall rows fill the first page, the third
+        // gets a page of its own.
+        #expect(DashboardGrid.pages(rows, available: 763, spacing: 28) == [0..<2, 2..<3])
+        #expect(DashboardGrid.pages(rows, available: 699, spacing: 28) == [0..<2, 2..<3])
+        #expect(DashboardGrid.heights(Array(rows[0..<2]), available: 763, spacing: 28) == [367.5, 367.5])
+        // Alone on its page it fills the page as well.
+        #expect(DashboardGrid.heights([rows[2]], available: 763, spacing: 28) == [763])
+        // A page too low for its rows never squeezes them.
+        #expect(DashboardGrid.heights(Array(rows[0..<2]), available: 500, spacing: 28) == [320, 320])
+    }
+
+    @Test func pagesFillTheScreenBeforeBreaking() throws {
+        let tall = #"{"id":"%@","size":"full","type":"chart","kind":"bar","points":[]}"#
+        let low = #"{"id":"%@","size":"full","type":"number","text":"1"}"#
+        let tiles = [tall, tall, tall, low, tall].enumerated().map { String(format: $1, "t\($0)") }
+        let json = "{\"tiles\":[\(tiles.joined(separator: ","))]}"
+        let dashboard = try JSONDecoder.display.decode(DashboardBody.self, from: Data(json.utf8))
+        let rows = DashboardGrid.rows(dashboard.tiles)
+        #expect(rows.count == 5)
+        // No page ends while the next row would still fit at its least height.
+        for available in [699.0, 763, 830, 1000] {
+            let pages = DashboardGrid.pages(rows, available: available, spacing: 28)
+            #expect(pages.flatMap { Array($0) } == Array(0..<5))
+            for page in pages.dropLast() {
+                let next = rows[page.upperBound]
+                let used = page.map { DashboardGrid.isLow(rows[$0]) ? DashboardGrid.low : DashboardGrid.tall }.reduce(0, +) + 28 * Double(page.count)
+                #expect(used + (DashboardGrid.isLow(next) ? DashboardGrid.low : DashboardGrid.tall) > available)
+            }
+            // Every page is filled to its bottom.
+            for page in pages {
+                let heights = DashboardGrid.heights(Array(rows[page]), available: available, spacing: 28)
+                #expect(abs(heights.reduce(0, +) + 28 * Double(page.count - 1) - available) < 0.01)
+            }
+        }
+        #expect(DashboardGrid.pages(rows, available: 763, spacing: 28) == [0..<2, 2..<4, 4..<5])
     }
 
     @Test func rowsOfNumbersAreLow() throws {
@@ -45,10 +77,11 @@ struct LayoutTests {
         let rows = DashboardGrid.rows(dashboard.tiles)
         // An unknown size is one column wide.
         #expect(rows.map { $0.map(\.id) } == [["a"], ["b"], ["c", "d"]])
-        #expect(DashboardGrid.pages(rows, available: 830, spacing: 28) == [0..<2, 2..<3])
-        #expect(DashboardGrid.heights(Array(rows[0..<2]), available: 830, spacing: 28) == [300, 300])
+        #expect(DashboardGrid.pages(rows, available: 763, spacing: 28) == [0..<2, 2..<3])
+        // Numbers only: they share the page.
+        #expect(DashboardGrid.heights(Array(rows[0..<2]), available: 763, spacing: 28) == [367.5, 367.5])
         // A row of numbers and a tall one: the tall one takes the rest.
-        #expect(DashboardGrid.heights(Array(rows[1..<3]), available: 830, spacing: 28) == [300, 502])
+        #expect(DashboardGrid.heights(Array(rows[1..<3]), available: 763, spacing: 28) == [300, 435])
     }
 
     @Test func pagesGetTimeToBeRead() throws {

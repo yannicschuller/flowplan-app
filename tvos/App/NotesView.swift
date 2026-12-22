@@ -310,6 +310,8 @@ struct NotesColumn: View {
 struct TranscribingBadge: View {
     /// What the screens leave free for it at the bottom.
     static let room: CGFloat = 64
+    /// Over an urgent message's red: a dark capsule, so it still stands out.
+    var onRed = false
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -321,7 +323,7 @@ struct TranscribingBadge: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)
-                    .background(Color(red: 0.75, green: 0.1, blue: 0.12).opacity(contrast == .increased ? 1 : 0.9), in: Capsule())
+                    .background(onRed ? Color.black.opacity(contrast == .increased ? 0.7 : 0.35) : Color(red: 0.75, green: 0.1, blue: 0.12).opacity(contrast == .increased ? 1 : 0.9), in: Capsule())
                     .overlay {
                         if contrast == .increased { Capsule().strokeBorder(.white, lineWidth: 3) }
                     }

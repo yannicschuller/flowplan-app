@@ -22,8 +22,10 @@ struct DisplayView: View {
             ZStack {
                 if let state = model.state, let screen = model.screen(at: context.date) {
                     ScreenView(model: model, state: state, screen: screen, now: now)
-                        // Room for the transcription notice below everything.
-                        .padding(.bottom, model.notes.transcribing ? TranscribingBadge.room : 0)
+                        // Room for the transcription notice below everything;
+                        // an urgent message keeps its red to the edge and
+                        // leaves the strip free inside (MessageView).
+                        .padding(.bottom, model.notes.transcribing && !screen.isUrgentMessage ? TranscribingBadge.room : 0)
                         .id(key(screen))
                         .transition(.opacity)
                     if case .playlist = screen, let room = state.room, RoomShortcut.shown(state) {
@@ -44,7 +46,7 @@ struct DisplayView: View {
                     }
                     // On every screen while it holds (§9), the black one too.
                     if model.notes.transcribing {
-                        TranscribingBadge()
+                        TranscribingBadge(onRed: screen.isUrgentMessage)
                             .transition(.opacity)
                     }
                     if screen != .black, model.showsMark(at: context.date) {
@@ -94,7 +96,7 @@ private struct ScreenView: View {
         case .black:
             BlackScreen()
         case .message(let message):
-            MessageView(message: message, brand: state.brand)
+            MessageView(message: message, brand: state.brand, reserve: model.notes.transcribing ? TranscribingBadge.room : 0)
         case .room(let room):
             RoomView(model: model, state: state, room: room, now: now, local: Date())
         case .playlist(let item):
@@ -123,15 +125,23 @@ struct BlackScreen: View {
     }
 }
 
-/// An urgent message of the administration, above everything.
+/// An urgent message of the administration, above everything. Its red
+/// fills the whole screen; `reserve` keeps the transcription strip at the
+/// bottom free of its text.
 struct MessageView: View {
     let message: AdminMessage
     let brand: Brand?
+    var reserve: CGFloat = 0
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ZStack {
             (contrast == .increased ? Color(red: 0.55, green: 0, blue: 0) : Color(red: 0.75, green: 0.1, blue: 0.12))
+                // Beyond the overscan margins to the screen's edges, also
+                // while the burn-in shift moves it (as PlaylistView's
+                // background): `ignoresSafeArea` alone does not reach every
+                // edge in this hierarchy.
+                .padding(-200)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 40) {
                 Label(L("Message from the administration"), systemImage: "exclamationmark.triangle.fill")
@@ -149,6 +159,7 @@ struct MessageView: View {
                 }
             }
             .padding(TV.margin * 2)
+            .padding(.bottom, reserve)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)

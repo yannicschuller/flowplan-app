@@ -1,9 +1,10 @@
 // Writes tvos/Generated/ (version, texts) and, with XcodeGen, the Xcode
-// project of the Apple TV app from tvos/project.yml. Neither is committed.
+// project of the Apple TV app from tvos/project.yml with the pinned Swift
+// packages (tvos/Package.resolved). Neither is committed.
 //   npm run tvos                   (FLOWPLAN_BUILD=1 for a rebuild, as for iOS)
 //   node tvos/scripts/project.mjs --no-xcodegen   only Generated/
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const tvos = new URL("..", import.meta.url).pathname;
@@ -40,5 +41,14 @@ for (const [catalogue, language] of Object.entries(LANGUAGES)) {
   writeFileSync(`${dir}/InfoPlist.strings`, lines(true));
 }
 
-if (!process.argv.includes("--no-xcodegen")) execFileSync("xcodegen", ["generate", "--spec", `${tvos}project.yml`, "--project", tvos], { stdio: "inherit" });
+if (!process.argv.includes("--no-xcodegen")) {
+  execFileSync("xcodegen", ["generate", "--spec", `${tvos}project.yml`, "--project", tvos], { stdio: "inherit" });
+  // LiveKit and the packages it brings, pinned (tvos/Package.resolved,
+  // committed): Xcode, xcodebuild and CI resolve exactly these. After a new
+  // LiveKit version in project.yml, resolve once and copy the project's
+  // file back here.
+  const swiftpm = `${tvos}Flowplan TV.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`;
+  mkdirSync(swiftpm, { recursive: true });
+  copyFileSync(`${tvos}Package.resolved`, `${swiftpm}Package.resolved`);
+}
 console.log(`Apple TV app ${version} (${build})`);
