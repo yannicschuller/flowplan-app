@@ -142,5 +142,6 @@
   "phrase.stopTimer": "Stop the timer in ${applicationName}",
   "phrase.startFocus": "Start focus in ${applicationName}",
   "plist.NSHealthUpdateUsageDescription": "Flowplan saves your focus sessions as Mindful Minutes in Apple Health when you turn this on. It never reads health data.",
+  "plist.NSHealthShareUsageDescription": "Flowplan never reads health data. It only saves your focus sessions as Mindful Minutes in Apple Health when you turn this on.",
   "plist.NSMicrophoneUsageDescription": "Flowplan uses the microphone when you record a voice note on the watch."
 }

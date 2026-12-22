@@ -68,6 +68,8 @@ function appInfoPlist({ appGroup, companion }) {
     FlowplanAppGroup: appGroup,
     // Instances in the local network, as on the iPhone (no arbitrary loads).
     NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true },
+    // Apple refuses an upload with HealthKit but without the reading text, even for write only (ITMS-90683).
+    NSHealthShareUsageDescription: infoPlist("en").NSHealthShareUsageDescription,
     NSHealthUpdateUsageDescription: infoPlist("en").NSHealthUpdateUsageDescription,
     NSMicrophoneUsageDescription: infoPlist("en").NSMicrophoneUsageDescription,
     // "Open on iPhone": the page as Handoff, as the iPad and Mac hand it over.

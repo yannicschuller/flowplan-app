@@ -209,10 +209,11 @@ test("the watch's Siri phrases name the app in every language; the permission te
   for (const lang of ["de", "en"]) {
     const plist = watchStrings.infoPlist(lang);
     assert.ok(plist.NSHealthUpdateUsageDescription?.trim(), lang);
+    assert.ok(plist.NSHealthShareUsageDescription?.trim(), lang);
     assert.ok(plist.NSMicrophoneUsageDescription?.trim(), lang);
   }
-  // Write only: no text that would ask to read health data.
-  assert.ok(!("NSHealthShareUsageDescription" in watchStrings.infoPlist("en")));
+  // Write only: Apple still wants the reading text with HealthKit (ITMS-90683); it says that nothing is read.
+  assert.match(watchStrings.infoPlist("en").NSHealthShareUsageDescription, /never reads/);
 });
 
 // ---- the watch's Swift: contract with the phone and the instance ----
@@ -289,7 +290,7 @@ test("the watch app: companion of the iPhone app, in the App Group, HealthKit, i
   assert.match(info, /<key>WKCompanionAppBundleIdentifier<\/key>\s*<string>app\.flowplan\.mobile<\/string>/);
   assert.match(info, /<key>WKApplication<\/key>\s*<true\/>/);
   assert.match(info, /NSHealthUpdateUsageDescription/);
-  assert.doesNotMatch(info, /NSHealthShareUsageDescription/);
+  assert.match(info, /NSHealthShareUsageDescription/);
   const entitlements = plugin.appEntitlements("group.app.flowplan.mobile");
   assert.match(entitlements, /com\.apple\.developer\.healthkit/);
   assert.match(entitlements, /group\.app\.flowplan\.mobile/);

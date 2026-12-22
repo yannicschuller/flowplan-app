@@ -142,5 +142,6 @@
   "phrase.stopTimer": "Timer in ${applicationName} stoppen",
   "phrase.startFocus": "Fokus in ${applicationName} starten",
   "plist.NSHealthUpdateUsageDescription": "Flowplan sichert deine Fokuszeiten als Achtsamkeitsminuten in Apple Health, wenn du das einschaltest. Es liest keine Gesundheitsdaten.",
+  "plist.NSHealthShareUsageDescription": "Flowplan liest keine Gesundheitsdaten. Es sichert nur deine Fokuszeiten als Achtsamkeitsminuten in Apple Health, wenn du das einschaltest.",
   "plist.NSMicrophoneUsageDescription": "Flowplan nutzt das Mikrofon, wenn du auf der Uhr eine Sprachnotiz aufnimmst."
 }
