@@ -39,13 +39,15 @@ public enum Screen: Sendable, Equatable {
     ///   - joinedCall: the call this display has joined, if any.
     ///   - skipped: playlist items that answered `unavailable`.
     ///   - shownSince: when the playlist started; rotation counts from it.
-    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0)) -> Screen {
+    ///   - roomAsked: someone pressed a button on the playlist of a room
+    ///     display: the room view comes before the playlist for a while.
+    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0), roomAsked: Bool = false) -> Screen {
         if let message = activeMessage(state, now: now), message.isUrgent { return .message(message) }
         if let call = state.call, let joinedCall, call.callId == joinedCall { return .call(call) }
         if let present = state.present { return .present(present) }
         if let active = state.share?.active { return .share(active) }
         if !state.isOn { return .black }
-        if let room = state.room, roomIsDue(room, now: now) { return .room(room) }
+        if let room = state.room, roomIsDue(room, now: now) || (roomAsked && state.display?.kind.known != .wall) { return .room(room) }
         if let item = PlaylistClock.current(state.playlist, now: now, skipped: skipped, since: shownSince) { return .playlist(item) }
         if let room = state.room, state.display?.kind.known != .wall { return .room(room) }
         return .welcome
@@ -148,7 +150,7 @@ public struct ConnectionHealth: Sendable, Equatable {
 public enum RefreshPlan {
     public static func next(_ state: DisplayState?, now: Date, fallback: TimeInterval) -> TimeInterval {
         guard let state else { return fallback }
-        let times: [Millis?] = [state.power?.until, state.playlist?.until, state.message?.until, state.room?.statusUntil, state.share?.expiresAt]
+        let times: [Millis?] = [state.power?.until, state.playlist?.until, state.message?.until, state.room?.statusUntil, state.room?.current?.checkin?.by, state.share?.expiresAt]
         let waits = times.compactMap { $0 }.map { $0.date.timeIntervalSince(now) }.filter { $0 > 0 }
         // A second after the change, so the server already answers the new state.
         return min(fallback, (waits.min() ?? fallback) + 1)

@@ -14,6 +14,11 @@
 //   /mock/event/<event>         identify | reload | caption | point
 //   /mock/next, /mock/prev      the presentation's next or previous slide
 //   /mock/fail/<status>         every /api/display answer fails (0: works again)
+//   /mock/drop/<n>              the next n room actions happen, but their answer is
+//                               lost (the connection breaks): the app tries again
+//   /mock/slow/<ms>             room actions answer that much later (0: at once)
+//   /mock/kind/<kind>           room | door: what kind of display it is
+//   /mock/appearance/<value>    dark | light | auto
 //   /mock/unpair                the token ends (401: back to pairing)
 //   /mock/off, /mock/on         displays switched off (403 displays_off) and on
 //
@@ -118,6 +123,10 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   const streams = new Set();
   let token = null;
   let fail = 0;
+  let drop = 0;
+  let slow = 0;
+  let kind = "room";
+  let appearance = "dark";
   let off = false;
   let scene = "busy";
   let bookings = [];
@@ -185,9 +194,9 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       zone: "Europe/Berlin",
       lang: "de",
       hour12: false,
-      display: { id: "display0", name: wall ? "Foyer" : "Besprechungsraum Alster", kind: wall ? "wall" : "room" },
+      display: { id: "display0", name: wall ? "Foyer" : "Besprechungsraum Alster", kind: wall ? "wall" : kind },
       brand: { name: "Beispiel GmbH", accent: "#4146E6", logoUrl: "/api/display/media/logo" },
-      appearance: "dark",
+      appearance,
       power: { on: scene !== "off", until: now + 120 * MIN },
       message: scene === "message" ? { id: "m1", text: "Probealarm um 11 Uhr. Bitte bleiben Sie am Platz.", level: "urgent", until: now + 10 * MIN } : null,
       room: wall ? null : room(),
@@ -276,12 +285,17 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         slide = Math.max(0, Math.min(SLIDES.length - 1, slide + (what === "next" ? 1 : -1)));
         send("present", { id: "present0", index: slide });
       } else if (what === "fail") fail = Number(value) || 0;
+      else if (what === "drop") drop = Number(value) || 0;
+      else if (what === "slow") slow = Number(value) || 0;
+      else if (what === "kind") kind = value === "door" ? "door" : "room";
+      else if (what === "appearance") appearance = ["light", "auto"].includes(value) ? value : "dark";
       else if (what === "off" || what === "on") off = what === "off";
       else if (what === "unpair") {
         token = null;
         for (const stream of streams) stream.end();
       }
-      return reply(200, { scene, slide, fail, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      if (["kind", "appearance"].includes(what)) send("state");
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, bookings: bookings.length, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
@@ -336,7 +350,12 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     if (area === "room" && request.method === "POST") {
       const key = request.headers["idempotency-key"];
       if (!key) return reply(400, { error: "Idempotency-Key fehlt.", code: "idempotency_key_required" });
+      if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
       if (!answered.has(key)) answered.set(key, roomAction(id, body));
+      if (drop > 0) {
+        drop--;
+        return request.socket.destroy();
+      }
       return reply(...answered.get(key));
     }
     if (area === "call" && request.method === "POST") return reply(...callAction(id, body));
