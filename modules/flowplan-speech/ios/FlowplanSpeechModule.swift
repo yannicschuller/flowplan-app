@@ -6,10 +6,15 @@ import Speech
 /// with Apple Speech – only on the device: the recording never leaves the
 /// phone for this. Languages without on-device recognition are reported as
 /// unavailable; the app then leaves the text to the instance (Whisper) or
-/// inserts the audio alone.
+/// inserts the audio alone. The live recognition of the page's sound
+/// (window.FlowplanApp.speech) is FPLiveSpeech.swift.
 public class FlowplanSpeechModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FlowplanSpeech")
+
+    // Live recognition of the page's sound (FPLiveSpeech.swift,
+    // window.FlowplanApp.speech): { id, type, text?, start?, end?, code? }.
+    Events("onSpeech")
 
     // Whether recordings in this language (BCP 47, nil: the phone's) can be
     // transcribed on the device; asks for no permission.
@@ -37,6 +42,53 @@ public class FlowplanSpeechModule: Module {
           } else {
             promise.reject("ERR_SPEECH", error ?? "unavailable")
           }
+        }
+      }
+    }
+
+    Function("liveSupported") { () -> Bool in
+      FPLiveSpeech.supported
+    }
+
+    AsyncFunction("liveAvailability") { (promise: Promise) in
+      FPLiveSpeech.availability { promise.resolve($0) }
+    }
+
+    // Speech recognition's permission; the prompt the first time.
+    AsyncFunction("livePermission") { (promise: Promise) in
+      FPLiveSpeech.ask { granted in promise.resolve(granted ? "granted" : FPLiveSpeech.permission()) }
+    }
+
+    AsyncFunction("liveStart") { (id: String, language: String, purpose: String, promise: Promise) in
+      FPLiveSpeech.start(id: id, language: language, purpose: purpose, emit: { [weak self] body in
+        self?.sendEvent("onSpeech", body)
+      }) { error in
+        if let error = error {
+          promise.reject("ERR_SPEECH_LIVE", error)
+        } else {
+          promise.resolve(nil)
+        }
+      }
+    }
+
+    Function("liveAudio") { (id: String, base64: String) in
+      FPLiveSpeech.audio(id: id, base64: base64)
+    }
+
+    AsyncFunction("liveStop") { (id: String) in
+      FPLiveSpeech.stop(id: id)
+    }
+
+    Function("liveCancel") { (id: String) in
+      FPLiveSpeech.cancel(id: id)
+    }
+
+    AsyncFunction("liveDownload") { (language: String, promise: Promise) in
+      FPLiveSpeech.download(language: language) { error in
+        if let error = error {
+          promise.reject("ERR_SPEECH_LIVE", error)
+        } else {
+          promise.resolve(nil)
         }
       }
     }

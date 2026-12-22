@@ -6,7 +6,7 @@
     "NSPhotoLibraryUsageDescription": "जब आप किसी पेज में जोड़ने के लिए तस्वीरें चुनते हैं, तब Flowplan आपकी फ़ोटो खोलता है।",
     "NSPhotoLibraryAddUsageDescription": "जब आप कहते हैं, तब Flowplan तस्वीरें आपकी फ़ोटो में सेव करता है।",
     "NSFaceIDUsageDescription": "ऐप लॉक चालू होने पर ऐप अनलॉक करने और वर्कफ़्लो की मंज़ूरी की पुष्टि करने के लिए Flowplan Face ID इस्तेमाल करता है।",
-    "NSSpeechRecognitionUsageDescription": "Flowplan आपके वॉइस नोट को इसी डिवाइस पर टेक्स्ट में बदलता है।",
+    "NSSpeechRecognitionUsageDescription": "Flowplan आपके वॉइस नोट और कॉल व मीटिंग रिकॉर्डिंग में आपकी कही बातों को इसी डिवाइस पर टेक्स्ट में बदलता है।",
     "NSLocalNetworkUsageDescription": "जब आपका Flowplan इंस्टेंस आपके लोकल नेटवर्क में चलता है, तब Flowplan उससे कनेक्ट होता है।",
     "NSCalendarsFullAccessUsageDescription": "Flowplan आपके चुने हुए कैलेंडर पढ़ता है और उनके इवेंट आपके वर्कस्पेस में ले आता है। यह आपके कैलेंडर में कुछ नहीं बदलता।",
     "NSCalendarsUsageDescription": "Flowplan आपके चुने हुए कैलेंडर पढ़ता है और उनके इवेंट आपके वर्कस्पेस में ले आता है। यह आपके कैलेंडर में कुछ नहीं बदलता।"
