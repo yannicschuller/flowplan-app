@@ -76,6 +76,8 @@ public final class DisplayModel {
 
     public let device: DeviceInfo
     public let allowLocalHTTP: Bool
+    /// The call the room is in, or on its way into (CallModel.swift).
+    public let call = CallModel()
 
     @ObservationIgnored private let transport: HTTPTransport
     @ObservationIgnored private let store: PairingStore
@@ -117,6 +119,7 @@ public final class DisplayModel {
         self.random = random
         self.sleep = sleep
         launched = now()
+        call.display = self
     }
 
     // MARK: - What the views ask
@@ -126,7 +129,7 @@ public final class DisplayModel {
 
     public func screen(at local: Date? = nil) -> Screen? {
         guard let state else { return nil }
-        return Screen.decide(state, now: serverNow(local), skipped: skipped, roomAsked: roomAsked(at: local))
+        return Screen.decide(state, now: serverNow(local), joinedCall: call.isJoined ? call.callId : nil, skipped: skipped, roomAsked: roomAsked(at: local))
     }
 
     public var displayName: String { state?.display?.name ?? pairedName ?? "" }
@@ -171,6 +174,7 @@ public final class DisplayModel {
 
     /// Back to the address, from any pairing screen.
     public func changeServer() {
+        Task { await call.close(.left, tellServer: false) }
         stopAll()
         phase = .setup(address: server?.url.absoluteString ?? preferences.lastServer ?? ServerAddress.hosted, problem: nil)
     }
@@ -185,6 +189,7 @@ public final class DisplayModel {
     /// forgets the token and shows a new code.
     public func pairAgain() async {
         guard let server else { return }
+        await call.close(.left, tellServer: true)
         let api = self.api
         stopAll()
         store.delete()
@@ -343,11 +348,17 @@ public final class DisplayModel {
     func lostPairing() {
         log.info("token refused, pairing again")
         guard let server else { return }
+        Task { await call.close(.failed, tellServer: false) }
         store.delete()
         cache.clear()
         state = nil
         pairedName = nil
         startPairing(server)
+    }
+
+    /// Standby or the home screen: the room leaves its call (§8).
+    public func enteredBackground() async {
+        await call.leaveForStandby()
     }
 
     /// Back from standby or the home screen: read the state at once and
@@ -398,6 +409,7 @@ public final class DisplayModel {
         health.succeeded(at: received)
         if fresh.present?.id != state?.present?.id { pointer = nil }
         state = fresh
+        call.stateChanged(fresh)
         if let server { cache.save(fresh, server: server, receivedAt: received) }
     }
 
@@ -480,8 +492,10 @@ public final class DisplayModel {
             guard state?.present?.id == move.id else { return }
             if let index = move.index { state?.present?.index = index }
             pointer = move.pointer
-        case .notes, .call:
-            // Notes and calls come with their blocks (§8, §9).
+        case .call(let event):
+            call.handle(event)
+        case .notes:
+            // Notes come with their block (§9).
             break
         case .identify:
             identifyUntil = now().addingTimeInterval(10)
@@ -501,7 +515,8 @@ public final class DisplayModel {
         do { try await sleep(5) } catch { return }
         while !Task.isCancelled {
             guard let api else { return }
-            let beat = Heartbeat(appVersion: device.appVersion, osVersion: device.osVersion, showing: screen()?.showing ?? "off", uptime: uptime, error: health.lastError)
+            let showing = call.isJoined ? "call" : screen()?.showing ?? "off"
+            let beat = Heartbeat(appVersion: device.appVersion, osVersion: device.osVersion, showing: showing, uptime: uptime, error: health.lastError)
             do {
                 try await api.heartbeat(beat)
                 health.succeeded(at: now())
