@@ -137,8 +137,11 @@ struct MessageView: View {
     var body: some View {
         ZStack {
             (contrast == .increased ? Color(red: 0.55, green: 0, blue: 0) : Color(red: 0.75, green: 0.1, blue: 0.12))
-                // Beyond the edges, also while the burn-in shift moves it.
-                .padding(-40)
+                // Beyond the overscan margins to the screen's edges, also
+                // while the burn-in shift moves it (as PlaylistView's
+                // background): `ignoresSafeArea` alone does not reach every
+                // edge in this hierarchy.
+                .padding(-200)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 40) {
                 Label(L("Message from the administration"), systemImage: "exclamationmark.triangle.fill")
