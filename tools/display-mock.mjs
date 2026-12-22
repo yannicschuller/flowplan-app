@@ -32,6 +32,11 @@
 //   /mock/only/<type>           the playlist has only that item (all: every one)
 //   /mock/rotate/<seconds>      rotateSeconds of the playlist (default 15)
 //   /mock/gone/<type>           that item answers `unavailable` (none: all back)
+//   /mock/lang/<code>           de | en | es | fr | hi | pl | pt | ru | zh: the
+//                               store screenshots' texts in that language
+//                               (tools/display-mock-store.mjs; none: as written)
+//   /mock/hold/<1|0>            pairing codes wait and are not accepted (1) or
+//                               are accepted after 5 seconds again (0)
 //
 // Calls: with LIVEKIT_URL, LIVEKIT_KEY and LIVEKIT_SECRET (`livekit-server
 // --dev` is ws://<host>:7880, devkey, secret) joining gives a real token for
@@ -41,6 +46,7 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
+import { LANGS, translate } from "./display-mock-store.mjs";
 
 const MIN = 60_000;
 const text = (value, marks = {}) => ({ text: value, ...marks });
@@ -168,6 +174,12 @@ const FULL_SLIDES = [
 const SLIDES = Array.from({ length: 6 }, (_, i) => ({ type: "slide", blocks: i === 0 ? [h(1, "Quartalsbericht"), p("Q4, Stand Dezember")] : [h(1, `Folie ${i + 1}`), { type: "list", ordered: true, items: ["Umsatz", "Kosten", "Ausblick"].map((t) => ({ spans: [text(t)], depth: 0 })) }, ...(i % 2 ? [{ type: "image", imageUrl: "/api/display/media/photo", width: 1600, height: 900 }] : [])] }));
 const PICTURES = { logo: [320, 96, [65, 70, 230]], photo: [1600, 900, [70, 130, 120]], board: [1920, 1080, [230, 225, 210]] };
 
+// A zone in which it is about ten in the morning now (Etc/GMT-2 is UTC+2).
+function storeZone(now) {
+  const offset = ((((10 - new Date(now).getUTCHours()) % 24) + 36) % 24) - 12;
+  return offset === 0 ? "Etc/GMT" : `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
+}
+
 const base64url = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
 function livekitToken(env, identity, publish) {
   const now = Math.floor(Date.now() / 1000);
@@ -196,6 +208,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let variant = "normal";
   let only = "all";
   let rotate = 15;
+  let storeLang = null;
+  let hold = false;
   const gone = new Set();
   const contents = () => VARIANTS[variant] ?? CONTENT;
   // A new presentation (another id) when the slides change.
@@ -284,9 +298,10 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     return {
       version: 1,
       at: now,
-      zone: "Europe/Berlin",
-      lang: "de",
-      hour12: false,
+      // Store screenshots show a working morning wherever they are made.
+      zone: storeLang ? storeZone(now) : "Europe/Berlin",
+      lang: storeLang ?? "de",
+      hour12: storeLang === "en",
       display: { id: "display0", name: wall ? "Foyer" : "Besprechungsraum Alster", kind: wall ? "wall" : kind },
       brand: { name: "Beispiel GmbH", accent: "#4146E6", logoUrl: "/api/display/media/logo" },
       appearance,
@@ -351,6 +366,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     };
     // Tags leave out what changes with every read (the clock, tokens).
     const tagged = (body) => {
+      if (storeLang) body = translate(body, storeLang);
       const tag = `"d1-${createHash("sha256").update(JSON.stringify(body, (key, value) => (["at", "until", "token", "expiresAt"].includes(key) ? undefined : value))).digest("hex").slice(0, 16)}"`;
       if (request.headers["if-none-match"] === tag) return reply(304, null, { ETag: tag });
       return reply(200, body, { ETag: tag });
@@ -395,7 +411,11 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       } else if (what === "rotate") {
         rotate = Number(value) || 15;
         send("state");
-      } else if (what === "gone") {
+      } else if (what === "lang") {
+        storeLang = LANGS.includes(value) ? value : null;
+        send("state");
+      } else if (what === "hold") hold = value === "1";
+      else if (what === "gone") {
         if (value === "none") gone.clear();
         else gone.add(value);
         send("state");
@@ -405,7 +425,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         for (const stream of streams) stream.end();
       }
       if (["kind", "appearance"].includes(what)) send("state");
-      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, bookings: bookings.length, variant, only, rotate, gone: [...gone], paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
@@ -421,7 +441,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     if (path === "/api/display/pair/poll" && request.method === "POST") {
       const pair = pairs.get(body.pairId);
       if (!pair || pair.secret !== body.secret || Date.now() > pair.at + 10 * MIN) return reply(410, { error: "Der Code ist abgelaufen.", code: "expired" });
-      if (Date.now() < pair.at + pairAfter) return reply(200, { state: "waiting", pollMs: 3000 });
+      if (hold || Date.now() < pair.at + pairAfter) return reply(200, { state: "waiting", pollMs: 3000 });
       token = pair.token ??= `fpt_${randomBytes(30).toString("base64url")}`;
       return reply(200, { state: "paired", token, display: { id: "display0", name: "Besprechungsraum Alster" } });
     }

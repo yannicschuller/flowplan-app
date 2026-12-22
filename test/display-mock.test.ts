@@ -135,3 +135,40 @@ test("steering: failures and an ended pairing", async () => {
   await call("/mock/unpair");
   assert.equal((await call("/api/display/state")).status, 401);
 });
+
+// A token of its own (earlier tests unpair).
+async function pairAgain() {
+  token = "";
+  const pair = (await call("/api/display/pair", { deviceId: randomUUID(), platform: "tvos" })).body;
+  token = (await call("/api/display/pair/poll", { pairId: pair.pairId, secret: pair.secret })).body.token;
+}
+
+test("store texts: /mock/lang answers in that language with a new ETag, none goes back", async () => {
+  for (const path of ["/mock/fail/0", "/mock/on", "/mock/scene/free"]) await call(path);
+  await pairAgain();
+  const german = await call("/api/display/state");
+  assert.equal(german.body.lang, "de");
+  await call("/mock/lang/fr");
+  const french = await call("/api/display/state", undefined, { "If-None-Match": german.etag! });
+  assert.equal(french.status, 200);
+  assert.equal(french.body.lang, "fr");
+  assert.equal(french.body.display.name, "Salle de réunion Alster");
+  assert.equal(french.body.room.next[0].title, "Rendez-vous client ACME");
+  assert.match(french.body.zone, /^Etc\/GMT/);
+  assert.equal((await call("/api/display/content/board")).body.title, "Tableau de l’équipe");
+  await call("/mock/lang/none");
+  const back = (await call("/api/display/state")).body;
+  assert.equal(back.lang, "de");
+  assert.equal(back.zone, "Europe/Berlin");
+});
+
+test("hold: pairing codes wait until it is lifted", async () => {
+  token = "";
+  await call("/mock/hold/1");
+  const pair = (await call("/api/display/pair", { deviceId: randomUUID(), platform: "tvos" })).body;
+  assert.equal((await call("/api/display/pair/poll", { pairId: pair.pairId, secret: pair.secret })).body.state, "waiting");
+  await call("/mock/hold/0");
+  const paired = (await call("/api/display/pair/poll", { pairId: pair.pairId, secret: pair.secret })).body;
+  assert.equal(paired.state, "paired");
+  token = paired.token;
+});
