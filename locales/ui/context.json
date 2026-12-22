@@ -97,5 +97,14 @@
   "deviceCalendars": "Settings → the section that reads the phone's own calendars (iPhone, iPad, Android: every account on the device) and brings the chosen calendars' events into a Flowplan workspace, read only. Use the system's word for calendar (iOS Calendar / Android Calendar).",
   "deviceCalendarsLocal": "Heading of the group of calendars that belong to no account (iOS \"On My iPhone\", Android local calendars).",
   "deviceCalendarsRefused": "{message} is the instance's own error text, possibly empty.",
-  "deviceCalendarsMove": "{name} is the name of the newly chosen workspace."
+  "deviceCalendarsMove": "{name} is the name of the newly chosen workspace.",
+  "watchHealthTitle": "Settings heading (Android): a Wear OS watch with the phone, and Health Connect (flowplan#1471).",
+  "watchNotificationsText": "Settings (Android): what a paired Wear OS watch can do with Flowplan's notifications. Button names as in actionDone, actionTomorrow, actionReply, actionRead, actionReject, actionApprove.",
+  "watchCopies": "Settings switch (Android): show the running timer and focus notification on a Wear OS watch too.",
+  "watchCopiesText": "Explains watchCopies. “Stop” is timerStop, “End” is focusEnd. Live Update: Android 16's promoted ongoing notification.",
+  "mindful": "Settings switch: write finished focus sessions as mindful minutes (Health Connect on Android). Off by default.",
+  "wearReplyOk": "Quick reply on a Wear OS watch under “Reply” to a comment or mention; short.",
+  "wearReplyThanks": "Quick reply on a Wear OS watch; short.",
+  "wearReplyOnIt": "Quick reply on a Wear OS watch (“I'm working on it”); short.",
+  "wearReplyLater": "Quick reply on a Wear OS watch (“I'll do it later”); short."
 }

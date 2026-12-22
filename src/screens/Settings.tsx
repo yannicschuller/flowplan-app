@@ -40,6 +40,7 @@ import { CallsSection, PushServiceSection } from "./CallSettings";
 import { DeviceCalendarsSection } from "./DeviceCalendars";
 import { WatchSection } from "./WatchSettings";
 import { watchSupported } from "../native/watch";
+import { WearSection } from "./WearSettings";
 import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
 
@@ -333,6 +334,14 @@ function SettingsContent({
             ))}
             <Text style={[styles.small, { color: p.muted, marginTop: 12 }]}>{t("activitiesText")}</Text>
           </View>
+
+          {/* A Wear OS watch and Health Connect (flowplan#1471, src/screens/WearSettings.tsx). */}
+          {Platform.OS === "android" ? (
+            <>
+              <Text style={heading}>{t("watchHealthTitle")}</Text>
+              <WearSection />
+            </>
+          ) : null}
 
           {current ? (
             <>
