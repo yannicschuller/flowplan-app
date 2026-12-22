@@ -9,6 +9,9 @@ import SwiftUI
 /// Sizes of the blocks, from the size of a paragraph.
 struct BlockStyle: Sendable {
     var body: CGFloat
+    /// The smallest size of small text and code (slides set smaller when
+    /// they are very full, so that everything fits).
+    var floor: CGFloat = 26
 
     static let regular = BlockStyle(body: 38)
     static let compact = BlockStyle(body: 31)
@@ -16,8 +19,8 @@ struct BlockStyle: Sendable {
     static let large = BlockStyle(body: 48)
 
     var paragraph: Font { .system(size: body) }
-    var small: Font { .system(size: max(26, body * 0.8)) }
-    var code: Font { .system(size: max(26, body * 0.85), design: .monospaced) }
+    var small: Font { .system(size: max(floor, body * 0.8)) }
+    var code: Font { .system(size: max(floor, body * 0.85), design: .monospaced) }
 
     func heading(_ level: Int) -> Font {
         switch level {

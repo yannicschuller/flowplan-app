@@ -110,8 +110,10 @@ struct RemoteImage: View {
     var body: some View {
         GeometryReader { geometry in
             let pixels = Int((geometry.size.width * max(1, scale)).rounded(.up))
+            // A picture loaded ahead is there in the first frame already.
+            let shown = image ?? images?.cached(path, width: pixels)
             ZStack {
-                if let image {
+                if let image = shown {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: fill ? .fill : .fit)

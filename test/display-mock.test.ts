@@ -102,6 +102,28 @@ test("events, presenting, calls and notes", async () => {
   assert.equal((await call("/api/display/notes")).body.transcribing, true);
 });
 
+test("presenting with full slides, live notes that change", async () => {
+  await call("/mock/content/long");
+  await call("/mock/scene/present");
+  const present = (await call("/api/display/state")).body.present;
+  assert.equal(present.count, 9);
+  assert.ok((await call("/api/display/present/present-long/slides/1")).body.blocks.length >= 8);
+  await call("/mock/content/normal");
+  await call("/mock/scene/busy");
+  const first = (await call("/api/display/notes")).body;
+  await call("/mock/notes/add");
+  const second = (await call("/api/display/notes")).body;
+  assert.notEqual(first.rev, second.rev);
+  assert.equal(second.tasks.length, first.tasks.length + 1);
+  assert.equal(second.summary.length, 1);
+  await call("/mock/notes/transcribing");
+  assert.equal((await call("/api/display/notes")).body.transcribing, false);
+  await call("/mock/notes/hidden");
+  assert.equal((await call("/api/display/notes")).body.code, "no_notes");
+  await call("/mock/notes/reset");
+  assert.equal((await call("/api/display/notes")).body.transcribing, true);
+});
+
 test("steering: failures and an ended pairing", async () => {
   await call("/mock/fail/503");
   assert.equal((await call("/api/display/state")).status, 503);
