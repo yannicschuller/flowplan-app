@@ -13,6 +13,11 @@
 #                             both) onto the version
 #   fastlane ios previews     App Preview video of each language
 #                             (store/app-store/preview) onto the version
+#   fastlane ios tvos_build   signed App Store build of the Apple TV app
+#                             (tvos/build/Flowplan-tvOS.ipa; tvos/, README → Apple TV)
+#   fastlane ios tvos_beta    … and upload it to TestFlight (Apple TV)
+#   fastlane ios tvos_metadata texts and screenshots of the tvOS version
+#                             (store/app-store-tvos)
 #   fastlane android build    signed bundle and APK (android/app/build/outputs)
 #   fastlane android internal … and upload it to Play's internal testing track
 #   fastlane android metadata texts and images from store/google-play
@@ -69,6 +74,15 @@ IOS_TARGETS = [
     { target: "FlowplanWatchWidgets", bundle_id: WATCH_WIDGETS_ID, name: "Flowplan Watch Complications", capabilities: %w[APP_GROUPS] },
   ] : []),
 ].freeze
+# The Apple TV app (tvos/, flowplan#1476): its own Xcode project from XcodeGen
+# with one signed target, "Flowplan", under the same App ID as the iPhone app
+# (App IDs are universal; App Store Connect: one app record, the tvOS platform
+# added to it). It uses none of the App ID's capabilities; match keeps its
+# App Store profile next to the iOS ones (platform tvos: profiles/appstore/
+# AppStore_app.flowplan.mobile_tvos.mobileprovision, same certificate).
+TVOS_PROJECT = File.join(ROOT, "tvos/Flowplan TV.xcodeproj")
+TVOS_IPA = File.join(ROOT, "tvos/build/Flowplan-tvOS.ipa")
+TVOS_STORE = File.join(ROOT, "store/app-store-tvos")
 # Certificate and profiles of fastlane match: a private repository, encrypted
 # with MATCH_PASSWORD (store/README.md → One-click setup).
 MATCH_GIT_URL = ENV.fetch("MATCH_GIT_URL", "https://github.com/yannicschuller/flowplan-certificates.git")
@@ -137,11 +151,11 @@ platform :ios do
   # Apple Distribution certificate and App Store profiles of every target from
   # the certificates repository. Only the setup may create or renew them
   # (readonly: false); builds only read.
-  def match_signing(readonly:, force: false)
+  def match_signing(readonly:, force: false, platform: "ios")
     match(
       type: "appstore",
-      platform: "ios",
-      app_identifier: IOS_TARGETS.map { |t| t[:bundle_id] },
+      platform: platform,
+      app_identifier: platform == "tvos" ? [BUNDLE_ID] : IOS_TARGETS.map { |t| t[:bundle_id] },
       api_key: api_key,
       team_id: env!("IOS_TEAM_ID"),
       storage_mode: "git",
@@ -157,12 +171,14 @@ platform :ios do
     )
   end
 
-  def match_profile_name(bundle_id)
-    ENV["sigh_#{bundle_id}_appstore_profile-name"].to_s
+  # match names its environment variables with the platform for all but
+  # iOS (Match::Utils.environment_variable_name_profile_name).
+  def match_profile_name(bundle_id, platform: "ios")
+    ENV["sigh_#{bundle_id}_appstore#{platform == "ios" ? "" : "_#{platform}"}_profile-name"].to_s
   end
 
-  def match_profile_path(bundle_id)
-    ENV["sigh_#{bundle_id}_appstore_profile-path"].to_s
+  def match_profile_path(bundle_id, platform: "ios")
+    ENV["sigh_#{bundle_id}_appstore#{platform == "ios" ? "" : "_#{platform}"}_profile-path"].to_s
   end
 
   # Manual signing of one target with a given profile.
@@ -262,6 +278,115 @@ platform :ios do
       skip_waiting_for_build_processing: true,
       changelog: File.read(File.join(ROOT, "store/app-store/en-US/release_notes.txt")),
     )
+  end
+
+  # ---- Apple TV (tvos/, README → Apple TV) ----
+
+  desc "Signed App Store build of the Apple TV app (tvos/build/Flowplan-tvOS.ipa)"
+  lane :tvos_build do
+    api_key
+    # Generated/ and the Xcode project (XcodeGen), with the version and
+    # build number of package.json and FLOWPLAN_BUILD, as for iOS.
+    sh("node", File.join(ROOT, "tvos/scripts/project.mjs"))
+    xcargs = ["-allowProvisioningUpdates"]
+    export_options = {}
+    if match?
+      UI.message("Signing the Apple TV app with match (#{MATCH_GIT_URL}, platform tvos)")
+      build_keychain
+      match_signing(readonly: true, platform: "tvos")
+      name = match_profile_name(BUNDLE_ID, platform: "tvos")
+      UI.user_error!("match installed no tvOS profile for #{BUNDLE_ID} – run Actions → iOS setup with tvos on") if name.empty?
+      sign_target(TVOS_PROJECT, "Flowplan", BUNDLE_ID, name)
+      export_options[BUNDLE_ID] = name
+    else
+      # Only the API key: Xcode's cloud signing, as for iOS.
+      xcargs += [
+        "-authenticationKeyPath #{api_key_file}",
+        "-authenticationKeyID #{env!("APP_STORE_CONNECT_API_KEY_ID")}",
+        "-authenticationKeyIssuerID #{env!("APP_STORE_CONNECT_API_ISSUER_ID")}",
+        "DEVELOPMENT_TEAM=#{env!("IOS_TEAM_ID")}",
+        "CODE_SIGN_STYLE=Automatic",
+      ]
+    end
+    build_app(
+      project: TVOS_PROJECT,
+      scheme: "Flowplan",
+      configuration: "Release",
+      destination: "generic/platform=tvOS",
+      export_method: "app-store",
+      export_options: export_options.empty? ? {} : { provisioningProfiles: export_options },
+      output_directory: File.dirname(TVOS_IPA),
+      output_name: File.basename(TVOS_IPA),
+      derived_data_path: File.join(ROOT, "tvos/build/release"),
+      xcargs: xcargs.join(" "),
+      export_xcargs: "-allowProvisioningUpdates",
+    )
+  ensure
+    delete_build_keychain
+  end
+
+  desc "Signed Apple TV build to TestFlight (internal testers)"
+  lane :tvos_beta do
+    tvos_build
+    notes = File.join(TVOS_STORE, "en-US/release_notes.txt")
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: TVOS_IPA,
+      app_platform: "appletvos",
+      skip_waiting_for_build_processing: true,
+      changelog: File.exist?(notes) ? File.read(notes) : nil,
+    )
+  end
+
+  # The tvOS version of the app record: App Store Connect adds a platform
+  # only in the browser ("Add Platform"; the API's app resource cannot).
+  def tvos_platform?
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    return false unless app
+    return true unless app.get_app_store_versions(filter: { platform: Spaceship::ConnectAPI::Platform::TV_OS }, limit: 1).empty?
+    manual_step("Add the tvOS platform to the app in App Store Connect (the API cannot), then run iOS setup with tvos on again", [
+      "appstoreconnect.apple.com → Apps → Flowplan → in the sidebar \"Add Platform\" → tvOS → Add",
+      "  The tvOS version starts as 1.0: App Information → Version → #{package_version} (package.json)",
+      "Texts, screenshots (Apple TV 3840×2160) and review notes follow on the next run (store/app-store-tvos).",
+    ])
+    false
+  end
+
+  # Description, keywords, promotional text, URLs, review notes and the Apple
+  # TV screenshots of the tvOS version, from store/app-store-tvos. Name,
+  # subtitle, privacy policy, categories and age rating belong to the app
+  # record and stay as the iOS listing sets them.
+  def upload_tvos_listing(screenshots: true)
+    review = review_information
+    unless review[:email_address] && review[:phone_number]
+      UI.user_error!("Set the secrets REVIEW_EMAIL and REVIEW_PHONE – App Store Connect needs a review contact before the listing can be uploaded.")
+    end
+    deliver(
+      api_key: api_key,
+      app_identifier: BUNDLE_ID,
+      platform: "appletvos",
+      app_version: package_version,
+      metadata_path: TVOS_STORE,
+      screenshots_path: File.join(TVOS_STORE, "screenshots"),
+      ignore_language_directory_validation: true,
+      app_review_information: review,
+      skip_binary_upload: true,
+      skip_app_version_update: false,
+      skip_screenshots: !screenshots,
+      overwrite_screenshots: true,
+      submit_for_review: false,
+      precheck_include_in_app_purchases: false,
+      force: true,
+    )
+  end
+
+  desc "Texts, review notes and screenshots of the tvOS version (store/app-store-tvos), not submitted"
+  lane :tvos_metadata do
+    upload_tvos_listing if tvos_platform?
+    unless manual_steps.empty?
+      UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
+    end
   end
 
   # What App Review gets besides store/app-store/review_information/*.txt: the
@@ -858,6 +983,18 @@ platform :ios do
     delete_build_keychain
   end
 
+  # The Apple TV app's App Store profile with match (platform tvos), next to
+  # the iOS ones; the same App ID and certificate.
+  def setup_tvos_signing(force:)
+    build_keychain
+    match_signing(readonly: false, force: force, platform: "tvos")
+    name = match_profile_name(BUNDLE_ID, platform: "tvos")
+    manual_step("match made no tvOS profile for #{BUNDLE_ID}", ["See the log above, then run iOS setup with tvos and force_profiles on."]) if name.empty?
+    step_summary(["### Signing, Apple TV (match, platform tvos)", "", "| App ID | Profile |", "| --- | --- |", "| `#{BUNDLE_ID}` | #{name} |"].join("\n"))
+  ensure
+    delete_build_keychain
+  end
+
   # The app record in App Store Connect: the API cannot create it.
   def app_record?
     api_key
@@ -888,6 +1025,9 @@ platform :ios do
     force = flag.call(:force_profiles, false)
     creative = flag.call(:creative, false)
     previews = flag.call(:previews, false)
+    # The Apple TV app: its profile (with signing) and its listing (with
+    # listing; the tvOS platform must be added to the app record first).
+    tvos = flag.call(:tvos, false)
     # Creative assets and preview videos go onto the version before it is
     # submitted.
     later = creative || previews
@@ -897,6 +1037,7 @@ platform :ios do
       if match?
         begin
           setup_signing(force: force)
+          setup_tvos_signing(force: force) if tvos
         rescue => e
           # The listing does not depend on signing: go on, report at the end.
           manual_step("Signing failed: #{e.message.lines.first.to_s.strip}", [
@@ -928,6 +1069,10 @@ platform :ios do
           step_summary("### Review\n\nVersion #{package_version} with its #{[("creative assets" if creative), ("preview videos" if previews)].compact.join(" and ")} submitted for review.")
         end
       end
+    end
+    if tvos && listing && app_record? && tvos_platform?
+      upload_tvos_listing(screenshots: screenshots)
+      step_summary("### Apple TV listing\n\nDescription, keywords, review notes#{screenshots ? ", screenshots (Apple TV 3840×2160)" : ""} uploaded for the tvOS version #{package_version} (not submitted).")
     end
 
     unless manual_steps.empty?

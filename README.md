@@ -366,6 +366,8 @@ TEST_RUNNER_FLOWPLAN_MOCK=http://localhost:4400 xcodebuild -project "tvos/Flowpl
   -destination "platform=tvOS Simulator,name=Apple TV 4K (3rd generation)" -derivedDataPath tvos/build CODE_SIGNING_ALLOWED=NO test
 ```
 
+**CI and release.** Every push and pull request that changes `tvos/` builds the app unsigned in CI ([`ci.yml`](.github/workflows/ci.yml), job `tvos`: the unit tests in a tvOS simulator and a Release build for the device; nothing runs when `tvos/` is untouched). Signed builds only by hand: **Actions → Build** with **tvos** on (off by default) runs `fastlane ios tvos_build`, with **upload** `fastlane ios tvos_beta` (TestFlight, platform `appletvos`). It signs with the same secrets as iOS: the App Store profile comes from match (platform `tvos`, `profiles/appstore/AppStore_app.flowplan.mobile_tvos.mobileprovision` in the certificates repository, made by **Actions → iOS setup** with **tvos** on), otherwise from Xcode's cloud signing with the API key. The store listing of the tvOS version (description, keywords, review notes, screenshots 3840×2160) is [`store/app-store-tvos`](store/app-store-tvos) ([store/README.md → Apple TV](store/README.md#apple-tv)); `npm run tvos:screenshots -- --device <udid>` makes the screenshots from the mock (`/mock/lang/<code>` gives its texts in the listing's languages).
+
 ## Development
 
 Node.js 22 or newer; for native builds Xcode 27.1 or newer (iOS 16.4+; Xcode 26 still builds, but on iPhone Duo such a build runs in compatibility mode) with CocoaPods, or JDK 21 and the Android SDK (API 36).

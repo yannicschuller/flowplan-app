@@ -172,6 +172,7 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
 | `creative` | off | Product page header and search results image onto the version (iOS 27): `universal.png` for both |
 | `previews` | off | App Preview video of every language onto the version (iPhone 6.9″), poster frame at 5 s |
 | `submit` | off | Submit the version for review; needs a processed build of that version in TestFlight. Once Apple approves it, it is released to everyone automatically. With *creative* or *previews* on, only after every asset is placed and every video processed |
+| `tvos` | off | Also the Apple TV app: its App Store profile (match, platform `tvos`, with *signing*) and its listing from `app-store-tvos` (with *listing*; see [Apple TV](#apple-tv)) |
 
 **Only the creative assets and preview videos** (e.g. after `npm run preview` or a new `universal.png`): `identifiers`, `signing`, `listing` and `submit` off, `creative` and `previews` on (`screenshots` and `force_profiles` then do nothing). The version must already exist with its localizations (a run with *listing* creates them).
 
@@ -207,6 +208,23 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
    - *User-Generated Content*. Flowplan has comments, shared pages and public share links, so the honest answer is probably *Yes*.
 6. **Pricing and Availability:** price **Free** (USD 0.00), all countries or regions **except China mainland** (no ICP filing; see [Simplified Chinese](#simplified-chinese)).
 7. **Submit:** choose the build on the version page and press *Add for Review* → *Submit*, or run iOS setup with *submit* on.
+
+## Apple TV
+
+The Apple TV app (main README → Apple TV) is the same app record as the iPhone app: same bundle ID `app.flowplan.mobile`, SKU and Apple ID, with the **tvOS platform added** to it (App Store Connect Help → *Add platforms*). Once two platform versions are approved, the app is a universal purchase and a platform can no longer be removed. What belongs to the app record – name, subtitle, privacy policy URL, categories, age rating, App Privacy – is shared with iOS and set by the iOS listing. The tvOS version has its own description, keywords, promotional text, URLs, copyright, review notes and screenshots, in [`app-store-tvos/`](app-store-tvos) (same language folders as `app-store/`, checked by `test/store.test.ts`):
+
+| What | Where |
+| --- | --- |
+| Description, keywords, promotional text, support and marketing URL | `app-store-tvos/<locale>/*.txt` (no `release_notes.txt` for the first tvOS version; add one from the second on) |
+| Copyright | `app-store-tvos/copyright.txt` |
+| Notes for App Review: how to get a paired display | `app-store-tvos/review_information/` (demo account and contact: the same secrets as iOS) |
+| Apple TV screenshots, 3840×2160 (Apple also takes 1920×1080; 1 to 10) | `app-store-tvos/screenshots/<locale>/NN-name-appletv.png`: room, dashboard, meeting notes, presenting, board |
+
+The app icon (layered, App Store icon 1280×768) and the Top Shelf images are in the app's asset catalog (`npm run tvos:icons`), not in App Store Connect.
+
+**Screenshots** come from the display mock in an Apple TV 4K simulator: `npm run tvos:build`, then `npm run tvos:screenshots -- --device <udid>` (`--locales de-DE,fr-FR` for a part). The mock answers in the listing's language (`/mock/lang/<code>`, texts in `tools/display-mock-store.mjs`), the app speaks it after pairing, and a zone is chosen in which it is about ten in the morning. Traditional Chinese has texts only, like its iPhone listing.
+
+**Upload:** `fastlane ios tvos_metadata`, or iOS setup with *tvos* and *listing* on. It uploads only after the tvOS platform exists; until then the run ends with that browser step. Nothing is submitted: the tvOS version goes to review in the browser (App Store Connect → the tvOS version → *Add for Review*), with a processed tvOS build from TestFlight (Actions → Build with *tvos* and *upload* on).
 
 ## App Review: demo account and contact
 
