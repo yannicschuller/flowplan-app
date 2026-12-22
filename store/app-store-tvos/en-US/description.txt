@@ -10,9 +10,9 @@ PRESENTING AND MEETING NOTES
 Slides and whiteboards full screen, following the presenter live. During a meeting the room shows the agenda, decisions and tasks as they are written down.
 
 MADE FOR THE WALL
-Pair the Apple TV with a code or a QR code; an administrator chooses what it shows. No message ever waits for someone to press a button, and after a power cut the display comes back by itself. Large type, VoiceOver, Reduce Motion and Increase Contrast are supported.
+Pair the Apple TV with a code or a QR code; you choose what your own display shows, administrators what room displays show. No message ever waits for someone to press a button, and after a power cut the display comes back by itself. Large type, VoiceOver, Reduce Motion and Increase Contrast are supported.
 
 PRIVATE
 The app talks only to the Flowplan server it is paired with – app.flowplan.org or your own. No tracking, no ads.
 
-Requires a Flowplan instance with displays and an administrator who pairs the Apple TV.
+Requires a Flowplan account on a server with version 0.16.0 or later that has displays switched on. You pair your own TVs yourself; administrators set up room displays.

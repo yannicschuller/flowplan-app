@@ -10,9 +10,9 @@ PRÉSENTATIONS ET NOTES DE RÉUNION
 Diapositives et tableaux blancs en plein écran, en direct avec la personne qui présente. Pendant une réunion, la salle affiche l’ordre du jour, les décisions et les tâches au fur et à mesure qu’elles sont notées.
 
 CONÇU POUR LE MUR
-Associez l’Apple TV avec un code ou un code QR ; l’administration choisit ce qu’il affiche. Aucun message n’attend qu’on appuie sur un bouton, et après une coupure de courant l’écran revient tout seul. Grande police, VoiceOver, Réduire les animations et Augmenter le contraste sont pris en charge.
+Associez l’Apple TV avec un code ou un code QR ; vous choisissez ce qu’affiche votre propre écran, l’administration ce qu’affichent les écrans de salle. Aucun message n’attend qu’on appuie sur un bouton, et après une coupure de courant l’écran revient tout seul. Grande police, VoiceOver, Réduire les animations et Augmenter le contraste sont pris en charge.
 
 CONFIDENTIEL
 L’app ne communique qu’avec le serveur Flowplan auquel elle est associée – app.flowplan.org ou le vôtre. Aucun pistage, aucune publicité.
 
-Nécessite une instance Flowplan avec écrans et un administrateur qui associe l’Apple TV.
+Nécessite un compte Flowplan sur un serveur en version 0.16.0 ou ultérieure où les écrans sont activés. Vous associez vous-même vos propres téléviseurs ; l’administration configure les écrans de salle.

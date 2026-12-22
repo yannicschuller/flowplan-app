@@ -614,7 +614,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
-    if (off && path.startsWith("/api/display/")) return reply(403, { error: "Bildschirme sind ausgeschaltet.", code: "displays_off" });
+    if (off && path.startsWith("/api/display/")) return reply(403, { error: "Displays sind ausgeschaltet.", code: "displays_off" });
 
     if (path === "/api/display/pair" && request.method === "POST") {
       const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

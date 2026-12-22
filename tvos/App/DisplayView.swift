@@ -198,7 +198,7 @@ struct MessageView: View {
                 .padding(-200)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 40) {
-                Label(L("Message from the administration"), systemImage: "exclamationmark.triangle.fill")
+                Label(L("Urgent message"), systemImage: "exclamationmark.triangle.fill")
                     .font(TV.headline)
                     .foregroundStyle(.white.opacity(contrast == .increased ? 1 : 0.85))
                 Text(message.text)
@@ -236,7 +236,6 @@ struct InfoBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(red: 0.12, green: 0.2, blue: 0.55), in: RoundedRectangle(cornerRadius: 20))
                 .padding(TV.margin)
-                .accessibilityLabel(L("Message from the administration") + ": " + message.text)
         }
     }
 }
