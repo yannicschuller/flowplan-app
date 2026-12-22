@@ -99,6 +99,13 @@ test("events, presenting, calls and notes", async () => {
   assert.equal((await call("/api/display/state")).body.call.callId, "call0");
   await call("/api/display/call/leave", { callId: "call0" });
   assert.equal((await call("/api/display/call/alive", { callId: "call0" })).status, 410);
+  await call("/mock/scene/busy");
+  await call("/mock/join/not_started");
+  assert.equal((await call("/api/display/call/join", { booking: "x" })).body.code, "not_started");
+  await call("/mock/join/ok");
+  assert.equal((await call("/api/display/call/join", { booking: "x" })).status, 200);
+  await call("/mock/event/ended");
+  assert.equal((await call("/api/display/state")).body.call, null);
   assert.equal((await call("/api/display/notes")).body.transcribing, true);
 });
 

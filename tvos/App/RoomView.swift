@@ -42,9 +42,10 @@ struct RoomView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 40) {
-                        Upcoming(bookings: Array(info.upcoming.prefix(guestQr.isEmpty ? 6 : 3)), clock: clock, door: false, stale: info.status == .unknown)
+                        Upcoming(bookings: Array(info.upcoming.prefix(guestQr.isEmpty && shareCode == nil ? 6 : 3)), clock: clock, door: false, stale: info.status == .unknown)
                         Spacer(minLength: 0)
-                        ForEach(guestQr) { item in GuestQR(item: item) }
+                        if let share = shareCode { ShareCode(share: share) }
+                        ForEach(guestQr.prefix(shareCode == nil ? 2 : 1)) { item in GuestQR(item: item) }
                     }
                     .frame(width: 600, alignment: .leading)
                 }
@@ -58,6 +59,13 @@ struct RoomView: View {
     }
 
     private var guestQr: [QRItem] { Array(room.guestQr.filter { !$0.qr.isEmpty }.prefix(2)) }
+
+    /// A laptop shares its screen with the code and the address (§8).
+    private var shareCode: Share? {
+        guard state.features?.screenShare == true, let share = state.share, share.code?.isEmpty == false, share.active == nil else { return nil }
+        if let expiresAt = share.expiresAt, expiresAt > 0, expiresAt.date <= now { return nil }
+        return share
+    }
 
     /// "Back" never leads nowhere: it closes the question, then leaves the
     /// room view that a press on the playlist brought; otherwise tvOS's own.
@@ -129,6 +137,18 @@ struct RoomView: View {
                 }
                 .onAppear { focus = .keep }
             } else {
+                if !door, let current = info.current, current.joinable(state.features) {
+                    Button { model.call.openLobby(booking: current) } label: {
+                        ActionLabel(text: L("Join now"), icon: "video.fill", door: false)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel(L("Join the meeting now"))
+                    .accessibilityIdentifier("room.join")
+                } else if !door, let reason = info.current?.join?.reason, info.current?.join?.kind.known == .flowplan, state.features?.calls == true {
+                    Label(reason == "no_media_server" ? L("Calls need a media server on the Flowplan server.") : L("This room cannot join the meeting."), systemImage: "video.slash")
+                        .font(TV.small)
+                        .secondary()
+                }
                 if !info.bookMinutes.isEmpty {
                     Text(L("Book now"))
                         .font(door ? TV.headline : TV.small)
@@ -498,5 +518,50 @@ extension RoomNow.Equipment {
         case .whiteboard: "rectangle.and.pencil.and.ellipsis"
         case .phone: "phone.fill"
         }
+    }
+}
+
+// MARK: - Sharing a laptop screen
+
+/// The code and address a laptop opens to share its screen here (§8).
+private struct ShareCode: View {
+    let share: Share
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 28) {
+            if let url = share.url, let image = QRCode.image(url) {
+                Image(uiImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 170, height: 170)
+                    .padding(12)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Label(L("Share your screen"), systemImage: "laptopcomputer")
+                    .font(TV.body)
+                    .fontWeight(.semibold)
+                if let url = share.url {
+                    Text(Self.short(url))
+                        .font(TV.small)
+                        .secondary()
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                }
+                if let code = share.code {
+                    Text(L("Code %@", code))
+                        .font(TV.headline)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("Share your screen") + ": " + Self.short(share.url ?? "") + ", " + L("Code %@", share.code ?? ""))
+        .accessibilityIdentifier("room.share")
+    }
+
+    /// The address without `https://`, as one types it.
+    static func short(_ url: String) -> String {
+        url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
     }
 }

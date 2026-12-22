@@ -38,6 +38,11 @@ public enum Screen: Sendable, Equatable {
 
     public static let roomLead: TimeInterval = 10 * 60
 
+    public var isUrgentMessage: Bool {
+        if case .message = self { return true }
+        return false
+    }
+
     /// - Parameters:
     ///   - now: the server's time (local time corrected by `at`).
     ///   - joinedCall: the call this display has joined, if any.

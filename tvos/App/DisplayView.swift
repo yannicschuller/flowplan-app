@@ -3,13 +3,13 @@ import SwiftUI
 
 /// What the display shows, decided by `Screen.decide` (Core) every second.
 /// Black screen, messages, the display's name, the room (RoomView), the
-/// playlist (PlaylistView), presenting (PresentView) and the live notes
-/// (NotesView) are done; sharing and calls are placeholders for the next
-/// blocks.
+/// playlist (PlaylistView), presenting (PresentView), the live notes
+/// (NotesView), calls (CallScreen) and a laptop's screen (ShareView).
 struct DisplayView: View {
     let model: DisplayModel
     @State private var images: ImageStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(CallMedia.self) private var media
 
     init(model: DisplayModel) {
         self.model = model
@@ -29,6 +29,15 @@ struct DisplayView: View {
                     if case .playlist = screen, let room = state.room, RoomShortcut.shown(state) {
                         RoomShortcut(model: model, room: room)
                             .playlistRemote(model.content)
+                    }
+                    // The call's lobby, question and the call itself cover
+                    // everything but an urgent message (§3, §8).
+                    if model.call.isActive, !screen.isUrgentMessage {
+                        CallScreen(model: model, state: state, media: media, local: context.date)
+                            // The transcription notice keeps its strip below.
+                            .padding(.bottom, model.notes.transcribing ? TranscribingBadge.room : 0)
+                            .background(Backdrop())
+                            .transition(.opacity)
                     }
                     if let banner = Screen.banner(state, screen: screen, now: now) {
                         InfoBanner(message: banner)
@@ -95,9 +104,10 @@ private struct ScreenView: View {
         case .notes(let room):
             LiveNotesView(model: model, state: state, room: room, now: now, local: Date())
         case .share(let share):
-            Placeholder(icon: "rectangle.on.rectangle.angled", title: L("Screen sharing"), detail: share.name ?? "")
-        case .call(let call):
-            Placeholder(icon: "video", title: call.title ?? "", detail: L("In a call"))
+            ShareView(model: model, share: share, local: Date())
+        case .call:
+            // Drawn by CallScreen above, as long as the room is in the call.
+            Color.clear
         case .welcome:
             WelcomePlaceholder(state: state)
         }

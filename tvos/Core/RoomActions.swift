@@ -103,3 +103,22 @@ extension DisplayModel {
         return roomAskedUntil > (local ?? now())
     }
 }
+
+// MARK: - Sharing a laptop screen (§8)
+
+extension DisplayModel {
+    /// The remote ends a laptop's screen sharing. The screen changes with
+    /// the next state.
+    public func stopShare() {
+        guard let api, phase == .display else { return }
+        Task {
+            do {
+                try await api.stopShare()
+            } catch let error as APIError {
+                log.error("share stop: \(error.code, privacy: .public)")
+                if error == .unauthorized { return self.lostPairing() }
+            } catch {}
+            self.trigger.fire()
+        }
+    }
+}

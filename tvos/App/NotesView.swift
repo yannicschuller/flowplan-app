@@ -177,6 +177,18 @@ struct LiveNotesView: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("notes.room")
+                // The call of the running booking, straight from the notes (§8);
+                // after "Show room", which keeps the first focus.
+                if let current = room.current, current.joinable(model.state?.features) {
+                    Button { model.call.openLobby(booking: current) } label: {
+                        Label(L("Join now"), systemImage: "video.fill")
+                            .font(TV.small)
+                            .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel(L("Join the meeting now"))
+                    .accessibilityIdentifier("room.join")
+                }
                 Text(clock.time(now))
                     .font(TV.headline)
                     .monospacedDigit()
