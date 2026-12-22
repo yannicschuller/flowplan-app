@@ -83,6 +83,10 @@ struct FPEntry: TimelineEntry {
   // its own sentence.
   var status: Int = 0
   var message: String = ""
+  // The clock its times of day show with: the person's time format as the
+  // app handed it over with the profile's session (FPClock, flowplan#1276);
+  // nil: the system's.
+  var hours24: Bool? = nil
 
   var dataKind: String { request ?? kind }
 
@@ -191,6 +195,7 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
       entry.palette = FPPalette.resolve(configuration.color, theme: result.theme.isNull ? lastTheme : result.theme, profile: profile)
       entry.badge = badge
       entry.fetched = result.at
+      entry.hours24 = FPClock.hours24(profile: profile)
       entry.request = request.kind == kind ? nil : request.kind
       // The further answers came with the same request; one the instance
       // does not know (an older Flowplan) is left out.
@@ -266,6 +271,7 @@ extension FPProvider {
     var entry = FPEntry(date: Date(), kind: kind, state: .data, data: FPJSON(["instances": rows]), settings: configuration.settings,
                         stale: answers.contains { $0.stale }, marks: FPActions.marks(), profile: nil, palette: palette)
     entry.fetched = answers.compactMap(\.at).min()
+    entry.hours24 = FPClock.hours24(profile: nil)
     entry.relevance = FPRelevance.of(kind: kind, data: entry.data, at: Date())
     return entry
   }

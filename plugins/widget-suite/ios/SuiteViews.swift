@@ -97,6 +97,9 @@ private struct FPReloadKindKey: EnvironmentKey {
 private struct FPBadgeKey: EnvironmentKey {
   static let defaultValue: FPBadge? = nil
 }
+private struct FPHours24Key: EnvironmentKey {
+  static let defaultValue: Bool? = nil
+}
 
 private struct FPFamilyOverrideKey: EnvironmentKey {
   static let defaultValue: WidgetFamily? = nil
@@ -129,6 +132,12 @@ extension EnvironmentValues {
   var fpBadge: FPBadge? {
     get { self[FPBadgeKey.self] }
     set { self[FPBadgeKey.self] = newValue }
+  }
+  /// The clock of the widget's times of day (FPClock, flowplan#1276; nil:
+  /// the system's).
+  var fpHours24: Bool? {
+    get { self[FPHours24Key.self] }
+    set { self[FPHours24Key.self] = newValue }
   }
 }
 
@@ -292,12 +301,13 @@ enum FPWhen {
     return (name(date, offset: offset), false)
   }
 
-  /// A moment: "Today 14:00", "Tomorrow 09:30", "Friday 14:00", "17 Nov 14:00".
-  static func moment(_ date: Date, now: Date, allDay: Bool = false) -> String {
+  /// A moment: "Today 14:00", "Tomorrow 09:30", "Friday 14:00", "17 Nov 14:00"
+  /// – the time in the person's clock (hours24, FPClock).
+  static func moment(_ date: Date, now: Date, allDay: Bool = false, hours24: Bool?) -> String {
     let offset = days(from: now, to: date)
     let name: String = offset < 0 ? date.formatted(.dateTime.day().month(.abbreviated)) : self.name(date, offset: offset)
     if allDay { return name }
-    return name + " " + date.formatted(date: .omitted, time: .shortened)
+    return name + " " + FPClock.time(date, hours24: hours24)
   }
 
   /// "Today", "Tomorrow", the weekday within a week, else the date.
@@ -498,6 +508,7 @@ struct FPFooter: View {
   let fetched: Date
   let now: Date
   @Environment(\.fpBadge) private var badge
+  @Environment(\.fpHours24) private var hours24
   @FPFamily private var family
 
   private var profileName: String {
@@ -511,9 +522,7 @@ struct FPFooter: View {
 
   var body: some View {
     if now.timeIntervalSince(fetched) > Self.staleAfter {
-      let time: String = Calendar.current.isDate(fetched, inSameDayAs: now)
-        ? fetched.formatted(date: .omitted, time: .shortened)
-        : fetched.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+      let time: String = FPClock.time(fetched, hours24: hours24, withDay: !Calendar.current.isDate(fetched, inSameDayAs: now))
       HStack(spacing: 3) {
         Image(systemName: "exclamationmark.triangle.fill")
           .foregroundStyle(FPStyle.warn)
@@ -525,9 +534,7 @@ struct FPFooter: View {
       .lineLimit(1)
       .frame(height: 12)
     } else {
-      let time: String = Calendar.current.isDate(fetched, inSameDayAs: now)
-        ? fetched.formatted(date: .omitted, time: .shortened)
-        : fetched.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+      let time: String = FPClock.time(fetched, hours24: hours24, withDay: !Calendar.current.isDate(fetched, inSameDayAs: now))
       Text(String(format: L("Updated %@"), time) + profileName)
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -753,6 +760,7 @@ struct FPSuiteView: View {
       .environment(\.fpPalette, dimmed ? FPPalette.dimmed : entry.palette)
       .environment(\.fpProfile, entry.profile)
       .environment(\.fpBadge, entry.badge)
+      .environment(\.fpHours24, entry.hours24)
       .environment(\.fpReloadKind, FPWidgetKind.of(entry.kind))
       .widgetURL(FPLink.with(link, profile: entry.profile))
   }
@@ -1238,6 +1246,7 @@ struct FPCalendarRow: View {
   let compact: Bool
   var join: URL? = nil
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.fpHours24) private var hours24
   @Environment(\.fpPalette) private var palette
 
   var body: some View {
@@ -1249,7 +1258,7 @@ struct FPCalendarRow: View {
             if task {
               Image(systemName: "checklist")
             } else if item["timed"].bool, let start = item["start"].date {
-              Text(start, style: .time)
+              Text(FPClock.time(start, hours24: hours24))
             } else {
               Text(L("All day"))
             }
@@ -1347,9 +1356,9 @@ struct FPCalendarView: View {
     switch family {
     case .accessoryInline:
       if let event = events.first, !event.allDay {
-        Text("\(event.start, style: .time) \(event.title)")
+        Text(FPClock.time(event.start, hours24: entry.hours24) + " " + event.title)
       } else if let next, next["timed"].bool, let start = next["start"].date {
-        Text("\(start, style: .time) \(next["title"].text)")
+        Text(FPClock.time(start, hours24: entry.hours24) + " " + next["title"].text)
       } else {
         Text(next?["title"].text ?? L("Nothing scheduled"))
       }
@@ -1359,7 +1368,7 @@ struct FPCalendarView: View {
         if let event = events.first, !event.allDay {
           VStack(spacing: 0) {
             Image(systemName: "calendar").font(.caption2)
-            Text(event.start, style: .time)
+            Text(FPClock.time(event.start, hours24: entry.hours24))
               .font(.system(.footnote, design: .rounded, weight: .semibold))
               .monospacedDigit()
               .minimumScaleFactor(0.6)
@@ -1370,16 +1379,16 @@ struct FPCalendarView: View {
           Image(systemName: "calendar").font(.title3)
         }
       }
-      .accessibilityLabel(events.first.map { "\($0.title), \($0.when)" } ?? L("Nothing scheduled"))
+      .accessibilityLabel(events.first.map { "\($0.title), \($0.when(entry.hours24))" } ?? L("Nothing scheduled"))
     case .accessoryRectangular:
       VStack(alignment: .leading, spacing: 1) {
         if let event = events.first {
           FPCountdown(event: event, now: entry.date, font: .caption)
           Text(event.title).font(.headline).lineLimit(1).widgetAccentable()
-          Text(event.when).font(.caption2).lineLimit(1)
+          Text(event.when(entry.hours24)).font(.caption2).lineLimit(1)
         } else if let next {
           if next["timed"].bool, let start = next["start"].date {
-            Text(start, style: .time).font(.caption).monospacedDigit()
+            Text(FPClock.time(start, hours24: entry.hours24)).font(.caption).monospacedDigit()
           } else {
             Text(L("All day")).font(.caption)
           }
@@ -1432,7 +1441,7 @@ struct FPNextEventSmall: View {
         Spacer(minLength: 0)
         FPCountdown(event: next, now: entry.date, font: .title3.weight(.bold))
         Text(next.title).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
-        Text(next.when).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        Text(next.when(entry.hours24)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         if let join = next.join {
           FPJoinButton(url: join, compact: true, inSmall: true).padding(.top, 2)
         }

@@ -578,23 +578,37 @@ const headerField = (headers: CustomHeader[]): { headers?: HeaderMap } =>
 // The share extension, the notification buttons and "Copy Flowplan details"
 // read the same session, with the profile's custom headers.
 // shareToken: the share extension's token for sending into a chat
-// (flowplan#955, src/chat-share.ts) – only when there is one.
-export function widgetSessionFor(state: ProfileState, token: string | null, lang: string, headersOf: (id: string) => CustomHeader[] = () => [], shareToken: string | null = null) {
+// (flowplan#955, src/chat-share.ts) – only when there is one. hours24: the
+// clock the profile's times of day show with – the person's time format,
+// on "Automatic" the device's (flowplan#1276, native/clock.ts); left out
+// when unknown (the widgets then follow the system).
+export function widgetSessionFor(
+  state: ProfileState,
+  token: string | null,
+  lang: string,
+  headersOf: (id: string) => CustomHeader[] = () => [],
+  shareToken: string | null = null,
+  hoursOf: (id: string) => boolean | null = () => null,
+) {
   const profile = activeProfile(state);
-  return profile ? { server: profile.server, token: token || null, profile: profile.id, lang, ...headerField(headersOf(profile.id)), ...(token && shareToken ? { shareToken } : {}) } : null;
+  return profile
+    ? { server: profile.server, token: token || null, profile: profile.id, lang, ...headerField(headersOf(profile.id)), ...(token && shareToken ? { shareToken } : {}), ...hoursField(hoursOf(profile.id)) }
+    : null;
 }
+const hoursField = (hours24: boolean | null) => (typeof hours24 === "boolean" ? { hours24 } : {});
 
 // Every profile for the widgets' "Profile" setting, with its own session
 // (each instance only ever gets its own token; the names stay on the
 // phone). Profiles never signed in here come without token: their widgets
 // ask to sign in.
-export type WidgetProfile = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean; headers?: HeaderMap };
+export type WidgetProfile = { id: string; name: string; color: string; colorDark: string; server: string; token: string | null; lang: string; active: boolean; headers?: HeaderMap; hours24?: boolean };
 export function widgetProfilesFor(
   state: ProfileState,
   tokenOf: (id: string) => string | null,
   colorOf: (id: string) => Accent,
   lang: string,
   headersOf: (id: string) => CustomHeader[] = () => [],
+  hoursOf: (id: string) => boolean | null = () => null,
 ): WidgetProfile[] {
   return state.profiles.map((profile) => {
     const color = colorOf(profile.id);
@@ -608,6 +622,7 @@ export function widgetProfilesFor(
       lang,
       active: profile.id === state.active,
       ...headerField(headersOf(profile.id)),
+      ...hoursField(hoursOf(profile.id)),
     };
   });
 }
