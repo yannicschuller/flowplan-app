@@ -1,0 +1,6 @@
+{
+  "phrase.newTask": "Siri phrase on the Apple Watch; keep ${applicationName}.",
+  "plist.NSHealthUpdateUsageDescription": "iOS permission text on the Apple Watch (Apple Health, write only).",
+  "plist.NSMicrophoneUsageDescription": "iOS permission text on the Apple Watch (microphone for voice notes).",
+  "%d of %d done": "Habits: done of total."
+}

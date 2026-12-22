@@ -134,6 +134,7 @@ export type PageMessage =
   // checks it), and the person's "Animations" (src/motion.ts parseMotion).
   | { type: "offlineStatus"; status: unknown }
   | { type: "motion"; value: unknown }
+
   // "Print / PDF" (#424): the page's lean print copy as one HTML document,
   // for the system's print dialog (print.ts printRequest checks it).
   | { type: "print"; html: unknown; title?: unknown; paper?: unknown }
