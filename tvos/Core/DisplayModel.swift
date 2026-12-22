@@ -69,8 +69,6 @@ public final class DisplayModel {
     public private(set) var pairedName: String?
     /// Items that answered `unavailable` (skipped by the playlist).
     public private(set) var skipped: Set<String> = []
-    /// The latest pointer of a presentation (§7), nil hides it.
-    public private(set) var pointer: PresentMove.Point?
     /// `content` events: the newest rev of an item, to load again (§5).
     public private(set) var contentRevs: [String: String] = [:]
 
@@ -78,6 +76,10 @@ public final class DisplayModel {
     public let allowLocalHTTP: Bool
     /// The playlist as it plays: contents, rotation, the remote (§5).
     @ObservationIgnored public let content: ContentModel
+    /// Presenting: slides, pointer, zoom, the remote (§7, Present.swift).
+    @ObservationIgnored public let present: PresentModel
+    /// The live notes of the running booking (§9, LiveNotes.swift).
+    @ObservationIgnored public let notes: NotesModel
 
     @ObservationIgnored private let transport: HTTPTransport
     @ObservationIgnored private let store: PairingStore
@@ -121,6 +123,8 @@ public final class DisplayModel {
         self.sleep = sleep
         launched = now()
         content = ContentModel(disk: contentCache, now: now, sleep: sleep)
+        present = PresentModel(now: now, sleep: sleep)
+        notes = NotesModel(now: now)
     }
 
     // MARK: - What the views ask
@@ -132,11 +136,11 @@ public final class DisplayModel {
         guard let state else { return nil }
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
-        let screen = Screen.decide(state, now: time, skipped: skipped, roomAsked: roomAsked(at: local))
+        let screen = Screen.decide(state, now: time, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.notes != nil)
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local))
+        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.notes != nil)
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.
@@ -157,6 +161,17 @@ public final class DisplayModel {
             return try await api.media(path: path, width: width)
         } catch {
             handle(error, during: "media")
+            throw error
+        }
+    }
+
+    /// A slide of the presentation (§7).
+    public func loadSlide(present id: String, index: Int, etag: String?) async throws -> Fetched<Slide> {
+        guard let api else { throw CancellationError() }
+        do {
+            return try await api.slide(present: id, index: index, etag: etag)
+        } catch {
+            handle(error, during: "slide")
             throw error
         }
     }
@@ -360,6 +375,40 @@ public final class DisplayModel {
             health = ConnectionHealth(lastContact: entry.receivedAt, lastError: "cached")
         }
         content.update(state?.playlist)
+        present.configure(
+            loader: { [weak self] id, index, etag in
+                guard let self else { throw CancellationError() }
+                return try await self.loadSlide(present: id, index: index, etag: etag)
+            },
+            mover: { [weak self] id, index in
+                guard let self, let api = self.api else { throw CancellationError() }
+                do {
+                    try await api.move(present: id, index: index)
+                } catch {
+                    self.handle(error, during: "present")
+                    throw error
+                }
+            },
+            refresh: { [weak self] in
+                self?.etag = nil
+                self?.trigger.fire()
+            }
+        )
+        notes.configure(
+            loader: { [weak self] etag in
+                guard let self, let api = self.api else { throw CancellationError() }
+                do {
+                    return try await api.notes(etag: etag)
+                } catch APIError.status(404, let code, let retryAfter) {
+                    throw APIError.status(404, code: code, retryAfter: retryAfter)
+                } catch {
+                    self.handle(error, during: "notes")
+                    throw error
+                }
+            },
+            streamUp: { [weak self] in self?.streamConnected ?? false }
+        )
+        present.update(state?.present)
         phase = .display
         trigger = Trigger()
         stateTask = Task { await self.stateLoop() }
@@ -375,6 +424,8 @@ public final class DisplayModel {
         heartbeatTask = nil
         trigger.fire()
         streamConnected = false
+        present.clear()
+        notes.clear()
     }
 
     /// 401 on any call: forget the token and pair again (§2).
@@ -435,9 +486,10 @@ public final class DisplayModel {
         clock = ServerClock(serverAt: fresh.at, receivedAt: received)
         etag = tag
         health.succeeded(at: received)
-        if fresh.present?.id != state?.present?.id { pointer = nil }
         state = fresh
         content.update(fresh.playlist)
+        present.update(fresh.present)
+        notes.update(wanted: NotesModel.wanted(fresh, now: serverNow(received)))
         if let server { cache.save(fresh, server: server, receivedAt: received) }
     }
 
@@ -519,10 +571,16 @@ public final class DisplayModel {
             content.invalidate(id, rev: rev)
         case .present(let move):
             guard state?.present?.id == move.id else { return }
-            if let index = move.index { state?.present?.index = index }
-            pointer = move.pointer
-        case .notes, .call:
-            // Notes and calls come with their blocks (§8, §9).
+            if let index = move.index {
+                state?.present?.index = index
+                // The kept state differs from the server's tag now.
+                etag = nil
+            }
+            present.apply(move)
+        case .notes(let rev):
+            notes.changed(rev: rev)
+        case .call:
+            // Calls come with their block (§8).
             break
         case .identify:
             identifyUntil = now().addingTimeInterval(10)
@@ -532,6 +590,8 @@ public final class DisplayModel {
             contentRevs = [:]
             cache.clear()
             content.reset()
+            present.clear()
+            notes.clear()
             trigger.fire()
         case .unknown(let name):
             log.debug("unknown event \(name, privacy: .public)")

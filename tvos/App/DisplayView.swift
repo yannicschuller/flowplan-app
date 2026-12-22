@@ -2,9 +2,10 @@ import FlowplanCore
 import SwiftUI
 
 /// What the display shows, decided by `Screen.decide` (Core) every second.
-/// Black screen, messages, the display's name, the room (RoomView) and the
-/// playlist (PlaylistView) are done; presenting, sharing and calls are
-/// placeholders for the next blocks.
+/// Black screen, messages, the display's name, the room (RoomView), the
+/// playlist (PlaylistView), presenting (PresentView) and the live notes
+/// (NotesView) are done; sharing and calls are placeholders for the next
+/// blocks.
 struct DisplayView: View {
     let model: DisplayModel
     @State private var images: ImageStore
@@ -21,6 +22,8 @@ struct DisplayView: View {
             ZStack {
                 if let state = model.state, let screen = model.screen(at: context.date) {
                     ScreenView(model: model, state: state, screen: screen, now: now)
+                        // Room for the transcription notice below everything.
+                        .padding(.bottom, model.notes.transcribing ? TranscribingBadge.room : 0)
                         .id(key(screen))
                         .transition(.opacity)
                     if case .playlist = screen, let room = state.room, RoomShortcut.shown(state) {
@@ -29,6 +32,11 @@ struct DisplayView: View {
                     }
                     if let banner = Screen.banner(state, screen: screen, now: now) {
                         InfoBanner(message: banner)
+                    }
+                    // On every screen while it holds (§9), the black one too.
+                    if model.notes.transcribing {
+                        TranscribingBadge()
+                            .transition(.opacity)
                     }
                     if screen != .black, model.showsMark(at: context.date) {
                         OfflineMark(since: model.health.lastContact, clock: Clock(state: state))
@@ -60,6 +68,7 @@ struct DisplayView: View {
     private func key(_ screen: Screen) -> String {
         switch screen {
         case .message(let message): "message-\(message.id)"
+        case .notes: "notes"
         default: screen.showing
         }
     }
@@ -82,7 +91,9 @@ private struct ScreenView: View {
         case .playlist(let item):
             PlaylistView(model: model, state: state, item: item, now: now, takesFocus: !RoomShortcut.shown(state))
         case .present(let present):
-            Placeholder(icon: "play.rectangle", title: present.title ?? "", detail: present.by.map { L("%@ presents", $0) } ?? "")
+            PresentView(model: model, presentation: present, local: Date())
+        case .notes(let room):
+            LiveNotesView(model: model, state: state, room: room, now: now, local: Date())
         case .share(let share):
             Placeholder(icon: "rectangle.on.rectangle.angled", title: L("Screen sharing"), detail: share.name ?? "")
         case .call(let call):

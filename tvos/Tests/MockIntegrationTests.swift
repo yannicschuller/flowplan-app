@@ -85,11 +85,38 @@ struct MockIntegrationTests {
         try await mock("/mock/next")
         await until(5, "next slide") { model.state?.present?.index == 1 }
         try await mock("/mock/event/point")
-        await until(5, "pointer") { model.pointer != nil }
+        await until(5, "pointer") { model.present.pointer != nil }
         try await mock("/mock/event/identify")
         await until(5, "identify") { (model.identifyUntil ?? .distantPast) > Date() }
         try await mock("/mock/scene/busy")
         await until(5, "busy") { model.state?.present == nil }
+    }
+
+    @Test func t3_presentingAndNotes() async throws {
+        try await mock("/mock/scene/present")
+        await until(5, "first slide") { model.present.shownIndex == 0 && model.present.slides[1] != nil }
+        // The remote moves the server's presentation as well.
+        model.present.step(by: 1)
+        #expect(model.present.shownIndex == 1)
+        await until(5, "server at slide 2") { model.state?.present?.index == 1 && model.present.pendingMove == nil }
+        try await mock("/mock/event/zoom")
+        await until(5, "zoom") { model.present.zoom?.scale == 2 }
+        try await mock("/mock/prev")
+        await until(5, "back to slide 1") { model.present.shownIndex == 0 && model.present.zoom == nil }
+        try await mock("/mock/scene/busy")
+        await until(5, "busy") { model.state?.present == nil }
+        await until(5, "notes") { model.notes.notes != nil }
+        #expect(model.notes.transcribing)
+        if case .notes = model.screen() {} else { Issue.record("no notes on screen: \(model.screen()?.showing ?? "-")") }
+        try await mock("/mock/notes/add")
+        await until(5, "new task") { model.notes.notes?.tasks.count == 3 }
+        #expect(model.notes.isNew("task|Aufgabe 3 aus dem Gespräch|Anna", at: Date()))
+        try await mock("/mock/notes/transcribing")
+        await until(5, "not transcribed") { !model.notes.transcribing }
+        try await mock("/mock/notes/hidden")
+        await until(5, "notes hidden") { model.notes.notes == nil }
+        if case .room = model.screen() {} else { Issue.record("not the room: \(model.screen()?.showing ?? "-")") }
+        try await mock("/mock/notes/reset")
     }
 
     @Test func t4_failureKeepsTheState() async throws {
