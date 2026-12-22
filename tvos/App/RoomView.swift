@@ -559,6 +559,9 @@ private struct ShareCode: View {
                     Text(L("Code %@", PairStart.group(code)))
                         .font(TV.headline)
                         .monospacedDigit()
+                        // All eight characters, smaller rather than cut.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
             }
         }

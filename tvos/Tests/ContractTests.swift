@@ -380,6 +380,15 @@ struct ContractTests {
         newer.version = 2
         model.apply(newer, etag: nil)
         #expect(model.needsUpdate)
+        // Read again: the tag of the newer state, the known one comes back with 200.
+        transport.clear("/api/display/state")
+        transport.on("/api/display/state", json: try String(decoding: JSONEncoder().encode(newer), as: UTF8.self), headers: ["ETag": "\"v2\""])
+        await model.refreshState()
+        #expect(model.needsUpdate)
+        transport.clear("/api/display/state")
+        transport.on("/api/display/state", 304)
+        await model.refreshState()
+        #expect(transport.requests.last { $0.url?.path == "/api/display/state" }?.value(forHTTPHeaderField: "If-None-Match") == "\"v2\"", "the newer state's tag is kept")
         #expect(model.state == before, "the last view stays")
         model.apply(try Fixture.decode(DisplayState.self, "state-free"), etag: nil)
         #expect(!model.needsUpdate)

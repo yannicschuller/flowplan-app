@@ -271,8 +271,8 @@ private struct RecordingQuestion: View {
 
     var body: some View {
         ZStack {
-            // Dark enough that nothing of the call reads through the question.
-            Color.black.opacity(0.93).ignoresSafeArea()
+            // Nothing of the call reads through the question.
+            Color.black.ignoresSafeArea()
             VStack(spacing: 40) {
                 Image(systemName: "record.circle")
                     .font(.system(size: 100))

@@ -512,6 +512,9 @@ public final class DisplayModel {
             // Not understood: the last view stays (§3).
             if !needsUpdate { log.error("state version \(fresh.version, privacy: .public) is newer than this app") }
             needsUpdate = true
+            // Its tag, so that the next change (back to a known version
+            // too) is not a 304.
+            etag = tag
             health.succeeded(at: received)
             return
         }

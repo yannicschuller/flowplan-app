@@ -286,6 +286,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     // "call": another display of the room is in the call (state.call alone).
     call = name === "call" ? { callId: "call0", title: "Sprint-Planung", since: now - 5 * MIN } : null;
     recording = null;
+    consents.length = 0;
     notes = NOTES();
     send("state");
   }

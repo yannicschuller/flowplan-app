@@ -135,17 +135,19 @@ private struct ScreenView: View {
 /// and this line says that the app needs an update (§3).
 struct UpdateNotice: View {
     var body: some View {
-        VStack {
-            Label(L("This Flowplan server needs a newer version of the app on this Apple TV."), systemImage: "arrow.down.app")
-                .font(TV.small.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .background(.black.opacity(0.7), in: Capsule())
-                .accessibilityIdentifier("display.update")
-            Spacer()
-        }
-        .padding(TV.margin / 2)
+        // Bottom left, clear of the room's QR codes on the right.
+        Label(L("This Flowplan server needs a newer version of the app on this Apple TV."), systemImage: "arrow.down.app")
+            .font(TV.small.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 18))
+            .frame(maxWidth: 1000, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, TV.margin)
+            .padding(.bottom, TV.margin / 2)
+            .accessibilityIdentifier("display.update")
     }
 }
 
