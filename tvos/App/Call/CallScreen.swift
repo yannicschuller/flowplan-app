@@ -39,7 +39,7 @@ struct CallScreen: View {
         case .consent:
             ConsentView(call: call)
         case .inCall, .reconnecting:
-            InCallView(call: call, engine: media.engine, local: local)
+            InCallView(model: model, engine: media.engine, local: local)
         case .ended(let reason):
             CallStatus(icon: reason.icon, title: title, text: reason.sentence, cancel: nil)
         }

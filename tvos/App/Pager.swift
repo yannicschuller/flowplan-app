@@ -60,7 +60,10 @@ struct PagedStack<Row: View>: View {
             .animation(.easeInOut(duration: reduceMotion ? 0.3 : 0.6), value: pages.isEmpty ? -1 : page % pages.count)
             .onChange(of: pages.count, initial: true) { _, pages in report(max(1, pages)) }
         }
-        .onChange(of: count) { _, _ in heights = [:] }
+        // Rows that remain keep their heights (a row reports only when its
+        // height changes, so clearing all would never be filled again);
+        // rows that went away are forgotten.
+        .onChange(of: count) { _, count in heights = heights.filter { $0.key < count } }
     }
 
     private func ranges(available: CGFloat) -> [Range<Int>] {
@@ -102,7 +105,10 @@ struct FitStack<Row: View>: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .clipped()
         }
-        .onChange(of: count) { _, _ in heights = [:] }
+        // Rows that remain keep their heights (a row reports only when its
+        // height changes, so clearing all would never be filled again);
+        // rows that went away are forgotten.
+        .onChange(of: count) { _, count in heights = heights.filter { $0.key < count } }
     }
 
     private func fitting(available: CGFloat) -> Int {

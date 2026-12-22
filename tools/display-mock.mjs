@@ -11,9 +11,15 @@
 //   /mock                       what is possible
 //   /mock/scene/<name>          free | busy | private | checkin | wall | off |
 //                               present | board-present | message | share | call | recording
-//   /mock/event/<event>         identify | reload | caption | point | recording | ended
+//   /mock/event/<event>         identify | reload | caption | point | zoom | clear | recording | ended
+//                               (point: the pointer, zoom: 2× around a point,
+//                               clear: neither)
 //   /mock/join/<answer>         ok | not_started | full: how the next joins answer
 //   /mock/next, /mock/prev      the presentation's next or previous slide
+//   /mock/notes/<step>          add (a task, a decision, the summary grows) |
+//                               done (the first open task done) | transcribing
+//                               (on and off) | long (many of everything) |
+//                               hidden (404 no_notes) | reset
 //   /mock/fail/<status>         every /api/display answer fails (0: works again)
 //   /mock/drop/<n>              the next n room actions happen, but their answer is
 //                               lost (the connection breaks): the app tries again
@@ -23,7 +29,7 @@
 //   /mock/unpair                the token ends (401: back to pairing)
 //   /mock/off, /mock/on         displays switched off (403 displays_off) and on
 //   /mock/content/<variant>     normal | long (long names, many items: pages
-//                               and "+14 more") | empty (empty lists)
+//                               and "+14 more"; very full slides) | empty (empty lists)
 //   /mock/only/<type>           the playlist has only that item (all: every one)
 //   /mock/rotate/<seconds>      rotateSeconds of the playlist (default 15)
 //   /mock/gone/<type>           that item answers `unavailable` (none: all back)
@@ -154,6 +160,12 @@ const EMPTY = {
 };
 const VARIANTS = { normal: CONTENT, long: LONG, empty: EMPTY };
 
+// Slides as full as a slide gets: they still have to fit on the screen.
+const FULL_SLIDES = [
+  [h(1, "Alles auf einer Folie"), ...Array.from({ length: 6 }, (_, i) => p(`Absatz ${i + 1}: ${"Ein langer Satz, der zeigt, wie voll eine Folie werden kann, bevor sie kleiner wird. ".repeat(3)}`)), { type: "list", ordered: false, items: Array.from({ length: 24 }, (_, i) => ({ spans: [text(`Punkt ${i + 1} mit etwas Text`)], depth: i % 3 })) }],
+  [h(1, "Tabelle und Bild"), { type: "table", header: true, rows: Array.from({ length: 14 }, (_, r) => Array.from({ length: 6 }, (_, c) => [text(r === 0 ? `Spalte ${c + 1}` : `${r * 100 + c} €`)])) }, { type: "image", imageUrl: "/api/display/media/photo", width: 1600, height: 900 }, p("Darunter noch ein Absatz.")],
+  [h(1, "Kurz")],
+];
 const SLIDES = Array.from({ length: 6 }, (_, i) => ({ type: "slide", blocks: i === 0 ? [h(1, "Quartalsbericht"), p("Q4, Stand Dezember")] : [h(1, `Folie ${i + 1}`), { type: "list", ordered: true, items: ["Umsatz", "Kosten", "Ausblick"].map((t) => ({ spans: [text(t)], depth: 0 })) }, ...(i % 2 ? [{ type: "image", imageUrl: "/api/display/media/photo", width: 1600, height: 900 }] : [])] }));
 const PICTURES = { logo: [320, 96, [65, 70, 230]], photo: [1600, 900, [70, 130, 120]], board: [1920, 1080, [230, 225, 210]] };
 
@@ -188,6 +200,33 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let rotate = 15;
   const gone = new Set();
   const contents = () => VARIANTS[variant] ?? CONTENT;
+  // A new presentation (another id) when the slides change.
+  const presentId = () => (variant === "long" ? "present-long" : "present0");
+  const slides = () => (variant === "long" ? [...SLIDES.slice(0, 1), ...FULL_SLIDES.map((blocks) => ({ type: "slide", blocks })), ...SLIDES.slice(1)] : SLIDES);
+  // The live notes of the running booking (§9), changed with /mock/notes.
+  const NOTES = () => ({ version: 1, shown: true, transcribing: true, tasks: [{ text: "Angebot schicken", person: "Ben", due: day(2), done: false }, { text: "Raum buchen", done: true }], decisions: [{ text: "Start ist am Montag" }], summary: [] });
+  let notes = NOTES();
+  const notesBody = () => ({ title: "Sprint-Planung", agenda: [{ type: "list", ordered: true, items: ["Rückblick", "Ziele", "Verschiedenes"].map((t) => ({ spans: [text(t)], depth: 0 })) }], tasks: notes.tasks, decisions: notes.decisions, transcribing: notes.transcribing, summary: notes.summary });
+  const notesRev = () => `n${notes.version}`;
+  function changeNotes(step) {
+    if (step === "add") {
+      const n = notes.tasks.length + 1;
+      notes.tasks = [...notes.tasks, { text: `Aufgabe ${n} aus dem Gespräch`, person: n % 2 ? "Anna" : undefined, done: false }];
+      notes.decisions = [...notes.decisions, { text: `Entscheidung ${notes.decisions.length + 1}` }];
+      notes.summary = [...notes.summary, p(`Abschnitt ${notes.summary.length + 1} der Zusammenfassung: besprochen wurden Ziele und nächste Schritte.`)];
+    } else if (step === "done") {
+      const open = notes.tasks.find((t) => !t.done);
+      if (open) open.done = true;
+    } else if (step === "transcribing") notes.transcribing = !notes.transcribing;
+    else if (step === "long") {
+      notes.tasks = Array.from({ length: 22 }, (_, i) => ({ text: `Aufgabe ${i + 1}: ${LONG_NAME}`, person: i % 3 ? "Ben" : undefined, due: i % 4 ? undefined : day(i), done: i % 5 === 0 }));
+      notes.decisions = Array.from({ length: 12 }, (_, i) => ({ text: `Entscheidung ${i + 1}: ${LONG_NAME}` }));
+      notes.summary = Array.from({ length: 10 }, (_, i) => p(`Absatz ${i + 1} der Zusammenfassung. ${LONG_NAME}.`));
+    } else if (step === "hidden") notes.shown = false;
+    else if (step === "reset") notes = NOTES();
+    if (step !== "reset") notes.version++;
+    send("notes", { rev: notesRev() });
+  }
 
   const media = (publish) => ({ url: env.LIVEKIT_URL, token: livekitToken(env, "room-mock", publish), expiresAt: Date.now() + 5 * MIN });
   const send = (event, data = {}) => {
@@ -206,6 +245,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     }[name] ?? [at(-10, 35, { checkin: { required: true, done: true, by: now } }), ...later];
     slide = 0;
     call = null;
+    notes = NOTES();
     send("state");
   }
   const publicBooking = (b) => {
@@ -256,7 +296,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       message: scene === "message" ? { id: "m1", text: "Probealarm um 11 Uhr. Bitte bleiben Sie am Platz.", level: "urgent", until: now + 10 * MIN } : null,
       room: wall ? null : room(),
       playlist: { rotateSeconds: rotate, items: Object.keys(CONTENT).filter((type) => only === "all" || only === type).map((type) => ({ id: type, type, title: contents()[type].title, rev: rev(type), seconds: null })), until: now + 60 * MIN },
-      present: presenting ? { id: "present0", kind: scene === "present" ? "slides" : "board", title: "Quartalsbericht", by: "Anna", count: SLIDES.length, index: slide } : null,
+      present: presenting ? { id: presentId(), kind: scene === "present" ? "slides" : "board", title: "Quartalsbericht", by: "Anna", count: slides().length, index: slide } : null,
       call,
       share: { code: shareCode, url: `https://flowplan.example/share-screen/${shareCode}`, expiresAt: now + 15 * MIN, active: scene === "share" && livekit ? { name: "Laptop von Ben", media: media(false) } : null },
       features: { book: true, checkin: true, calls: true, screenShare: true, notes: true },
@@ -336,7 +376,9 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       if (what === "scene") setScene(value);
       else if (what === "event") {
         if (value === "caption") send("call", { callId: "call0", type: "captions", name: "Anna", text: "Dann fangen wir mit dem Angebot an." });
-        else if (value === "point") send("present", { id: "present0", index: slide, pointer: { x: 0.6, y: 0.4 } });
+        else if (value === "point") send("present", { id: presentId(), index: slide, pointer: { x: 0.6, y: 0.4 } });
+        else if (value === "zoom") send("present", { id: presentId(), index: slide, pointer: { x: 0.3, y: 0.35 }, zoom: { x: 0.3, y: 0.35, scale: 2 } });
+        else if (value === "clear") send("present", { id: presentId(), index: slide });
         else if (value === "recording") send("call", { callId: "call0", type: "recording" });
         else if (value === "ended") {
           call = null;
@@ -345,9 +387,10 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         }
         else send(value);
       } else if (what === "next" || what === "prev") {
-        slide = Math.max(0, Math.min(SLIDES.length - 1, slide + (what === "next" ? 1 : -1)));
-        send("present", { id: "present0", index: slide });
-      } else if (what === "fail") fail = Number(value) || 0;
+        slide = Math.max(0, Math.min(slides().length - 1, slide + (what === "next" ? 1 : -1)));
+        send("present", { id: presentId(), index: slide });
+      } else if (what === "notes") changeNotes(value);
+      else if (what === "fail") fail = Number(value) || 0;
       else if (what === "drop") drop = Number(value) || 0;
       else if (what === "join") joinAnswer = ["not_started", "full"].includes(value) ? value : "ok";
       else if (what === "slow") slow = Number(value) || 0;
@@ -445,17 +488,17 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     }
     if (area === "present") {
       if (request.method === "POST") {
-        slide = Math.max(0, Math.min(SLIDES.length - 1, Number(body.index) || 0));
-        send("present", { id: "present0", index: slide });
+        slide = Math.max(0, Math.min(slides().length - 1, Number(body.index) || 0));
+        send("present", { id: presentId(), index: slide });
         return reply(200, { ok: true });
       }
       const n = Number(index);
-      if (!SLIDES[n]) return reply(404, { error: "Nicht gefunden.", code: "not_found" });
-      return tagged(scene === "board-present" ? { index: n, type: "picture", imageUrl: "/api/display/media/board", width: 1920, height: 1080 } : { index: n, ...SLIDES[n] });
+      if (!slides()[n]) return reply(404, { error: "Nicht gefunden.", code: "not_found" });
+      return tagged(scene === "board-present" ? { index: n, type: "picture", imageUrl: "/api/display/media/board", width: 1920, height: 1080 } : { index: n, ...slides()[n] });
     }
     if (area === "notes") {
-      if (!room().current) return reply(404, { error: "Keine Notizen.", code: "no_notes" });
-      return tagged({ rev: "n1", title: "Sprint-Planung", agenda: [{ type: "list", ordered: true, items: ["Rückblick", "Ziele", "Verschiedenes"].map((t) => ({ spans: [text(t)], depth: 0 })) }], tasks: [{ text: "Angebot schicken", person: "Ben", due: day(2), done: false }, { text: "Raum buchen", done: true }], decisions: [{ text: "Start ist am Montag" }], transcribing: true, summary: [] });
+      if (!room().current || !notes.shown) return reply(404, { error: "Keine Notizen.", code: "no_notes" });
+      return tagged({ rev: notesRev(), ...notesBody() });
     }
     return reply(404, { error: "Nicht gefunden.", code: "not_found" });
   });

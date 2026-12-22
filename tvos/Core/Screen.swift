@@ -13,6 +13,9 @@ public enum Screen: Sendable, Equatable {
     /// `power.on == false`: a black screen.
     case black
     case room(Room)
+    /// The live notes of the running booking, in place of the room view
+    /// of a room display (§9).
+    case notes(Room)
     case playlist(PlaylistItem)
     case welcome
 
@@ -26,7 +29,8 @@ public enum Screen: Sendable, Equatable {
         case .present: "present"
         case .share: "share"
         case .black: "off"
-        case .room: "room"
+        // The contract has no word for the notes yet (see the pull request).
+        case .room, .notes: "room"
         case .playlist(let item): item.id
         case .welcome: "welcome"
         }
@@ -46,13 +50,19 @@ public enum Screen: Sendable, Equatable {
     ///   - shownSince: when the playlist started; rotation counts from it.
     ///   - roomAsked: someone pressed a button on the playlist of a room
     ///     display: the room view comes before the playlist for a while.
-    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0), roomAsked: Bool = false) -> Screen {
+    ///   - notes: live notes of the running booking are there: a room
+    ///     display shows them instead of the room view while it runs
+    ///     (unless the room view was asked for).
+    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0), roomAsked: Bool = false, notes: Bool = false) -> Screen {
         if let message = activeMessage(state, now: now), message.isUrgent { return .message(message) }
         if let call = state.call, let joinedCall, call.callId == joinedCall { return .call(call) }
         if let present = state.present { return .present(present) }
         if let active = state.share?.active { return .share(active) }
         if !state.isOn { return .black }
-        if let room = state.room, roomIsDue(room, now: now) || (roomAsked && state.display?.kind.known != .wall) { return .room(room) }
+        if let room = state.room, roomIsDue(room, now: now) || (roomAsked && state.display?.kind.known != .wall) {
+            if notes, !roomAsked, state.display?.kind.known == .room, isRunning(room, now: now) { return .notes(room) }
+            return .room(room)
+        }
         if let item = PlaylistClock.current(state.playlist, now: now, skipped: skipped, since: shownSince) { return .playlist(item) }
         if let room = state.room, state.display?.kind.known != .wall { return .room(room) }
         return .welcome
@@ -69,6 +79,12 @@ public enum Screen: Sendable, Equatable {
     public static func banner(_ state: DisplayState, screen: Screen, now: Date) -> AdminMessage? {
         guard screen != .black, let message = activeMessage(state, now: now), !message.isUrgent else { return nil }
         return message
+    }
+
+    /// A booking is running now.
+    public static func isRunning(_ room: Room, now: Date) -> Bool {
+        guard let current = room.current else { return false }
+        return current.start.date <= now && current.end.date > now
     }
 
     /// Within 10 minutes before and during a booking.

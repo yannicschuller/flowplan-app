@@ -7,9 +7,11 @@ import SwiftUI
 /// for 6 seconds; the bar of the remote, which hides after a while. The
 /// microphone's state and a recording stay on screen all the time.
 struct InCallView: View {
-    let call: CallModel
+    let model: DisplayModel
     let engine: LiveKitEngine
     let local: Date
+
+    private var call: CallModel { model.call }
 
     @FocusState private var focus: Control?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,9 +27,16 @@ struct InCallView: View {
             VStack(spacing: 20) {
                 topLine
                     .frame(height: 64)
-                stage
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .bottom) { captions.padding(.bottom, 70) }
+                HStack(alignment: .top, spacing: 32) {
+                    stage
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .bottom) { captions.padding(.bottom, 70) }
+                    // The meeting's live notes, when the organizer shows them (§9).
+                    if model.notes.notes != nil {
+                        NotesColumn(model: model, local: local)
+                            .frame(width: 560)
+                    }
+                }
                 bottomLine(controls: controls)
                     .frame(height: 84)
             }

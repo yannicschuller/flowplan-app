@@ -65,7 +65,15 @@ final class CallUITests: XCTestCase {
 
         // The room view offers the call and the laptop's code.
         XCTAssert(app.buttons["room.join"].waitForExistence(timeout: 40))
-        XCTAssert(app.descendants(matching: .any)["room.share"].exists, "code and address for a laptop")
+        // With live notes the booking shows them; the room view has the laptop's code.
+        let notesRoom = app.buttons["notes.room"]
+        if notesRoom.exists {
+            sleep(1)
+            shot("20-notes-join")
+            focus(notesRoom)
+            remote.press(.select)
+        }
+        XCTAssert(app.descendants(matching: .any)["room.share"].waitForExistence(timeout: 5), "code and address for a laptop")
         sleep(1)
         shot("21-room-join")
 
@@ -180,7 +188,7 @@ final class CallUITests: XCTestCase {
         XCTAssert(stop.waitForExistence(timeout: 3), "Back shows it, never leaves")
         focus(stop)
         remote.press(.select)
-        XCTAssert(app.buttons["room.join"].waitForExistence(timeout: 20), "back in the room view")
+        XCTAssert(app.buttons["room.join"].waitForExistence(timeout: 20), "back in the room view or the notes")
         XCTAssertEqual(try mock("/mock")["scene"] as? String, "busy")
     }
 }
