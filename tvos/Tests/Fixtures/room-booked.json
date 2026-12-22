@@ -1,0 +1,193 @@
+{
+  "ok": true,
+  "state": {
+    "version": 1,
+    "at": 1797905647129,
+    "zone": "Europe/Berlin",
+    "lang": "de",
+    "hour12": false,
+    "display": {
+      "id": "display0",
+      "name": "Besprechungsraum Alster",
+      "kind": "room"
+    },
+    "brand": {
+      "name": "Beispiel GmbH",
+      "accent": "#4146E6",
+      "logoUrl": "/api/display/media/logo"
+    },
+    "appearance": "dark",
+    "power": {
+      "on": true,
+      "until": 1797912847129
+    },
+    "message": null,
+    "room": {
+      "id": "room0",
+      "name": "Alster",
+      "capacity": 8,
+      "equipment": [
+        "screen",
+        "camera",
+        "whiteboard",
+        "phone"
+      ],
+      "status": "busy",
+      "statusUntil": 1797907447129,
+      "current": {
+        "id": "d63194e9-f65e-4405-a0d3-fe4491a84338",
+        "start": 1797905647129,
+        "end": 1797907447129,
+        "private": false,
+        "checkin": null,
+        "title": "Spontan gebucht",
+        "organizer": "Besprechungsraum Alster",
+        "join": {
+          "kind": "flowplan",
+          "available": false,
+          "reason": "no_media_server"
+        },
+        "canEnd": true,
+        "canExtend": [
+          15,
+          30
+        ]
+      },
+      "next": [
+        {
+          "id": "1e2dc5f6-34b0-4182-91ff-24a916cb33c0",
+          "start": 1797911047128,
+          "end": 1797912847128,
+          "private": false,
+          "checkin": null,
+          "title": "Kundentermin ACME",
+          "organizer": "Ben Kurz",
+          "join": {
+            "kind": "flowplan",
+            "available": false,
+            "reason": "no_media_server"
+          },
+          "canEnd": true,
+          "canExtend": [
+            15,
+            30
+          ]
+        },
+        {
+          "id": "903a65d7-3b3d-45ad-a953-71875bd1de9b",
+          "start": 1797914647128,
+          "end": 1797916447128,
+          "private": true,
+          "checkin": null,
+          "join": null,
+          "canEnd": true,
+          "canExtend": [
+            15,
+            30
+          ]
+        }
+      ],
+      "book": {
+        "minutes": [
+          15,
+          30,
+          60
+        ],
+        "maxMinutes": 60
+      },
+      "guestQr": [
+        {
+          "id": "q1",
+          "title": "Gäste-WLAN",
+          "text": "Netz: Gast",
+          "qr": "WIFI:T:WPA;S:Gast;P:willkommen;;"
+        }
+      ],
+      "source": "flowplan"
+    },
+    "playlist": {
+      "rotateSeconds": 15,
+      "items": [
+        {
+          "id": "dashboard",
+          "type": "dashboard",
+          "title": "Vertrieb",
+          "rev": "e280522f",
+          "seconds": null
+        },
+        {
+          "id": "announcements",
+          "type": "announcements",
+          "title": "Neues im Haus",
+          "rev": "089b5342",
+          "seconds": null
+        },
+        {
+          "id": "roomPlan",
+          "type": "roomPlan",
+          "title": "Räume",
+          "rev": "93dcbb0d",
+          "seconds": null
+        },
+        {
+          "id": "board",
+          "type": "board",
+          "title": "Team-Board",
+          "rev": "d0961fda",
+          "seconds": null
+        },
+        {
+          "id": "calendar",
+          "type": "calendar",
+          "title": "Diese Woche",
+          "rev": "e6751d68",
+          "seconds": null
+        },
+        {
+          "id": "welcome",
+          "type": "welcome",
+          "title": "Willkommen",
+          "rev": "9698bcf2",
+          "seconds": null
+        },
+        {
+          "id": "qr",
+          "type": "qr",
+          "title": "Für Gäste",
+          "rev": "85a7e26d",
+          "seconds": null
+        },
+        {
+          "id": "page",
+          "type": "page",
+          "title": "Hausordnung",
+          "rev": "9298d3cb",
+          "seconds": null
+        },
+        {
+          "id": "picture",
+          "type": "picture",
+          "title": "Whiteboard",
+          "rev": "6c76c325",
+          "seconds": null
+        }
+      ],
+      "until": 1797909247129
+    },
+    "present": null,
+    "call": null,
+    "share": {
+      "code": "4821",
+      "url": "https://flowplan.example/share-screen/4821",
+      "expiresAt": 1797906547129,
+      "active": null
+    },
+    "features": {
+      "book": true,
+      "checkin": true,
+      "calls": true,
+      "screenShare": true,
+      "notes": true
+    }
+  }
+}

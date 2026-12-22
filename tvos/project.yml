@@ -90,9 +90,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile.core-tests
         GENERATE_INFOPLIST_FILE: YES
+  # The room view driven with the remote against the running mock
+  # (tools/display-mock.mjs): its own scheme, so `npm run tvos:test` stays
+  # without a mock. See UITests/RoomUITests.swift.
   FlowplanUITests:
-    # The app on screen against the mock: only with FLOWPLAN_MOCK
-    # (TEST_RUNNER_FLOWPLAN_MOCK=http://localhost:4400), else skipped.
     type: bundle.ui-testing
     platform: tvOS
     sources:
@@ -110,14 +111,21 @@ schemes:
       targets:
         Flowplan: all
         FlowplanCoreTests: [test]
-        FlowplanUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - FlowplanCoreTests
-        - FlowplanUITests
       gatherCoverageData: false
     archive:
       config: Release
+  FlowplanUITests:
+    build:
+      targets:
+        Flowplan: all
+        FlowplanUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - FlowplanUITests

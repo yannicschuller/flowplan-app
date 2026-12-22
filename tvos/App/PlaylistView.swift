@@ -9,6 +9,9 @@ struct PlaylistView: View {
     let state: DisplayState
     let item: PlaylistItem
     let now: Date
+    /// False when another control holds the focus (the room shortcut of a
+    /// room display): left and right then reach the playlist through it.
+    var takesFocus = true
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.images) private var images
@@ -49,17 +52,8 @@ struct PlaylistView: View {
                 .padding(-200)
                 .ignoresSafeArea()
         }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($focused)
-        .onAppear { focused = true }
-        .onMoveCommand { direction in
-            switch direction {
-            case .left: player.move(by: -1)
-            case .right: player.move(by: 1)
-            default: break
-            }
-        }
+        .modifier(PlaylistFocus(active: takesFocus, focused: $focused))
+        .playlistRemote(player)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(content?.title ?? item.title ?? "")
         .accessibilityHint(player.playable.count > 1 ? L("Left and right show the previous or next content.") : "")
@@ -97,6 +91,38 @@ struct PlaylistView: View {
     private func prefetchNext() async {
         guard let images, let next = player.next, case .ready(let content) = player.slot(next.id) else { return }
         await images.prefetch(ContentPictures.paths(content).map { ($0.path, Int(CGFloat($0.width) * max(1, displayScale))) })
+    }
+}
+
+/// The whole screen takes the focus, without a focus effect, so the remote's
+/// left and right arrive.
+private struct PlaylistFocus: ViewModifier {
+    let active: Bool
+    var focused: FocusState<Bool>.Binding
+
+    func body(content: Self.Content) -> some View {
+        if active {
+            content
+                .focusable()
+                .focusEffectDisabled()
+                .focused(focused)
+                .onAppear { focused.wrappedValue = true }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Left and right on the remote: the previous or next item.
+    func playlistRemote(_ player: ContentModel) -> some View {
+        onMoveCommand { direction in
+            switch direction {
+            case .left: player.move(by: -1)
+            case .right: player.move(by: 1)
+            default: break
+            }
+        }
     }
 }
 

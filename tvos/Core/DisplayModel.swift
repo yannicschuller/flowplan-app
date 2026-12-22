@@ -58,6 +58,13 @@ public final class DisplayModel {
     public private(set) var streamConnected = false
     /// The display's name is shown large until then (`identify`).
     public private(set) var identifyUntil: Date?
+    /// The room button being sent (RoomActions.swift); nil when none is.
+    public internal(set) var roomPress: RoomPress?
+    /// The sentence after a press, shown until `roomNoticeUntil`.
+    public internal(set) var roomNotice: RoomNotice?
+    public internal(set) var roomNoticeUntil: Date?
+    /// Someone pressed a button on the playlist: the room view stays until then.
+    public internal(set) var roomAskedUntil: Date?
     /// The name the server gave when pairing, until the state names it.
     public private(set) var pairedName: String?
     /// Items that answered `unavailable` (skipped by the playlist).
@@ -76,18 +83,18 @@ public final class DisplayModel {
     @ObservationIgnored private let store: PairingStore
     @ObservationIgnored private let preferences: DisplayPreferences
     @ObservationIgnored private let cache: StateCache
-    @ObservationIgnored private let now: @MainActor () -> Date
+    @ObservationIgnored let now: @MainActor () -> Date
     @ObservationIgnored private let random: @MainActor () -> Double
-    @ObservationIgnored private let sleep: @Sendable (TimeInterval) async throws -> Void
+    @ObservationIgnored let sleep: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored private let launched: Date
 
-    @ObservationIgnored private var api: DisplayAPI?
+    @ObservationIgnored var api: DisplayAPI?
     @ObservationIgnored private var etag: String?
     @ObservationIgnored private var pairingTask: Task<Void, Never>?
     @ObservationIgnored private var stateTask: Task<Void, Never>?
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var heartbeatTask: Task<Void, Never>?
-    @ObservationIgnored private var trigger = Trigger()
+    @ObservationIgnored var trigger = Trigger()
     @ObservationIgnored private var parser = SSEParser()
     @ObservationIgnored private var lastSign = Date.distantPast
 
@@ -125,11 +132,11 @@ public final class DisplayModel {
         guard let state else { return nil }
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
-        let screen = Screen.decide(state, now: time, skipped: skipped)
+        let screen = Screen.decide(state, now: time, skipped: skipped, roomAsked: roomAsked(at: local))
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []))
+        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local))
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.
@@ -371,7 +378,7 @@ public final class DisplayModel {
     }
 
     /// 401 on any call: forget the token and pair again (§2).
-    private func lostPairing() {
+    func lostPairing() {
         log.info("token refused, pairing again")
         guard let server else { return }
         store.delete()
@@ -423,7 +430,7 @@ public final class DisplayModel {
         }
     }
 
-    private func apply(_ fresh: DisplayState, etag tag: String?) {
+    func apply(_ fresh: DisplayState, etag tag: String?) {
         let received = now()
         clock = ServerClock(serverAt: fresh.at, receivedAt: received)
         etag = tag

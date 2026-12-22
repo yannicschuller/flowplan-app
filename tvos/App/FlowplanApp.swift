@@ -22,10 +22,10 @@ struct FlowplanApp: App {
                 .onAppear {
                     model.start()
                     #if DEBUG
-                        // `-FlowplanServer http://localhost:4400`: pairs with the
-                        // mock by itself (screenshots, long runs in the simulator).
-                        if case .setup = model.phase, let address = UserDefaults.standard.string(forKey: "FlowplanServer") {
-                            model.submit(address: address)
+                        // UI tests and screenshots: `-FlowplanServer <address>`
+                        // pairs with that server (the mock) without typing.
+                        if case .setup = model.phase, let server = UserDefaults.standard.string(forKey: "FlowplanServer") {
+                            model.submit(address: server)
                         }
                     #endif
                 }

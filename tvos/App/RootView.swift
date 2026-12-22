@@ -8,7 +8,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Backdrop()
             content
                 .modifier(BurnInShift(active: model.phase == .display))
         }

@@ -13,8 +13,16 @@
   "%1$d of %2$d": "Position of the content on the TV in its list, e.g. 3 of 9",
   "%@ cannot be shown here": "%@ is a kind of content the TV cannot draw, e.g. Video",
   "%@ of the target": "%@ is a percentage, e.g. 62 %",
-  "%d seats": "Seats in a meeting room",
+  "%d seats": "How many people fit into a meeting room",
   "+%d more": "Under a list that was cut short on the TV: how many items are not shown",
   "Due %@": "%@ is a date, e.g. 24 Dec",
-  "Overdue: %@": "%@ is a date, e.g. 24 Dec"
+  "Overdue: %@": "%@ is a date, e.g. 24 Dec",
+  "Check in within %@": "%@ is a countdown in minutes and seconds, e.g. 4:59; after it the room is freed",
+  "%d min": "Button after \"Book now\" on the TV next to a meeting room: book it for %d minutes (short)",
+  "+%d min": "Button: extend the running booking by %d minutes (short)",
+  "Keep it": "Answer to \"End this booking now?\": do not end it",
+  "QR code: %@": "Read by VoiceOver; %@ is what the QR code is for, e.g. Guest Wi-Fi",
+  "Show room %@": "Button over a dashboard: show the meeting room (%@ is its name) to book it",
+  "Whiteboard": "Equipment of a meeting room",
+  "Screen": "Equipment of a meeting room: a TV or projector"
 }

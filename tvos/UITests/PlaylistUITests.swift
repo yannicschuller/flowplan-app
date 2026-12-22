@@ -36,6 +36,15 @@ final class PlaylistUITests: XCTestCase {
         remote.press(.right)
         XCTAssertTrue(app.staticTexts["Räume"].waitForExistence(timeout: 10) || app.staticTexts["Neues im Haus"].waitForExistence(timeout: 1))
         try mock("/mock/gone/none")
+        // A room display: the room shortcut holds the focus, left and
+        // right still move through the playlist.
+        try mock("/mock/scene/free")
+        XCTAssertTrue(app.buttons["room.shortcut"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Räume"].exists)
+        remote.press(.right)
+        XCTAssertTrue(app.staticTexts["Team-Board"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["room.shortcut"].exists)
         try mock("/mock/rotate/15")
+        try mock("/mock/scene/busy")
     }
 }
