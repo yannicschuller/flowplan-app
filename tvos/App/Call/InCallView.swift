@@ -1,0 +1,306 @@
+import FlowplanCore
+import LiveKit
+import SwiftUI
+
+/// The call (displays.md §8): the gallery, the speaker large, a shared
+/// screen large with a strip; names, who is muted and who speaks; captions
+/// for 6 seconds; the bar of the remote, which hides after a while. The
+/// microphone's state and a recording stay on screen all the time.
+struct InCallView: View {
+    let call: CallModel
+    let engine: LiveKitEngine
+    let local: Date
+
+    @FocusState private var focus: Control?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Control: Hashable { case microphone, camera, view, leave, wake }
+
+    var body: some View {
+        let controls = call.controlsVisible(at: local)
+        ZStack {
+            Color.black.ignoresSafeArea()
+            // Marks above, pictures in the middle, the bar below: nothing
+            // covers a name.
+            VStack(spacing: 20) {
+                topLine
+                    .frame(height: 64)
+                stage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) { captions.padding(.bottom, 70) }
+                bottomLine(controls: controls)
+                    .frame(height: 84)
+            }
+            .padding(.horizontal, TV.margin)
+            .padding(.vertical, TV.margin / 2)
+            if !controls {
+                // Hidden bar: any press brings it back, nothing else happens.
+                Button { call.touched() } label: { Color.clear }
+                    .buttonStyle(Invisible())
+                    .focused($focus, equals: .wake)
+                    .ignoresSafeArea()
+                    .accessibilityLabel(L("Show the controls"))
+                    .accessibilityIdentifier("call.wake")
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onMoveCommand { _ in call.touched() }
+        // Back never leaves the call (that is "Leave"): it shows or hides the bar.
+        .onExitCommand { controls ? call.hideControls() : call.touched() }
+        .onChange(of: controls) { _, shown in focus = shown ? .microphone : .wake }
+        .onAppear {
+            call.touched()
+            focus = .microphone
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: controls)
+    }
+
+    // MARK: The pictures
+
+    @ViewBuilder private var stage: some View {
+        switch call.layout() {
+        case .alone:
+            VStack(spacing: 28) {
+                Image(systemName: "person.2.wave.2")
+                    .font(.system(size: 110))
+                Text(L("Waiting for others to join …"))
+                    .font(TV.headline)
+            }
+            .foregroundStyle(.white.opacity(0.85))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .combine)
+        case .gallery(let tiles, let more):
+            let columns = tiles.count <= 1 ? 1 : tiles.count <= 4 ? 2 : 3
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columns), spacing: 20) {
+                ForEach(tiles) { tile in
+                    TileView(tile: tile, engine: engine, large: columns == 1)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) { MoreBadge(more: more) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .large(let main, let strip, let more):
+            VStack(spacing: 20) {
+                TileView(tile: main, engine: engine, large: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if !strip.isEmpty {
+                    HStack(spacing: 20) {
+                        ForEach(strip) { tile in
+                            TileView(tile: tile, engine: engine, large: false)
+                                .aspectRatio(16 / 9, contentMode: .fit)
+                        }
+                        MoreBadge(more: more)
+                    }
+                    .frame(height: 190)
+                }
+            }
+        }
+    }
+
+    // MARK: Around the pictures
+
+    private var topLine: some View {
+        HStack(alignment: .top, spacing: 24) {
+            if call.recording {
+                // While recorded, always on screen (§8).
+                Label(L("Recording"), systemImage: "record.circle.fill")
+                    .font(TV.small.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(Color(red: 0.75, green: 0.08, blue: 0.1), in: Capsule())
+                    .accessibilityLabel(L("This meeting is being recorded"))
+                    .accessibilityIdentifier("call.recording")
+            }
+            if call.phase == .reconnecting {
+                Label(L("Connecting again …"), systemImage: "wifi.exclamationmark")
+                    .font(TV.small)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.reconnecting")
+            }
+            if call.isViewer {
+                Label(L("The room is a viewer: without an iPhone it has no camera and no microphone."), systemImage: "eye")
+                    .font(TV.small)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.viewer")
+            }
+            Spacer()
+            if call.sendsCamera, let video = engine.localVideo {
+                SwiftUIVideoView(video, layoutMode: .fill, mirrorMode: .mirror)
+                    .frame(width: 240, height: 135)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .frame(height: 64, alignment: .top)
+                    .accessibilityLabel(L("This room's camera"))
+            }
+        }
+    }
+
+    private var captions: some View {
+        VStack(spacing: 8) {
+            ForEach(call.shownCaptions(at: local)) { line in
+                (Text(line.name.isEmpty ? "" : line.name + ": ").bold() + Text(line.text))
+                    .font(TV.body)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("call.captions")
+    }
+
+    private func bottomLine(controls: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: 32) {
+            // The microphone's state, always.
+            Label(call.sendsMicrophone ? L("Microphone on") : L("Microphone off"), systemImage: call.sendsMicrophone ? "mic.fill" : "mic.slash.fill")
+                .font(TV.body.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+                .background(call.sendsMicrophone ? Color.black.opacity(0.6) : Color(red: 0.7, green: 0.1, blue: 0.1), in: Capsule())
+                .accessibilityIdentifier("call.mic.state")
+            Spacer(minLength: 0)
+            if controls {
+                HStack(spacing: 28) {
+                    ControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.devices.microphone && call.publish.microphone) {
+                        call.toggleMicrophone()
+                    }
+                    .focused($focus, equals: .microphone)
+                    .accessibilityIdentifier("call.mic")
+                    ControlButton(text: call.sendsCamera ? L("Camera off") : L("Camera on"), icon: call.sendsCamera ? "video.slash.fill" : "video.fill", enabled: call.devices.camera && call.publish.camera) {
+                        call.toggleCamera()
+                    }
+                    .focused($focus, equals: .camera)
+                    .accessibilityIdentifier("call.camera")
+                    ControlButton(text: call.view == .gallery ? L("Speaker view") : L("Gallery view"), icon: call.view == .gallery ? "person.crop.rectangle" : "square.grid.2x2", enabled: true) {
+                        call.toggleView()
+                    }
+                    .focused($focus, equals: .view)
+                    .accessibilityIdentifier("call.view")
+                    ControlButton(text: L("Leave"), icon: "phone.down.fill", enabled: true, role: .destructive) {
+                        call.leave()
+                    }
+                    .focused($focus, equals: .leave)
+                    .accessibilityIdentifier("call.leave")
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+private struct ControlButton: View {
+    let text: String
+    let icon: String
+    let enabled: Bool
+    var role: ButtonRole?
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) {
+            Label(text, systemImage: icon)
+                .font(TV.body)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
+        .disabled(!enabled)
+        .accessibilityLabel(text)
+    }
+}
+
+/// A button without a face, to catch the remote while the bar is hidden.
+private struct Invisible: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.contentShape(Rectangle())
+    }
+}
+
+private struct MoreBadge: View {
+    let more: Int
+
+    var body: some View {
+        if more > 0 {
+            Text(L("+%d more", more))
+                .font(TV.small.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(.black.opacity(0.7), in: Capsule())
+                .padding(12)
+        }
+    }
+}
+
+/// A person or a shared screen: the picture, or the initials without one;
+/// the name, muted, and a frame while speaking (never colour alone: the
+/// microphone's symbol says muted, the frame is thick).
+private struct TileView: View {
+    let tile: CallTile
+    let engine: LiveKitEngine
+    let large: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color(white: 0.16)
+            if tile.video, let track = engine.video(device: tile.device, screen: tile.kind == .screen) {
+                SwiftUIVideoView(track, layoutMode: tile.kind == .screen ? .fit : .fill)
+            } else {
+                Text(initials)
+                    .font(.system(size: large ? 120 : 56, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            HStack(spacing: 10) {
+                if tile.kind == .screen {
+                    Image(systemName: "rectangle.on.rectangle")
+                } else if tile.muted {
+                    Image(systemName: "mic.slash.fill")
+                        .foregroundStyle(Color(red: 1, green: 0.45, blue: 0.42))
+                }
+                Text(tile.kind == .screen ? L("Screen of %@", tile.name) : tile.name)
+                    .lineLimit(1)
+            }
+            .font((large ? TV.body : TV.small).weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.black.opacity(contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: 10))
+            .padding(12)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(tile.speaking ? Color.green : .clear, lineWidth: large ? 8 : 6)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private var initials: String {
+        let words = tile.name.split(separator: " ").prefix(2)
+        return words.compactMap(\.first).map(String.init).joined().uppercased()
+    }
+
+    private var label: String {
+        if tile.kind == .screen { return L("Screen of %@", tile.name) }
+        var parts = [tile.name]
+        if tile.muted { parts.append(L("muted")) }
+        if tile.speaking { parts.append(L("speaking")) }
+        return parts.joined(separator: ", ")
+    }
+}

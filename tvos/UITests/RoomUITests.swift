@@ -33,7 +33,8 @@ final class RoomUITests: XCTestCase {
 
     /// Moves the focus to `element` with the arrows.
     private func focus(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        for direction in [XCUIRemote.Button.left, .right, .up, .down] {
+        // Twice around: a button in another row may need a turn after a step down.
+        for direction in [XCUIRemote.Button.left, .right, .up, .down, .left, .right, .up, .down] {
             for _ in 0..<6 where !element.hasFocus { remote.press(direction) }
             if element.hasFocus { return }
         }

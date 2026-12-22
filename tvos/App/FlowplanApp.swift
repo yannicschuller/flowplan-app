@@ -5,6 +5,7 @@ import UIKit
 @main
 struct FlowplanApp: App {
     @State private var model = DisplayModel(device: .current, allowLocalHTTP: FlowplanApp.allowLocalHTTP)
+    @State private var media = CallMedia()
     @Environment(\.scenePhase) private var scenePhase
 
     /// Plain http to the local network only in a debug build (the mock).
@@ -19,7 +20,9 @@ struct FlowplanApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
+                .environment(media)
                 .onAppear {
+                    media.attach(to: model.call)
                     model.start()
                     #if DEBUG
                         // UI tests and screenshots: `-FlowplanServer <address>`
@@ -31,6 +34,8 @@ struct FlowplanApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.becameActive() }
+                    // Standby or the home screen: the room leaves its call (§8).
+                    if phase == .background { Task { await model.enteredBackground() } }
                 }
                 .onChange(of: model.keepsAwake, initial: true) { _, awake in
                     // No screen saver while something is shown.

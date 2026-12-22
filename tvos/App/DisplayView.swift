@@ -8,6 +8,7 @@ import SwiftUI
 struct DisplayView: View {
     let model: DisplayModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(CallMedia.self) private var media
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -19,6 +20,12 @@ struct DisplayView: View {
                         .transition(.opacity)
                     if case .playlist = screen, let room = state.room, state.display?.kind.known != .wall {
                         RoomShortcut(model: model, room: room)
+                    }
+                    // The call's lobby, question and the call itself cover
+                    // everything but an urgent message (§3, §8).
+                    if model.call.isActive, !screen.isUrgentMessage {
+                        CallScreen(model: model, state: state, media: media, local: context.date)
+                            .transition(.opacity)
                     }
                     if let banner = Screen.banner(state, screen: screen, now: now) {
                         InfoBanner(message: banner)
@@ -66,9 +73,10 @@ private struct ScreenView: View {
         case .present(let present):
             Placeholder(icon: "play.rectangle", title: present.title ?? "", detail: present.by.map { L("%@ presents", $0) } ?? "")
         case .share(let share):
-            Placeholder(icon: "rectangle.on.rectangle.angled", title: L("Screen sharing"), detail: share.name ?? "")
-        case .call(let call):
-            Placeholder(icon: "video", title: call.title ?? "", detail: L("In a call"))
+            ShareView(model: model, share: share, local: Date())
+        case .call:
+            // Drawn by CallScreen above, as long as the room is in the call.
+            Color.clear
         case .welcome:
             WelcomePlaceholder(state: state)
         }
