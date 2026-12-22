@@ -55,14 +55,25 @@ final class LiveKitEngine: CallEngine {
         await room.disconnect()
     }
 
+    /// The lobby asks for camera and microphone; a call that was sent here
+    /// has none, so the system's question comes with the first press.
+    private func askAccess(for type: AVMediaType, _ on: Bool) async throws {
+        guard on, !(await LiveKitSDK.ensureDeviceAccess(for: [type])) else { return }
+        throw LiveKitError(.deviceAccessDenied)
+    }
+
+    var canPublish: Bool { room.connectionState == .connected && room.localParticipant.permissions.canPublish }
+
     func setMicrophone(_ on: Bool) async throws {
         guard room.connectionState == .connected else { return }
+        try await askAccess(for: .audio, on)
         try await room.localParticipant.setMicrophone(enabled: on)
         report()
     }
 
     func setCamera(_ on: Bool) async throws {
         guard room.connectionState == .connected else { return }
+        try await askAccess(for: .video, on)
         if on { CenterStage.prefer() }
         try await room.localParticipant.setCamera(enabled: on, captureOptions: CameraCaptureOptions(device: cameraDevice, dimensions: .h720_169, fps: 30))
         report()
@@ -110,7 +121,9 @@ final class LiveKitEngine: CallEngine {
     }
 
     fileprivate func disconnected(_ error: LiveKitError?) {
-        guard !leaving else { return }
+        // The end of a connection that was left on purpose may be reported
+        // when the next one is already on its way.
+        guard !leaving, room.connectionState == .disconnected else { return }
         // Removed, the room deleted or a server shutdown: the call is over
         // for this room; anything else is worth another try.
         let final: Bool

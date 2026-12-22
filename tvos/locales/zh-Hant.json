@@ -182,5 +182,20 @@
   "Join and listen": "加入並收聽",
   "Join the meeting": "加入會議",
   "Please update Flowplan": "請更新 Flowplan",
-  "This Flowplan server needs a newer version of the app on this Apple TV.": "此 Flowplan 伺服器需要此 Apple TV 上較新版本的 App。"
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "此 Flowplan 伺服器需要此 Apple TV 上較新版本的 App。",
+  "Sent by %@": "由 %@ 傳送",
+  "Sent to this display": "已傳送到此顯示器",
+  "%@ is sending a meeting to this display …": "%@ 正在將會議傳送到此顯示器…",
+  "A meeting is being sent to this display …": "正在將會議傳送到此顯示器…",
+  "It has not worked yet. This display tries again by itself.": "尚未成功。此顯示器會自動重試。",
+  "End it here": "在此結束",
+  "This display only watches and listens": "此顯示器僅觀看和收聽",
+  "The meeting on this display has ended.": "此顯示器上的會議已結束。",
+  "This display may not join this meeting.": "此顯示器不能加入此會議。",
+  "The server does not allow speaking from this display.": "伺服器不允許從此顯示器發言。",
+  "Microphone and camera could not be switched on. Please try again.": "無法開啟麥克風和相機。請再試一次。",
+  "The microphone could not be switched on.": "無法開啟麥克風。",
+  "The camera could not be switched on.": "無法開啟相機。",
+  "Switching on …": "正在開啟…",
+  "Microphone and camera stay off until somebody here switches them on.": "在有人於此處開啟之前，麥克風和相機保持關閉。"
 }

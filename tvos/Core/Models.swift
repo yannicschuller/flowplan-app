@@ -98,6 +98,9 @@ public struct DisplayState: Codable, Sendable, Equatable {
     @Safe public var playlist: Playlist?
     @Safe public var present: Present?
     @Safe public var call: CallState?
+    /// Somebody sent their running call here (§8, #1518); absent on an
+    /// older server.
+    @Safe public var sent: Sent?
     @Safe public var share: Share?
     @Safe public var features: Features?
 
@@ -165,6 +168,27 @@ public struct CallState: Codable, Sendable, Equatable {
     @Default<Blank> public var callId: String
     @Safe public var title: String?
     @Safe public var since: Millis?
+}
+
+/// A call somebody sent to this display: it joins by itself (§8, #1518).
+public struct Sent: Codable, Sendable, Equatable {
+    /// Of the sending, not of the call: a new one is a new sending, also
+    /// of the same call.
+    @Default<Blank> public var id: String
+    @Default<Blank> public var callId: String
+    @Safe public var title: String?
+    /// Who sent it; may be empty.
+    @Safe public var by: String?
+    /// A display of one's own (`kind: wall`): it only watches and listens.
+    @Default<False> public var listens: Bool
+
+    /// Nothing can be joined without both.
+    public var isValid: Bool { !id.isEmpty && !callId.isEmpty }
+    /// The sender's name, or nil when nobody is named.
+    public var sender: String? {
+        guard let name = by?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
 }
 
 public struct Share: Codable, Sendable, Equatable {
@@ -311,6 +335,21 @@ public struct CallJoin: Codable, Sendable, Equatable {
     @Safe public var publish: Publish?
     @Default<False> public var captions: Bool
     @Safe public var recording: Recording?
+    /// Only for a call that was sent here.
+    @Safe public var sent: SentJoin?
+}
+
+/// `sent` of the join answer: whether somebody at the display may switch
+/// microphone and camera on (`call/speak`).
+public struct SentJoin: Codable, Sendable, Equatable {
+    @Safe public var by: String?
+    @Default<False> public var speak: Bool
+}
+
+/// The answer of `call/speak`.
+public struct SpeakAnswer: Codable, Sendable, Equatable {
+    @Safe public var publish: Publish?
+    @Safe public var media: Media?
 }
 
 public struct Publish: Codable, Sendable, Equatable {

@@ -43,6 +43,11 @@ final class FakeTransport: HTTPTransport, @unchecked Sendable {
         lock.withLock { answers[path, default: []].append(Answer(status: status, body: data, headers: headers)) }
     }
 
+    /// From now on only this answer.
+    func replace(_ path: String, _ status: Int = 200, json: String) {
+        lock.withLock { answers[path] = [Answer(status: status, body: Data(json.utf8))] }
+    }
+
     func clear(_ path: String) { lock.withLock { answers[path] = nil } }
 
     func count(_ path: String) -> Int { lock.withLock { requests.filter { $0.url?.path == path }.count } }

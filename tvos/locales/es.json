@@ -182,5 +182,20 @@
   "Join and listen": "Unirse y escuchar",
   "Join the meeting": "Unirse a la reunión",
   "Please update Flowplan": "Actualiza Flowplan",
-  "This Flowplan server needs a newer version of the app on this Apple TV.": "Este servidor de Flowplan necesita una versión más reciente de la app en este Apple TV."
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "Este servidor de Flowplan necesita una versión más reciente de la app en este Apple TV.",
+  "Sent by %@": "Enviado por %@",
+  "Sent to this display": "Enviado a esta pantalla",
+  "%@ is sending a meeting to this display …": "%@ está enviando una reunión a esta pantalla …",
+  "A meeting is being sent to this display …": "Se está enviando una reunión a esta pantalla …",
+  "It has not worked yet. This display tries again by itself.": "Aún no ha funcionado. Esta pantalla lo vuelve a intentar sola.",
+  "End it here": "Terminar aquí",
+  "This display only watches and listens": "Esta pantalla solo ve y escucha",
+  "The meeting on this display has ended.": "La reunión en esta pantalla ha terminado.",
+  "This display may not join this meeting.": "Esta pantalla no puede unirse a esta reunión.",
+  "The server does not allow speaking from this display.": "El servidor no permite hablar desde esta pantalla.",
+  "Microphone and camera could not be switched on. Please try again.": "No se pudieron encender el micrófono y la cámara. Inténtalo de nuevo.",
+  "The microphone could not be switched on.": "No se pudo encender el micrófono.",
+  "The camera could not be switched on.": "No se pudo encender la cámara.",
+  "Switching on …": "Encendiendo …",
+  "Microphone and camera stay off until somebody here switches them on.": "El micrófono y la cámara siguen apagados hasta que alguien aquí los encienda."
 }

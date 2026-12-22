@@ -22,6 +22,12 @@
 //                               here yes records, no stops it)
 //                               takeover: another display of the room joins the
 //                               call; this one gets `ended`, state.call stays
+//   /mock/sent/<how>            somebody sends their call here (§8, #1518), a new
+//                               one each time: anna | unnamed | quiet (nobody may
+//                               speak here) | recorded (428 until the room agrees)
+//                               | off; on the scene `wall` it only listens
+//   /mock/speak/<answer>        call/speak: ok | late (the running connection never
+//                               gets the right, the new `media` has it) | denied
 //   /mock/join/<answer>         ok | not_started | full | listeners (a webinar: the
 //                               room only listens): how the next joins answer
 //   /mock/source/<source>       flowplan | external (an external calendar: no
@@ -197,6 +203,18 @@ function storeZone(now) {
 }
 
 const base64url = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
+// The media server gives a running connection the right to send, as the
+// server does after call/speak (LiveKit's RoomService). Best effort.
+function livekitAllow(env, identity, publish) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ iss: env.LIVEKIT_KEY, sub: "mock", nbf: now - 5, exp: now + 60, video: { room: "display-mock", roomAdmin: true } })}`;
+  const jwt = `${body}.${createHmac("sha256", env.LIVEKIT_SECRET).update(body).digest("base64url")}`;
+  void fetch(`${env.LIVEKIT_URL.replace(/^ws/, "http")}/twirp/livekit.RoomService/UpdateParticipant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+    body: JSON.stringify({ room: "display-mock", identity, permission: { can_subscribe: true, can_publish: publish, can_publish_data: false, can_publish_sources: publish ? ["MICROPHONE", "CAMERA"] : [] } }),
+  }).catch(() => {});
+}
 function livekitToken(env, identity, publish) {
   const now = Math.floor(Date.now() / 1000);
   const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ iss: env.LIVEKIT_KEY, sub: identity, name: "Raum Alster", nbf: now - 5, exp: now + 300, metadata: JSON.stringify({ person: identity, device: identity, room: true }), video: { room: "display-mock", roomJoin: true, canSubscribe: true, canPublish: publish, canPublishData: false, canPublishSources: publish ? ["microphone", "camera"] : [] } })}`;
@@ -232,6 +250,17 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let source = "flowplan";
   let stateVersion = 1;
   let joinAnswer = "ok";
+  // The call that was sent here: { id, title, by, how, joined, granted, at }.
+  let sent = null;
+  let speakAnswer = "ok";
+  // What the display asked of it (for the tests).
+  let sentLog = { joins: 0, speaks: 0, leaves: 0 };
+  const listens = () => scene === "wall";
+  const currentSent = () => {
+    // Not joined for 3 minutes: taken out.
+    if (sent && !sent.joined && Date.now() > sent.at + 3 * MIN) sent = null;
+    return sent && { id: sent.id, callId: "call0", title: sent.title, by: sent.by, listens: listens() };
+  };
   let variant = "normal";
   let only = "all";
   let rotate = 15;
@@ -286,6 +315,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     // "call": another display of the room is in the call (state.call alone).
     call = name === "call" ? { callId: "call0", title: "Sprint-Planung", since: now - 5 * MIN } : null;
     recording = null;
+    sent = null;
     consents.length = 0;
     notes = NOTES();
     send("state");
@@ -348,6 +378,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       playlist: { rotateSeconds: rotate, items: Object.keys(CONTENT).filter((type) => only === "all" || only === type).map((type) => ({ id: type, type, title: contents()[type].title, rev: rev(type), seconds: null })), until: now + 60 * MIN },
       present: presenting ? { id: presentId(), kind: scene === "present" ? "slides" : "board", title: "Quartalsbericht", by: "Anna", count: slides().length, index: slide } : null,
       call,
+      sent: currentSent(),
       // Null while black (§8); during a call the laptop's screen goes into the call.
       share: scene === "off" ? null : { ...currentShare(), url: `https://flowplan.example/share-screen/${currentShare().code}`, active: scene === "share" && livekit && !call ? { name: "Laptop von Ben", media: media(false) } : null },
       features: { book: true, checkin: true, calls: true, screenShare: true, notes: true },
@@ -383,7 +414,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     return [200, { ok: true, state: state() }];
   }
   // In a webinar the room only listens (§8).
-  const publish = () => (joinAnswer === "listeners" ? { microphone: false, camera: false, screen: false } : { microphone: true, camera: true, screen: false });
+  const sentAnswer = () => (sent ? { sent: { by: sent.by, speak: !listens() && sent.how !== "quiet" } } : {});
+  const publish = () => (joinAnswer === "listeners" || (sent && !sent.granted) ? { microphone: false, camera: false, screen: false } : { microphone: true, camera: true, screen: false });
   function callAction(action, body) {
     if (action === "join") {
       if (!livekit) return [409, { error: "Dafür braucht der Server einen Medienserver.", code: "no_media_server" }];
@@ -391,9 +423,25 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       // the answer and a fresh media, the connection stays.
       if (body.callId && typeof body.consent === "boolean" && call && body.callId === call.callId) {
         consents.push(body.consent);
+        if (sent) {
+          // Every fresh join closes the sending again.
+          sent.granted = false;
+          livekitAllow(env, "room-mock", false);
+        }
         recording = body.consent && recording ? { ...recording, status: "recording" } : null;
         send("call", { callId: call.callId, type: "recording", recording });
-        return [200, { callId: call.callId, title: call.title, media: media(joinAnswer !== "listeners"), me: "room-mock", publish: publish(), captions: true, recording }];
+        return [200, { callId: call.callId, title: call.title, media: media(joinAnswer !== "listeners"), me: "room-mock", publish: publish(), captions: true, recording, ...sentAnswer() }];
+      }
+      if (body.callId) {
+        if (!currentSent() || body.callId !== "call0") return [410, { error: "Der Anruf ist beendet.", code: "ended" }];
+        sentLog.joins++;
+        if (sent.how === "recorded" && !listens() && !body.consent) return [428, { error: "Dieser Anruf wird aufgezeichnet.", code: "consent" }];
+        sent.joined = true;
+        sent.granted = false;
+        call = { callId: "call0", title: sent.title, since: Date.now() };
+        recording = sent.how === "recorded" ? { status: "recording", kind: "av", by: "Anna" } : null;
+        send("state");
+        return [200, { callId: "call0", title: sent.title, media: media(false), me: "room-mock", publish: publish(), captions: false, recording, ...sentAnswer() }];
       }
       if (scene === "recording" && !body.consent) return [428, { error: "Dieser Anruf wird aufgezeichnet.", code: "consent" }];
       if (joinAnswer === "not_started") return [409, { error: "Der Anruf hat noch nicht begonnen.", code: "not_started" }];
@@ -403,9 +451,20 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       send("state");
       return [200, { callId: "call0", title: "Sprint-Planung", media: media(joinAnswer !== "listeners"), me: "room-mock", publish: publish(), captions: true, recording }];
     }
-    if (action === "token") return livekit ? [200, { media: media(true) }] : [409, { error: "Kein Medienserver.", code: "no_media_server" }];
+    if (action === "token") return livekit ? [200, { media: media(!sent || sent.granted) }] : [409, { error: "Kein Medienserver.", code: "no_media_server" }];
     if (action === "alive") return call ? [200, { ok: true }] : [410, { error: "Der Anruf ist beendet.", code: "ended" }];
+    if (action === "media" && sent && !sent.granted) return [403, { error: "Hier hat noch niemand etwas eingeschaltet.", code: "not_allowed" }];
+    if (action === "speak") {
+      sentLog.speaks++;
+      if (!sent || !call) return [410, { error: "Der Anruf ist beendet.", code: "ended" }];
+      if (speakAnswer === "denied" || !sentAnswer().sent.speak) return [403, { error: "Dieses Display hört nur zu.", code: "not_allowed" }];
+      sent.granted = true;
+      if (speakAnswer !== "late") livekitAllow(env, "room-mock", true);
+      return [200, { publish: publish(), media: media(true) }];
+    }
     if (action === "leave") {
+      if (sent) sentLog.leaves++;
+      sent = null;
       call = null;
       send("state");
     }
@@ -467,6 +526,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
           send("state");
         } else if (value === "ended") {
           call = null;
+          sent = null;
           send("call", { callId: "call0", type: "ended" });
           send("state");
         }
@@ -480,6 +540,16 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       else if (what === "join") {
         joinAnswer = ["not_started", "full", "listeners"].includes(value) ? value : "ok";
         send("state");
+      } else if (what === "sent") {
+        // The server ends whatever call this display is in.
+        if (call) send("call", { callId: call.callId, type: "ended" });
+        call = null;
+        recording = null;
+        sentLog = { joins: 0, speaks: 0, leaves: 0 };
+        sent = ["anna", "unnamed", "quiet", "recorded"].includes(value) ? { id: randomUUID(), title: listens() ? "Sprint-Planung" : "Meeting", by: value === "unnamed" ? "" : "Anna Berg", how: value, joined: false, granted: false, at: Date.now() } : null;
+        send("state");
+      } else if (what === "speak") {
+        speakAnswer = ["late", "denied"].includes(value) ? value : "ok";
       } else if (what === "source") {
         source = ["external", "external-shown"].includes(value) ? value : "flowplan";
         send("state");
@@ -517,7 +587,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         for (const stream of streams) stream.end();
       }
       if (["kind", "appearance", "off"].includes(what)) send("state");
-      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, sent: currentSent(), sentLog, granted: !!sent?.granted, speak: speakAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 

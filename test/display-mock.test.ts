@@ -225,3 +225,32 @@ test("calls after the contract's last changes: a recording asks, webinars, exter
   assert.equal((await call("/api/display/state")).body.room.current.title, "Sprint-Planung");
   await call("/mock/source/flowplan");
 });
+
+test("a call that is sent here: joined by its id, no right to send before call/speak, ended by leave", async () => {
+  for (const path of ["/mock/fail/0", "/mock/on", "/mock/scene/busy", "/mock/join/ok", "/mock/speak/ok"]) await call(path);
+  await pairAgain();
+  assert.equal((await call("/api/display/state")).body.sent, null);
+  await call("/mock/sent/anna");
+  const { sent } = (await call("/api/display/state")).body;
+  assert.deepEqual([sent.callId, sent.by, sent.listens], ["call0", "Anna Berg", false]);
+  const joined = (await call("/api/display/call/join", { callId: "call0" })).body;
+  assert.deepEqual(joined.sent, { by: "Anna Berg", speak: true });
+  assert.deepEqual(joined.publish, { microphone: false, camera: false, screen: false });
+  assert.equal((await call("/api/display/call/media", { callId: "call0", mic: true, cam: false })).status, 403);
+  assert.equal((await call("/api/display/call/speak", { callId: "call0" })).body.publish.microphone, true);
+  assert.equal((await call("/api/display/call/media", { callId: "call0", mic: true, cam: false })).status, 200);
+  await call("/api/display/call/leave", { callId: "call0" });
+  assert.equal((await call("/api/display/state")).body.sent, null);
+  assert.equal((await call("/api/display/call/join", { callId: "call0" })).status, 410);
+  // Recorded: the room agrees first. A wall is never asked and never speaks.
+  await call("/mock/sent/recorded");
+  assert.notEqual((await call("/api/display/state")).body.sent.id, sent.id);
+  assert.equal((await call("/api/display/call/join", { callId: "call0" })).status, 428);
+  assert.equal((await call("/api/display/call/join", { callId: "call0", consent: true })).body.recording.status, "recording");
+  await call("/mock/scene/wall");
+  await call("/mock/sent/recorded");
+  assert.equal((await call("/api/display/state")).body.sent.listens, true);
+  assert.equal((await call("/api/display/call/join", { callId: "call0" })).body.sent.speak, false);
+  assert.equal((await call("/api/display/call/speak", { callId: "call0" })).status, 403);
+  await call("/mock/sent/off");
+});

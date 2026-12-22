@@ -46,6 +46,8 @@ public enum Screen: Sendable, Equatable {
     /// - Parameters:
     ///   - now: the server's time (local time corrected by `at`).
     ///   - joinedCall: the call this display has joined, if any.
+    ///   - sentCall: the call that was sent here (§8), from the first try to
+    ///     join on; `state.call` does not matter then.
     ///   - skipped: playlist items that answered `unavailable`.
     ///   - shownSince: when the playlist started; rotation counts from it.
     ///   - roomAsked: someone pressed a button on the playlist of a room
@@ -53,8 +55,9 @@ public enum Screen: Sendable, Equatable {
     ///   - notes: live notes of the running booking are there: a room
     ///     display shows them instead of the room view while it runs
     ///     (unless the room view was asked for).
-    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0), roomAsked: Bool = false, notes: Bool = false) -> Screen {
+    public static func decide(_ state: DisplayState, now: Date, joinedCall: String? = nil, sentCall: CallState? = nil, skipped: Set<String> = [], shownSince: Date = Date(timeIntervalSince1970: 0), roomAsked: Bool = false, notes: Bool = false) -> Screen {
         if let message = activeMessage(state, now: now), message.isUrgent { return .message(message) }
+        if let sentCall { return .call(sentCall) }
         if let call = state.call, let joinedCall, call.callId == joinedCall { return .call(call) }
         if let present = state.present { return .present(present) }
         if let active = state.share?.active { return .share(active) }

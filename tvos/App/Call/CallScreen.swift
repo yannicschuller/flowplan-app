@@ -31,22 +31,64 @@ struct CallScreen: View {
         case .lobby:
             LobbyView(call: call, media: media)
         case .joining:
-            CallStatus(icon: "phone.arrow.up.right", title: title, text: L("Joining …"), cancel: cancel)
+            if let sent = call.sent {
+                CallStatus(icon: "phone.arrow.down.left", title: title, text: sent.coming, detail: call.retrying ? L("It has not worked yet. This display tries again by itself.") : nil, cancelText: L("End it here"), cancel: cancel)
+            } else {
+                CallStatus(icon: "phone.arrow.up.right", title: title, text: L("Joining …"), cancel: cancel)
+            }
         case .connecting:
-            CallStatus(icon: "phone.arrow.up.right", title: title, text: L("Joining …"), cancel: nil)
+            if let sent = call.sent {
+                CallStatus(icon: "phone.arrow.down.left", title: title, text: sent.coming, cancelText: L("End it here"), cancel: cancel)
+            } else {
+                CallStatus(icon: "phone.arrow.up.right", title: title, text: L("Joining …"), cancel: nil)
+            }
         case .waiting:
             CallStatus(icon: "hourglass", title: title, text: L("The meeting has not started yet. The room joins as soon as it starts."), cancel: cancel)
         case .consent:
             ConsentView(call: call)
         case .inCall, .reconnecting:
-            InCallView(model: model, engine: media.engine, local: local)
+            InCallView(model: model, engine: media.engine, monitor: media.monitor, local: local)
         case .ended(let reason):
-            CallStatus(icon: reason.icon, title: title, text: reason.sentence, cancel: nil)
+            CallStatus(icon: reason.icon, title: title, text: call.endedSent ? reason.sentSentence : reason.sentence, cancel: nil)
         }
     }
 }
 
+extension Sent {
+    /// Who sent it, on screen all the time (§8).
+    @MainActor var from: String { sender.map { L("Sent by %@", $0) } ?? L("Sent to this display") }
+
+    @MainActor var coming: String {
+        sender.map { L("%@ is sending a meeting to this display …", $0) } ?? L("A meeting is being sent to this display …")
+    }
+}
+
+/// "Sent by …": who brought this call here.
+struct SenderBadge: View {
+    let sent: Sent
+
+    var body: some View {
+        Label(sent.from, systemImage: "paperplane.fill")
+            .font(TV.small.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(Color(red: 0.12, green: 0.2, blue: 0.55), in: Capsule())
+            .accessibilityIdentifier("call.sender")
+    }
+}
+
 extension CallEnd {
+    /// After a call that was sent here.
+    @MainActor var sentSentence: String {
+        switch self {
+        case .ended, .left: L("The meeting on this display has ended.")
+        case .notAllowed: L("This display may not join this meeting.")
+        default: sentence
+        }
+    }
+
     var icon: String {
         switch self {
         case .left, .ended: "phone.down"
@@ -71,6 +113,8 @@ private struct CallStatus: View {
     let icon: String
     let title: String
     let text: String
+    var detail: String?
+    var cancelText: String?
     let cancel: (() -> Void)?
 
     var body: some View {
@@ -88,9 +132,16 @@ private struct CallStatus: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("call.status")
+            if let detail {
+                Text(detail)
+                    .font(TV.body)
+                    .secondary()
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("call.status.detail")
+            }
             if let cancel {
                 Button(action: cancel) {
-                    Label(L("Cancel"), systemImage: "xmark")
+                    Label(cancelText ?? L("Cancel"), systemImage: "xmark")
                         .font(TV.body)
                         .padding(.horizontal, 12)
                 }
@@ -285,7 +336,9 @@ private struct MicrophoneLevel: View {
 // MARK: - A recorded call
 
 /// 428 `consent`: the call is recorded. The question closes by itself
-/// after a minute and with Back; the room then stays out of the call.
+/// after a minute and with Back; the room then stays out of the call. A
+/// call that was sent here names who sent it; its question stays until the
+/// server takes the display out (3 minutes, §8), and "no" ends the sending.
 private struct ConsentView: View {
     let call: CallModel
     @FocusState private var focus: Bool
@@ -296,6 +349,7 @@ private struct ConsentView: View {
                 .font(.system(size: 110))
                 .foregroundStyle(.red)
                 .accessibilityHidden(true)
+            if let sent = call.sent { SenderBadge(sent: sent) }
             Text(L("This meeting is being recorded"))
                 .font(TV.title)
                 .multilineTextAlignment(.center)
@@ -310,7 +364,7 @@ private struct ConsentView: View {
                 }
                 .accessibilityIdentifier("consent.join")
                 Button(action: call.cancel) {
-                    Label(L("Not now"), systemImage: "xmark")
+                    Label(call.sent == nil ? L("Not now") : L("Do not agree"), systemImage: "xmark")
                         .font(TV.headline)
                         .padding(.horizontal, 16)
                 }
@@ -324,8 +378,9 @@ private struct ConsentView: View {
         .onAppear { focus = true }
         .onExitCommand(perform: call.cancel)
         .task {
+            guard call.sent == nil else { return }
             try? await Task.sleep(for: .seconds(60))
-            if call.phase == .consent { call.cancel() }
+            if call.sent == nil, call.phase == .consent { call.cancel() }
         }
     }
 }

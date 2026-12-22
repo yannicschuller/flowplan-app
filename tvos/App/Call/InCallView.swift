@@ -9,14 +9,20 @@ import SwiftUI
 struct InCallView: View {
     let model: DisplayModel
     let engine: LiveKitEngine
+    let monitor: CallDevicesMonitor
     let local: Date
+    @State private var picking = false
 
     private var call: CallModel { model.call }
 
     @FocusState private var focus: Control?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Control: Hashable { case microphone, camera, view, leave, wake }
+    private enum Control: Hashable { case microphone, camera, connect, view, leave, wake }
+
+    /// A call that was sent here may appear under somebody's thumb: a press
+    /// meant for something else must not switch the microphone on.
+    private var firstControl: Control { call.sent == nil ? .microphone : .view }
 
     var body: some View {
         let controls = call.controlsVisible(at: local)
@@ -62,10 +68,15 @@ struct InCallView: View {
         .onMoveCommand { _ in call.touched() }
         // Back never leaves the call (that is "Leave"): it shows or hides the bar.
         .onExitCommand { controls ? call.hideControls() : call.touched() }
-        .onChange(of: controls) { _, shown in focus = shown ? .microphone : .wake }
+        .onChange(of: controls) { _, shown in focus = shown ? firstControl : .wake }
         .onAppear {
             call.touched()
-            focus = .microphone
+            focus = firstControl
+        }
+        // There was no lobby to connect an iPhone in.
+        .continuityDevicePicker(isPresented: $picking) { device in
+            monitor.connected(device)
+            Task { await monitor.askAccess() }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: controls)
     }
@@ -86,11 +97,20 @@ struct InCallView: View {
             .accessibilityElement(children: .combine)
         case .gallery(let tiles, let more):
             let columns = tiles.count <= 1 ? 1 : tiles.count <= 4 ? 2 : 3
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columns), spacing: 20) {
-                ForEach(tiles) { tile in
-                    CallTileView(tile: tile, engine: engine, large: columns == 1)
-                        .aspectRatio(16 / 9, contentMode: .fit)
+            // As large as fits in width and height: the lines above and below
+            // stay on the screen, whoever is in the call.
+            GeometryReader { space in
+                let rows = max(1, (tiles.count + columns - 1) / columns)
+                let across = (space.size.width - 20 * CGFloat(columns - 1)) / CGFloat(columns)
+                let down = (space.size.height - 20 * CGFloat(rows - 1)) / CGFloat(rows) * 16 / 9
+                let width = max(0, min(across, down))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 20), count: columns), spacing: 20) {
+                    ForEach(tiles) { tile in
+                        CallTileView(tile: tile, engine: engine, large: columns == 1)
+                            .frame(width: width, height: width * 9 / 16)
+                    }
                 }
+                .frame(width: space.size.width, height: space.size.height)
             }
             .overlay(alignment: .bottomTrailing) { CallMoreBadge(more: more) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -116,6 +136,10 @@ struct InCallView: View {
 
     private var topLine: some View {
         HStack(alignment: .top, spacing: 24) {
+            if let sent = call.sent {
+                SenderBadge(sent: sent)
+                    .layoutPriority(1)
+            }
             if call.recording {
                 // While recorded, always on screen (§8).
                 Label(recordingWord, systemImage: "record.circle.fill")
@@ -161,6 +185,16 @@ struct InCallView: View {
                     .padding(.vertical, 12)
                     .background(.black.opacity(0.6), in: Capsule())
                     .accessibilityIdentifier("call.viewer")
+            } else if let note = speakNote {
+                Label(note.text, systemImage: note.icon)
+                    .font(TV.small)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.note")
             }
             Spacer()
             if call.sendsCamera, let video = engine.localVideo {
@@ -171,6 +205,21 @@ struct InCallView: View {
                     .accessibilityLabel(L("This room's camera"))
             }
         }
+    }
+
+    /// In a call that was sent here: why nothing is sent (yet).
+    private var speakNote: (text: String, icon: String)? {
+        guard call.sent != nil, call.maySpeak else { return nil }
+        switch call.speakProblem {
+        case .notAllowed: return (L("The server does not allow speaking from this display."), "exclamationmark.circle")
+        case .failed: return (L("Microphone and camera could not be switched on. Please try again."), "exclamationmark.circle")
+        case .noMicrophone: return (L("The microphone could not be switched on."), "exclamationmark.circle")
+        case .noCamera: return (L("The camera could not be switched on."), "exclamationmark.circle")
+        case nil: break
+        }
+        if call.askingToSpeak { return (L("Switching on …"), "hourglass") }
+        if call.sendsMicrophone || call.sendsCamera { return nil }
+        return (L("Microphone and camera stay off until somebody here switches them on."), "lock.fill")
     }
 
     private var recordingWord: String {
@@ -198,35 +247,57 @@ struct InCallView: View {
 
     private func bottomLine(controls: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 32) {
-            // The microphone's state, always.
-            Label(call.sendsMicrophone ? L("Microphone on") : L("Microphone off"), systemImage: call.sendsMicrophone ? "mic.fill" : "mic.slash.fill")
-                .font(TV.body.weight(.semibold))
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(call.sendsMicrophone ? Color.black.opacity(0.6) : Color(red: 0.7, green: 0.1, blue: 0.1), in: Capsule())
-                .accessibilityIdentifier("call.mic.state")
+            if call.onlyWatches {
+                Label(L("This display only watches and listens"), systemImage: "eye")
+                    .font(TV.small.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 14)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.watches")
+            } else {
+                // The microphone's state, always.
+                Label(call.sendsMicrophone ? L("Microphone on") : L("Microphone off"), systemImage: call.sendsMicrophone ? "mic.fill" : "mic.slash.fill")
+                    .font(TV.small.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 14)
+                    .background(call.sendsMicrophone ? Color.black.opacity(0.6) : Color(red: 0.7, green: 0.1, blue: 0.1), in: Capsule())
+                    .accessibilityIdentifier("call.mic.state")
+            }
             Spacer(minLength: 0)
             if controls {
-                HStack(spacing: 28) {
-                    CallControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.devices.microphone && call.publish.microphone) {
-                        call.toggleMicrophone()
+                HStack(spacing: 20) {
+                    if call.offersMedia {
+                        CallControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.microphoneUsable) {
+                            call.toggleMicrophone()
+                        }
+                        .focused($focus, equals: .microphone)
+                        .accessibilityIdentifier("call.mic")
+                        CallControlButton(text: call.sendsCamera ? L("Camera off") : L("Camera on"), icon: call.sendsCamera ? "video.slash.fill" : "video.fill", enabled: call.cameraUsable) {
+                            call.toggleCamera()
+                        }
+                        .focused($focus, equals: .camera)
+                        .accessibilityIdentifier("call.camera")
                     }
-                    .focused($focus, equals: .microphone)
-                    .accessibilityIdentifier("call.mic")
-                    CallControlButton(text: call.sendsCamera ? L("Camera off") : L("Camera on"), icon: call.sendsCamera ? "video.slash.fill" : "video.fill", enabled: call.devices.camera && call.publish.camera) {
-                        call.toggleCamera()
+                    if call.sent != nil, call.maySpeak, call.devices.viewerOnly, call.devices.pickerSupported {
+                        CallControlButton(text: L("Connect iPhone"), icon: "iphone", enabled: true) {
+                            call.touched()
+                            picking = true
+                        }
+                        .focused($focus, equals: .connect)
+                        .accessibilityIdentifier("call.connect")
                     }
-                    .focused($focus, equals: .camera)
-                    .accessibilityIdentifier("call.camera")
                     CallControlButton(text: call.view == .gallery ? L("Speaker view") : L("Gallery view"), icon: call.view == .gallery ? "person.crop.rectangle" : "square.grid.2x2", enabled: true) {
                         call.toggleView()
                     }
                     .focused($focus, equals: .view)
                     .accessibilityIdentifier("call.view")
-                    CallControlButton(text: L("Leave"), icon: "phone.down.fill", enabled: true, role: .destructive) {
+                    CallControlButton(text: call.sent == nil ? L("Leave") : L("End it here"), icon: "phone.down.fill", enabled: true, role: .destructive) {
                         call.leave()
                     }
                     .focused($focus, equals: .leave)
@@ -248,10 +319,9 @@ private struct CallControlButton: View {
     var body: some View {
         Button(role: role, action: action) {
             Label(text, systemImage: icon)
-                .font(TV.body)
+                .font(TV.small)
                 .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 10)
+                .minimumScaleFactor(0.75)
                 .padding(.vertical, 4)
         }
         .buttonStyle(.bordered)
@@ -278,6 +348,7 @@ private struct RecordingQuestion: View {
                     .font(.system(size: 100))
                     .foregroundStyle(.red)
                     .accessibilityHidden(true)
+                if let sent = call.sent { SenderBadge(sent: sent) }
                 Text(question)
                     .font(TV.title)
                     .multilineTextAlignment(.center)

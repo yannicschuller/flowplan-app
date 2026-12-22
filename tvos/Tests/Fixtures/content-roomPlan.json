@@ -2,7 +2,7 @@
   "id": "roomPlan",
   "type": "roomPlan",
   "title": "Räume",
-  "rev": "7784ca6e",
+  "rev": "7a0f63de",
   "updatedAt": 0,
   "body": {
     "rooms": [
@@ -11,7 +11,7 @@
         "name": "Alster",
         "capacity": 8,
         "status": "busy",
-        "statusUntil": 1797939823628
+        "statusUntil": 1797961979133
       },
       {
         "id": "room1",
@@ -25,7 +25,7 @@
         "name": "Bille",
         "capacity": 4,
         "status": "checkin",
-        "statusUntil": 1797937483628
+        "statusUntil": 1797959639133
       }
     ]
   }

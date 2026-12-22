@@ -182,5 +182,20 @@
   "Join and listen": "जुड़ें और सुनें",
   "Join the meeting": "मीटिंग में जुड़ें",
   "Please update Flowplan": "कृपया Flowplan अपडेट करें",
-  "This Flowplan server needs a newer version of the app on this Apple TV.": "इस Flowplan सर्वर को इस Apple TV पर ऐप का नया संस्करण चाहिए।"
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "इस Flowplan सर्वर को इस Apple TV पर ऐप का नया संस्करण चाहिए।",
+  "Sent by %@": "%@ ने भेजा",
+  "Sent to this display": "इस डिस्प्ले पर भेजा गया",
+  "%@ is sending a meeting to this display …": "%@ इस डिस्प्ले पर मीटिंग भेज रहे हैं …",
+  "A meeting is being sent to this display …": "इस डिस्प्ले पर एक मीटिंग भेजी जा रही है …",
+  "It has not worked yet. This display tries again by itself.": "अभी तक काम नहीं हुआ। यह डिस्प्ले अपने आप फिर कोशिश करता है।",
+  "End it here": "यहाँ समाप्त करें",
+  "This display only watches and listens": "यह डिस्प्ले केवल देखता और सुनता है",
+  "The meeting on this display has ended.": "इस डिस्प्ले पर मीटिंग समाप्त हो गई है।",
+  "This display may not join this meeting.": "यह डिस्प्ले इस मीटिंग में शामिल नहीं हो सकता।",
+  "The server does not allow speaking from this display.": "सर्वर इस डिस्प्ले से बोलने की अनुमति नहीं देता।",
+  "Microphone and camera could not be switched on. Please try again.": "माइक्रोफ़ोन और कैमरा चालू नहीं हो सके। कृपया फिर कोशिश करें।",
+  "The microphone could not be switched on.": "माइक्रोफ़ोन चालू नहीं हो सका।",
+  "The camera could not be switched on.": "कैमरा चालू नहीं हो सका।",
+  "Switching on …": "चालू किया जा रहा है …",
+  "Microphone and camera stay off until somebody here switches them on.": "जब तक यहाँ कोई चालू न करे, माइक्रोफ़ोन और कैमरा बंद रहते हैं।"
 }

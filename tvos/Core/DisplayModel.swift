@@ -152,11 +152,11 @@ public final class DisplayModel {
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
         let joined = call.isJoined ? call.callId : nil
-        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.shown)
+        let screen = Screen.decide(state, now: time, joinedCall: joined, sentCall: call.sentCall, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.shown)
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.shown)
+        return Screen.decide(state, now: time, joinedCall: joined, sentCall: call.sentCall, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.shown)
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.

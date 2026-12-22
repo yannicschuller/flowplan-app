@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "at": 1797959279211,
+  "zone": "Europe/Berlin",
+  "lang": "de",
+  "hour12": false,
+  "display": {
+    "id": "display0",
+    "name": "Foyer",
+    "kind": "wall"
+  },
+  "brand": {
+    "name": "Beispiel GmbH",
+    "accent": "#4146E6",
+    "logoUrl": "/api/display/media/logo"
+  },
+  "appearance": "dark",
+  "power": {
+    "on": true,
+    "until": 1797966479211
+  },
+  "message": null,
+  "room": null,
+  "playlist": {
+    "rotateSeconds": 15,
+    "items": [
+      {
+        "id": "dashboard",
+        "type": "dashboard",
+        "title": "Vertrieb",
+        "rev": "e280522f",
+        "seconds": null
+      },
+      {
+        "id": "announcements",
+        "type": "announcements",
+        "title": "Neues im Haus",
+        "rev": "f1dd4604",
+        "seconds": null
+      },
+      {
+        "id": "roomPlan",
+        "type": "roomPlan",
+        "title": "Räume",
+        "rev": "7a0f63de",
+        "seconds": null
+      },
+      {
+        "id": "board",
+        "type": "board",
+        "title": "Team-Board",
+        "rev": "d0961fda",
+        "seconds": null
+      },
+      {
+        "id": "calendar",
+        "type": "calendar",
+        "title": "Diese Woche",
+        "rev": "85c9cf4d",
+        "seconds": null
+      },
+      {
+        "id": "welcome",
+        "type": "welcome",
+        "title": "Willkommen",
+        "rev": "9698bcf2",
+        "seconds": null
+      },
+      {
+        "id": "qr",
+        "type": "qr",
+        "title": "Für Gäste",
+        "rev": "85a7e26d",
+        "seconds": null
+      },
+      {
+        "id": "page",
+        "type": "page",
+        "title": "Hausordnung",
+        "rev": "9298d3cb",
+        "seconds": null
+      },
+      {
+        "id": "picture",
+        "type": "picture",
+        "title": "Whiteboard",
+        "rev": "6c76c325",
+        "seconds": null
+      }
+    ],
+    "until": 1797962879211
+  },
+  "present": null,
+  "call": null,
+  "sent": {
+    "id": "sent-2",
+    "callId": "call0",
+    "title": "Sprint-Planung",
+    "by": "Anna Berg",
+    "listens": true
+  },
+  "share": {
+    "code": "7K4M2QXP",
+    "expiresAt": 1797960179195,
+    "url": "https://flowplan.example/share-screen/7K4M2QXP",
+    "active": null
+  },
+  "features": {
+    "book": true,
+    "checkin": true,
+    "calls": true,
+    "screenShare": true,
+    "notes": true
+  }
+}
