@@ -3,8 +3,11 @@ Flowplan for Apple TV turns an Apple TV into a display of the open-source Flowpl
 To see a paired display:
 1. Start the app. It suggests https://app.flowplan.org: keep it and select "Continue".
 2. The TV shows "Pair this display" with a code and a QR code.
-3. On a computer (or an iPhone), sign in at https://app.flowplan.org with the demo account from this record's sign-in information. Open Settings → Instance → Displays, choose "Pair display" and enter the code from the TV (or scan the QR code with the iPhone camera, which opens that page with the code filled in). The demo account's workspace has a demo meeting room "Alster" and a playlist with a dashboard, a board and announcements; choose the room "Alster" and save.
-4. Within a few seconds the TV shows the room: free or busy, today's bookings and buttons to book, check in, extend or end a meeting. When the room is free, the playlist runs; "Show room Alster" brings the room view back. Left and right on the remote move through the playlist.
+3. On a computer, sign in at https://app.flowplan.org with the demo account from this record's sign-in information. Open Settings → Offline & devices → Displays, enter the code from the TV, choose the workspace and a name and confirm. (Or scan the QR code with an iPhone: it opens the same page with the code filled in.)
+4. The display's settings open. Under Content select "Add content", choose for example a document, a calendar or an announcement of the demo workspace and save. The TV shows it within a few seconds. With several items it moves from one to the next; left and right on the remote do the same.
+5. To present: open any document in the demo account, then "⋯" → "Show on a display …" and choose the Apple TV.
+
+The room screen in the screenshots (free or busy, bookings, joining a call) appears on displays that an administrator of a server assigns to a meeting room. The demo account is an ordinary member, so it pairs a display of its own, which has no room.
 
 Hidden menu: hold the Back (Menu) button on any screen. It shows the server, the display's name, the version and "Pair again", which unpairs this Apple TV and shows a new code.
 

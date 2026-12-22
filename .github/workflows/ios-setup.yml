@@ -34,7 +34,7 @@
 # on the run's summary page; the next run continues from there.
 # store/README.md → One-click setup lists the secrets.
 name: iOS setup
-run-name: "iOS setup${{ inputs.submit && ' · submit for review' || '' }}"
+run-name: "iOS setup${{ inputs.tvos_submit && ' · submit the Apple TV version for review' || inputs.submit && ' · submit for review' || '' }}"
 
 on:
   workflow_dispatch:
@@ -73,6 +73,10 @@ on:
         default: false
       tvos:
         description: "Also the Apple TV app: its profile (with signing) and its listing (with listing; store/app-store-tvos)"
+        type: boolean
+        default: false
+      tvos_submit:
+        description: "Only the Apple TV version: its listing, then submit it for review (every other switch is ignored; needs a processed tvOS build in TestFlight)"
         type: boolean
         default: false
 
@@ -131,7 +135,11 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: fastlane ios tvos_submit
+        if: inputs.tvos_submit
+        run: bundle exec fastlane ios tvos_submit
       - name: fastlane ios setup
+        if: ${{ !inputs.tvos_submit }}
         run: >-
           bundle exec fastlane ios setup
           identifiers:${{ inputs.identifiers }}
