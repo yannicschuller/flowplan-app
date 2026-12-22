@@ -9,7 +9,6 @@
   "Next": "Heading over the next bookings of a meeting room",
   "In Flowplan, open Settings → Instance → Displays and enter this code, or scan the QR code.": "Use the names of Flowplan's settings in your language",
   "Pair this display": "Pairing connects the Apple TV to a Flowplan server, like pairing a device",
-  "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)",
   "%1$d of %2$d": "Position of the content on the TV in its list, e.g. 3 of 9",
   "%@ cannot be shown here": "%@ is a kind of content the TV cannot draw, e.g. Video",
   "%@ of the target": "%@ is a percentage, e.g. 62 %",
@@ -27,5 +26,17 @@
   "Screen": "Equipment of a meeting room: a TV or projector",
   "Slide %1$d of %2$d": "Position in a presentation on the TV, e.g. Slide 4 of 14",
   "New": "VoiceOver: an entry of the live meeting notes that just appeared",
-  "This meeting is being transcribed": "Shown on the TV in a meeting room while the meeting is transcribed"
+  "This meeting is being transcribed": "Shown on the TV in a meeting room while the meeting is transcribed",
+  "Code %@": "%@ is a 4-digit code a laptop enters to share its screen on the TV",
+  "Screen of %@": "%@ is the name of a person or laptop whose shared screen is shown",
+  "Use camera %@": "%@ is the name of a camera, e.g. the iPhone of Anna",
+  "Joining …": "The meeting room (an Apple TV) is joining a video meeting",
+  "Mute": "Button: switch the room's microphone off",
+  "Unmute": "Button: switch the room's microphone on",
+  "muted": "Spoken by VoiceOver after a participant's name: their microphone is off",
+  "speaking": "Spoken by VoiceOver after a participant's name: they are talking right now",
+  "No iPhone connected: the room joins as a viewer, without camera and microphone. Connect an iPhone or iPad with Continuity Camera to be seen and heard.": "Use Apple's name for Continuity Camera in your language",
+  "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)",
+  "plist.NSCameraUsageDescription": "Why the Apple TV app asks for the camera of an iPhone nearby (system dialog)",
+  "plist.NSMicrophoneUsageDescription": "Why the Apple TV app asks for the microphone of an iPhone nearby (system dialog)"
 }

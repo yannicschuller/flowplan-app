@@ -74,6 +74,8 @@ public final class DisplayModel {
 
     public let device: DeviceInfo
     public let allowLocalHTTP: Bool
+    /// The call the room is in, or on its way into (CallModel.swift).
+    public let call = CallModel()
     /// The playlist as it plays: contents, rotation, the remote (§5).
     @ObservationIgnored public let content: ContentModel
     /// Presenting: slides, pointer, zoom, the remote (§7, Present.swift).
@@ -125,6 +127,7 @@ public final class DisplayModel {
         content = ContentModel(disk: contentCache, now: now, sleep: sleep)
         present = PresentModel(now: now, sleep: sleep)
         notes = NotesModel(now: now)
+        call.display = self
     }
 
     // MARK: - What the views ask
@@ -136,11 +139,12 @@ public final class DisplayModel {
         guard let state else { return nil }
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
-        let screen = Screen.decide(state, now: time, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        let joined = call.isJoined ? call.callId : nil
+        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.notes != nil)
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.notes != nil)
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.
@@ -218,6 +222,7 @@ public final class DisplayModel {
 
     /// Back to the address, from any pairing screen.
     public func changeServer() {
+        Task { await call.close(.left, tellServer: false) }
         stopAll()
         phase = .setup(address: server?.url.absoluteString ?? preferences.lastServer ?? ServerAddress.hosted, problem: nil)
     }
@@ -232,6 +237,7 @@ public final class DisplayModel {
     /// forgets the token and shows a new code.
     public func pairAgain() async {
         guard let server else { return }
+        await call.close(.left, tellServer: true)
         let api = self.api
         stopAll()
         store.delete()
@@ -432,12 +438,18 @@ public final class DisplayModel {
     func lostPairing() {
         log.info("token refused, pairing again")
         guard let server else { return }
+        Task { await call.close(.failed, tellServer: false) }
         store.delete()
         cache.clear()
         content.clear()
         state = nil
         pairedName = nil
         startPairing(server)
+    }
+
+    /// Standby or the home screen: the room leaves its call (§8).
+    public func enteredBackground() async {
+        await call.leaveForStandby()
     }
 
     /// Back from standby or the home screen: read the state at once and
@@ -487,6 +499,7 @@ public final class DisplayModel {
         etag = tag
         health.succeeded(at: received)
         state = fresh
+        call.stateChanged(fresh)
         content.update(fresh.playlist)
         present.update(fresh.present)
         notes.update(wanted: NotesModel.wanted(fresh, now: serverNow(received)))
@@ -579,9 +592,8 @@ public final class DisplayModel {
             present.apply(move)
         case .notes(let rev):
             notes.changed(rev: rev)
-        case .call:
-            // Calls come with their block (§8).
-            break
+        case .call(let event):
+            call.handle(event)
         case .identify:
             identifyUntil = now().addingTimeInterval(10)
         case .reload:
@@ -603,7 +615,8 @@ public final class DisplayModel {
         do { try await sleep(5) } catch { return }
         while !Task.isCancelled {
             guard let api else { return }
-            let beat = Heartbeat(appVersion: device.appVersion, osVersion: device.osVersion, showing: screen()?.showing ?? "off", uptime: uptime, error: health.lastError)
+            let showing = call.isJoined ? "call" : screen()?.showing ?? "off"
+            let beat = Heartbeat(appVersion: device.appVersion, osVersion: device.osVersion, showing: showing, uptime: uptime, error: health.lastError)
             do {
                 try await api.heartbeat(beat)
                 health.succeeded(at: now())

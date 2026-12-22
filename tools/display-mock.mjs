@@ -11,9 +11,10 @@
 //   /mock                       what is possible
 //   /mock/scene/<name>          free | busy | private | checkin | wall | off |
 //                               present | board-present | message | share | call | recording
-//   /mock/event/<event>         identify | reload | caption | point | zoom | clear
+//   /mock/event/<event>         identify | reload | caption | point | zoom | clear | recording | ended
 //                               (point: the pointer, zoom: 2× around a point,
 //                               clear: neither)
+//   /mock/join/<answer>         ok | not_started | full: how the next joins answer
 //   /mock/next, /mock/prev      the presentation's next or previous slide
 //   /mock/notes/<step>          add (a task, a decision, the summary grows) |
 //                               done (the first open task done) | transcribing
@@ -193,6 +194,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let slide = 0;
   let call = null;
   let shareCode = "4821";
+  let joinAnswer = "ok";
   let variant = "normal";
   let only = "all";
   let rotate = 15;
@@ -327,6 +329,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     if (action === "join") {
       if (!livekit) return [409, { error: "Dafür braucht der Server einen Medienserver.", code: "no_media_server" }];
       if (scene === "recording" && !body.consent) return [428, { error: "Dieser Anruf wird aufgezeichnet.", code: "consent" }];
+      if (joinAnswer === "not_started") return [409, { error: "Der Anruf hat noch nicht begonnen.", code: "not_started" }];
+      if (joinAnswer === "full") return [409, { error: "Der Anruf ist voll.", code: "full" }];
       call = { callId: "call0", title: "Sprint-Planung", since: Date.now() };
       send("state");
       return [200, { callId: "call0", title: "Sprint-Planung", media: media(true), me: "room-mock", publish: { microphone: true, camera: true, screen: false }, captions: true, recording: scene === "recording" ? { kind: "av" } : null }];
@@ -375,6 +379,12 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         else if (value === "point") send("present", { id: presentId(), index: slide, pointer: { x: 0.6, y: 0.4 } });
         else if (value === "zoom") send("present", { id: presentId(), index: slide, pointer: { x: 0.3, y: 0.35 }, zoom: { x: 0.3, y: 0.35, scale: 2 } });
         else if (value === "clear") send("present", { id: presentId(), index: slide });
+        else if (value === "recording") send("call", { callId: "call0", type: "recording" });
+        else if (value === "ended") {
+          call = null;
+          send("call", { callId: "call0", type: "ended" });
+          send("state");
+        }
         else send(value);
       } else if (what === "next" || what === "prev") {
         slide = Math.max(0, Math.min(slides().length - 1, slide + (what === "next" ? 1 : -1)));
@@ -382,6 +392,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       } else if (what === "notes") changeNotes(value);
       else if (what === "fail") fail = Number(value) || 0;
       else if (what === "drop") drop = Number(value) || 0;
+      else if (what === "join") joinAnswer = ["not_started", "full"].includes(value) ? value : "ok";
       else if (what === "slow") slow = Number(value) || 0;
       else if (what === "kind") kind = value === "door" ? "door" : "room";
       else if (what === "appearance") appearance = ["light", "auto"].includes(value) ? value : "dark";
@@ -405,7 +416,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         for (const stream of streams) stream.end();
       }
       if (["kind", "appearance"].includes(what)) send("state");
-      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, bookings: bookings.length, variant, only, rotate, gone: [...gone], paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
