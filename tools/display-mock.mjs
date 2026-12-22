@@ -16,6 +16,12 @@
 //   /mock/fail/<status>         every /api/display answer fails (0: works again)
 //   /mock/unpair                the token ends (401: back to pairing)
 //   /mock/off, /mock/on         displays switched off (403 displays_off) and on
+//   /mock/content/<variant>     normal | long (long names, many items: pages
+//                               and "+14 more") | empty (empty lists)
+//   /mock/only/<type>           the playlist has only that item (all: every one)
+//   /mock/rotate/<seconds>      rotateSeconds of the playlist (default 15)
+//   /mock/gone/<type>           that item answers `unavailable` (none: all back)
+//   /mock/appearance/<value>    dark | light | auto
 //
 // Calls: with LIVEKIT_URL, LIVEKIT_KEY and LIVEKIT_SECRET (`livekit-server
 // --dev` is ws://<host>:7880, devkey, secret) joining gives a real token for
@@ -100,6 +106,49 @@ const CONTENT = {
   page: { title: "Hausordnung", body: { blocks: [h(1, "Hausordnung"), p("Kurz und wichtig."), { type: "callout", color: "yellow", icon: "💡", blocks: [p("Der letzte macht das Licht aus.")] }, { type: "table", header: true, rows: [[[text("Tag")], [text("Dienst")]], [[text("Montag")], [text("Anna")]]] }, { type: "unsupported", label: "Video" }] } },
   picture: { title: "Whiteboard", body: { imageUrl: "/api/display/media/board", width: 1920, height: 1080 } },
 };
+// Long and empty variants of the contents (/mock/content/long, /empty).
+const LONG_NAME = "Ein außergewöhnlich langer Name, der auf keinen Fernseher in eine Zeile passt, GmbH & Co. KG";
+const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+const LONG = {
+  dashboard: {
+    title: `Vertrieb und Kundenservice im ganzen Jahr 2026 mit allen Standorten in Deutschland, Österreich und der Schweiz`,
+    body: {
+      tiles: [
+        ...CONTENT.dashboard.body.tiles.slice(0, 2).map((t) => ({ ...t, title: `${t.title} in allen Filialen und Außenstellen zusammen` })),
+        { id: "l1", size: "small", title: "Sehr große Zahl", type: "number", text: "1.234.567.890 €", value: 1234567890, caption: "Eine Unterschrift, die so lang ist, dass sie umbrechen muss, und noch länger" },
+        { id: "l2", size: "small", title: "Ohne Text", type: "number", text: "", value: 0.5, progress: 1.4 },
+        { id: "l3", size: "large", title: "Vierzig Punkte", type: "chart", kind: "bar", unit: "", points: many(40, (i) => ({ label: `KW ${i + 1}`, value: (i * 37) % 23, text: String((i * 37) % 23), color: i % 7 ? "blue" : "red" })) },
+        { id: "l4", size: "small", title: "Linie", type: "chart", kind: "line", unit: "", points: many(12, (i) => ({ label: `M${i + 1}`, value: Math.round(50 + 40 * Math.sin(i / 2)), color: null })) },
+        { id: "l5", size: "medium", title: "Horizontal", type: "chart", kind: "horizontal", unit: "", points: many(9, (i) => ({ label: `Team ${["Nord", "Süd", "Ost", "West", "Mitte", "Ausland", "Online", "Partner", LONG_NAME][i]}`, value: 9 - i, text: `${9 - i}`, color: "green" })) },
+        { id: "l6", size: "medium", title: "Viele Quellen", type: "chart", kind: "donut", unit: "", points: many(14, (i) => ({ label: `Quelle ${i + 1} mit langem Namen`, value: 15 - i, text: `${15 - i} %`, color: ["blue", "green", "orange", "purple", "pink", "red", "yellow", "brown", "gray"][i % 9] })) },
+        { id: "l7", size: "full", title: "Alle Abschlüsse", type: "table", columns: [{ id: "a", name: "Firma", align: "start" }, { id: "b", name: "Ansprechperson", align: "start" }, { id: "c", name: "Status", align: "start" }, { id: "d", name: "Wert", align: "end" }], rows: many(20, (i) => ({ id: `lr${i}`, cells: [{ text: i % 3 ? `Firma ${i + 1}` : LONG_NAME }, { text: "Anna Berg" }, { text: i % 2 ? "Offen" : "Zugesagt", color: i % 2 ? "gray" : "green", done: i % 5 === 0 }, { text: `${(i + 1) * 1000} €` }] })), more: 14 },
+        { id: "l8", size: "medium", title: "Board im Dashboard", type: "board", columns: [] },
+        { id: "l9", size: "medium", title: "Kalender im Dashboard", type: "calendar", from: day(0), days: 7, events: [] },
+      ],
+    },
+  },
+  announcements: { title: "Neues im Haus", body: { items: many(10, (i) => ({ id: `la${i}`, title: i === 0 ? `${LONG_NAME}: alles, was Sie zur Weihnachtsfeier wissen müssen, und noch etwas mehr` : `Mitteilung ${i + 1}`, author: i % 2 ? "Anna Berg" : null, at: Date.now() - i * 600 * MIN, imageUrl: i % 3 === 0 ? "/api/display/media/photo" : null, blocks: many(i === 0 ? 14 : 2, (k) => (k % 4 === 3 ? { type: "list", ordered: true, items: many(4, (j) => ({ spans: [text(`Punkt ${j + 1} mit etwas Text`)], depth: j % 2 })) } : p(`Absatz ${k + 1}. Hier steht ein längerer Text, damit die Mitteilung über mehrere ruhige Seiten geht und nichts davon verkleinert werden muss, um auf den Bildschirm zu passen.`))) })) } },
+  roomPlan: { title: "Alle Räume", body: { rooms: many(14, (i) => ({ id: `lroom${i}`, name: i === 1 ? LONG_NAME : `Raum ${i + 1}`, capacity: 4 + i, status: ["free", "busy", "checkin"][i % 3], statusUntil: i % 4 === 0 ? null : Date.now() + (i + 1) * 15 * MIN, label: i % 5 === 0 ? "2. OG" : null })) } },
+  board: { title: "Team-Board", body: { columns: many(7, (c) => ({ id: `lc${c}`, name: c === 0 ? LONG_NAME : `Spalte ${c + 1}`, color: ["gray", "blue", "green", "orange", "purple", "red", "pink"][c], count: c === 0 ? 44 : 30, cards: many(c === 3 ? 0 : 30, (k) => card(`lk${c}-${k}`, k === 0 ? `${LONG_NAME} mit einer Aufgabe, die drei Zeilen braucht` : `Karte ${k + 1}`, { due: k % 3 ? undefined : day(k % 2 ? -2 : 3), overdue: k % 6 === 0, people: k % 2 ? ["Anna", "Ben"] : [], fields: k % 4 === 1 ? [{ name: "Priorität", text: "Hoch", color: "red" }] : [] })) })) } },
+  calendar: { title: "Diese Woche", body: { from: day(0), days: 7, events: [...many(14, (i) => ({ id: `le${i}`, day: day(0), endDay: day(0), start: Date.now() + i * 30 * MIN, end: Date.now() + (i * 30 + 25) * MIN, title: i === 0 ? LONG_NAME : `Termin ${i + 1}`, color: "blue", location: i % 3 ? "Raum Alster" : null })), { id: "le-x", day: day(2), endDay: day(5), start: null, end: null, title: "Messe Hannover über mehrere Tage", color: "orange" }] } },
+  welcome: { title: "Willkommen", body: { headline: "Herzlich willkommen bei der Beispiel GmbH in Hamburg", guests: many(16, (i) => (i === 0 ? LONG_NAME : `Gast ${i + 1}, Firma ${i + 1}`)), text: [p("Bitte melden Sie sich am Empfang.")], imageUrl: "/api/display/media/photo" } },
+  qr: { title: "Für Gäste", body: { items: many(5, (i) => ({ id: `lq${i}`, title: i === 0 ? LONG_NAME : `Code ${i + 1}`, text: "Mit der Kamera scannen", qr: `https://flowplan.example/q/${i}` })) } },
+  page: { title: "Hausordnung", body: { blocks: [h(1, LONG_NAME), ...many(8, (i) => p(`Abschnitt ${i + 1}: Ein Absatz mit Text, der über mehrere Zeilen geht, damit die Seite lang genug für mehrere Seiten wird. Fett, kursiv und farbig gemischt.`)), { type: "paragraph", spans: [text("Fett ", { bold: true }), text("kursiv ", { italic: true }), text("durchgestrichen ", { strike: true }), text("code ", { code: true }), text("rot", { color: "red" })] }, { type: "list", ordered: true, start: 4, items: [{ spans: [text("Vier")], depth: 0 }, { spans: [text("Eingerückt")], depth: 1 }, { spans: [text("Eingerückt zwei")], depth: 1 }, { spans: [text("Fünf")], depth: 0 }, { spans: [text("Erledigt")], depth: 0, checked: true }, { spans: [text("Offen")], depth: 0, checked: false }] }, { type: "quote", blocks: [p("Ein Zitat, das zeigt, wie Zitate aussehen.")] }, { type: "code", text: "E = m · c²", language: "math" }, { type: "divider" }, { type: "image", imageUrl: "/api/display/media/board", width: 1920, height: 1080, alt: "Whiteboard" }, h(2, "Zweite Überschrift"), h(3, "Dritte Überschrift"), { type: "unsupported", label: "Mermaid-Diagramm" }, { type: "unsupported", label: "" }, { type: "sparkle" }] } },
+  picture: CONTENT.picture,
+};
+const EMPTY = {
+  dashboard: { title: "Leer", body: { tiles: [{ id: "e1", size: "medium", title: "Keine Zeilen", type: "table", columns: [{ id: "a", name: "Firma", align: "start" }], rows: [] }, { id: "e2", size: "medium", title: "Keine Punkte", type: "chart", kind: "bar", points: [] }, { id: "e3", size: "medium", title: "Leeres Board", type: "board", columns: [] }, { id: "e4", size: "medium", title: "Leerer Kalender", type: "calendar", from: day(0), days: 7, events: [] }] } },
+  announcements: { title: "Neues im Haus", body: { items: [] } },
+  roomPlan: { title: "Räume", body: { rooms: [] } },
+  board: { title: "Team-Board", body: { columns: [{ id: "c1", name: "Offen", color: "gray", count: 0, cards: [] }, { id: "c2", name: "Fertig", color: "green", count: 0, cards: [] }] } },
+  calendar: { title: "Diese Woche", body: { from: day(0), days: 7, events: [] } },
+  welcome: { title: "Willkommen", body: { headline: "", guests: [], text: [] } },
+  qr: { title: "Für Gäste", body: { items: [] } },
+  page: { title: "Leere Seite", body: { blocks: [] } },
+  picture: CONTENT.picture,
+};
+const VARIANTS = { normal: CONTENT, long: LONG, empty: EMPTY };
+
 const SLIDES = Array.from({ length: 6 }, (_, i) => ({ type: "slide", blocks: i === 0 ? [h(1, "Quartalsbericht"), p("Q4, Stand Dezember")] : [h(1, `Folie ${i + 1}`), { type: "list", ordered: true, items: ["Umsatz", "Kosten", "Ausblick"].map((t) => ({ spans: [text(t)], depth: 0 })) }, ...(i % 2 ? [{ type: "image", imageUrl: "/api/display/media/photo", width: 1600, height: 900 }] : [])] }));
 const PICTURES = { logo: [320, 96, [65, 70, 230]], photo: [1600, 900, [70, 130, 120]], board: [1920, 1080, [230, 225, 210]] };
 
@@ -124,6 +173,12 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let slide = 0;
   let call = null;
   let shareCode = "4821";
+  let variant = "normal";
+  let only = "all";
+  let rotate = 15;
+  let appearance = "dark";
+  const gone = new Set();
+  const contents = () => VARIANTS[variant] ?? CONTENT;
 
   const media = (publish) => ({ url: env.LIVEKIT_URL, token: livekitToken(env, "room-mock", publish), expiresAt: Date.now() + 5 * MIN });
   const send = (event, data = {}) => {
@@ -174,7 +229,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       source: "flowplan",
     };
   }
-  const rev = (type) => createHash("sha256").update(JSON.stringify(CONTENT[type].body)).digest("hex").slice(0, 8);
+  const rev = (type) => (gone.has(type) ? "gone" : createHash("sha256").update(JSON.stringify(contents()[type].body)).digest("hex").slice(0, 8));
   function state() {
     const now = Date.now();
     const wall = scene === "wall";
@@ -187,11 +242,11 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       hour12: false,
       display: { id: "display0", name: wall ? "Foyer" : "Besprechungsraum Alster", kind: wall ? "wall" : "room" },
       brand: { name: "Beispiel GmbH", accent: "#4146E6", logoUrl: "/api/display/media/logo" },
-      appearance: "dark",
+      appearance,
       power: { on: scene !== "off", until: now + 120 * MIN },
       message: scene === "message" ? { id: "m1", text: "Probealarm um 11 Uhr. Bitte bleiben Sie am Platz.", level: "urgent", until: now + 10 * MIN } : null,
       room: wall ? null : room(),
-      playlist: { rotateSeconds: 15, items: Object.keys(CONTENT).map((type) => ({ id: type, type, title: CONTENT[type].title, rev: rev(type), seconds: null })), until: now + 60 * MIN },
+      playlist: { rotateSeconds: rotate, items: Object.keys(CONTENT).filter((type) => only === "all" || only === type).map((type) => ({ id: type, type, title: contents()[type].title, rev: rev(type), seconds: null })), until: now + 60 * MIN },
       present: presenting ? { id: "present0", kind: scene === "present" ? "slides" : "board", title: "Quartalsbericht", by: "Anna", count: SLIDES.length, index: slide } : null,
       call,
       share: { code: shareCode, url: `https://flowplan.example/share-screen/${shareCode}`, expiresAt: now + 15 * MIN, active: scene === "share" && livekit ? { name: "Laptop von Ben", media: media(false) } : null },
@@ -277,11 +332,28 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         send("present", { id: "present0", index: slide });
       } else if (what === "fail") fail = Number(value) || 0;
       else if (what === "off" || what === "on") off = what === "off";
+      else if (what === "content" && VARIANTS[value]) {
+        variant = value;
+        send("state");
+      } else if (what === "only") {
+        only = value || "all";
+        send("state");
+      } else if (what === "rotate") {
+        rotate = Number(value) || 15;
+        send("state");
+      } else if (what === "gone") {
+        if (value === "none") gone.clear();
+        else gone.add(value);
+        send("state");
+      } else if (what === "appearance") {
+        appearance = value;
+        send("state");
+      }
       else if (what === "unpair") {
         token = null;
         for (const stream of streams) stream.end();
       }
-      return reply(200, { scene, slide, fail, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, paired: !!token, livekit, variant, only, rotate, appearance, gone: [...gone], scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
@@ -323,7 +395,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       return;
     }
     if (area === "content") {
-      const found = CONTENT[id];
+      const found = contents()[id];
+      if (found && gone.has(id)) return tagged({ id, type: "unavailable" });
       return found ? tagged({ id, type: id, title: found.title, rev: rev(id), updatedAt: 0, body: found.body }) : reply(403, { error: "Nicht zugewiesen.", code: "not_assigned" });
     }
     if (area === "media") {

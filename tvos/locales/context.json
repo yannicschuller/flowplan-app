@@ -9,5 +9,12 @@
   "Next": "Heading over the next bookings of a meeting room",
   "In Flowplan, open Settings → Instance → Displays and enter this code, or scan the QR code.": "Use the names of Flowplan's settings in your language",
   "Pair this display": "Pairing connects the Apple TV to a Flowplan server, like pairing a device",
-  "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)"
+  "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)",
+  "%1$d of %2$d": "Position of the content on the TV in its list, e.g. 3 of 9",
+  "%@ cannot be shown here": "%@ is a kind of content the TV cannot draw, e.g. Video",
+  "%@ of the target": "%@ is a percentage, e.g. 62 %",
+  "%d seats": "Seats in a meeting room",
+  "+%d more": "Under a list that was cut short on the TV: how many items are not shown",
+  "Due %@": "%@ is a date, e.g. 24 Dec",
+  "Overdue: %@": "%@ is a date, e.g. 24 Dec"
 }

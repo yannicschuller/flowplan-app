@@ -90,18 +90,34 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile.core-tests
         GENERATE_INFOPLIST_FILE: YES
+  FlowplanUITests:
+    # The app on screen against the mock: only with FLOWPLAN_MOCK
+    # (TEST_RUNNER_FLOWPLAN_MOCK=http://localhost:4400), else skipped.
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Flowplan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile.ui-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Flowplan
 schemes:
   Flowplan:
     build:
       targets:
         Flowplan: all
         FlowplanCoreTests: [test]
+        FlowplanUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - FlowplanCoreTests
+        - FlowplanUITests
       gatherCoverageData: false
     archive:
       config: Release

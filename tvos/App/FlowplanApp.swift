@@ -19,7 +19,16 @@ struct FlowplanApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
-                .onAppear { model.start() }
+                .onAppear {
+                    model.start()
+                    #if DEBUG
+                        // `-FlowplanServer http://localhost:4400`: pairs with the
+                        // mock by itself (screenshots, long runs in the simulator).
+                        if case .setup = model.phase, let address = UserDefaults.standard.string(forKey: "FlowplanServer") {
+                            model.submit(address: address)
+                        }
+                    #endif
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.becameActive() }
                 }

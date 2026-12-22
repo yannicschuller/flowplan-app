@@ -69,6 +69,8 @@ public final class DisplayModel {
 
     public let device: DeviceInfo
     public let allowLocalHTTP: Bool
+    /// The playlist as it plays: contents, rotation, the remote (§5).
+    @ObservationIgnored public let content: ContentModel
 
     @ObservationIgnored private let transport: HTTPTransport
     @ObservationIgnored private let store: PairingStore
@@ -96,6 +98,7 @@ public final class DisplayModel {
         store: PairingStore = KeychainPairingStore(),
         preferences: DisplayPreferences = DisplayPreferences(),
         cache: StateCache = StateCache(),
+        contentCache: ContentDiskCache = ContentDiskCache(),
         now: @escaping @MainActor () -> Date = { Date() },
         random: @escaping @MainActor () -> Double = { Double.random(in: 0...1) },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
@@ -110,6 +113,7 @@ public final class DisplayModel {
         self.random = random
         self.sleep = sleep
         launched = now()
+        content = ContentModel(disk: contentCache, now: now, sleep: sleep)
     }
 
     // MARK: - What the views ask
@@ -119,7 +123,35 @@ public final class DisplayModel {
 
     public func screen(at local: Date? = nil) -> Screen? {
         guard let state else { return nil }
-        return Screen.decide(state, now: serverNow(local), skipped: skipped)
+        let time = serverNow(local)
+        let skipped = skipped.union(content.unavailable)
+        let screen = Screen.decide(state, now: time, skipped: skipped)
+        guard case .playlist = screen else { return screen }
+        // Which item: the playlist as it plays (ContentModel), not the clock.
+        if let item = content.current { return .playlist(item) }
+        return Screen.decide(state, now: time, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []))
+    }
+
+    /// A content of the playlist (§5); 401 unpairs as everywhere.
+    public func loadContent(id: String, etag: String?) async throws -> Fetched<Content> {
+        guard let api else { throw CancellationError() }
+        do {
+            return try await api.content(id: id, etag: etag)
+        } catch {
+            handle(error, during: "content")
+            throw error
+        }
+    }
+
+    /// A picture the server named (§5); only paths of this server.
+    public func loadMedia(path: String, width: Int) async throws -> Data {
+        guard let api else { throw CancellationError() }
+        do {
+            return try await api.media(path: path, width: width)
+        } catch {
+            handle(error, during: "media")
+            throw error
+        }
     }
 
     public var displayName: String { state?.display?.name ?? pairedName ?? "" }
@@ -183,6 +215,7 @@ public final class DisplayModel {
         store.delete()
         cache.clear()
         state = nil
+        content.clear()
         if let api {
             // Best effort, briefly: the display is unpaired here either way.
             _ = await withTaskGroup(of: Void.self) { group in
@@ -311,10 +344,15 @@ public final class DisplayModel {
         stopAll()
         server = pairing.server
         api = DisplayAPI(server: pairing.server, transport: transport, token: DisplayToken(pairing.token), lang: device.lang)
+        content.configure(server: pairing.server) { [weak self] id, etag in
+            guard let self else { throw CancellationError() }
+            return try await self.loadContent(id: id, etag: etag)
+        }
         if state == nil, let entry = cache.load(server: pairing.server) {
             state = entry.state
             health = ConnectionHealth(lastContact: entry.receivedAt, lastError: "cached")
         }
+        content.update(state?.playlist)
         phase = .display
         trigger = Trigger()
         stateTask = Task { await self.stateLoop() }
@@ -338,6 +376,7 @@ public final class DisplayModel {
         guard let server else { return }
         store.delete()
         cache.clear()
+        content.clear()
         state = nil
         pairedName = nil
         startPairing(server)
@@ -391,6 +430,7 @@ public final class DisplayModel {
         health.succeeded(at: received)
         if fresh.present?.id != state?.present?.id { pointer = nil }
         state = fresh
+        content.update(fresh.playlist)
         if let server { cache.save(fresh, server: server, receivedAt: received) }
     }
 
@@ -469,6 +509,7 @@ public final class DisplayModel {
         case .content(let id, let rev):
             if let rev { contentRevs[id] = rev }
             skipped.remove(id)
+            content.invalidate(id, rev: rev)
         case .present(let move):
             guard state?.present?.id == move.id else { return }
             if let index = move.index { state?.present?.index = index }
@@ -483,6 +524,7 @@ public final class DisplayModel {
             skipped = []
             contentRevs = [:]
             cache.clear()
+            content.reset()
             trigger.fire()
         case .unknown(let name):
             log.debug("unknown event \(name, privacy: .public)")
