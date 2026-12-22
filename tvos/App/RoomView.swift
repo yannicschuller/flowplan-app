@@ -477,6 +477,11 @@ struct RoomShortcut: View {
     let model: DisplayModel
     let room: Room
 
+    /// Over the playlist of a room or door display (not on a wall).
+    static func shown(_ state: DisplayState) -> Bool {
+        state.room != nil && state.display?.kind.known != .wall
+    }
+
     var body: some View {
         VStack {
             Spacer()

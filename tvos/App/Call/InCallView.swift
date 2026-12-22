@@ -36,7 +36,7 @@ struct InCallView: View {
             if !controls {
                 // Hidden bar: any press brings it back, nothing else happens.
                 Button { call.touched() } label: { Color.clear }
-                    .buttonStyle(Invisible())
+                    .buttonStyle(CallWakeStyle())
                     .focused($focus, equals: .wake)
                     .ignoresSafeArea()
                     .accessibilityLabel(L("Show the controls"))
@@ -73,23 +73,23 @@ struct InCallView: View {
             let columns = tiles.count <= 1 ? 1 : tiles.count <= 4 ? 2 : 3
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columns), spacing: 20) {
                 ForEach(tiles) { tile in
-                    TileView(tile: tile, engine: engine, large: columns == 1)
+                    CallTileView(tile: tile, engine: engine, large: columns == 1)
                         .aspectRatio(16 / 9, contentMode: .fit)
                 }
             }
-            .overlay(alignment: .bottomTrailing) { MoreBadge(more: more) }
+            .overlay(alignment: .bottomTrailing) { CallMoreBadge(more: more) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .large(let main, let strip, let more):
             VStack(spacing: 20) {
-                TileView(tile: main, engine: engine, large: true)
+                CallTileView(tile: main, engine: engine, large: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if !strip.isEmpty {
                     HStack(spacing: 20) {
                         ForEach(strip) { tile in
-                            TileView(tile: tile, engine: engine, large: false)
+                            CallTileView(tile: tile, engine: engine, large: false)
                                 .aspectRatio(16 / 9, contentMode: .fit)
                         }
-                        MoreBadge(more: more)
+                        CallMoreBadge(more: more)
                     }
                     .frame(height: 190)
                 }
@@ -173,22 +173,22 @@ struct InCallView: View {
             Spacer(minLength: 0)
             if controls {
                 HStack(spacing: 28) {
-                    ControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.devices.microphone && call.publish.microphone) {
+                    CallControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.devices.microphone && call.publish.microphone) {
                         call.toggleMicrophone()
                     }
                     .focused($focus, equals: .microphone)
                     .accessibilityIdentifier("call.mic")
-                    ControlButton(text: call.sendsCamera ? L("Camera off") : L("Camera on"), icon: call.sendsCamera ? "video.slash.fill" : "video.fill", enabled: call.devices.camera && call.publish.camera) {
+                    CallControlButton(text: call.sendsCamera ? L("Camera off") : L("Camera on"), icon: call.sendsCamera ? "video.slash.fill" : "video.fill", enabled: call.devices.camera && call.publish.camera) {
                         call.toggleCamera()
                     }
                     .focused($focus, equals: .camera)
                     .accessibilityIdentifier("call.camera")
-                    ControlButton(text: call.view == .gallery ? L("Speaker view") : L("Gallery view"), icon: call.view == .gallery ? "person.crop.rectangle" : "square.grid.2x2", enabled: true) {
+                    CallControlButton(text: call.view == .gallery ? L("Speaker view") : L("Gallery view"), icon: call.view == .gallery ? "person.crop.rectangle" : "square.grid.2x2", enabled: true) {
                         call.toggleView()
                     }
                     .focused($focus, equals: .view)
                     .accessibilityIdentifier("call.view")
-                    ControlButton(text: L("Leave"), icon: "phone.down.fill", enabled: true, role: .destructive) {
+                    CallControlButton(text: L("Leave"), icon: "phone.down.fill", enabled: true, role: .destructive) {
                         call.leave()
                     }
                     .focused($focus, equals: .leave)
@@ -200,7 +200,7 @@ struct InCallView: View {
     }
 }
 
-private struct ControlButton: View {
+private struct CallControlButton: View {
     let text: String
     let icon: String
     let enabled: Bool
@@ -223,13 +223,13 @@ private struct ControlButton: View {
 }
 
 /// A button without a face, to catch the remote while the bar is hidden.
-private struct Invisible: ButtonStyle {
+private struct CallWakeStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.contentShape(Rectangle())
     }
 }
 
-private struct MoreBadge: View {
+private struct CallMoreBadge: View {
     let more: Int
 
     var body: some View {
@@ -248,7 +248,7 @@ private struct MoreBadge: View {
 /// A person or a shared screen: the picture, or the initials without one;
 /// the name, muted, and a frame while speaking (never colour alone: the
 /// microphone's symbol says muted, the frame is thick).
-private struct TileView: View {
+private struct CallTileView: View {
     let tile: CallTile
     let engine: LiveKitEngine
     let large: Bool

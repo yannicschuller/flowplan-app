@@ -195,7 +195,7 @@ struct ToleranceTests {
         } else { Issue.record("no paragraph") }
         if case .heading(let level, _) = page.blocks[2] { #expect(level == 3) } else { Issue.record("no heading") }
         if case .image(let image) = page.blocks[3] { #expect(image.width == nil) } else { Issue.record("no image") }
-        if case .list(_, let items) = page.blocks[4] { #expect(items.first?.depth == 0) } else { Issue.record("no list") }
+        if case .list(_, _, let items) = page.blocks[4] { #expect(items.first?.depth == 0) } else { Issue.record("no list") }
     }
 
     @Test func unknownContentTypeAndMissingBody() throws {
