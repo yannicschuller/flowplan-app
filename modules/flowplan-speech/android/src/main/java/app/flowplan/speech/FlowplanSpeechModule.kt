@@ -24,7 +24,8 @@ import java.io.File
  * the contract of ios/FlowplanSpeechModule.swift: the recording never leaves the phone for this.
  * Older Android versions, phones without an on-device recognizer and languages without an
  * installed model are reported as unavailable; the app then leaves the text to the instance
- * (Whisper) or inserts the audio alone.
+ * (Whisper) or inserts the audio alone. The live recognition of the page's sound
+ * (window.FlowplanApp.speech) is LiveRecognition.kt.
  */
 class FlowplanSpeechModule : Module() {
   private val context: Context
@@ -32,6 +33,34 @@ class FlowplanSpeechModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("FlowplanSpeech")
+
+    // Live recognition of the page's sound (LiveRecognition.kt, window.FlowplanApp.speech):
+    // { id, type, text?, code? }.
+    Events("onSpeech")
+
+    Function("liveSupported") { LiveRecognition.supported() }
+
+    AsyncFunction("liveAvailability") { promise: Promise ->
+      LiveRecognition.availability(context.applicationContext) { promise.resolve(it) }
+    }
+
+    AsyncFunction("liveStart") { id: String, language: String, purpose: String, promise: Promise ->
+      LiveRecognition.start(context.applicationContext, id, language, purpose, { sendEvent("onSpeech", it) }) { error ->
+        if (error == null) promise.resolve(null) else promise.reject("ERR_SPEECH_LIVE", error, null)
+      }
+    }
+
+    Function("liveAudio") { id: String, base64: String -> LiveRecognition.audio(id, base64) }
+
+    AsyncFunction("liveStop") { id: String -> LiveRecognition.stop(id) }
+
+    Function("liveCancel") { id: String -> LiveRecognition.cancel(id) }
+
+    AsyncFunction("liveDownload") { language: String, promise: Promise ->
+      LiveRecognition.download(context.applicationContext, language) { error ->
+        if (error == null) promise.resolve(null) else promise.reject("ERR_SPEECH_LIVE", error, null)
+      }
+    }
 
     // Whether this phone can recognise speech on the device at all (Android 13+ with an on-device
     // recognizer); which languages it has comes from onDeviceLanguages. Asks for no permission.

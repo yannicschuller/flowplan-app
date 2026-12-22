@@ -19,7 +19,10 @@
 //   AI module (modules/flowplan-ai) window.FlowplanApp.ai – Apple's on-device
 //   model on iOS, Gemini Nano on Android – for the page's light AI actions
 //   (src/ai-bridge.ts), answering with the
-//   event "flowplan:ai"; and it opens the app's profiles (openProfiles: switch
+//   event "flowplan:ai"; where the device recognises speech by itself
+//   window.FlowplanApp.speech (src/speech-bridge.ts, flowplan#1481: live
+//   captions, the page's voice notes and meeting recordings from the page's
+//   own microphone), answering with the event "flowplan:speech"; and it opens the app's profiles (openProfiles: switch
 //   to or add another instance, or – for a profile never signed in – change
 //   its address; the sign-in pages' "Other server?", #69), with the page's
 //   path to come back to, and the app's own sheet of the profiles
@@ -124,6 +127,8 @@ export type PageMessage =
   | { type: "recognizeInk"; id: string; width: number; height: number; strokes: unknown }
   // A call of the on-device AI (ai-bridge.ts aiCall checks it).
   | { type: "ai"; op: string; id: string; request?: unknown }
+  // Speech recognition on the device (speech-bridge.ts speechCall checks it).
+  | { type: "speech"; op: unknown; call?: unknown; id?: unknown; request?: unknown; base64?: unknown; language?: unknown }
   // A call to the offline copy (src/offline/messages.ts checks it), and the
   // stored page that may give way to the live one (returnScript).
   | { type: "offline"; id: number; op: string; cache?: string | null; key?: string; entry?: unknown }
@@ -171,6 +176,9 @@ export function bridgeScript(options: {
   // The on-device model (modules/flowplan-ai: Apple's on iOS, Gemini Nano on
   // Android; availability() says whether it runs on this device).
   ai?: boolean;
+  // Speech recognition on the device (src/speech-bridge.ts): the module
+  // can recognise the page's sound on this device at all.
+  speech?: boolean;
   // iOS: the app keeps the offline copy (src/offline/loader.ts).
   offline?: boolean;
   // This device's key for the instance (app-device.ts): the sign-in form
@@ -208,7 +216,7 @@ export function bridgeScript(options: {
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
       : ""
-  }${options.biometricToken ? biometricScriptPart(options.biometricToken) : ""}${options.offline ? offlineScript(options.switcherToken) : ""}${
+  }${options.biometricToken ? biometricScriptPart(options.biometricToken) : ""}${options.speech ? speechScriptPart : ""}${options.offline ? offlineScript(options.switcherToken) : ""}${
     options.windows
       ? `
   // Whether this window can open another one now (windowsScript: the app
@@ -304,7 +312,7 @@ export function bridgeScript(options: {
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
         : ""
-    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}${options.biometricToken ? `\n    biometricUnlock,` : ""}
+    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}${options.speech ? `\n    speech,` : ""}${options.biometricToken ? `\n    biometricUnlock,` : ""}
     quickCapture: () => post({ type: "quickCapture" }),
     openInBrowser: (url) => post({ type: "openInBrowser", url: String(url) }),
     signIn: (via) => post({ type: "signIn", via: via === "sso" ? "sso" : null }),
@@ -442,6 +450,79 @@ function biometricScriptPart(token: string) {
     remove: (slot) => biometricCall("remove", slot).then(() => undefined),
   });`;
 }
+
+// window.FlowplanApp.speech (src/speech-bridge.ts; docs/specs/device-captions.md
+// in Flowplan, version 1). availability, start, stop and download wait for
+// the event "flowplan:speech" { call, ok, result | code }; a recognition's
+// events come as { id, event }, "ask again" as { change: true }. A failure
+// rejects with an Error whose code is the contract's. cancel() is at once:
+// no event of the id reaches the page afterwards, and a start still waiting
+// (a permission being asked) rejects.
+const speechScriptPart = `
+  const speechCalls = new Map();
+  const speechListeners = new Map();
+  const speechStarts = new Map();
+  let speechCount = 0;
+  let speechChange = null;
+  const speechError = (code) => Object.assign(new Error(String(code)), { code: String(code) });
+  const speechIdOf = (value) => (typeof value === "string" ? value.slice(0, 64) : "");
+  addEventListener("flowplan:speech", (event) => {
+    const detail = event.detail || {};
+    if (detail.change === true) {
+      if (speechChange) try { speechChange(); } catch (e) {}
+      return;
+    }
+    if (typeof detail.call === "string") {
+      const entry = speechCalls.get(detail.call);
+      if (!entry) return;
+      speechCalls.delete(detail.call);
+      if (detail.ok === true) entry.resolve(detail.result);
+      else entry.reject(speechError(detail.code || "error"));
+      return;
+    }
+    const listener = typeof detail.id === "string" ? speechListeners.get(detail.id) : null;
+    if (!listener || !detail.event || typeof detail.event !== "object") return;
+    if (detail.event.type === "error") speechListeners.delete(detail.id);
+    try { listener(detail.event); } catch (e) {}
+  }, true);
+  const speechAsk = (op, fields) => new Promise((resolve, reject) => {
+    const call = "s" + ++speechCount;
+    speechCalls.set(call, { resolve, reject });
+    post(Object.assign({ type: "speech", op, call }, fields));
+  });
+  const speech = Object.freeze({
+    version: 1,
+    availability: () => speechAsk("availability", {}),
+    start: (request, onEvent) => {
+      const id = speechIdOf(request && request.id);
+      if (!id || typeof onEvent !== "function" || speechListeners.has(id)) return Promise.reject(speechError("error"));
+      speechListeners.set(id, onEvent);
+      const call = "s" + ++speechCount;
+      speechStarts.set(id, call);
+      return new Promise((resolve, reject) => {
+        speechCalls.set(call, {
+          resolve: () => { speechStarts.delete(id); resolve(); },
+          reject: (error) => { speechStarts.delete(id); speechListeners.delete(id); reject(error); },
+        });
+        post({ type: "speech", op: "start", call, request: { id, purpose: String(request.purpose), language: String(request.language || "").slice(0, 40), sampleRate: Number(request.sampleRate) } });
+      });
+    },
+    stop: (id) => speechAsk("stop", { id: speechIdOf(id) }).then(() => { speechListeners.delete(id); }),
+    cancel: (id) => {
+      id = speechIdOf(id);
+      speechListeners.delete(id);
+      const call = speechStarts.get(id);
+      const entry = call && speechCalls.get(call);
+      if (entry) {
+        speechCalls.delete(call);
+        entry.reject(speechError("error"));
+      }
+      post({ type: "speech", op: "cancel", id });
+    },
+    audio: (id, base64) => post({ type: "speech", op: "audio", id: speechIdOf(id), base64: typeof base64 === "string" ? base64 : "" }),
+    download: (language) => speechAsk("download", { language: String(language || "").slice(0, 40) }),
+    onChange: (callback) => { speechChange = typeof callback === "function" ? callback : null; },
+  });`;
 
 // Android: who keeps the page clear of the system bars (src/safe-areas.ts).
 // The page's own insets count only with data-app-safe-areas="page" on <html>
