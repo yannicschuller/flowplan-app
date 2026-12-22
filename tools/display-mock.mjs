@@ -27,6 +27,7 @@
 //   /mock/source/<source>       flowplan | external (an external calendar: no
 //                               check-in, no end or extend, private) |
 //                               external-shown (the same, titles shown)
+//   /mock/version/<n>           the state's version (2: newer than the app knows)
 //   /mock/sharecode/<seconds>   the laptop's code ends in that many seconds (a new
 //                               one comes); every code works once
 //   /mock/next, /mock/prev      the presentation's next or previous slide
@@ -229,6 +230,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   const consents = [];
   // flowplan | external | external-shown
   let source = "flowplan";
+  let stateVersion = 1;
   let joinAnswer = "ok";
   let variant = "normal";
   let only = "all";
@@ -330,7 +332,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     const wall = scene === "wall";
     const presenting = scene === "present" || scene === "board-present";
     return {
-      version: 1,
+      version: stateVersion,
       at: now,
       // Store screenshots show a working morning wherever they are made.
       zone: storeLang ? storeZone(now) : "Europe/Berlin",
@@ -480,6 +482,9 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       } else if (what === "source") {
         source = ["external", "external-shown"].includes(value) ? value : "flowplan";
         send("state");
+      } else if (what === "version") {
+        stateVersion = Number(value) || 1;
+        send("state");
       } else if (what === "sharecode") {
         share = newShareCode((Number(value) || 0) / 60);
         send("state");
@@ -510,7 +515,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         token = null;
         for (const stream of streams) stream.end();
       }
-      if (["kind", "appearance"].includes(what)) send("state");
+      if (["kind", "appearance", "off"].includes(what)) send("state");
       return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });

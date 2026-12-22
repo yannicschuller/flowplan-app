@@ -20,7 +20,11 @@ struct DisplayView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = model.serverNow(context.date)
             ZStack {
-                if let state = model.state, let screen = model.screen(at: context.date) {
+                if model.displaysOff {
+                    // Nothing of the old content (§2); the token stays.
+                    Placeholder(icon: "tv.slash", title: L("Displays are switched off"), detail: L("The administration of this Flowplan server has switched displays off. This Apple TV tries again by itself."))
+                        .accessibilityIdentifier("display.off")
+                } else if let state = model.state, let screen = model.screen(at: context.date) {
                     ScreenView(model: model, state: state, screen: screen, now: now)
                         // Room for the transcription notice below everything;
                         // an urgent message keeps its red to the edge and
@@ -52,9 +56,15 @@ struct DisplayView: View {
                     if screen != .black, model.showsMark(at: context.date) {
                         OfflineMark(since: model.health.lastContact, clock: Clock(state: state))
                     }
+                } else if model.needsUpdate {
+                    Placeholder(icon: "arrow.down.app", title: L("Please update Flowplan"), detail: L("This Flowplan server needs a newer version of the app on this Apple TV."))
                 } else {
                     ProgressView()
                         .accessibilityLabel(L("Loading …"))
+                }
+                if model.needsUpdate, model.state != nil, !model.displaysOff {
+                    // The last view stays (§3); a line says why it does not change.
+                    UpdateNotice()
                 }
                 if let until = model.identifyUntil, until > context.date {
                     IdentifyOverlay(name: model.displayName)
@@ -118,6 +128,24 @@ private struct ScreenView: View {
         case .welcome:
             WelcomePlaceholder(state: state)
         }
+    }
+}
+
+/// A state of a newer version than the app knows: the last view stays,
+/// and this line says that the app needs an update (§3).
+struct UpdateNotice: View {
+    var body: some View {
+        VStack {
+            Label(L("This Flowplan server needs a newer version of the app on this Apple TV."), systemImage: "arrow.down.app")
+                .font(TV.small.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .background(.black.opacity(0.7), in: Capsule())
+                .accessibilityIdentifier("display.update")
+            Spacer()
+        }
+        .padding(TV.margin / 2)
     }
 }
 

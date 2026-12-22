@@ -180,5 +180,7 @@
   "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Эта встреча — вебинар: переговорная присоединяется и только слушает. Камера и микрофон остаются выключенными.",
   "A webinar: the room joins and only listens.": "Вебинар: переговорная присоединяется и только слушает.",
   "Join and listen": "Присоединиться и слушать",
-  "Join the meeting": "Присоединиться к встрече"
+  "Join the meeting": "Присоединиться к встрече",
+  "Please update Flowplan": "Обновите Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "Этому серверу Flowplan нужна более новая версия приложения на этом Apple TV."
 }

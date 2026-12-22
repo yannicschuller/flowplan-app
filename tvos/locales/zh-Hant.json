@@ -180,5 +180,7 @@
   "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "此會議是網路研討會：會議室加入後只收聽，相機和麥克風保持關閉。",
   "A webinar: the room joins and only listens.": "網路研討會：會議室加入後只收聽。",
   "Join and listen": "加入並收聽",
-  "Join the meeting": "加入會議"
+  "Join the meeting": "加入會議",
+  "Please update Flowplan": "請更新 Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "此 Flowplan 伺服器需要此 Apple TV 上較新版本的 App。"
 }

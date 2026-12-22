@@ -180,5 +180,7 @@
   "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Cette réunion est un webinaire : la salle la rejoint et ne fait qu’écouter. La caméra et le microphone restent éteints.",
   "A webinar: the room joins and only listens.": "Un webinaire : la salle rejoint et ne fait qu’écouter.",
   "Join and listen": "Rejoindre et écouter",
-  "Join the meeting": "Rejoindre la réunion"
+  "Join the meeting": "Rejoindre la réunion",
+  "Please update Flowplan": "Veuillez mettre à jour Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "Ce serveur Flowplan nécessite une version plus récente de l’app sur cet Apple TV."
 }

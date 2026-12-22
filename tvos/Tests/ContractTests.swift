@@ -353,6 +353,40 @@ struct ContractTests {
         model.changeServer()
     }
 
+    // MARK: - Displays switched off, a newer state (§2, §3)
+
+    @Test func displaysOffKeepsTheTokenAndHidesTheContent() async throws {
+        let transport = FakeTransport()
+        let (model, _) = try await joined(transport)
+        transport.clear("/api/display/state")
+        transport.on("/api/display/state", 403, json: #"{"code":"displays_off"}"#)
+        await model.refreshState()
+        #expect(model.displaysOff)
+        #expect(model.phase == .display, "the token stays")
+        await until { model.call.phase != .inCall }
+        #expect(model.call.phase != .inCall, "the call is left")
+        transport.clear("/api/display/state")
+        try transport.on("/api/display/state", fixture: "state-busy", headers: ["ETag": "\"e2\""])
+        await model.refreshState()
+        #expect(!model.displaysOff, "on again with the next state")
+        model.changeServer()
+    }
+
+    @Test func aNewerStateKeepsTheLastView() async throws {
+        let transport = FakeTransport()
+        let (model, _) = try await paired(transport)
+        let before = model.state
+        var newer = try Fixture.decode(DisplayState.self, "state-free")
+        newer.version = 2
+        model.apply(newer, etag: nil)
+        #expect(model.needsUpdate)
+        #expect(model.state == before, "the last view stays")
+        model.apply(try Fixture.decode(DisplayState.self, "state-free"), etag: nil)
+        #expect(!model.needsUpdate)
+        #expect(model.state?.room?.status.known == .free)
+        model.changeServer()
+    }
+
     // MARK: - An ended presentation (§7)
 
     @Test func anEndedPresentationReadsTheState() async throws {

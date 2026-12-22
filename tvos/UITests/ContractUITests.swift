@@ -49,7 +49,7 @@ final class ContractUITests: XCTestCase {
     private func launch(_ paths: [String]) throws -> XCUIApplication {
         guard let base = environment["FLOWPLAN_MOCK"] else { throw XCTSkip("FLOWPLAN_MOCK names no mock") }
         guard try mock("/mock")["livekit"] as? Bool == true else { throw XCTSkip("the mock has no media server") }
-        for path in ["/mock/fail/0", "/mock/kind/room", "/mock/appearance/\(appearance)", "/mock/join/ok", "/mock/source/flowplan"] + paths + ["/mock/notes/hidden"] { try mock(path) }
+        for path in ["/mock/fail/0", "/mock/on", "/mock/version/1", "/mock/kind/room", "/mock/appearance/\(appearance)", "/mock/join/ok", "/mock/source/flowplan"] + paths + ["/mock/notes/hidden"] { try mock(path) }
         let app = XCUIApplication()
         app.launchArguments = ["-FlowplanServer", base]
         app.launch()
@@ -197,15 +197,33 @@ final class ContractUITests: XCTestCase {
         shot("47-webinar-call")
         try mock("/mock/event/ended")
         XCTAssert(gone(app.descendants(matching: .any)["call.listening"], timeout: 20))
+        XCTAssert(gone(app.descendants(matching: .any)["call.status"], timeout: 20), "the sentence after the end goes")
         try mock("/mock/join/ok")
 
         // An external calendar: no check-in, end or extend.
         try mock("/mock/source/external")
-        sleep(3)
+        XCTAssert(gone(app.buttons["room.end"], timeout: 10))
+        sleep(2)
         XCTAssertFalse(app.buttons["room.end"].exists)
         XCTAssertFalse(app.buttons["room.extend.15"].exists)
         XCTAssertFalse(app.buttons["room.join"].exists)
         shot("48-external")
         try mock("/mock/source/flowplan")
+
+        // A state of a newer version: the last view stays, a line says why.
+        try mock("/mock/version/2")
+        XCTAssert(app.descendants(matching: .any)["display.update"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any)["room.status"].exists, "the last view stays")
+        sleep(1)
+        shot("49-update")
+        try mock("/mock/version/1")
+        XCTAssert(gone(app.descendants(matching: .any)["display.update"], timeout: 10))
+
+        // Displays switched off: nothing of the old content.
+        try mock("/mock/off")
+        XCTAssert(app.descendants(matching: .any)["display.off"].waitForExistence(timeout: 70))
+        XCTAssertFalse(app.descendants(matching: .any)["room.status"].exists)
+        shot("50-displays-off")
+        try mock("/mock/on")
     }
 }
