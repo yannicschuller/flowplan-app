@@ -10,9 +10,9 @@ APRESENTAÇÕES E NOTAS DE REUNIÃO
 Diapositivos e quadros brancos em ecrã inteiro, em direto com quem apresenta. Durante uma reunião, a sala mostra a ordem de trabalhos, as decisões e as tarefas à medida que são anotadas.
 
 FEITO PARA A PAREDE
-Associe a Apple TV com um código ou um código QR; a administração escolhe o que mostra. Nenhuma mensagem fica à espera de que alguém carregue num botão e, depois de uma falha de energia, o ecrã volta sozinho. Suporta texto grande, VoiceOver, Reduzir movimento e Aumentar contraste.
+Associe a Apple TV com um código ou um código QR; escolhe o que mostra o seu próprio ecrã, e a administração o que mostram os ecrãs de sala. Nenhuma mensagem fica à espera de que alguém carregue num botão e, depois de uma falha de energia, o ecrã volta sozinho. Suporta texto grande, VoiceOver, Reduzir movimento e Aumentar contraste.
 
 PRIVADO
 A app só comunica com o servidor Flowplan a que está associada – app.flowplan.org ou o seu. Sem rastreio, sem anúncios.
 
-Requer uma instância Flowplan com ecrãs e um administrador que associe a Apple TV.
+Requer uma conta Flowplan num servidor com a versão 0.16.0 ou posterior e os ecrãs ativados. Os seus próprios televisores são associados por si; os ecrãs de sala são configurados pela administração.

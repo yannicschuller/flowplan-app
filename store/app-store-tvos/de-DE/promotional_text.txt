@@ -1,1 +1,1 @@
-Mach aus einem Apple TV einen Raumbildschirm, ein Dashboard oder Digital Signage für deinen Flowplan-Arbeitsbereich – auf app.flowplan.org oder deinem eigenen Server.
+Mach aus einem Apple TV ein Raumdisplay, ein Dashboard oder Digital Signage für deinen Flowplan-Arbeitsbereich – auf app.flowplan.org oder deinem eigenen Server.

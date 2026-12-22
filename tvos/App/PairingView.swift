@@ -45,10 +45,14 @@ struct PairingView: View {
         case .code(let code, _):
             Text(L("Pair this display"))
                 .font(TV.title)
-            Text(L("In Flowplan, open Settings → Instance → Displays and enter this code, or scan the QR code."))
-                .font(TV.body)
-                .secondary()
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(L("Scan the QR code, or enter this code in Flowplan under Settings → Offline & devices."))
+                    .font(TV.body)
+                Text(L("Administrators pair displays for rooms under Settings → Instance → Displays."))
+                    .font(TV.small)
+                    .secondary()
+            }
+            .fixedSize(horizontal: false, vertical: true)
             Text(PairStart.group(code))
                 .font(TV.code)
                 .kerning(8)
@@ -57,7 +61,7 @@ struct PairingView: View {
                 .accessibilityLabel(L("Pairing code"))
                 .accessibilityValue(code.map(String.init).joined(separator: " "))
         case .declined:
-            notice(L("Pairing was declined"), L("Someone in the administration declined this display. If that was a mistake, get a new code."), icon: "hand.raised")
+            notice(L("Pairing was declined"), L("This display was declined in Flowplan. If that was a mistake, get a new code."), icon: "hand.raised")
         case .displaysOff:
             notice(L("Displays are switched off"), L("The administration of this Flowplan server has switched displays off. This Apple TV tries again by itself."), icon: "tv.slash")
         case .serverTooOld:

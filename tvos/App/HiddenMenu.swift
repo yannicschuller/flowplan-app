@@ -34,7 +34,7 @@ struct HiddenMenu: View {
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("It signs out from the server and shows a new code. Someone in the administration then pairs it again."))
+            Text(L("It signs out from the server and shows a new code. Pair it again with that code."))
         }
     }
 

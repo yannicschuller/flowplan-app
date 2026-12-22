@@ -1,6 +1,6 @@
-Flowplan macht aus einem Apple TV einen Bildschirm für deinen Flowplan-Arbeitsbereich: einen Raumbildschirm neben dem Besprechungsraum, ein Dashboard im Büro oder Digital Signage im Foyer.
+Flowplan macht aus einem Apple TV ein Display für deinen Flowplan-Arbeitsbereich: ein Raumdisplay neben dem Besprechungsraum, ein Dashboard im Büro oder Digital Signage im Foyer.
 
-RAUMBILDSCHIRME
+RAUMDISPLAYS
 Auf einen Blick: Ist der Raum frei, belegt oder wartet er auf den Check-in, bis wann, und was kommt heute noch? Buche den Raum für 15, 30 oder 60 Minuten, checke ein, verlängere oder beende ein Meeting mit der Siri Remote. Private Buchungen erscheinen nur als „Belegt“.
 
 DASHBOARDS UND SIGNAGE
@@ -10,9 +10,9 @@ PRÄSENTIEREN UND MEETING-NOTIZEN
 Folien und Whiteboards im Vollbild, live mit der vortragenden Person. Während eines Meetings zeigt der Raum Agenda, Entscheidungen und Aufgaben, sobald sie notiert werden.
 
 GEMACHT FÜR DIE WAND
-Koppeln mit einem Code oder QR-Code; was der Bildschirm zeigt, legt die Verwaltung fest. Keine Meldung wartet darauf, dass jemand eine Taste drückt, und nach einem Stromausfall ist der Bildschirm von selbst wieder da. Große Schrift, VoiceOver, „Bewegung reduzieren“ und „Kontrast erhöhen“ werden unterstützt.
+Koppeln mit einem Code oder QR-Code; was dein Display zeigt, wählst du selbst, bei Raumdisplays die Verwaltung. Keine Meldung wartet darauf, dass jemand eine Taste drückt, und nach einem Stromausfall ist das Display von selbst wieder da. Große Schrift, VoiceOver, „Bewegung reduzieren“ und „Kontrast erhöhen“ werden unterstützt.
 
 PRIVAT
 Die App spricht nur mit dem Flowplan-Server, mit dem sie gekoppelt ist – app.flowplan.org oder dein eigener. Kein Tracking, keine Werbung.
 
-Voraussetzung: eine Flowplan-Instanz mit Bildschirmen und eine Person aus der Verwaltung, die das Apple TV koppelt.
+Voraussetzung: ein Flowplan-Konto auf einem Server ab Version 0.16.0, auf dem Displays eingeschaltet sind. Eigene Fernseher koppelst du selbst, Raumdisplays richtet die Verwaltung ein.
