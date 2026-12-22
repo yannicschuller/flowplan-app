@@ -106,6 +106,10 @@ test("steering: failures and an ended pairing", async () => {
   await call("/mock/fail/503");
   assert.equal((await call("/api/display/state")).status, 503);
   await call("/mock/fail/0");
+  await call("/mock/off");
+  assert.equal((await call("/api/display/state")).body.code, "displays_off");
+  await call("/mock/on");
+  assert.equal((await call("/api/display/state")).status, 200);
   await call("/mock/unpair");
   assert.equal((await call("/api/display/state")).status, 401);
 });

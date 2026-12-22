@@ -15,6 +15,7 @@
 //   /mock/next, /mock/prev      the presentation's next or previous slide
 //   /mock/fail/<status>         every /api/display answer fails (0: works again)
 //   /mock/unpair                the token ends (401: back to pairing)
+//   /mock/off, /mock/on         displays switched off (403 displays_off) and on
 //
 // Calls: with LIVEKIT_URL, LIVEKIT_KEY and LIVEKIT_SECRET (`livekit-server
 // --dev` is ws://<host>:7880, devkey, secret) joining gives a real token for
@@ -117,6 +118,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   const streams = new Set();
   let token = null;
   let fail = 0;
+  let off = false;
   let scene = "busy";
   let bookings = [];
   let slide = 0;
@@ -274,6 +276,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         slide = Math.max(0, Math.min(SLIDES.length - 1, slide + (what === "next" ? 1 : -1)));
         send("present", { id: "present0", index: slide });
       } else if (what === "fail") fail = Number(value) || 0;
+      else if (what === "off" || what === "on") off = what === "off";
       else if (what === "unpair") {
         token = null;
         for (const stream of streams) stream.end();
@@ -281,6 +284,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       return reply(200, { scene, slide, fail, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
+
+    if (off && path.startsWith("/api/display/")) return reply(403, { error: "Bildschirme sind ausgeschaltet.", code: "displays_off" });
 
     if (path === "/api/display/pair" && request.method === "POST") {
       const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -330,7 +335,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     }
     if (area === "room" && request.method === "POST") {
       const key = request.headers["idempotency-key"];
-      if (!key) return reply(400, { error: "Idempotency-Key fehlt.", code: "invalid" });
+      if (!key) return reply(400, { error: "Idempotency-Key fehlt.", code: "idempotency_key_required" });
       if (!answered.has(key)) answered.set(key, roomAction(id, body));
       return reply(...answered.get(key));
     }
