@@ -318,6 +318,10 @@ platform :ios do
       output_directory: File.dirname(TVOS_IPA),
       output_name: File.basename(TVOS_IPA),
       derived_data_path: File.join(ROOT, "tvos/build/release"),
+      # LiveKit's Swift package in the folder build.yml caches; netrc, so
+      # SwiftPM never waits for a keychain prompt.
+      cloned_source_packages_path: File.join(ROOT, "tvos/build/spm"),
+      package_authorization_provider: "netrc",
       xcargs: xcargs.join(" "),
       export_xcargs: "-allowProvisioningUpdates",
     )

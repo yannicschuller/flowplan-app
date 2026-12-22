@@ -216,6 +216,12 @@ jobs:
           xcodebuild -version
       - name: XcodeGen
         run: brew install xcodegen
+      # LiveKit's Swift package and its binaries, as in CI (ci.yml).
+      - uses: actions/cache@v6
+        with:
+          path: tvos/build/spm
+          key: tvos-spm-${{ runner.os }}-${{ hashFiles('tvos/project.yml', 'tvos/Package.resolved') }}
+          restore-keys: tvos-spm-${{ runner.os }}-
       - name: Signed build${{ inputs.upload && ' and TestFlight' || '' }}
         if: env.SIGNED == 'true'
         env:
@@ -233,7 +239,8 @@ jobs:
           node tvos/scripts/project.mjs
           xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme Flowplan -configuration Release \
             -destination 'generic/platform=tvOS' -archivePath tvos/build/Flowplan.xcarchive \
-            -derivedDataPath tvos/build/release CODE_SIGNING_ALLOWED=NO archive | tail -n 30
+            -derivedDataPath tvos/build/release -clonedSourcePackagesDirPath tvos/build/spm -packageAuthorizationProvider netrc \
+            CODE_SIGNING_ALLOWED=NO archive | tail -n 30
           # An .ipa without a signature: for inspection or re-signing, not for devices.
           mkdir -p tvos/build/Payload
           cp -R tvos/build/Flowplan.xcarchive/Products/Applications/Flowplan.app tvos/build/Payload/
