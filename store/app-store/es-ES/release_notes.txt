@@ -1,10 +1,8 @@
 Novedades:
-• Widgets rediseñados: un aspecto tranquilo y coherente en iPhone y iPad, con el color de tu instancia.
-• Elige la instancia: cada widget sigue por defecto el último perfil que abriste, o eliges una instancia directamente. Un toque siempre abre la instancia correcta.
-• Nuevos widgets: Bandeja de entrada (marca como leído en el propio widget) y Estado de la instancia para administradores.
-• Más tamaños: Páginas, Mi día y Diario en la pantalla bloqueada, listas en tamaño extragrande en el iPad, modo En reposo.
-• Fecha límite con botón “Hecho”, empieza un mazo de estudio directamente y elige cuántos elementos muestra un widget.
-• Cinco widgets más: Panel de la instancia para administradores (una o todas tus instancias de un vistazo), chats sin leer, Próxima llamada con “Unirse”, Tal día como hoy y Progreso con tu racha.
-• Detén el temporizador sin abrir la app: toca “Detener” directamente en la Actividad en vivo de la pantalla bloqueada y en la Dynamic Island.
-• La app ahora también está en español e hindi.
-• Más estable: un error en una pantalla (por ejemplo, en los ajustes de notificaciones) ahora muestra un aviso con una forma de volver, en lugar de cerrar la app.
+• Nuevo: Flowplan para el Apple Watch. Marca las tareas de hoy, captura con la voz, inicia el temporizador y la concentración y consulta eventos, chat, aprobaciones, diario y hábitos en la muñeca, con complicaciones y Siri.
+• Los mensajes del chat y las menciones aparecen como conversaciones con su remitente. Responder, Hecho y Mañana funcionan desde la propia notificación.
+• Abre los diarios con PIN, las páginas protegidas y la bóveda de correo con Face ID o Touch ID.
+• Calendarios del dispositivo: lleva los calendarios de tu iPhone o iPad a un espacio de trabajo, también los de iCloud y Exchange. Flowplan solo los lee.
+• Las horas de los widgets y las Actividades en Vivo siguen ahora el formato de hora de tu perfil.
+• La app también habla ahora chino tradicional.
+• Algunas funciones necesitan Flowplan 0.16.0 en el servidor.
