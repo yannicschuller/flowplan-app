@@ -1,0 +1,1 @@
+Faites d’un Apple TV un écran de salle, un tableau de bord ou un affichage dynamique pour votre espace Flowplan, sur app.flowplan.org ou votre propre serveur.

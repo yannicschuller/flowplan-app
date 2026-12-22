@@ -1,0 +1,18 @@
+Flowplan turns an Apple TV into a display for your Flowplan workspace: a room screen next to the meeting room, a dashboard in the office or signage in the lobby.
+
+ROOM SCREENS
+See at a glance whether a room is free, busy or waiting for check-in, until when, and what comes next today. Book the room for 15, 30 or 60 minutes, check in, extend or end a meeting with the Siri Remote. Private bookings only show as "Busy".
+
+DASHBOARDS AND SIGNAGE
+Key figures and charts from your databases, boards, calendars, announcements, a welcome screen for guests, room plans and QR codes – drawn natively and sharp on every TV, changing by themselves.
+
+PRESENTING AND MEETING NOTES
+Slides and whiteboards full screen, following the presenter live. During a meeting the room shows the agenda, decisions and tasks as they are written down.
+
+MADE FOR THE WALL
+Pair the Apple TV with a code or a QR code; an administrator chooses what it shows. No message ever waits for someone to press a button, and after a power cut the display comes back by itself. Large type, VoiceOver, Reduce Motion and Increase Contrast are supported.
+
+PRIVATE
+The app talks only to the Flowplan server it is paired with – app.flowplan.org or your own. No tracking, no ads.
+
+Requires a Flowplan instance with displays and an administrator who pairs the Apple TV.
