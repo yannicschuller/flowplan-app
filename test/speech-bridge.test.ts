@@ -545,6 +545,8 @@ test("the shell: the bridge only with the module, every recognition ends with th
   const swift = read("modules/flowplan-speech/ios/FPLiveSpeech.swift");
   const module = read("modules/flowplan-speech/ios/FlowplanSpeechModule.swift");
   assert.match(swift, /requiresOnDeviceRecognition = true/);
+  // A pass the recogniser ended by itself is followed by the next one.
+  assert.match(swift, /if self\.passes\.last\?\.ended \?\? true \{ self\.begin\(\) \}/);
   assert.match(swift, /supportsOnDeviceRecognition else \{ return nil \}/);
   assert.match(swift, /guard recognizer\.supportsOnDeviceRecognition else \{ return \(nil, "language"\) \}/);
   assert.match(swift, /SpeechAnalyzer\(modules: \[transcriber\]\)/);

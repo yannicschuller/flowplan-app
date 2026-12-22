@@ -321,7 +321,11 @@ final class FPRecognizerEngine: FPLiveEngine {
 
   override func append(_ buffer: AVAudioPCMBuffer) {
     FPRecognizerEngine.queue.async {
-      guard !self.cancelled, self.finishing == nil, let pass = self.passes.last, !pass.ended else { return }
+      guard !self.cancelled, self.finishing == nil else { return }
+      // The recogniser ended the last pass by itself (nothing said for a
+      // while, a limit of its own): this sound opens the next one.
+      if self.passes.last?.ended ?? true { self.begin() }
+      guard let pass = self.passes.last else { return }
       pass.request.append(buffer)
       let count = Int(buffer.frameLength)
       self.fed += count
@@ -363,6 +367,8 @@ final class FPRecognizerEngine: FPLiveEngine {
         }
       }
       if result.isFinal {
+        // Also without endAudio: append() then begins the next pass.
+        pass.ended = true
         settle(pass)
         return
       }
@@ -379,12 +385,8 @@ final class FPRecognizerEngine: FPLiveEngine {
       // Ended by us (endAudio), or nothing was said: what the pass has.
       let code = (error as NSError).code
       if pass.ended || code == 1110 || code == 203 || code == 301 {
+        pass.ended = true
         settle(pass)
-        if !pass.ended {
-          // The recogniser ended a pass by itself: the next one goes on.
-          pass.ended = true
-          if finishing == nil, passes.last === pass { begin() }
-        }
         return
       }
       cancelled = true
