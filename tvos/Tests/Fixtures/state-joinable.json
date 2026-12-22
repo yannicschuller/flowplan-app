@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "at": 1797937123701,
+  "zone": "Europe/Berlin",
+  "lang": "de",
+  "hour12": false,
+  "display": {
+    "id": "display0",
+    "name": "Besprechungsraum Alster",
+    "kind": "room"
+  },
+  "brand": {
+    "name": "Beispiel GmbH",
+    "accent": "#4146E6",
+    "logoUrl": "/api/display/media/logo"
+  },
+  "appearance": "dark",
+  "power": {
+    "on": true,
+    "until": 1797944323701
+  },
+  "message": null,
+  "room": {
+    "id": "room0",
+    "name": "Alster",
+    "capacity": 8,
+    "equipment": [
+      "screen",
+      "camera",
+      "whiteboard",
+      "phone"
+    ],
+    "status": "busy",
+    "statusUntil": 1797939223701,
+    "current": {
+      "id": "e7f9b2bc-b098-43d3-8649-1932eed7a47f",
+      "start": 1797936523701,
+      "end": 1797939223701,
+      "private": false,
+      "checkin": {
+        "required": true,
+        "done": true,
+        "by": 1797937123701
+      },
+      "title": "Sprint-Planung",
+      "organizer": "Anna Berg",
+      "join": {
+        "kind": "flowplan",
+        "available": true
+      },
+      "canEnd": true,
+      "canExtend": [
+        15,
+        30
+      ]
+    },
+    "next": [
+      {
+        "id": "f592bd7b-440f-476f-9f5d-d5352d1ccf01",
+        "start": 1797942523701,
+        "end": 1797944323701,
+        "private": false,
+        "checkin": null,
+        "title": "Kundentermin ACME",
+        "organizer": "Ben Kurz",
+        "join": {
+          "kind": "flowplan",
+          "available": true
+        },
+        "canEnd": true,
+        "canExtend": [
+          15,
+          30
+        ]
+      },
+      {
+        "id": "58ca7fa4-6be2-4950-8fc5-c3096a68dc89",
+        "start": 1797946123701,
+        "end": 1797947923701,
+        "private": true,
+        "checkin": null,
+        "join": null,
+        "canEnd": true,
+        "canExtend": [
+          15,
+          30
+        ]
+      }
+    ],
+    "book": {
+      "minutes": [
+        15,
+        30,
+        60
+      ],
+      "maxMinutes": 60
+    },
+    "guestQr": [
+      {
+        "id": "q1",
+        "title": "Gäste-WLAN",
+        "text": "Netz: Gast",
+        "qr": "WIFI:T:WPA;S:Gast;P:willkommen;;"
+      }
+    ],
+    "source": "flowplan"
+  },
+  "playlist": {
+    "rotateSeconds": 15,
+    "items": [
+      {
+        "id": "dashboard",
+        "type": "dashboard",
+        "title": "Vertrieb",
+        "rev": "e280522f",
+        "seconds": null
+      },
+      {
+        "id": "announcements",
+        "type": "announcements",
+        "title": "Neues im Haus",
+        "rev": "02967a17",
+        "seconds": null
+      },
+      {
+        "id": "roomPlan",
+        "type": "roomPlan",
+        "title": "Räume",
+        "rev": "7784ca6e",
+        "seconds": null
+      },
+      {
+        "id": "board",
+        "type": "board",
+        "title": "Team-Board",
+        "rev": "d0961fda",
+        "seconds": null
+      },
+      {
+        "id": "calendar",
+        "type": "calendar",
+        "title": "Diese Woche",
+        "rev": "d7f4fe0a",
+        "seconds": null
+      },
+      {
+        "id": "welcome",
+        "type": "welcome",
+        "title": "Willkommen",
+        "rev": "9698bcf2",
+        "seconds": null
+      },
+      {
+        "id": "qr",
+        "type": "qr",
+        "title": "Für Gäste",
+        "rev": "85a7e26d",
+        "seconds": null
+      },
+      {
+        "id": "page",
+        "type": "page",
+        "title": "Hausordnung",
+        "rev": "9298d3cb",
+        "seconds": null
+      },
+      {
+        "id": "picture",
+        "type": "picture",
+        "title": "Whiteboard",
+        "rev": "6c76c325",
+        "seconds": null
+      }
+    ],
+    "until": 1797940723701
+  },
+  "present": null,
+  "call": null,
+  "share": {
+    "code": "7K4M2QXP",
+    "expiresAt": 1797938023696,
+    "url": "https://flowplan.example/share-screen/7K4M2QXP",
+    "active": null
+  },
+  "features": {
+    "book": true,
+    "checkin": true,
+    "calls": true,
+    "screenShare": true,
+    "notes": true
+  }
+}

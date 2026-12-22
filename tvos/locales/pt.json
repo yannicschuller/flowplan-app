@@ -165,5 +165,22 @@
   "End sharing": "Terminar partilha",
   "plist.NSLocalNetworkUsageDescription": "O Flowplan liga-se ao servidor Flowplan da sua rede.",
   "plist.NSCameraUsageDescription": "Nas reuniões, a sala mostra a imagem da câmara aos outros participantes.",
-  "plist.NSMicrophoneUsageDescription": "Nas reuniões, a sala fala com os outros participantes."
+  "plist.NSMicrophoneUsageDescription": "Nas reuniões, a sala fala com os outros participantes.",
+  "Recording is ending": "A gravação está a terminar",
+  "The recording is ending": "A gravação está a terminar",
+  "Audio recording": "Gravação de áudio",
+  "Recording is about to start": "A gravação vai começar",
+  "This meeting is about to be recorded": "Esta reunião vai ser gravada",
+  "%@ wants to record this meeting": "%@ quer gravar esta reunião",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "Todas as pessoas nesta sala também seriam gravadas, imagem e som. Concordam?",
+  "Everything said in this room would be recorded too. Do you agree?": "Tudo o que for dito nesta sala também seria gravado. Concordam?",
+  "Agree": "Concordar",
+  "Do not agree": "Não concordar",
+  "Webinar: the room only listens. Nobody sees or hears it.": "Webinar: a sala apenas ouve. Ninguém a vê nem a ouve.",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Esta reunião é um webinar: a sala participa e apenas ouve. A câmara e o microfone ficam desligados.",
+  "A webinar: the room joins and only listens.": "Um webinar: a sala participa e apenas ouve.",
+  "Join and listen": "Participar e ouvir",
+  "Join the meeting": "Participar na reunião",
+  "Please update Flowplan": "Atualize o Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "Este servidor Flowplan precisa de uma versão mais recente da app neste Apple TV."
 }

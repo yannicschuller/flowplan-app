@@ -104,6 +104,36 @@ extension DisplayModel {
     }
 }
 
+// MARK: - Joining from a covered screen (§3)
+
+extension DisplayModel {
+    /// The booking whose call can be joined while a presentation or a
+    /// laptop's screen covers the room, whether the corner shows it now or not.
+    public func joinOfferBooking(at local: Date? = nil) -> Booking? {
+        guard let state, let screen = screen(at: local) else { return nil }
+        return JoinOffer.booking(state, screen: screen, now: serverNow(local), callIdle: !call.isActive)
+    }
+
+    /// The booking the corner offers to join now (20 seconds after the
+    /// offer came or after the last press), or nil.
+    public func joinOffer(at local: Date? = nil) -> Booking? {
+        guard JoinOffer.visible(since: joinOfferSince, now: local ?? now()) else { return nil }
+        return joinOfferBooking(at: local)
+    }
+
+    /// The offer came, or a press on the covered screen: 20 seconds more.
+    public func showJoinOffer() {
+        joinOfferSince = now()
+    }
+
+    /// "Join" in the corner: the lobby, over the presentation or the screen.
+    public func joinFromOffer(at local: Date? = nil) {
+        guard let booking = joinOffer(at: local) ?? joinOfferBooking(at: local) else { return }
+        joinOfferSince = nil
+        call.openLobby(booking: booking)
+    }
+}
+
 // MARK: - Sharing a laptop screen (§8)
 
 extension DisplayModel {

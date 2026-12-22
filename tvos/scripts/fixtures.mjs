@@ -56,6 +56,69 @@ save("room-conflict", (await call("/api/display/room/book", { method: "POST", bo
 save("call-join-no-media", (await call("/api/display/call/join", { method: "POST", body: { booking: "x" }, token })).body);
 save("unpaired", (await call("/api/display/state", {})).body);
 
+// An external calendar (§4), the room's own again afterwards.
+await call("/mock/source/external");
+save("state-external", (await call("/api/display/state", { token })).body);
+await call("/mock/source/flowplan");
+
+// With a media server (a made-up one: the tokens are scrubbed): joining, a
+// webinar, a recording that starts during the call and its events (§8).
+const media = createMock({ env: { LIVEKIT_URL: "ws://livekit.test:7880", LIVEKIT_KEY: "devkey", LIVEKIT_SECRET: "fixture" }, pairAfter: 0 });
+await new Promise((resolve) => media.listen(0, "127.0.0.1", resolve));
+const lk = `http://127.0.0.1:${media.address().port}`;
+const lkCall = async (path, { method = "GET", body } = {}) => {
+  const response = await fetch(`${lk}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...(lkToken ? { Authorization: `Bearer ${lkToken}` } : {}), ...(method === "POST" ? { "Idempotency-Key": crypto.randomUUID() } : {}) },
+    body: body && JSON.stringify(body),
+  });
+  return response.headers.get("content-type")?.includes("event-stream") ? response : { status: response.status, body: await response.json() };
+};
+let lkToken = null;
+const lkPair = (await lkCall("/api/display/pair", { method: "POST", body: { deviceId: "00000000-0000-0000-0000-000000000001", platform: "tvos" } })).body;
+lkToken = (await lkCall("/api/display/pair/poll", { method: "POST", body: { pairId: lkPair.pairId, secret: lkPair.secret } })).body.token;
+// The events of the stream, as they come.
+const stream = await lkCall("/api/display/events");
+const reader = stream.body.getReader();
+let buffered = "";
+const nextEvent = async (name) => {
+  for (;;) {
+    const match = buffered.match(new RegExp(`event: ${name}\ndata: (.*)\n\n`));
+    if (match) {
+      buffered = buffered.slice(match.index + match[0].length);
+      return JSON.parse(match[1]);
+    }
+    buffered += new TextDecoder().decode((await reader.read()).value);
+  }
+};
+await lkCall("/mock/scene/call");
+save("state-call-elsewhere", (await lkCall("/api/display/state")).body);
+await lkCall("/mock/scene/busy");
+save("state-joinable", (await lkCall("/api/display/state")).body);
+await lkCall("/mock/scene/present");
+save("state-present-joinable", (await lkCall("/api/display/state")).body);
+await lkCall("/mock/scene/busy");
+save("call-join", (await lkCall("/api/display/call/join", { method: "POST", body: { booking: "x" } })).body);
+buffered = "";
+await lkCall("/mock/event/recording-ask");
+save("event-recording-asking", await nextEvent("call"));
+save("call-join-consent", (await lkCall("/api/display/call/join", { method: "POST", body: { callId: "call0", consent: true } })).body);
+save("event-recording-recording", await nextEvent("call"));
+await lkCall("/mock/event/recording-stop");
+save("event-recording-stopping", await nextEvent("call"));
+await lkCall("/mock/event/recording-off");
+save("event-recording-off", await nextEvent("call"));
+await lkCall("/mock/event/takeover");
+save("event-ended", await nextEvent("call"));
+save("state-taken-over", (await lkCall("/api/display/state")).body);
+await lkCall("/mock/scene/busy");
+await lkCall("/mock/join/listeners");
+save("state-webinar", (await lkCall("/api/display/state")).body);
+save("call-join-webinar", (await lkCall("/api/display/call/join", { method: "POST", body: { booking: "x" } })).body);
+await reader.cancel();
+media.closeAllConnections();
+media.close();
+
 console.log = quiet;
 server.close();
 console.log(`Fixtures written to ${out}`);

@@ -165,5 +165,22 @@
   "End sharing": "Arrêter le partage",
   "plist.NSLocalNetworkUsageDescription": "Flowplan se connecte au serveur Flowplan de votre réseau.",
   "plist.NSCameraUsageDescription": "Pendant les réunions, la salle montre l’image de sa caméra aux autres participants.",
-  "plist.NSMicrophoneUsageDescription": "Pendant les réunions, la salle parle aux autres participants."
+  "plist.NSMicrophoneUsageDescription": "Pendant les réunions, la salle parle aux autres participants.",
+  "Recording is ending": "L’enregistrement se termine",
+  "The recording is ending": "L’enregistrement se termine",
+  "Audio recording": "Enregistrement audio",
+  "Recording is about to start": "L’enregistrement va commencer",
+  "This meeting is about to be recorded": "Cette réunion va être enregistrée",
+  "%@ wants to record this meeting": "%@ souhaite enregistrer cette réunion",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "Toutes les personnes présentes dans cette salle seraient également enregistrées, image et son. Êtes-vous d’accord ?",
+  "Everything said in this room would be recorded too. Do you agree?": "Tout ce qui est dit dans cette salle serait également enregistré. Êtes-vous d’accord ?",
+  "Agree": "Accepter",
+  "Do not agree": "Refuser",
+  "Webinar: the room only listens. Nobody sees or hears it.": "Webinaire : la salle ne fait qu’écouter. Personne ne la voit ni ne l’entend.",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Cette réunion est un webinaire : la salle la rejoint et ne fait qu’écouter. La caméra et le microphone restent éteints.",
+  "A webinar: the room joins and only listens.": "Un webinaire : la salle rejoint et ne fait qu’écouter.",
+  "Join and listen": "Rejoindre et écouter",
+  "Join the meeting": "Rejoindre la réunion",
+  "Please update Flowplan": "Veuillez mettre à jour Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "Ce serveur Flowplan nécessite une version plus récente de l’app sur cet Apple TV."
 }

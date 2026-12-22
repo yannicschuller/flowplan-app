@@ -165,5 +165,22 @@
   "End sharing": "结束共享",
   "plist.NSLocalNetworkUsageDescription": "Flowplan 会连接到你网络中的 Flowplan 服务器。",
   "plist.NSCameraUsageDescription": "在会议中，会议室会向其他参与者显示其摄像头画面。",
-  "plist.NSMicrophoneUsageDescription": "在会议中，会议室会与其他参与者通话。"
+  "plist.NSMicrophoneUsageDescription": "在会议中，会议室会与其他参与者通话。",
+  "Recording is ending": "录制即将结束",
+  "The recording is ending": "录制即将结束",
+  "Audio recording": "录音",
+  "Recording is about to start": "即将开始录制",
+  "This meeting is about to be recorded": "此会议即将被录制",
+  "%@ wants to record this meeting": "%@ 想录制此会议",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "此会议室里的所有人也会被录制（画面和声音）。是否同意？",
+  "Everything said in this room would be recorded too. Do you agree?": "此会议室里说的所有内容也会被录制。是否同意？",
+  "Agree": "同意",
+  "Do not agree": "不同意",
+  "Webinar: the room only listens. Nobody sees or hears it.": "网络研讨会：会议室只收听，没有人能看到或听到它。",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "此会议是网络研讨会：会议室加入后只收听，摄像头和麦克风保持关闭。",
+  "A webinar: the room joins and only listens.": "网络研讨会：会议室加入后只收听。",
+  "Join and listen": "加入并收听",
+  "Join the meeting": "加入会议",
+  "Please update Flowplan": "请更新 Flowplan",
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "此 Flowplan 服务器需要此 Apple TV 上更新版本的 App。"
 }

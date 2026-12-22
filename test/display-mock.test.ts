@@ -179,3 +179,49 @@ test("hold: pairing codes wait until it is lifted", async () => {
   assert.equal(paired.state, "paired");
   token = paired.token;
 });
+
+test("calls after the contract's last changes: a recording asks, webinars, external calendars, the laptop's code", async () => {
+  for (const path of ["/mock/fail/0", "/mock/on", "/mock/scene/busy", "/mock/join/ok", "/mock/source/flowplan"]) await call(path);
+  await pairAgain();
+  // The laptop's code: 8 letters and digits, the same until it ends.
+  const first = (await call("/api/display/state")).body.share;
+  assert.match(first.code, /^[A-HJKMNP-Z2-9]{8}$/);
+  assert.ok(first.expiresAt > Date.now() + 14 * 60_000);
+  assert.equal((await call("/api/display/state")).body.share.code, first.code);
+  await call("/mock/sharecode/0");
+  assert.notEqual((await call("/api/display/state")).body.share.code, first.code);
+  // Another display of the room is in the call: state.call alone.
+  await call("/mock/scene/call");
+  assert.equal((await call("/api/display/state")).body.call.callId, "call0");
+  // A recording during the call asks; the second join answers it.
+  await call("/mock/scene/busy");
+  const joined = await call("/api/display/call/join", { booking: "x" });
+  assert.equal(joined.body.recording, null);
+  await call("/mock/event/recording-ask");
+  assert.equal((await call("/mock")).body.recording.status, "asking");
+  const agreed = (await call("/api/display/call/join", { callId: "call0", consent: true })).body;
+  assert.equal(agreed.recording.status, "recording");
+  assert.ok(agreed.media.token);
+  await call("/mock/event/recording-ask");
+  assert.equal((await call("/api/display/call/join", { callId: "call0", consent: false })).body.recording, null);
+  assert.deepEqual((await call("/mock")).body.consents, [true, false]);
+  // Taken over by another display: state.call stays.
+  await call("/mock/event/takeover");
+  assert.equal((await call("/api/display/state")).body.call.callId, "call0");
+  // A webinar: available, listeners_only, nothing may be sent.
+  await call("/mock/scene/busy");
+  await call("/mock/join/listeners");
+  const webinar = (await call("/api/display/state")).body.room.current.join;
+  assert.deepEqual([webinar.available, webinar.reason], [true, "listeners_only"]);
+  assert.deepEqual((await call("/api/display/call/join", { booking: "x" })).body.publish, { microphone: false, camera: false, screen: false });
+  await call("/mock/join/ok");
+  // An external calendar: no check-in, no call, no end or extend, private.
+  await call("/mock/source/external");
+  const room = (await call("/api/display/state")).body.room;
+  assert.equal(room.source, "external");
+  assert.deepEqual([room.current.checkin, room.current.join, room.current.canEnd, room.current.canExtend, room.current.private], [null, null, false, [], true]);
+  assert.ok(!("title" in room.current));
+  await call("/mock/source/external-shown");
+  assert.equal((await call("/api/display/state")).body.room.current.title, "Sprint-Planung");
+  await call("/mock/source/flowplan");
+});

@@ -11,8 +11,14 @@ struct PresentView: View {
     let presentation: Present
     /// The device's own time (the model's `changedAt` is in it).
     let local: Date
+    /// "Join" in the corner while the call of the running booking can be
+    /// joined (§3), for 20 seconds; nil while it is not shown.
+    var offer: Booking?
+    /// A call could be joined: every press brings the corner back.
+    var offerPossible = false
 
     @FocusState private var focused: Bool
+    @FocusState private var joinFocused: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,23 +54,35 @@ struct PresentView: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: local.timeIntervalSince(player.changedAt) < 5 || player.isWaiting)
             }
         }
+        .overlay(alignment: .topLeading) {
+            if offer != nil {
+                // The only focusable thing while shown: left and right
+                // still move the slides.
+                JoinCorner { model.joinFromOffer() }
+                    .focused($joinFocused)
+                    .onMoveCommand(perform: move)
+                    .onPlayPauseCommand { press { player.step(by: 1) } }
+                    .padding(TV.margin)
+                    .transition(.opacity)
+            }
+        }
         .background {
             (scheme == .dark ? Color.black : Color(white: 0.86))
                 .padding(-200)
                 .ignoresSafeArea()
         }
-        .focusable()
+        .focusable(offer == nil)
         .focusEffectDisabled()
         .focused($focused)
-        .onAppear { focused = true }
-        .onMoveCommand { direction in
-            switch direction {
-            case .left: player.step(by: -1)
-            case .right: player.step(by: 1)
-            default: break
-            }
+        .onAppear {
+            if offer == nil { focused = true } else { joinFocused = true }
         }
-        .onPlayPauseCommand { player.step(by: 1) }
+        .onChange(of: offer == nil) { _, hidden in
+            if hidden { focused = true } else { joinFocused = true }
+        }
+        .onMoveCommand(perform: move)
+        .onPlayPauseCommand { press { player.step(by: 1) } }
+        .onTapGesture { press {} }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(player.count > 0 ? L("Slide %1$d of %2$d", player.index + 1, player.count) : "")
@@ -77,6 +95,22 @@ struct PresentView: View {
             }
         }
         .accessibilityIdentifier("present")
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        press {
+            switch direction {
+            case .left: player.step(by: -1)
+            case .right: player.step(by: 1)
+            default: break
+            }
+        }
+    }
+
+    /// Any press of the remote; the corner's "Join" comes back with it.
+    private func press(_ action: () -> Void) {
+        action()
+        if offerPossible { model.showJoinOffer() }
     }
 
     /// The slide on screen and the ones loaded around it.

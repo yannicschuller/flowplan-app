@@ -44,7 +44,7 @@ struct DecodingTests {
         #expect(present.present?.kind.known == .slides)
         #expect(present.present?.count == 6)
         #expect(try Fixture.decode(DisplayState.self, "state-board-present").present?.kind.known == .board)
-        #expect(try Fixture.decode(DisplayState.self, "state-share").share?.code?.count == 4)
+        #expect(try Fixture.decode(DisplayState.self, "state-share").share?.code?.count == 8)
     }
 
     @Test func pairing() throws {

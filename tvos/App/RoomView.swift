@@ -144,6 +144,12 @@ struct RoomView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityLabel(L("Join the meeting now"))
                     .accessibilityIdentifier("room.join")
+                    if current.join?.reason == "listeners_only" {
+                        Label(L("A webinar: the room joins and only listens."), systemImage: "ear")
+                            .font(TV.small)
+                            .secondary()
+                            .accessibilityIdentifier("room.join.listen")
+                    }
                 } else if !door, let reason = info.current?.join?.reason, info.current?.join?.kind.known == .flowplan, state.features?.calls == true {
                     Label(reason == "no_media_server" ? L("Calls need a media server on the Flowplan server.") : L("This room cannot join the meeting."), systemImage: "video.slash")
                         .font(TV.small)
@@ -549,14 +555,18 @@ private struct ShareCode: View {
                         .minimumScaleFactor(0.6)
                 }
                 if let code = share.code {
-                    Text(L("Code %@", code))
+                    // Eight letters and digits in two groups, as the pairing code.
+                    Text(L("Code %@", PairStart.group(code)))
                         .font(TV.headline)
                         .monospacedDigit()
+                        // All eight characters, smaller rather than cut.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Share your screen") + ": " + Self.short(share.url ?? "") + ", " + L("Code %@", share.code ?? ""))
+        .accessibilityLabel(L("Share your screen") + ": " + Self.short(share.url ?? "") + ", " + L("Code %@", PairStart.group(share.code ?? "")))
         .accessibilityIdentifier("room.share")
     }
 

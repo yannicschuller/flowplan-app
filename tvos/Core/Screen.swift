@@ -96,6 +96,36 @@ public enum Screen: Sendable, Equatable {
     }
 }
 
+/// "Join" while a presentation or a laptop's screen covers the room (§3):
+/// the call of the running booking can be joined (`join.available`). It is
+/// offered in a corner for 20 seconds, and again after any press.
+public enum JoinOffer {
+    public static let shownFor: TimeInterval = 20
+
+    /// The running booking whose call the room may join from the covered
+    /// screen, or nil.
+    /// - Parameter callIdle: the room is in no call and on no way into one.
+    public static func booking(_ state: DisplayState, screen: Screen, now: Date, callIdle: Bool) -> Booking? {
+        switch screen {
+        case .present, .share: break
+        default: return nil
+        }
+        guard callIdle, state.features?.calls == true, state.display?.kind.known != .door, state.display?.kind.known != .wall,
+              let room = state.room, room.source.known != .external,
+              let current = room.current, current.start.date <= now, current.end.date > now,
+              let join = current.join, join.kind.known == .flowplan, join.available, !current.id.isEmpty
+        else { return nil }
+        return current
+    }
+
+    /// Shown for 20 seconds from `since` (its start, or the last press).
+    public static func visible(since: Date?, now: Date) -> Bool {
+        guard let since else { return false }
+        let age = now.timeIntervalSince(since)
+        return age >= -1 && age < shownFor
+    }
+}
+
 /// Which playlist item is shown: every item for its `seconds` (else
 /// `rotateSeconds`), in order, counted from `since`. One item does not rotate.
 public enum PlaylistClock {

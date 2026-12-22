@@ -63,8 +63,20 @@ public final class DisplayModel {
     /// The sentence after a press, shown until `roomNoticeUntil`.
     public internal(set) var roomNotice: RoomNotice?
     public internal(set) var roomNoticeUntil: Date?
+    /// "Join" in the corner of a presentation or a laptop's screen counts
+    /// its 20 seconds from then (RoomActions.swift).
+    public internal(set) var joinOfferSince: Date?
     /// Someone pressed a button on the playlist: the room view stays until then.
     public internal(set) var roomAskedUntil: Date?
+    /// 403 `displays_off` to the paired display (§2): it keeps its token,
+    /// shows nothing of the old content, only that displays are switched
+    /// off, and asks again every 60 s.
+    public private(set) var displaysOff = false
+    /// A state of a newer `version` than this app knows (§3): the last view
+    /// stays, and the screen says that the app needs an update.
+    public private(set) var needsUpdate = false
+    /// The state's `version` this app knows.
+    public nonisolated static let stateVersion = 1
     /// The name the server gave when pairing, until the state names it.
     public private(set) var pairedName: String?
     /// Items that answered `unavailable` (skipped by the playlist).
@@ -140,11 +152,11 @@ public final class DisplayModel {
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
         let joined = call.isJoined ? call.callId : nil
-        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.shown)
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.shown)
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.
@@ -473,7 +485,7 @@ public final class DisplayModel {
         while !Task.isCancelled {
             await refreshState()
             if Task.isCancelled { return }
-            let wait = RefreshPlan.next(state, now: serverNow(), fallback: streamConnected ? 15 * 60 : 60)
+            let wait = displaysOff ? 60 : RefreshPlan.next(state, now: serverNow(), fallback: streamConnected ? 15 * 60 : 60)
             await trigger.wait(upTo: wait)
         }
     }
@@ -495,6 +507,18 @@ public final class DisplayModel {
 
     func apply(_ fresh: DisplayState, etag tag: String?) {
         let received = now()
+        displaysOff = false
+        if fresh.version > Self.stateVersion {
+            // Not understood: the last view stays (§3).
+            if !needsUpdate { log.error("state version \(fresh.version, privacy: .public) is newer than this app") }
+            needsUpdate = true
+            // Its tag, so that the next change (back to a known version
+            // too) is not a 304.
+            etag = tag
+            health.succeeded(at: received)
+            return
+        }
+        needsUpdate = false
         clock = ServerClock(serverAt: fresh.at, receivedAt: received)
         etag = tag
         health.succeeded(at: received)
@@ -512,9 +536,21 @@ public final class DisplayModel {
         log.error("\(what, privacy: .public): \(error.code, privacy: .public)")
         if error == .unauthorized {
             lostPairing()
+        } else if case .status(403, "displays_off", _) = error {
+            health.failed(error.code)
+            switchedOff()
         } else {
             health.failed(error.code)
         }
+    }
+
+    /// Displays switched off while paired: the token stays, the content goes
+    /// from the screen (and a call is left).
+    private func switchedOff() {
+        guard !displaysOff else { return }
+        log.info("displays are switched off")
+        displaysOff = true
+        Task { await call.close(.left, tellServer: false) }
     }
 
     private struct Silent: Error {}

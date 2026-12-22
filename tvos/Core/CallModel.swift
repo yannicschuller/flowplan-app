@@ -60,7 +60,17 @@ public final class CallModel {
     public private(set) var booking: String?
     public private(set) var callId: String?
     public private(set) var title: String?
-    public private(set) var recording = false
+    /// What is recorded, as the server last said (join answer, `recording`
+    /// events, §8); nil: nothing.
+    public private(set) var recordingState: Recording?
+    /// A recording that starts during the call asks the room (`asking`);
+    /// true until the room answers or the question is over.
+    public private(set) var askingConsent = false
+    /// The room's answer to the recording now asked about (nil: none yet).
+    public private(set) var consentAnswer: Bool?
+    /// A webinar (`join.reason: listeners_only`, or nothing may be sent):
+    /// the room joins and only listens.
+    public private(set) var listenOnly = false
     public private(set) var captions: [Caption] = []
     public private(set) var participants: [CallParticipant] = []
     public private(set) var lastSpoke: [String: Date] = [:]
@@ -89,8 +99,13 @@ public final class CallModel {
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var mediaReport: Task<Void, Never>?
     @ObservationIgnored private var endTask: Task<Void, Never>?
+    @ObservationIgnored private var consentTask: Task<Void, Never>?
+    @ObservationIgnored private var consentTimeout: Task<Void, Never>?
 
     public static let aliveInterval: TimeInterval = 15
+    /// A question nobody answers is answered with "no" after this long: the
+    /// TV hangs on a wall, and without a yes nobody agreed.
+    public nonisolated static let consentTimeout: TimeInterval = 60
 
     init() {}
 
@@ -113,14 +128,19 @@ public final class CallModel {
 
     public var others: [CallParticipant] { participants.filter { !$0.isLocal } }
 
+    /// The sign "Recording" belongs on screen: recorded, or a recording is
+    /// ending. A question first is not a recording yet.
+    public var recording: Bool { recordingState?.isRecording ?? false }
+
     public func layout() -> CallLayout { CallLayout.decide(others, view: view, lastSpoke: lastSpoke) }
 
     public func shownCaptions(at local: Date? = nil) -> [Caption] { Caption.shown(captions, now: local ?? now) }
 
     public func controlsVisible(at local: Date? = nil) -> Bool { CallControls.visible(lastInput: lastInput, now: local ?? now) }
 
-    /// Joined without camera and microphone: a viewer, and the screen says so.
-    public var isViewer: Bool { !sendsMicrophone && !sendsCamera }
+    /// Without an iPhone nearby the room has neither camera nor microphone:
+    /// a viewer, and the screen says so (a webinar says that instead).
+    public var isViewer: Bool { !listenOnly && devices.viewerOnly }
     public var sendsMicrophone: Bool { microphone && devices.microphone && publish.microphone }
     public var sendsCamera: Bool { camera && devices.camera && publish.camera }
 
@@ -139,11 +159,13 @@ public final class CallModel {
         self.booking = booking?.id
         title = booking?.shownTitle
         consented = false
-        recording = false
+        resetRecording()
+        listenOnly = booking?.join?.reason == "listeners_only"
         captions = []
-        // What the lobby offers; nothing is sent before "Join".
-        microphone = devices.microphone
-        camera = devices.camera
+        // Microphone and camera start off (§8): somebody in the room
+        // switches them on. Nothing is sent before "Join".
+        microphone = false
+        camera = false
         phase = .lobby
         touched()
     }
@@ -175,7 +197,7 @@ public final class CallModel {
     }
 
     private func setMicrophone(_ on: Bool) {
-        microphone = on && devices.microphone && publish.microphone
+        microphone = on && devices.microphone && publish.microphone && !listenOnly
         guard isJoined else { return }
         let value = microphone
         Task {
@@ -185,7 +207,7 @@ public final class CallModel {
     }
 
     private func setCamera(_ on: Bool) {
-        camera = on && devices.camera && publish.camera
+        camera = on && devices.camera && publish.camera && !listenOnly
         guard isJoined else { return }
         let value = camera
         Task {
@@ -194,18 +216,13 @@ public final class CallModel {
         }
     }
 
-    /// What the app found: an iPhone came or went. A camera that comes back
-    /// is not switched on by itself, a microphone never.
+    /// What the app found: an iPhone came or went. Neither a camera nor a
+    /// microphone that comes is switched on by itself (§8).
     public func update(devices fresh: CallDevices) {
         let before = devices
         devices = fresh
         if before.microphone, !fresh.microphone { microphone = false }
         if before.camera, !fresh.camera { camera = false }
-        if phase == .lobby {
-            // In the lobby nothing is sent yet: what is there is offered.
-            if !before.camera, fresh.camera { camera = true }
-            if !before.microphone, fresh.microphone { microphone = true }
-        }
         if isJoined, before != fresh { reportMedia() }
     }
 
@@ -237,7 +254,7 @@ public final class CallModel {
                 log.error("call join: \(error.code, privacy: .public)")
                 switch JoinOutcome.decide(error) {
                 case .askConsent:
-                    recording = true
+                    recordingState = recordingState ?? Recording(status: .recording)
                     phase = .consent
                     return
                 case .wait:
@@ -266,12 +283,17 @@ public final class CallModel {
         title = answer.title ?? title
         publish = answer.publish ?? Publish.allowing(microphone: false, camera: false)
         media = answer.media
-        if answer.recording != nil { recording = true }
-        microphone = microphone && publish.microphone && devices.microphone
-        camera = camera && publish.camera && devices.camera
+        if answer.publish != nil, !publish.microphone, !publish.camera { listenOnly = true }
+        if consented { consentAnswer = true }
+        let recorded = answer.recording ?? (consented ? recordingState : nil)
+        microphone = microphone && publish.microphone && devices.microphone && !listenOnly
+        camera = camera && publish.camera && devices.camera && !listenOnly
         lastSpoke = [:]
         participants = []
         phase = .connecting
+        // After a yes to the question before joining, the mark stays even
+        // when the answer names nothing.
+        applyRecording(recorded)
         startLoops()
         await connect()
     }
@@ -409,12 +431,109 @@ public final class CallModel {
             captions.append(Caption(name: event.name ?? "", text: text, until: now.addingTimeInterval(Caption.shownFor)))
             captions = Caption.shown(captions, now: now, limit: 4)
         case .recording:
-            recording = true
+            guard isJoined || phase == .connecting else { return }
+            applyRecording(event.recording)
         case .ended:
             Task { await self.close(.ended, tellServer: false) }
         case nil:
             break
         }
+    }
+
+    // MARK: - A recording during the call
+
+    /// The server's word on the recording: `asking` asks the room once,
+    /// null ends the sign (and the next recording asks again).
+    private func applyRecording(_ fresh: Recording?) {
+        recordingState = fresh
+        guard let fresh else {
+            resetRecording()
+            return
+        }
+        if fresh.isAsking, consentAnswer == nil, isJoined || phase == .connecting {
+            if !askingConsent {
+                askingConsent = true
+                touched()
+                consentTimeout?.cancel()
+                consentTimeout = Task {
+                    do { try await self.pause(Self.consentTimeout) } catch { return }
+                    if self.askingConsent { self.answerConsent(false) }
+                }
+            }
+        } else if !fresh.isAsking {
+            // Decided without this room (or by its answer): no question.
+            askingConsent = false
+            consentTimeout?.cancel()
+        }
+    }
+
+    private func resetRecording() {
+        recordingState = nil
+        askingConsent = false
+        consentAnswer = nil
+        consentTimeout?.cancel()
+        consentTask?.cancel()
+    }
+
+    /// The room's answer to a recording that starts during the call: a
+    /// second `call/join` with `consent` (§8). The running connection stays;
+    /// the answer brings a fresh `media` for the next reconnect.
+    public func answerConsent(_ agree: Bool) {
+        guard askingConsent, let callId else { return }
+        askingConsent = false
+        consentAnswer = agree
+        consentTimeout?.cancel()
+        touched()
+        consentTask?.cancel()
+        consentTask = Task { await self.sendConsent(callId: callId, agree: agree) }
+    }
+
+    private func sendConsent(callId: String, agree: Bool) async {
+        var failures = 0
+        while !Task.isCancelled {
+            guard let api else { return }
+            do {
+                let answer = try await api.join(CallJoinBody(callId: callId, consent: agree))
+                guard !Task.isCancelled, self.callId == callId else { return }
+                if let fresh = answer.media, TokenPlan.isValid(fresh, now: now) { media = fresh }
+                if let allowed = answer.publish { apply(publish: allowed) }
+                applyRecording(answer.recording)
+                return
+            } catch is CancellationError {
+                return
+            } catch let error as APIError {
+                if Task.isCancelled || self.callId != callId { return }
+                log.error("call consent: \(error.code, privacy: .public)")
+                switch JoinOutcome.decide(error) {
+                case .retry where failures < 3:
+                    failures += 1
+                    do { try await pause(Backoff.delay(attempt: failures, random: 0.5)) } catch { return }
+                case .unpaired:
+                    await close(.failed, tellServer: false)
+                    display?.lostPairing()
+                    return
+                case .end(.notAllowed):
+                    await close(.notAllowed, tellServer: false)
+                    return
+                default:
+                    if case .status(410, _, _) = error { await close(.ended, tellServer: false) }
+                    // Anything else: the room stays as it is; the next
+                    // `recording` event or the state says more.
+                    return
+                }
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// What the server allows now: what may not be sent goes off.
+    private func apply(publish allowed: Publish) {
+        publish = allowed
+        if !allowed.microphone, !allowed.camera { listenOnly = true }
+        if microphone, !allowed.microphone { setMicrophone(false) }
+        if camera, !allowed.camera { setCamera(false) }
+        reportMedia()
     }
 
     /// The state names no call any more, or another one: the call this room
@@ -489,7 +608,7 @@ public final class CallModel {
     func close(_ reason: CallEnd, tellServer: Bool) async {
         guard phase != .idle, !isEnded else { return }
         let callId = self.callId
-        for task in [joinTask, aliveTask, tokenTask, reconnectTask] { task?.cancel() }
+        for task in [joinTask, aliveTask, tokenTask, reconnectTask, consentTask, consentTimeout] { task?.cancel() }
         finish(reason)
         await engine?.disconnect()
         if tellServer, let callId, let api {
@@ -499,7 +618,8 @@ public final class CallModel {
         media = nil
         participants = []
         captions = []
-        recording = false
+        resetRecording()
+        listenOnly = false
         lastSpoke = [:]
     }
 }

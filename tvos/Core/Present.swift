@@ -237,6 +237,12 @@ public final class PresentModel {
                 failed.remove(slide)
                 settle()
                 return
+            } catch APIError.status(410, _, _) {
+                // `ended`: the presentation is over (§7); the state says what is next.
+                if Task.isCancelled || present?.id != id { return }
+                failed.insert(slide)
+                refresh()
+                return
             } catch {
                 if Task.isCancelled || present?.id != id { return }
                 failed.insert(slide)

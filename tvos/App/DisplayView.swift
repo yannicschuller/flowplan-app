@@ -20,7 +20,11 @@ struct DisplayView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = model.serverNow(context.date)
             ZStack {
-                if let state = model.state, let screen = model.screen(at: context.date) {
+                if model.displaysOff {
+                    // Nothing of the old content (§2); the token stays.
+                    Placeholder(icon: "tv.slash", title: L("Displays are switched off"), detail: L("The administration of this Flowplan server has switched displays off. This Apple TV tries again by itself."))
+                        .accessibilityIdentifier("display.off")
+                } else if let state = model.state, let screen = model.screen(at: context.date) {
                     ScreenView(model: model, state: state, screen: screen, now: now)
                         // Room for the transcription notice below everything;
                         // an urgent message keeps its red to the edge and
@@ -52,9 +56,15 @@ struct DisplayView: View {
                     if screen != .black, model.showsMark(at: context.date) {
                         OfflineMark(since: model.health.lastContact, clock: Clock(state: state))
                     }
+                } else if model.needsUpdate {
+                    Placeholder(icon: "arrow.down.app", title: L("Please update Flowplan"), detail: L("This Flowplan server needs a newer version of the app on this Apple TV."))
                 } else {
                     ProgressView()
                         .accessibilityLabel(L("Loading …"))
+                }
+                if model.needsUpdate, model.state != nil, !model.displaysOff {
+                    // The last view stays (§3); a line says why it does not change.
+                    UpdateNotice()
                 }
                 if let until = model.identifyUntil, until > context.date {
                     IdentifyOverlay(name: model.displayName)
@@ -66,6 +76,11 @@ struct DisplayView: View {
             .onChange(of: model.screen(at: context.date).map(isPlaylist) ?? false, initial: true) { _, playing in
                 // The playlist turns (and loads) only while it is on screen.
                 model.content.setActive(playing)
+            }
+            // A presentation or a laptop's screen covers a room whose call
+            // can be joined: "Join" in the corner for 20 seconds (§3).
+            .onChange(of: model.joinOfferBooking(at: context.date)?.id, initial: true) { _, id in
+                if id != nil { model.showJoinOffer() }
             }
         }
         .environment(\.images, images)
@@ -102,17 +117,56 @@ private struct ScreenView: View {
         case .playlist(let item):
             PlaylistView(model: model, state: state, item: item, now: now, takesFocus: !RoomShortcut.shown(state))
         case .present(let present):
-            PresentView(model: model, presentation: present, local: Date())
+            PresentView(model: model, presentation: present, local: Date(), offer: model.joinOffer(), offerPossible: model.joinOfferBooking() != nil)
         case .notes(let room):
             LiveNotesView(model: model, state: state, room: room, now: now, local: Date())
         case .share(let share):
-            ShareView(model: model, share: share, local: Date())
+            ShareView(model: model, share: share, local: Date(), offer: model.joinOffer(), offerPossible: model.joinOfferBooking() != nil)
         case .call:
             // Drawn by CallScreen above, as long as the room is in the call.
             Color.clear
         case .welcome:
             WelcomePlaceholder(state: state)
         }
+    }
+}
+
+/// A state of a newer version than the app knows: the last view stays,
+/// and this line says that the app needs an update (§3).
+struct UpdateNotice: View {
+    var body: some View {
+        // Bottom left, clear of the room's QR codes on the right.
+        Label(L("This Flowplan server needs a newer version of the app on this Apple TV."), systemImage: "arrow.down.app")
+            .font(TV.small.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 18))
+            .frame(maxWidth: 1000, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, TV.margin)
+            .padding(.bottom, TV.margin / 2)
+            .accessibilityIdentifier("display.update")
+    }
+}
+
+/// "Join" in a corner of a presentation or a laptop's screen (§3).
+struct JoinCorner: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L("Join the meeting"), systemImage: "video.fill")
+                .font(TV.body)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityLabel(L("Join the meeting now"))
+        .accessibilityIdentifier("offer.join")
     }
 }
 
