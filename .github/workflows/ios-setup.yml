@@ -20,7 +20,11 @@
 #   6. with "previews" on: the App Preview video of every language
 #      (store/app-store/preview/<locale>/flowplan-preview-iphone.mp4) into
 #      App Previews of the version for the 6.9" iPhone, poster frame at 5 s
-#      (before it is submitted).
+#      (before it is submitted);
+#   7. with "tvos" on: the Apple TV app's App Store profile (match, platform
+#      tvos, with "signing") and its listing – description, keywords, review
+#      notes and Apple TV screenshots from store/app-store-tvos (with
+#      "listing"), once the tvOS platform is added to the app record.
 #
 # Only creative assets and preview videos, nothing else: identifiers,
 # signing, listing and submit off, creative and previews on.
@@ -65,6 +69,10 @@ on:
         default: false
       submit:
         description: "Submit the version for review (needs a processed build of this version in TestFlight)"
+        type: boolean
+        default: false
+      tvos:
+        description: "Also the Apple TV app: its profile (with signing) and its listing (with listing; store/app-store-tvos)"
         type: boolean
         default: false
 
@@ -134,3 +142,4 @@ jobs:
           creative:${{ inputs.creative }}
           previews:${{ inputs.previews }}
           submit:${{ inputs.submit }}
+          tvos:${{ inputs.tvos }}

@@ -20,6 +20,7 @@ import { t } from "./i18n";
 import { applyDeviceClock, applyDeviceLocale } from "./native/device-locale";
 import { infoOfStatus, OFFLINE_SETTINGS_PATH, parseOfflineStatus, shouldOffer, type OfflineStatus } from "./offline-offer";
 import { reportMotion, setMotionProfile } from "./native/motion";
+import { assistantRequest } from "./android/assistant";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
@@ -27,6 +28,8 @@ import type { CustomHeader } from "./custom-headers";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
+import { askForReview, reviewUse } from "./ios-review";
+import { ACTIVE_BEFORE_ASKING } from "./ios/review";
 import { store } from "./store";
 import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
@@ -48,6 +51,7 @@ import { VoiceNote } from "./screens/VoiceNote";
 import { PageWindow } from "./screens/PageWindow";
 import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
+import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
@@ -65,8 +69,10 @@ import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities,
 import { widgetAction } from "./widgets/api";
 import { addFocusFilterListener } from "../modules/flowplan-intents/src";
 import { sendFocusRule, syncIntentProfiles, takeFocusStep } from "./native/intents";
+import { syncWatch } from "./native/watch";
 import { onNotificationButton, setUpNotificationButtons, syncButtonSession } from "./native/notification-actions";
 import { forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
+import { forgetBiometricKeys } from "./native/biometric-unlock";
 import { setLocalRemindersWanted } from "./native/local-reminders";
 import { originOf } from "./server";
 import { voiceRequest, type VoiceRequest } from "./voice-bridge";
@@ -88,8 +94,8 @@ const LINK_HOSTS: readonly string[] = ((Constants.expoConfig?.extra as { appLink
   (host) => typeof host === "string",
 ) ?? [];
 
-// iPad: every window is its own App; the first is the main window
-// (windows.ts), the others show a page (screens/PageWindow.tsx).
+// iPad and Android tablets: every window is its own App; the first is the
+// main window (windows.ts), the others show a page (screens/PageWindow.tsx).
 export default function App(props: WindowProps) {
   const appWindow = useAppWindow(props.flowplanWindow);
   return (
@@ -189,7 +195,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // The quick action that started the app (iOS): its page opens as the
   // first one, its link (capture) once the app is there.
   const started = useRef<QuickAction | null>(startAction(shortcut));
-  const pendingPath = useRef<string | null>(pathOn(initialUrl, server) ?? ((server && started.current?.path) || null));
+  const [startPath] = useState(() => pathOn(initialUrl, server));
+  const pendingPath = useRef<string | null>(startPath ?? ((server && started.current?.path) || null));
   const registered = useRef<string | null>(null);
   // The registration last sent to the page, and whether the push relay
   // waits for its answer (push.ts → pushFields: pending).
@@ -303,6 +310,15 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       // a meeting's note – each checked before anything happens.
       const request = captureRequest(link);
       if (request) return setCapture(request);
+      // Google Assistant (flowplan#1469): the capture sheet with the spoken
+      // text, or a page (the app's search) – android/assistant.ts.
+      const assistant = assistantRequest(link);
+      if (assistant?.kind === "capture") return setCapture(assistant.request);
+      if (assistant?.kind === "open") {
+        if (switched) pendingPath.current = assistant.path;
+        else open(assistant.path);
+        return;
+      }
       const scanning = scanRequest(link);
       if (scanning) return setScan(scanning);
       const step = doLink(link);
@@ -390,6 +406,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     },
   );
   useEffect(() => void scheduleBackgroundRefresh(signedIn), [signedIn]);
+  // The chosen device calendars to their instances (at most every 15
+  // minutes; again on every return to the foreground below).
+  useEffect(() => {
+    if (signedIn) void syncDeviceCalendars();
+  }, [signedIn]);
 
   // Back in the foreground: fresh widgets and badge; the app lock asks again
   // after a minute away.
@@ -414,10 +435,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         // A missing or outdated session of the configurable widgets is
         // written again (and the widgets reload), also offline.
         syncWidgetSession();
+        syncWatch();
         syncButtonSession();
         if (store.deviceToken()) void refresh().then((result) => "signedOut" in result && setSignedIn(false));
         void retryPushOff();
         void syncWidgetPush();
+        void syncDeviceCalendars();
       }
     });
     return () => subscription.remove();
@@ -463,6 +486,22 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     }, 1500);
     return () => clearTimeout(timer);
   }, [activeId, status, signedIn, front, pushAsking]);
+
+  // Apple's rating prompt (iOS, src/ios-review.ts): a day counts when the
+  // live page is in front and signed in; after two minutes of it in one go
+  // (no lock, no error or offline page, no sheet, no other question) the
+  // app may ask, if the rules of src/ios/review.ts allow. Anything in
+  // between starts the two minutes again.
+  const [live, setLive] = useState(false);
+  const reviewMoment = Platform.OS === "ios" && front && live && signedIn && !pushAsking;
+  const reviewMomentRef = useRef(false);
+  reviewMomentRef.current = reviewMoment;
+  useEffect(() => {
+    if (!reviewMoment) return;
+    reviewUse();
+    const timer = setTimeout(() => void askForReview(() => reviewMomentRef.current), ACTIVE_BEFORE_ASKING);
+    return () => clearTimeout(timer);
+  }, [reviewMoment]);
 
   // With the app lock on, nothing of the page shows while the app is not in
   // front (app switcher, Face ID prompt, a system sheet): an opaque cover, and
@@ -858,6 +897,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     store.setEverSignedIn(id, false);
     store.forgetAppDevice(id);
     forgetApprovalKey(id);
+    forgetBiometricKeys(id);
     leaveWidgetPush(id);
     void forgetSuiteProfile(id);
     // The offline copy of the instance's content goes with the profile, and
@@ -933,6 +973,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void sendFocusRule(connection(), store.profiles().active);
   };
   useEffect(() => syncIntentProfiles(profiles), [profiles]);
+  // The Apple Watch gets the profiles' names and instances (native/watch.ts).
+  useEffect(() => syncWatch(), [profiles]);
   // Captures saved without a connection (flowplan#1042): sent now, back in
   // the foreground and when the network comes back.
   useEffect(() => startCaptureQueue(), []);
@@ -969,6 +1011,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         <Shell
           ref={shell}
           server={server}
+          // A window that took over as the main one: its page at once.
+          start={startPath}
           profile={activeProfile(profiles)?.id ?? ""}
           profileName={activeProfile(profiles)?.name ?? ""}
           onMessage={(message) => void onMessage(message)}
@@ -976,6 +1020,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
           onProfileSwitcher={(from) => openSwitcher.current(from)}
           onPageLoaded={onPageLoaded}
+          onLiveChange={setLive}
           active={!settings && !switcher && !locked && !covered}
           headersVersion={headersVersion}
         />

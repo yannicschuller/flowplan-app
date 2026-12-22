@@ -1,0 +1,5 @@
+# Written by `npm run tvos` (scripts/project.mjs and XcodeGen)
+/Generated/
+/*.xcodeproj
+# Local builds (DerivedData)
+/build/

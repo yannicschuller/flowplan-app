@@ -54,6 +54,7 @@ test("a broken entry is replaced; a keychain that keeps nothing gives no key", (
 function page(origin: string, deviceKey?: { id: string; secret: string } | null) {
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage() {} } };
   window.top = window;
+  window.origin = origin;
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", bridgeScript({ server, platform: "android", version: "1.1.0", deviceKey }))(
     window,
     { origin },

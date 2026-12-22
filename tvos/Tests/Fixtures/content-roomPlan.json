@@ -1,0 +1,32 @@
+{
+  "id": "roomPlan",
+  "type": "roomPlan",
+  "title": "Räume",
+  "rev": "ebf436ed",
+  "updatedAt": 0,
+  "body": {
+    "rooms": [
+      {
+        "id": "room0",
+        "name": "Alster",
+        "capacity": 8,
+        "status": "busy",
+        "statusUntil": 1797905267111
+      },
+      {
+        "id": "room1",
+        "name": "Elbe",
+        "capacity": 14,
+        "status": "free",
+        "statusUntil": null
+      },
+      {
+        "id": "room2",
+        "name": "Bille",
+        "capacity": 4,
+        "status": "checkin",
+        "statusUntil": 1797902927111
+      }
+    ]
+  }
+}

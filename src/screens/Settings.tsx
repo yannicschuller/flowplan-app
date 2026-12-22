@@ -2,7 +2,9 @@
 // the app lock, the active profile's offline copy on this device (#203: iOS
 // from the copy the app keeps, Android from what the page reported; the
 // way to Flowplan's Settings → Offline & devices), what the widgets and the
-// timer do, the App Store update check (iOS), the active profile's custom
+// timer do, the device calendars synced into a workspace, the Apple Watch
+// connected per profile (iOS, flowplan#1471), the App Store
+// update check (iOS), the active profile's custom
 // HTTP headers ("Advanced", flowplan#860), the push service and calls
 // (Android, flowplan#955), and leaving the active profile's
 // instance. Opened from the quick actions, the offline page or
@@ -19,6 +21,7 @@ import { checkServer, fetchRequest, ServerError, shortServer } from "../server";
 import { checkHeaders, headerNames, type HeaderProblem } from "../custom-headers";
 import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
 import { store } from "../store";
+import { openWriteReview } from "../ios-review";
 import { Button, SheetBody, styles, usePalette } from "../ui";
 import { askForPush, pushPermission, type PushState } from "../native/notifications";
 import { ProfileList } from "./Profiles";
@@ -34,6 +37,10 @@ import { offlineCopy } from "../offline/native";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { CallsSection, PushServiceSection } from "./CallSettings";
+import { DeviceCalendarsSection } from "./DeviceCalendars";
+import { WatchSection } from "./WatchSettings";
+import { watchSupported } from "../native/watch";
+import { WearSection } from "./WearSettings";
 import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
 
@@ -236,6 +243,22 @@ function SettingsContent({
             {signedIn ? <Button title={t("offlineCopyOpen")} kind="secondary" onPress={onOpenOffline} style={{ marginTop: 12 }} /> : null}
           </View>
 
+          {/* The phone's calendars into a workspace, read only (src/native/device-calendars.ts). */}
+          {signedIn && current ? (
+            <>
+              <Text style={heading}>{t("deviceCalendars")}</Text>
+              <DeviceCalendarsSection key={current.id} profileId={current.id} visible={visible} />
+            </>
+          ) : null}
+
+          {/* The Apple Watch app, per profile (src/native/watch.ts, flowplan#1471). */}
+          {signedIn && watchSupported() ? (
+            <>
+              <Text style={heading}>{t("watchTitle")}</Text>
+              <WatchSection profiles={profiles} visible={visible} />
+            </>
+          ) : null}
+
           <Text style={heading}>{t("appLock")}</Text>
           <View style={[section, settingsStyles.switchRow]}>
             <Text style={[styles.text, { color: lockAvailable ? p.text : p.muted, flex: 1, marginRight: 12 }]}>
@@ -312,6 +335,14 @@ function SettingsContent({
             <Text style={[styles.small, { color: p.muted, marginTop: 12 }]}>{t("activitiesText")}</Text>
           </View>
 
+          {/* A Wear OS watch and Health Connect (flowplan#1471, src/screens/WearSettings.tsx). */}
+          {Platform.OS === "android" ? (
+            <>
+              <Text style={heading}>{t("watchHealthTitle")}</Text>
+              <WearSection />
+            </>
+          ) : null}
+
           {current ? (
             <>
               <Text style={heading}>{t("advanced")}</Text>
@@ -376,6 +407,11 @@ function SettingsContent({
                   trackColor={{ true: p.brand }}
                   accessibilityLabel={t("appStoreUpdates")}
                 />
+              </View>
+              <Text style={heading}>{t("rateApp")}</Text>
+              <View style={section}>
+                <Text style={[styles.text, { color: p.text }]}>{t("rateAppText")}</Text>
+                <Button title={t("rateAppWrite")} kind="secondary" onPress={openWriteReview} style={{ marginTop: 12 }} />
               </View>
             </>
           ) : null}

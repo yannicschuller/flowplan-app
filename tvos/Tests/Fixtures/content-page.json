@@ -1,0 +1,77 @@
+{
+  "id": "page",
+  "type": "page",
+  "title": "Hausordnung",
+  "rev": "9298d3cb",
+  "updatedAt": 0,
+  "body": {
+    "blocks": [
+      {
+        "type": "heading",
+        "level": 1,
+        "spans": [
+          {
+            "text": "Hausordnung"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "spans": [
+          {
+            "text": "Kurz und wichtig."
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "color": "yellow",
+        "icon": "💡",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Der letzte macht das Licht aus."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "header": true,
+        "rows": [
+          [
+            [
+              {
+                "text": "Tag"
+              }
+            ],
+            [
+              {
+                "text": "Dienst"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "text": "Montag"
+              }
+            ],
+            [
+              {
+                "text": "Anna"
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "type": "unsupported",
+        "label": "Video"
+      }
+    ]
+  }
+}

@@ -54,6 +54,8 @@ import { deviceHours24, t } from "../i18n";
 import { applyDeviceClock } from "../native/device-locale";
 import { inkFailure, inkId, inkRequest, inkScript, InkRuns, type InkDetail } from "../ink-bridge";
 import { aiCall, aiFailure, aiScript, type AiDetail } from "../ai-bridge";
+import { biometricAllowed, biometricCall, biometricFailure, BiometricGate, biometricScript, runBiometricCall, type BiometricDetail } from "../biometric-unlock";
+import { biometricStore } from "../native/biometric-unlock";
 import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationState, pageRendered } from "../navigation";
 import { checkServer, fetchRequest, instanceAnswers, originOf, shortServer } from "../server";
 import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, signInAnswerScript, SignInStarts, signInVia } from "../sign-in";
@@ -62,6 +64,7 @@ import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
 import { BACKGROUND, usePalette } from "../ui";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
+import { fromBridge } from "../bridge-token";
 import { PageProxy } from "../calls/page-proxy";
 import { calls, callsAvailable, setPageProxy } from "../native/calls";
 import { printPage } from "../native/actions";
@@ -108,6 +111,9 @@ export type ShellHandle = {
 
 type Props = {
   server: string;
+  // The path the web view loads first (a further window's page,
+  // screens/PageWindow.tsx); the instance's start without one.
+  start?: string | null;
   // The active profile: its offline copy (iOS); its name for the switch
   // to it (#428).
   profile: string;
@@ -120,6 +126,10 @@ type Props = {
   // keyboard and "Switch server" on the offline screen (#539).
   onProfileSwitcher: (from: "page" | "app" | "keyboard") => void;
   onPageLoaded: () => void;
+  // Whether the instance's live page is there (not connecting, not the
+  // stored copy, not the offline or error screen): Apple's rating prompt
+  // waits for it (src/ios-review.ts).
+  onLiveChange?: (live: boolean) => void;
   // The window is in front (no app settings, lock or setup over it): only
   // then does the edge swipe go back in the page.
   active: boolean;
@@ -129,7 +139,8 @@ type Props = {
 };
 
 const version = Application.nativeApplicationVersion || "1.0.0";
-// Checked once: Vision's text recognition does not come and go.
+// Checked once: Vision's text recognition (iOS) and ML Kit's ink recognition
+// (Android) do not come and go.
 const inkRecognition = inkRecognitionAvailable();
 const deviceAi = deviceAiLinked();
 const FADE = 14;
@@ -163,13 +174,13 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
   // WebView<object>: its typings make the props `never` without a type argument.
   const web = useRef<WebView<object>>(null);
-  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>({ uri: server });
+  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>(() => ({ uri: start ? new URL(start, server).href : server }));
   // The profile's offline copy (iOS; null elsewhere and in older builds).
   const copy = useMemo(() => (Platform.OS === "ios" ? offlineCopy(profile) : null), [profile]);
   // This device's key for the profile's instance (app-device.ts): the
@@ -195,6 +206,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // mark no longer takes over from the splash (flowplan#851).
   const [started, setStarted] = useState(false);
   const [connectRun, setConnectRun] = useState(0);
+  const live = !connecting && !offline && !showingCopy;
+  useEffect(() => onLiveChange?.(live), [live, onLiveChange]);
   const connectEvent = useRef<((event: ConnectEvent) => void) | null>(null);
   // Another profile (#428, motion.ts switchTransition): the cover names it
   // and fades in over the leaving page before the next instance loads.
@@ -296,6 +309,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // once per window; the page proxy makes the call layer's requests through
   // this page where the app cannot read its session (src/calls/network.ts).
   const [callToken] = useState(() => (callsAvailable() ? base64Url(Crypto.getRandomBytes(24)) : ""));
+  // "Mit Face ID entsperren" (biometric-unlock.ts): the token of
+  // window.FlowplanApp.biometricUnlock, made once per window, and the one
+  // request that may wait for the system's prompt.
+  const [biometricToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
+  const biometricGate = useRef(new BiometricGate());
   const proxy = useMemo(
     () =>
       callToken
@@ -499,7 +517,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       signInLink,
       passkeyLink,
       register: (body) => {
-        if (onServer()) run(registerScript(body));
+        if (onServer()) run(registerScript(body, switcherToken));
       },
       unregister: (installationId) => {
         if (onServer()) run(unregisterScript(installationId));
@@ -522,7 +540,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
           };
           signedOut.current = done;
           setTimeout(done, 3000);
-          run(signOutScript);
+          run(signOutScript(switcherToken));
         }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -655,7 +673,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
       if (answer.ok) {
         run(reachedScript);
         if (copyOnReach(copyBuild.current, answer.build) === "now") goLive();
-        else run(returnScript);
+        else run(returnScript(switcherToken));
         return;
       }
       if (again) {
@@ -705,7 +723,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   const updateBackable = () => setBackable(backAction(backState()) !== "system");
   const goBack = () => {
     const action = backAction(backState());
-    if (action === "page") run(backScript);
+    if (action === "page") run(backScript(switcherToken));
     else if (action === "history") web.current?.goBack();
     return action !== "system";
   };
@@ -714,7 +732,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // Android: back to the system (the launcher). The predictive back
   // callback steps aside first, or the system's back would come to it again.
   const leaveApp = () => {
-    setPredictiveBack(false);
+    if (features.main) setPredictiveBack(false);
     BackHandler.exitApp();
   };
   const handleBackAnswer = (handled: boolean | null) => {
@@ -735,24 +753,29 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     if (event.phase === "commit" && !goBack()) leaveApp();
   };
 
-  // Android's back button and gesture.
+  // Android's back button and gesture – in the window with the focus when
+  // there are several (flowplan#1469, window-features.ts backFocus); the
+  // others leave it to the next listener.
+  const backFocusRef = useRef(features.backFocus);
+  backFocusRef.current = features.backFocus;
   useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => goBackRef.current());
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => backFocusRef.current() && goBackRef.current());
     return () => subscription.remove();
   }, []);
   // With a step back in the page, the gesture (and its preview) is the app's;
-  // without one, the system's.
+  // without one, the system's. It is the main window's (the main activity's
+  // back callback); further windows have the plain back above.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     const subscription = addBackProgressListener((event) => backProgressRef.current(event));
     return () => {
       subscription.remove();
       setPredictiveBack(false);
     };
-  }, []);
+  }, [features.main]);
   useEffect(() => {
-    if (Platform.OS === "android") setPredictiveBack(active && backable && !offline);
-  }, [active, backable, offline]);
+    if (Platform.OS === "android" && features.main) setPredictiveBack(active && backable && !offline);
+  }, [features.main, active, backable, offline]);
 
   // iOS: the swipe from the left edge (modules/flowplan-native) instead of
   // the web view's own, which walks its history – in the main window (it is
@@ -773,24 +796,26 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
   // Android: the system's back gesture leaves a strip of the left edge to
   // the page while it opens its sidebar from there (#285, edgeExclusion in
   // back.ts); otherwise the edge is the system's back as before.
+  // The main window's, like the predictive back.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     setLeftEdgeExclusion(edgeExclusion({ active, offline: !!offline, pageEdge }));
-  }, [active, offline, pageEdge]);
-  useEffect(() => (Platform.OS === "android" ? () => void setLeftEdgeExclusion(false) : undefined), []);
+  }, [features.main, active, offline, pageEdge]);
+  useEffect(() => (Platform.OS === "android" && features.main ? () => void setLeftEdgeExclusion(false) : undefined), [features.main]);
   // Android: likewise a strip of the right edge while the page's swipe from
   // there goes forward (flowplan#647, forwardExclusion in back.ts). iOS has
   // no gesture of its own there: the page's swipe gets the edge as it is.
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !features.main) return;
     setRightEdgeExclusion(forwardExclusion({ active, offline: !!offline, pageForward }));
-  }, [active, offline, pageForward]);
-  useEffect(() => (Platform.OS === "android" ? () => void setRightEdgeExclusion(false) : undefined), []);
+  }, [features.main, active, offline, pageForward]);
+  useEffect(() => (Platform.OS === "android" && features.main ? () => void setRightEdgeExclusion(false) : undefined), [features.main]);
 
   // Android draws edge to edge: the page makes room for the keyboard itself.
   useEffect(() => {
     if (Platform.OS !== "android") return;
-    const show = Keyboard.addListener("keyboardDidShow", (event) => setKeyboard(event.endCoordinates.height));
+    // Several windows: the keyboard is the focused one's (flowplan#1469).
+    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(event.endCoordinates.height));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
     return () => {
       show.remove();
@@ -874,11 +899,36 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     }
   };
 
+  // Face ID, Touch ID or the fingerprint for the page's locks
+  // (biometric-unlock.ts): only the live page of the instance with the top
+  // frame's token, one prompt at a time; the answer only while that page
+  // is still showing.
+  const handleBiometric = (message: Extract<PageMessage, { type: "biometric" }>, url: string) => {
+    if (!biometricAllowed({ server, messageUrl: url, pageUrl: pageUrl.current, showingCopy: showingCopyRef.current, token: message.token, expected: biometricToken })) return;
+    const call = biometricCall(message);
+    if (!call) return;
+    const forServer = server;
+    const answer = (detail: BiometricDetail) => {
+      if (serverRef.current === forServer && biometricAllowed({ server: forServer, messageUrl: pageUrl.current, pageUrl: pageUrl.current, showingCopy: showingCopyRef.current, token: biometricToken, expected: biometricToken }))
+        run(biometricScript(detail));
+    };
+    if (call.op === "refused") return answer(biometricFailure(call.id, "refused"));
+    const store = biometricStore(profile, t("unlockPrompt"));
+    if (call.op === "status") return void runBiometricCall(call, store).then(answer);
+    if (!biometricGate.current.start(call.id)) return answer(biometricFailure(call.id, "busy"));
+    void runBiometricCall(call, store).then((detail) => {
+      biometricGate.current.finish(call.id);
+      answer(detail);
+    });
+  };
+
   const handleMessage = (event: WebViewMessageEvent) => {
     // Only the instance's pages talk to the app.
     if (!fromInstance(event.nativeEvent.url)) return;
     const message = parsePageMessage(event.nativeEvent.data);
-    if (!message) return;
+    // Only the top frame's bridge and the app's own scripts: a frame inside
+    // the page reports the same address, but not the window's token.
+    if (!message || !fromBridge(message, switcherToken)) return;
     // The page runs: it is there.
     settle();
     if (message.type === "offline") {
@@ -897,6 +947,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
     }
     if (message.type === "callProxy" || message.type === "callStream") {
       proxy?.deliver(message);
+      return;
+    }
+    if (message.type === "biometric") {
+      handleBiometric(message, event.nativeEvent.url);
       return;
     }
     if (message.type === "callJoin") {
@@ -958,6 +1012,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
         return false;
       case "external":
         void Linking.openURL(decision.url).catch(() => {});
+        return false;
+      // A file or another answer of the instance's API: never the window's
+      // document; the page fetches it and hands it to the share sheet.
+      case "download":
+        run(downloadScript(decision.url, switcherToken));
         return false;
       case "open":
         setSource({ uri: decision.url });
@@ -1069,6 +1128,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             switcherToken,
             callToken: callToken || undefined,
             hours24,
+            biometricToken,
           })}
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly
@@ -1124,6 +1184,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
             if (features.windows) run(windowsScript(windowsAvailable.current));
+            // A further window on Android starts without a focused view: the
+            // keyboard reaches its page only once the web view has the focus.
+            if (Platform.OS === "android" && !features.main && features.backFocus()) web.current?.requestFocus();
             if (redeemWhenLoaded.current) {
               run(redeemWhenLoaded.current);
               redeemWhenLoaded.current = null;
@@ -1194,7 +1257,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, pro
           // hands them to the share sheet (iOS web views cannot download).
           onFileDownload={(event) => {
             const url = event.nativeEvent.downloadUrl;
-            if (originOf(url) === server) run(downloadScript(url));
+            if (originOf(url) === server) run(downloadScript(url, switcherToken));
             else void Linking.openURL(url).catch(() => {});
           }}
           sharedCookiesEnabled

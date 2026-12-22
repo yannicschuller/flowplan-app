@@ -29,6 +29,7 @@ function page(options: { inkRecognition?: boolean }) {
   const posted: unknown[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) } };
   window.top = window;
+  window.origin = server;
   const script = bridgeScript({ server, platform: "android", version: "1", ...options });
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", script)(
     window,
@@ -194,7 +195,7 @@ test("strokes go flat to the native side; lines come back in reading order", () 
 
 test("the native module is autolinked for iOS and matches its JavaScript side", () => {
   const config = JSON.parse(read("modules/flowplan-ink/expo-module.config.json"));
-  assert.deepEqual(config, { platforms: ["apple"], apple: { modules: ["FlowplanInkModule"] } });
+  assert.deepEqual(config, { platforms: ["apple", "android"], apple: { modules: ["FlowplanInkModule"] }, android: { modules: ["app.flowplan.ink.FlowplanInkModule"] } });
   const resolved = JSON.parse(
     execFileSync(process.execPath, [require.resolve("expo/bin/autolinking"), "resolve", "--platform", "apple", "--json"], { cwd: root, encoding: "utf8" }),
   ) as { modules: { packageName: string; pods: { podName: string; podspecDir: string }[]; modules: { class: string }[] }[] };

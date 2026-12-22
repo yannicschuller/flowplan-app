@@ -1,6 +1,7 @@
 # Every push and pull request: quick checks, no native build – tests,
 # TypeScript, the JavaScript bundle for iOS and Android, and the generated
-# native projects (all config plugins). On GitHub's runners.
+# native projects (all config plugins). On GitHub's runners. The Apple TV app
+# (tvos/) is built and tested natively, unsigned, when tvos/ changed.
 name: CI
 
 on:
@@ -35,3 +36,97 @@ jobs:
         run: npx expo export --platform ios --platform android --output-dir dist
       - name: Native projects (expo prebuild)
         run: npx expo prebuild --clean --no-install
+
+  # Did this push or pull request change the Apple TV app (tvos/)? A cheap
+  # Linux job, so the macOS runner below starts only when it did.
+  tvos-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A new branch, a force push or a missing base: build to be safe.
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            changed=true
+          elif git diff --name-only "$BASE...HEAD" -- tvos .github/workflows/ci.yml | grep -q .; then
+            changed=true
+          else
+            changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+
+  # The Apple TV app, unsigned: its unit tests and the UI tests against the
+  # display mock in a tvOS simulator, and a Release build for the device
+  # (README → Apple TV). Signed builds and TestFlight: Actions → Build with
+  # "tvos" on.
+  tvos:
+    needs: tvos-changes
+    if: needs.tvos-changes.outputs.changed == 'true'
+    # Xcode 27 with the tvOS 27 SDK, as the iOS build (build.yml).
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      # Swift packages (LiveKit and its WebRTC binaries, about 750 MB) in a
+      # folder of their own, cached between runs; netrc instead of the
+      # keychain, so SwiftPM never waits for a credentials prompt.
+      SPM: -clonedSourcePackagesDirPath tvos/build/spm -packageAuthorizationProvider netrc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The newest stable Xcode on the runner (betas are skipped).
+      - name: Select Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode/Contents/Developer"; fi
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      # The image may come without a tvOS simulator: then it is downloaded
+      # (a few minutes). A device of our own, whatever the image names its.
+      - name: tvOS simulator
+        run: |
+          runtime() { xcrun simctl list -j runtimes tvOS | jq -r '[.runtimes[] | select(.isAvailable)] | last | .identifier // empty'; }
+          if [ -z "$(runtime)" ]; then xcodebuild -downloadPlatform tvOS; fi
+          udid="$(xcrun simctl create "CI Apple TV" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$(runtime)")"
+          echo "TVOS_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Xcode project (XcodeGen)
+        run: node tvos/scripts/project.mjs
+      - uses: actions/cache@v6
+        with:
+          path: tvos/build/spm
+          key: tvos-spm-${{ runner.os }}-${{ hashFiles('tvos/project.yml', 'tvos/Package.resolved') }}
+          restore-keys: tvos-spm-${{ runner.os }}-
+      - name: Swift packages
+        run: xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme Flowplan $SPM -resolvePackageDependencies
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme Flowplan -destination "id=$TVOS_UDID" \
+            -derivedDataPath tvos/build $SPM CODE_SIGNING_ALLOWED=NO test | tail -n 60
+      # The room, the playlist, presenting and the notes driven with the
+      # remote against tools/display-mock.mjs; the call tests skip themselves
+      # without a media server.
+      - name: UI tests against the mock
+        run: |
+          set -o pipefail
+          node tools/display-mock.mjs 4400 > display-mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4400/mock > /dev/null && break; sleep 1; done
+          TEST_RUNNER_FLOWPLAN_MOCK=http://localhost:4400 xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme FlowplanUITests \
+            -destination "id=$TVOS_UDID" -derivedDataPath tvos/build $SPM CODE_SIGNING_ALLOWED=NO test | tail -n 60
+      - name: Release build (device, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme Flowplan -configuration Release \
+            -destination 'generic/platform=tvOS' -derivedDataPath tvos/build $SPM CODE_SIGNING_ALLOWED=NO build | tail -n 30

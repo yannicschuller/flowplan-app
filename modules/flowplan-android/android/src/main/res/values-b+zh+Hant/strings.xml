@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="flowplan_tile_capture">快速擷取</string>
+  <string name="flowplan_shortcut_note">新增筆記</string>
+  <string name="flowplan_shortcut_note_long">新增筆記</string>
+  <string name="flowplan_shortcut_capture">快速擷取</string>
+  <string name="flowplan_shortcut_capture_long">快速擷取到 Flowplan</string>
+</resources>

@@ -35,7 +35,7 @@ const read = (file: string) => readFileSync(join(root, file), "utf8");
 const now = Date.parse("2026-11-20T10:00:00Z");
 const today = "2026-11-20";
 const options = { locale: "en" as const, today, signedIn: true, now };
-const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const;
+const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const;
 
 test("one palette: Flowplan's accent, the surface and late/warn/good are the same in TypeScript, Swift and the Live Activities", () => {
   assert.deepEqual(FLOWPLAN_ACCENT, { light: "#4146e6", dark: "#8f93ff" });
@@ -220,7 +220,7 @@ test("the old widgets: kept for the screens they are on, out of the picker, rebu
   const android = (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === "react-native-android-widget") as [string, { widgets: { name: string; widgetFeatures?: string }[] }];
   for (const name of LEGACY_WIDGETS) assert.equal(android[1].widgets.find((w) => w.name === name)?.widgetFeatures, "configuration_optional|hide_from_picker", name);
   const { gallery } = require("../plugins/widget-suite/strings") as { gallery: Record<string, { label: string[] }> };
-  const old = ["(alt)", "(old)", "(antiguo)", "(ancien)", "(पुराना)", "(stary)", "(antigo)", "(старый)", "（旧版）"];
+  const old = ["(alt)", "(old)", "(antiguo)", "(ancien)", "(पुराना)", "(stary)", "(antigo)", "(старый)", "（旧版）", "（舊版）"];
   for (const name of LEGACY_WIDGETS) gallery[name].label.forEach((label, i) => assert.ok(label.endsWith(old[i]), `${name} ${label}`));
   // iOS: the expo-widgets ones keep their kinds (registered), the new ones are the suite's.
   const swift = read("plugins/widget-suite/ios/SuiteWidgets.swift");

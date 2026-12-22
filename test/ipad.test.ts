@@ -133,6 +133,7 @@ function runBridge(script: string) {
   };
   page.window = page;
   page.top = page;
+  page.origin = server;
   vm.runInNewContext(script, page);
   return { app: page.FlowplanApp as Record<string, unknown>, posted, run: (code: string) => vm.runInNewContext(code, page) };
 }

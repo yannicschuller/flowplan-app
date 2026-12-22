@@ -192,6 +192,7 @@ export function sampleSummary(locale: Locale, now = new Date()): Summary {
     en: ["Send offer to Miller", "Prepare the retro", "Submit travel expenses", "Review website copy", "Sales", "Team", "Finance", "Marketing"],
     fr: ["Envoyer l’offre à Martin", "Préparer la rétro", "Note de frais du voyage", "Relire les textes du site", "Ventes", "Équipe", "Finances", "Marketing"],
     zh: ["给王磊发送报价", "准备回顾会", "报销差旅费", "审阅网站文案", "销售", "团队", "财务", "市场"],
+    "zh-Hant": ["給陳志明傳送報價", "準備回顧會", "申報差旅費", "審閱網站文案", "銷售", "團隊", "財務", "行銷"],
     pl: ["Wyślij ofertę do Nowaka", "Przygotuj retro", "Rozlicz koszty podróży", "Sprawdź teksty na stronę", "Sprzedaż", "Zespół", "Finanse", "Marketing"],
     pt: ["Enviar proposta à Silva", "Preparar a retro", "Apresentar despesas de viagem", "Rever os textos do site", "Vendas", "Equipa", "Finanças", "Marketing"],
     es: ["Enviar la oferta a García", "Preparar la retro", "Presentar los gastos del viaje", "Revisar los textos de la web", "Ventas", "Equipo", "Finanzas", "Marketing"],
@@ -215,7 +216,7 @@ export function sampleSummary(locale: Locale, now = new Date()): Summary {
     timer: null,
     today,
     at: now.getTime(),
-    study: { due: 12, new: 5, streak: 4, deck: { de: "Spanisch A1", en: "Spanish A1", es: "Inglés A1", fr: "Espagnol A1", hi: "स्पेनिश A1", pl: "Hiszpański A1", pt: "Espanhol A1", ru: "Испанский A1", zh: "西班牙语 A1" }[locale] },
+    study: { due: 12, new: 5, streak: 4, deck: { de: "Spanisch A1", en: "Spanish A1", es: "Inglés A1", fr: "Espagnol A1", hi: "स्पेनिश A1", pl: "Hiszpański A1", pt: "Espanhol A1", ru: "Испанский A1", zh: "西班牙语 A1", "zh-Hant": "西班牙語 A1" }[locale] },
   };
 }
 

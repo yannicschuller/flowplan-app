@@ -1,0 +1,55 @@
+{
+  "rev": "n1",
+  "title": "Sprint-Planung",
+  "agenda": [
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        {
+          "spans": [
+            {
+              "text": "Rückblick"
+            }
+          ],
+          "depth": 0
+        },
+        {
+          "spans": [
+            {
+              "text": "Ziele"
+            }
+          ],
+          "depth": 0
+        },
+        {
+          "spans": [
+            {
+              "text": "Verschiedenes"
+            }
+          ],
+          "depth": 0
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Angebot schicken",
+      "person": "Ben",
+      "due": "2026-12-24",
+      "done": false
+    },
+    {
+      "text": "Raum buchen",
+      "done": true
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Start ist am Montag"
+    }
+  ],
+  "transcribing": true,
+  "summary": []
+}

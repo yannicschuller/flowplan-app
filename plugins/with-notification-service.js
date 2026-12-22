@@ -12,10 +12,15 @@
 // - its Info.plist (com.apple.usernotifications.service), the entitlements
 //   (App Group) and the target, embedded in the app;
 // - the App Group in the app's Info.plist too (FlowplanPushAppGroup), where
-//   modules/flowplan-push keeps the keys.
+//   modules/flowplan-push keeps the keys;
+// - communication notifications (flowplan#1468, notification-service/
+//   Conversation.swift): IntentsSupported INSendMessageIntent in the
+//   extension, the intent in the app's NSUserActivityTypes and the
+//   Communication Notifications entitlement in the app (its App ID needs
+//   the capability: fastlane/Fastfile IOS_TARGETS).
 //
 // A new App ID and profile: fastlane/Fastfile IOS_TARGETS.
-const { withDangerousMod, withInfoPlist, withXcodeProject } = require("expo/config-plugins");
+const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require("expo/config-plugins");
 const plist = require("@expo/plist").default;
 const fs = require("node:fs");
 const path = require("node:path");
@@ -25,6 +30,8 @@ const TARGET = "FlowplanNotifications";
 const SOURCES = path.join(__dirname, "notification-service");
 const SHARED = path.join(__dirname, "..", "modules", "flowplan-push", "ios", "PushShared.swift");
 const EXTENSION_POINT = "com.apple.usernotifications.service";
+const SEND_MESSAGE = "INSendMessageIntent";
+const COMMUNICATION = "com.apple.developer.usernotifications.communication";
 
 const ownFiles = () => fs.readdirSync(SOURCES).filter((f) => f.endsWith(".swift")).sort();
 const swiftFiles = () => [...ownFiles(), "PushShared.swift"];
@@ -43,6 +50,8 @@ function infoPlist(appGroup) {
     // The keychain access group of the keys (PushShared.swift, FPPush).
     FlowplanPushAppGroup: appGroup,
     NSExtension: {
+      // Chat messages as communication notifications (Conversation.swift).
+      NSExtensionAttributes: { IntentsSupported: [SEND_MESSAGE] },
       NSExtensionPointIdentifier: EXTENSION_POINT,
       NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NotificationService",
     },
@@ -65,10 +74,19 @@ const withServiceFiles = (config, { appGroup }) =>
     },
   ]);
 
-// The app's module reads the same key from its own Info.plist.
+// The app's module reads the same key from its own Info.plist. The app
+// also names the intent the extension donates (communication notifications).
 const withAppGroupKey = (config, { appGroup }) =>
   withInfoPlist(config, (config) => {
     config.modResults.FlowplanPushAppGroup = appGroup;
+    config.modResults.NSUserActivityTypes = [...new Set([...(config.modResults.NSUserActivityTypes || []), SEND_MESSAGE])];
+    return config;
+  });
+
+// Communication notifications need the entitlement in the app.
+const withCommunication = (config) =>
+  withEntitlementsPlist(config, (config) => {
+    config.modResults[COMMUNICATION] = true;
     return config;
   });
 
@@ -88,9 +106,12 @@ const withServiceTarget = (config, { bundleIdentifier, deploymentTarget }) =>
 module.exports = (config, options) => {
   if (!options?.appGroup || !options?.bundleIdentifier) throw new Error("with-notification-service: appGroup and bundleIdentifier are required");
   const settings = { deploymentTarget: "16.4", ...options };
-  return withServiceTarget(withAppGroupKey(withServiceFiles(config, settings), settings), settings);
+  return withCommunication(withServiceTarget(withAppGroupKey(withServiceFiles(config, settings), settings), settings));
 };
 module.exports.TARGET = TARGET;
 module.exports.EXTENSION_POINT = EXTENSION_POINT;
+module.exports.COMMUNICATION = COMMUNICATION;
+module.exports.withAppGroupKey = withAppGroupKey;
+module.exports.withCommunication = withCommunication;
 module.exports.infoPlist = infoPlist;
 module.exports.swiftFiles = swiftFiles;

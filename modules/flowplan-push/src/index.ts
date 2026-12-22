@@ -20,6 +20,8 @@ type NativeModule = {
   registerUnifiedPush?(distributor: string): boolean;
   unregisterUnifiedPush?(): void;
   unifiedPushEndpoint?(): string | null;
+  // Android (flowplan#1471): the quick replies of "Reply" on a Wear OS watch.
+  setWearReplies?(replies: string[]): void;
   addListener?(event: "onUnifiedPushEndpoint", listener: (event: { endpoint: string | null; failed?: boolean }) => void): { remove(): void };
 };
 
@@ -123,4 +125,14 @@ export function onUnifiedPushEndpoint(listener: (event: { endpoint: string | nul
   } catch {
     return { remove() {} };
   }
+}
+
+// Android (flowplan#1471): the quick replies a bridged Wear OS watch offers
+// under "Reply" (besides voice, the keyboard and its own suggestions), in
+// the app's language. Kept by the push module for notifications that come
+// while the app is closed.
+export function setWearReplies(replies: string[]) {
+  try {
+    native?.setWearReplies?.(replies);
+  } catch {}
 }

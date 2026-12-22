@@ -1,0 +1,18 @@
+Flowplan convierte un Apple TV en una pantalla para tu espacio de trabajo de Flowplan: una pantalla junto a la sala de reuniones, un panel en la oficina o cartelería digital en la recepción.
+
+PANTALLAS DE SALA
+De un vistazo: si la sala está libre, ocupada o esperando el check-in, hasta cuándo y qué viene después hoy. Reserva la sala 15, 30 o 60 minutos, haz el check-in, alarga o termina una reunión con el Siri Remote. Las reservas privadas solo aparecen como «Ocupada».
+
+PANELES Y CARTELERÍA
+Cifras clave y gráficos de tus bases de datos, tableros, calendarios, anuncios, una pantalla de bienvenida para invitados, planos de salas y códigos QR, dibujados de forma nativa y nítidos en cualquier televisor, cambiando por sí solos.
+
+PRESENTACIONES Y NOTAS DE REUNIÓN
+Diapositivas y pizarras a pantalla completa, siguiendo en directo a quien presenta. Durante una reunión, la sala muestra el orden del día, las decisiones y las tareas a medida que se anotan.
+
+HECHO PARA LA PARED
+Vincula el Apple TV con un código o un código QR; la administración decide qué muestra. Ningún mensaje espera a que alguien pulse un botón y, tras un corte de luz, la pantalla vuelve sola. Compatible con texto grande, VoiceOver, Reducir movimiento y Aumentar contraste.
+
+PRIVADO
+La app solo habla con el servidor de Flowplan al que está vinculada: app.flowplan.org o el tuyo propio. Sin rastreo ni anuncios.
+
+Requiere una instancia de Flowplan con pantallas y una persona de administración que vincule el Apple TV.

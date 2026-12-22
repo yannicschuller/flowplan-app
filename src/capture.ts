@@ -266,7 +266,8 @@ export function scanTitle(locale: Locale, date = new Date()) {
   return t("scanTitle", { date: `${localDay(date)} ${time}` }, locale);
 }
 
-// Vision's languages, the person's first. Chinese and Russian go with
+// Vision's languages, the person's first. Chinese (Simplified zh-Hans,
+// Traditional zh-Hant) and Russian go with
 // English only: Vision pairs them with English, and a request it refuses
 // recognises nothing (modules/flowplan-capture/ios/DocumentScanner.swift,
 // which also drops the languages a device's Vision lacks, e.g. Polish on
@@ -279,6 +280,7 @@ export function scanLanguages(locale: Locale) {
   if (locale === "es") return ["es-ES", ...Object.values(all)];
   if (locale === "hi") return [all.en, all.de, all.fr];
   if (locale === "zh") return ["zh-Hans", all.en];
+  if (locale === "zh-Hant") return ["zh-Hant", all.en];
   if (locale === "ru") return ["ru-RU", all.en];
   if (locale === "pl" || locale === "pt") return [locale === "pl" ? "pl-PL" : "pt-BR", ...Object.values(all)];
   return [all[locale], ...Object.values(all).filter((language) => language !== all[locale])];
