@@ -1,0 +1,9 @@
+{
+  "callId": "call0",
+  "type": "recording",
+  "recording": {
+    "status": "stopping",
+    "kind": "av",
+    "by": "Anna"
+  }
+}

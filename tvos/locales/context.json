@@ -38,5 +38,8 @@
   "No iPhone connected: the room joins as a viewer, without camera and microphone. Connect an iPhone or iPad with Continuity Camera to be seen and heard.": "Use Apple's name for Continuity Camera in your language",
   "plist.NSLocalNetworkUsageDescription": "Why the Apple TV app asks for access to the local network (system dialog)",
   "plist.NSCameraUsageDescription": "Why the Apple TV app asks for the camera of an iPhone nearby (system dialog)",
-  "plist.NSMicrophoneUsageDescription": "Why the Apple TV app asks for the microphone of an iPhone nearby (system dialog)"
+  "plist.NSMicrophoneUsageDescription": "Why the Apple TV app asks for the microphone of an iPhone nearby (system dialog)",
+  "%@ wants to record this meeting": "%@ is the name of the person who starts the recording of a call; the question is shown on the meeting room's TV",
+  "Do not agree": "Answer of the people in a meeting room to the question whether they may be recorded",
+  "Recording is ending": "A short mark on the TV during a call: the recording is being stopped"
 }

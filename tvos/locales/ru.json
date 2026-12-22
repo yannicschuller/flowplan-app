@@ -165,5 +165,20 @@
   "End sharing": "Завершить показ",
   "plist.NSLocalNetworkUsageDescription": "Flowplan подключается к серверу Flowplan в вашей сети.",
   "plist.NSCameraUsageDescription": "Во время встреч переговорная показывает другим участникам изображение со своей камеры.",
-  "plist.NSMicrophoneUsageDescription": "Во время встреч переговорная говорит с другими участниками."
+  "plist.NSMicrophoneUsageDescription": "Во время встреч переговорная говорит с другими участниками.",
+  "Recording is ending": "Запись завершается",
+  "The recording is ending": "Запись завершается",
+  "Audio recording": "Аудиозапись",
+  "Recording is about to start": "Запись скоро начнётся",
+  "This meeting is about to be recorded": "Эту встречу собираются записать",
+  "%@ wants to record this meeting": "%@ хочет записать эту встречу",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "Все в этой переговорной тоже попадут в запись, изображение и звук. Вы согласны?",
+  "Everything said in this room would be recorded too. Do you agree?": "Всё, что говорится в этой переговорной, тоже попадёт в запись. Вы согласны?",
+  "Agree": "Согласиться",
+  "Do not agree": "Не соглашаться",
+  "Webinar: the room only listens. Nobody sees or hears it.": "Вебинар: переговорная только слушает. Её никто не видит и не слышит.",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Эта встреча — вебинар: переговорная присоединяется и только слушает. Камера и микрофон остаются выключенными.",
+  "A webinar: the room joins and only listens.": "Вебинар: переговорная присоединяется и только слушает.",
+  "Join and listen": "Присоединиться и слушать",
+  "Join the meeting": "Присоединиться к встрече"
 }

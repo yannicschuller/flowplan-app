@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": 1797902567171,
+  "at": 1797937123664,
   "zone": "Europe/Berlin",
   "lang": "de",
   "hour12": false,
@@ -17,7 +17,7 @@
   "appearance": "dark",
   "power": {
     "on": true,
-    "until": 1797909767171
+    "until": 1797944323664
   },
   "message": null,
   "room": {
@@ -31,13 +31,13 @@
       "phone"
     ],
     "status": "free",
-    "statusUntil": 1797907967169,
+    "statusUntil": 1797942523663,
     "current": null,
     "next": [
       {
-        "id": "f06c142f-2fb4-4365-ab5c-159024ead503",
-        "start": 1797907967169,
-        "end": 1797909767169,
+        "id": "c8746afc-8552-46a7-ae88-bd132fb8c64c",
+        "start": 1797942523663,
+        "end": 1797944323663,
         "private": false,
         "checkin": null,
         "title": "Kundentermin ACME",
@@ -54,9 +54,9 @@
         ]
       },
       {
-        "id": "bd745dd6-5746-417d-bb60-17ee1de799b4",
-        "start": 1797911567169,
-        "end": 1797913367169,
+        "id": "7d0794ed-e903-4ce4-a372-f617863f8e98",
+        "start": 1797946123663,
+        "end": 1797947923663,
         "private": true,
         "checkin": null,
         "join": null,
@@ -99,14 +99,14 @@
         "id": "announcements",
         "type": "announcements",
         "title": "Neues im Haus",
-        "rev": "7cdce084",
+        "rev": "02967a17",
         "seconds": null
       },
       {
         "id": "roomPlan",
         "type": "roomPlan",
         "title": "Räume",
-        "rev": "ebf436ed",
+        "rev": "7784ca6e",
         "seconds": null
       },
       {
@@ -120,7 +120,7 @@
         "id": "calendar",
         "type": "calendar",
         "title": "Diese Woche",
-        "rev": "b753c0e3",
+        "rev": "d7f4fe0a",
         "seconds": null
       },
       {
@@ -152,14 +152,14 @@
         "seconds": null
       }
     ],
-    "until": 1797906167171
+    "until": 1797940723664
   },
   "present": null,
   "call": null,
   "share": {
-    "code": "4821",
-    "url": "https://flowplan.example/share-screen/4821",
-    "expiresAt": 1797903467171,
+    "code": "7K4M2QXP",
+    "expiresAt": 1797938023629,
+    "url": "https://flowplan.example/share-screen/7K4M2QXP",
     "active": null
   },
   "features": {

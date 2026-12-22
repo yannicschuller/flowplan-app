@@ -40,6 +40,10 @@ public final class NotesModel {
     /// "This meeting is being transcribed", on every screen.
     public var transcribing: Bool { notes?.transcribing ?? false }
 
+    /// Notes to show in place of the room view or beside a call; only the
+    /// transcription notice when the organizer does not show them.
+    public var shown: Bool { notes?.hasContent ?? false }
+
     public func isNew(_ key: String, at date: Date) -> Bool {
         (highlights[key] ?? .distantPast) > date
     }

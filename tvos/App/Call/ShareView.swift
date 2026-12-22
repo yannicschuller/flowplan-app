@@ -10,12 +10,29 @@ struct ShareView: View {
     let model: DisplayModel
     let share: ShareActive
     let local: Date
+    /// "Join" while the call of the running booking can be joined (§3),
+    /// for 20 seconds; nil while it is not shown.
+    var offer: Booking?
+    /// A call could be joined: every press brings "Join" back.
+    var offerPossible = false
 
     @State private var viewer = ShareViewer()
     @State private var lastInput: Date?
-    @FocusState private var focus: Bool
+    @FocusState private var focus: Control?
+
+    private enum Control: Hashable { case join, stop, wake }
 
     private var controls: Bool { CallControls.visible(lastInput: lastInput, now: local) }
+
+    /// Any press: the controls, and "Join" where there is a call, come back.
+    private func pressed() {
+        lastInput = Date()
+        if offerPossible { model.showJoinOffer() }
+    }
+
+    /// Where the focus goes: "End sharing", else "Join", else the button
+    /// without a face that catches the next press.
+    private var resting: Control { controls ? .stop : offer != nil ? .join : .wake }
 
     var body: some View {
         ZStack {
@@ -43,6 +60,11 @@ struct ShareView: View {
                         .padding(.vertical, 14)
                         .background(.black.opacity(0.6), in: Capsule())
                     Spacer()
+                    if offer != nil {
+                        JoinCorner { model.joinFromOffer() }
+                            .focused($focus, equals: .join)
+                            .transition(.opacity)
+                    }
                     if controls {
                         Button { model.stopShare() } label: {
                             Label(L("End sharing"), systemImage: "stop.fill")
@@ -50,12 +72,12 @@ struct ShareView: View {
                                 .padding(.horizontal, 10)
                         }
                         .buttonStyle(.bordered)
-                        .focused($focus)
+                        .focused($focus, equals: .stop)
                         .accessibilityIdentifier("share.stop")
-                    } else {
-                        Button { lastInput = Date() } label: { Color.clear.frame(width: 1, height: 1) }
+                    } else if offer == nil {
+                        Button { pressed() } label: { Color.clear.frame(width: 1, height: 1) }
                             .buttonStyle(.plain)
-                            .focused($focus)
+                            .focused($focus, equals: .wake)
                             .accessibilityLabel(L("Show the controls"))
                             .accessibilityIdentifier("share.wake")
                     }
@@ -64,13 +86,19 @@ struct ShareView: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        .onMoveCommand { _ in lastInput = Date() }
-        .onExitCommand { lastInput = controls ? .distantPast : Date() }
+        .onMoveCommand { _ in pressed() }
+        .onExitCommand {
+            if controls {
+                lastInput = .distantPast
+            } else {
+                pressed()
+            }
+        }
         .onAppear {
             lastInput = Date()
-            focus = true
+            focus = resting
         }
-        .onChange(of: controls) { _, _ in focus = true }
+        .onChange(of: resting) { _, next in focus = next }
         .task(id: share.media?.token) {
             // Again every few seconds while the connection is gone.
             while !Task.isCancelled {

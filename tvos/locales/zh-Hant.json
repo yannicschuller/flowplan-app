@@ -165,5 +165,20 @@
   "End sharing": "結束分享",
   "plist.NSLocalNetworkUsageDescription": "Flowplan 會連線到你網路中的 Flowplan 伺服器。",
   "plist.NSCameraUsageDescription": "在會議中，會議室會向其他參與者顯示其相機畫面。",
-  "plist.NSMicrophoneUsageDescription": "在會議中，會議室會與其他參與者通話。"
+  "plist.NSMicrophoneUsageDescription": "在會議中，會議室會與其他參與者通話。",
+  "Recording is ending": "錄製即將結束",
+  "The recording is ending": "錄製即將結束",
+  "Audio recording": "錄音",
+  "Recording is about to start": "即將開始錄製",
+  "This meeting is about to be recorded": "此會議即將被錄製",
+  "%@ wants to record this meeting": "%@ 想錄製此會議",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "此會議室裡的所有人也會被錄製（畫面和聲音）。是否同意？",
+  "Everything said in this room would be recorded too. Do you agree?": "此會議室裡說的所有內容也會被錄製。是否同意？",
+  "Agree": "同意",
+  "Do not agree": "不同意",
+  "Webinar: the room only listens. Nobody sees or hears it.": "網路研討會：會議室只收聽，沒有人能看到或聽到它。",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "此會議是網路研討會：會議室加入後只收聽，相機和麥克風保持關閉。",
+  "A webinar: the room joins and only listens.": "網路研討會：會議室加入後只收聽。",
+  "Join and listen": "加入並收聽",
+  "Join the meeting": "加入會議"
 }

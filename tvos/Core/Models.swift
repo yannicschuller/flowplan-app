@@ -319,8 +319,30 @@ public struct Publish: Codable, Sendable, Equatable {
     @Default<False> public var screen: Bool
 }
 
+/// `recording` of a join answer and of a `recording` event (§8).
 public struct Recording: Codable, Sendable, Equatable {
-    @Safe public var kind: String?
+    public enum Status: String, Sendable { case asking, recording, stopping }
+    public enum Kind: String, Sendable { case av, audio }
+    /// A status the app does not know counts as `recording`: never quieter
+    /// than what the app knows.
+    public var status: Open<Status>
+    public var kind: Open<Kind>
+    /// Who started it; null when nobody is named.
+    @Safe public var by: String?
+
+    public init(status: Status, kind: Kind = .av, by: String? = nil) {
+        self.status = Open(status)
+        self.kind = Open(kind)
+        self.by = by
+    }
+
+    /// The room is asked whether it agrees.
+    public var isAsking: Bool { status.known == .asking }
+    /// The sign "Recording" belongs on screen (asking is a question first).
+    public var isRecording: Bool { status.known != .asking }
+    public var isStopping: Bool { status.known == .stopping }
+    /// Only the sound is recorded.
+    public var audioOnly: Bool { kind.known == .audio }
 }
 
 public struct CallJoinBody: Codable, Sendable, Equatable {
@@ -359,6 +381,12 @@ public struct Notes: Codable, Sendable, Equatable {
     @Lossy public var decisions: [Decision]
     @Default<False> public var transcribing: Bool
     @Lossy public var summary: [Block]
+
+    /// Something to show. A recording is announced without notes (§9): the
+    /// answer then has `transcribing: true` and nothing else.
+    public var hasContent: Bool {
+        !agenda.isEmpty || !tasks.isEmpty || !decisions.isEmpty || !summary.isEmpty
+    }
 }
 
 public struct NoteTask: Codable, Sendable, Equatable {

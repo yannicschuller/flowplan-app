@@ -1,0 +1,17 @@
+{
+  "callId": "call0",
+  "title": "Sprint-Planung",
+  "media": {
+    "url": "ws://livekit.test:7880",
+    "token": "test-media-token",
+    "expiresAt": 1797937423704
+  },
+  "me": "room-mock",
+  "publish": {
+    "microphone": true,
+    "camera": true,
+    "screen": false
+  },
+  "captions": true,
+  "recording": null
+}

@@ -63,6 +63,9 @@ public final class DisplayModel {
     /// The sentence after a press, shown until `roomNoticeUntil`.
     public internal(set) var roomNotice: RoomNotice?
     public internal(set) var roomNoticeUntil: Date?
+    /// "Join" in the corner of a presentation or a laptop's screen counts
+    /// its 20 seconds from then (RoomActions.swift).
+    public internal(set) var joinOfferSince: Date?
     /// Someone pressed a button on the playlist: the room view stays until then.
     public internal(set) var roomAskedUntil: Date?
     /// The name the server gave when pairing, until the state names it.
@@ -140,11 +143,11 @@ public final class DisplayModel {
         let time = serverNow(local)
         let skipped = skipped.union(content.unavailable)
         let joined = call.isJoined ? call.callId : nil
-        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        let screen = Screen.decide(state, now: time, joinedCall: joined, skipped: skipped, roomAsked: roomAsked(at: local), notes: notes.shown)
         guard case .playlist = screen else { return screen }
         // Which item: the playlist as it plays (ContentModel), not the clock.
         if let item = content.current { return .playlist(item) }
-        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.notes != nil)
+        return Screen.decide(state, now: time, joinedCall: joined, skipped: skipped.union(state.playlist?.items.map(\.id) ?? []), roomAsked: roomAsked(at: local), notes: notes.shown)
     }
 
     /// A content of the playlist (§5); 401 unpairs as everywhere.

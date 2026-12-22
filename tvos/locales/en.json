@@ -165,5 +165,20 @@
   "End sharing": "End sharing",
   "plist.NSLocalNetworkUsageDescription": "Flowplan connects to the Flowplan server in your network.",
   "plist.NSCameraUsageDescription": "In meetings, the room shows its camera picture to the other participants.",
-  "plist.NSMicrophoneUsageDescription": "In meetings, the room speaks to the other participants."
+  "plist.NSMicrophoneUsageDescription": "In meetings, the room speaks to the other participants.",
+  "Recording is ending": "Recording is ending",
+  "The recording is ending": "The recording is ending",
+  "Audio recording": "Audio recording",
+  "Recording is about to start": "Recording is about to start",
+  "This meeting is about to be recorded": "This meeting is about to be recorded",
+  "%@ wants to record this meeting": "%@ wants to record this meeting",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "Everyone in this room would be recorded too, seen and heard. Do you agree?",
+  "Everything said in this room would be recorded too. Do you agree?": "Everything said in this room would be recorded too. Do you agree?",
+  "Agree": "Agree",
+  "Do not agree": "Do not agree",
+  "Webinar: the room only listens. Nobody sees or hears it.": "Webinar: the room only listens. Nobody sees or hears it.",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.",
+  "A webinar: the room joins and only listens.": "A webinar: the room joins and only listens.",
+  "Join and listen": "Join and listen",
+  "Join the meeting": "Join the meeting"
 }

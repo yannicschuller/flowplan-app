@@ -11,10 +11,24 @@
 //   /mock                       what is possible
 //   /mock/scene/<name>          free | busy | private | checkin | wall | off |
 //                               present | board-present | message | share | call | recording
+//                               (call: another display of the room is in the call)
 //   /mock/event/<event>         identify | reload | caption | point | zoom | clear | recording | ended
 //                               (point: the pointer, zoom: 2× around a point,
 //                               clear: neither)
-//   /mock/join/<answer>         ok | not_started | full: how the next joins answer
+//                               recording-ask | recording-stop | recording-off: a
+//                               recording that starts during the call asks the room,
+//                               ends, is over (the `recording` event of §8; the room's
+//                               answer comes as a second call/join with `consent`:
+//                               here yes records, no stops it)
+//                               takeover: another display of the room joins the
+//                               call; this one gets `ended`, state.call stays
+//   /mock/join/<answer>         ok | not_started | full | listeners (a webinar: the
+//                               room only listens): how the next joins answer
+//   /mock/source/<source>       flowplan | external (an external calendar: no
+//                               check-in, no end or extend, private) |
+//                               external-shown (the same, titles shown)
+//   /mock/sharecode/<seconds>   the laptop's code ends in that many seconds (a new
+//                               one comes); every code works once
 //   /mock/next, /mock/prev      the presentation's next or previous slide
 //   /mock/notes/<step>          add (a task, a decision, the summary grows) |
 //                               done (the first open task done) | transcribing
@@ -205,7 +219,16 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
   let bookings = [];
   let slide = 0;
   let call = null;
-  let shareCode = "4821";
+  // The laptop's code (§8): 8 letters and digits, once and for 15 minutes.
+  const shareLetters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const newShareCode = (minutes = 15) => ({ code: [...randomBytes(8)].map((n) => shareLetters[n % shareLetters.length]).join(""), expiresAt: Date.now() + minutes * MIN });
+  let share = { code: "7K4M2QXP", expiresAt: Date.now() + 15 * MIN };
+  // A recording that starts during the call: { status, kind, by } or null.
+  let recording = null;
+  // The answers of the room to `asking`, in order (for the tests).
+  const consents = [];
+  // flowplan | external | external-shown
+  let source = "flowplan";
   let joinAnswer = "ok";
   let variant = "normal";
   let only = "all";
@@ -258,16 +281,25 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       checkin: [at(-4, 26, { checkin: { required: true, done: false, by: now + 6 * MIN } }), ...later],
     }[name] ?? [at(-10, 35, { checkin: { required: true, done: true, by: now } }), ...later];
     slide = 0;
-    call = null;
+    // "call": another display of the room is in the call (state.call alone).
+    call = name === "call" ? { callId: "call0", title: "Sprint-Planung", since: now - 5 * MIN } : null;
+    recording = null;
     notes = NOTES();
     send("state");
   }
   const publicBooking = (b) => {
     const { title, organizer, ...rest } = b;
+    // An external calendar's events (§4): no check-in, no call, neither end
+    // nor extend, private unless the administrator lets the room show them.
+    if (source !== "flowplan") {
+      const hidden = source === "external" || b.private;
+      return { ...rest, private: hidden, ...(hidden ? {} : { title, organizer }), checkin: null, join: null, canEnd: false, canExtend: [] };
+    }
+    const reason = !livekit ? "no_media_server" : joinAnswer === "listeners" ? "listeners_only" : null;
     return {
       ...rest,
       ...(b.private ? {} : { title, organizer }),
-      join: b.private ? null : { kind: "flowplan", available: livekit, ...(livekit ? {} : { reason: "no_media_server" }) },
+      join: b.private ? null : { kind: "flowplan", available: livekit, ...(reason ? { reason } : {}) },
       canEnd: true,
       canExtend: [15, 30],
     };
@@ -289,7 +321,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       next: next.slice(0, 8).map(publicBooking),
       book: { minutes: [15, 30, 60].filter((m) => m <= free), maxMinutes: Math.min(60, free) },
       guestQr: CONTENT.qr.body.items.slice(0, 1),
-      source: "flowplan",
+      source: source === "flowplan" ? "flowplan" : "external",
     };
   }
   const rev = (type) => (gone.has(type) ? "gone" : createHash("sha256").update(JSON.stringify(contents()[type].body)).digest("hex").slice(0, 8));
@@ -313,9 +345,16 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       playlist: { rotateSeconds: rotate, items: Object.keys(CONTENT).filter((type) => only === "all" || only === type).map((type) => ({ id: type, type, title: contents()[type].title, rev: rev(type), seconds: null })), until: now + 60 * MIN },
       present: presenting ? { id: presentId(), kind: scene === "present" ? "slides" : "board", title: "Quartalsbericht", by: "Anna", count: slides().length, index: slide } : null,
       call,
-      share: { code: shareCode, url: `https://flowplan.example/share-screen/${shareCode}`, expiresAt: now + 15 * MIN, active: scene === "share" && livekit ? { name: "Laptop von Ben", media: media(false) } : null },
+      // Null while black (§8); during a call the laptop's screen goes into the call.
+      share: scene === "off" ? null : { ...currentShare(), url: `https://flowplan.example/share-screen/${currentShare().code}`, active: scene === "share" && livekit && !call ? { name: "Laptop von Ben", media: media(false) } : null },
       features: { book: true, checkin: true, calls: true, screenShare: true, notes: true },
     };
+  }
+
+  // A code that ended is followed by a new one.
+  function currentShare() {
+    if (share.expiresAt <= Date.now()) share = newShareCode();
+    return share;
   }
 
   // Changes of the room, as the server answers them.
@@ -340,15 +379,26 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     send("state");
     return [200, { ok: true, state: state() }];
   }
+  // In a webinar the room only listens (§8).
+  const publish = () => (joinAnswer === "listeners" ? { microphone: false, camera: false, screen: false } : { microphone: true, camera: true, screen: false });
   function callAction(action, body) {
     if (action === "join") {
       if (!livekit) return [409, { error: "Dafür braucht der Server einen Medienserver.", code: "no_media_server" }];
+      // The room's answer to a recording that started during the call (§8):
+      // the answer and a fresh media, the connection stays.
+      if (body.callId && typeof body.consent === "boolean" && call && body.callId === call.callId) {
+        consents.push(body.consent);
+        recording = body.consent && recording ? { ...recording, status: "recording" } : null;
+        send("call", { callId: call.callId, type: "recording", recording });
+        return [200, { callId: call.callId, title: call.title, media: media(joinAnswer !== "listeners"), me: "room-mock", publish: publish(), captions: true, recording }];
+      }
       if (scene === "recording" && !body.consent) return [428, { error: "Dieser Anruf wird aufgezeichnet.", code: "consent" }];
       if (joinAnswer === "not_started") return [409, { error: "Der Anruf hat noch nicht begonnen.", code: "not_started" }];
       if (joinAnswer === "full") return [409, { error: "Der Anruf ist voll.", code: "full" }];
       call = { callId: "call0", title: "Sprint-Planung", since: Date.now() };
+      recording = scene === "recording" ? { status: "recording", kind: "av", by: "Anna" } : null;
       send("state");
-      return [200, { callId: "call0", title: "Sprint-Planung", media: media(true), me: "room-mock", publish: { microphone: true, camera: true, screen: false }, captions: true, recording: scene === "recording" ? { kind: "av" } : null }];
+      return [200, { callId: "call0", title: "Sprint-Planung", media: media(joinAnswer !== "listeners"), me: "room-mock", publish: publish(), captions: true, recording }];
     }
     if (action === "token") return livekit ? [200, { media: media(true) }] : [409, { error: "Kein Medienserver.", code: "no_media_server" }];
     if (action === "alive") return call ? [200, { ok: true }] : [410, { error: "Der Anruf ist beendet.", code: "ended" }];
@@ -395,8 +445,24 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         else if (value === "point") send("present", { id: presentId(), index: slide, pointer: { x: 0.6, y: 0.4 } });
         else if (value === "zoom") send("present", { id: presentId(), index: slide, pointer: { x: 0.3, y: 0.35 }, zoom: { x: 0.3, y: 0.35, scale: 2 } });
         else if (value === "clear") send("present", { id: presentId(), index: slide });
-        else if (value === "recording") send("call", { callId: "call0", type: "recording" });
-        else if (value === "ended") {
+        else if (value === "recording") {
+          recording = { status: "recording", kind: "av", by: "Anna" };
+          send("call", { callId: "call0", type: "recording", recording });
+        } else if (value === "recording-ask") {
+          recording = { status: "asking", kind: "av", by: "Anna" };
+          send("call", { callId: "call0", type: "recording", recording });
+        } else if (value === "recording-stop") {
+          recording = recording && { ...recording, status: "stopping" };
+          send("call", { callId: "call0", type: "recording", recording });
+        } else if (value === "recording-off") {
+          recording = null;
+          send("call", { callId: "call0", type: "recording", recording: null });
+        } else if (value === "takeover") {
+          // The room is in the call once (§8): the other display has it now.
+          send("call", { callId: "call0", type: "ended" });
+          call = { callId: "call0", title: "Sprint-Planung", since: call?.since ?? Date.now() };
+          send("state");
+        } else if (value === "ended") {
           call = null;
           send("call", { callId: "call0", type: "ended" });
           send("state");
@@ -408,7 +474,16 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       } else if (what === "notes") changeNotes(value);
       else if (what === "fail") fail = Number(value) || 0;
       else if (what === "drop") drop = Number(value) || 0;
-      else if (what === "join") joinAnswer = ["not_started", "full"].includes(value) ? value : "ok";
+      else if (what === "join") {
+        joinAnswer = ["not_started", "full", "listeners"].includes(value) ? value : "ok";
+        send("state");
+      } else if (what === "source") {
+        source = ["external", "external-shown"].includes(value) ? value : "flowplan";
+        send("state");
+      } else if (what === "sharecode") {
+        share = newShareCode((Number(value) || 0) / 60);
+        send("state");
+      }
       else if (what === "slow") slow = Number(value) || 0;
       else if (what === "kind") kind = value === "door" ? "door" : "room";
       else if (what === "appearance") appearance = ["light", "auto"].includes(value) ? value : "dark";
@@ -436,7 +511,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         for (const stream of streams) stream.end();
       }
       if (["kind", "appearance"].includes(what)) send("state");
-      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
@@ -502,7 +577,8 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     }
     if (area === "call" && request.method === "POST") return reply(...callAction(id, body));
     if (area === "share" && request.method === "POST") {
-      shareCode = String(1000 + (randomBytes(2).readUInt16BE() % 9000));
+      // A code works once: the next laptop needs a new one.
+      share = newShareCode();
       setScene("busy");
       return reply(200, { ok: true });
     }

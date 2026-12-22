@@ -132,7 +132,7 @@ private struct LobbyView: View {
                     .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
                 deviceLine
-                if !devices.viewerOnly {
+                if !devices.viewerOnly, !call.listenOnly {
                     VStack(alignment: .leading, spacing: 20) {
                         Toggle(isOn: Binding(get: { call.microphone }, set: { _ in call.toggleMicrophone() })) {
                             Label(L("Microphone"), systemImage: call.microphone ? "mic.fill" : "mic.slash.fill")
@@ -164,7 +164,7 @@ private struct LobbyView: View {
                 }
                 HStack(spacing: 32) {
                     Button { call.join() } label: {
-                        Label(devices.viewerOnly ? L("Join as viewer") : L("Join"), systemImage: "phone.fill")
+                        Label(call.listenOnly ? L("Join and listen") : devices.viewerOnly ? L("Join as viewer") : L("Join"), systemImage: call.listenOnly ? "ear" : "phone.fill")
                             .font(TV.headline)
                             .lineLimit(1)
                             .fixedSize()
@@ -240,7 +240,12 @@ private struct LobbyView: View {
 
     /// Where camera and microphone come from, or why there are none.
     @ViewBuilder private var deviceLine: some View {
-        if devices.denied {
+        if call.listenOnly {
+            Label(L("This meeting is a webinar: the room joins and only listens. Camera and microphone stay off."), systemImage: "ear")
+                .font(TV.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("lobby.devices")
+        } else if devices.denied {
             Label(L("Camera and microphone are not allowed. Allow them in the Apple TV's Settings → Apps → Flowplan. Until then the room joins as a viewer."), systemImage: "lock.fill")
                 .font(TV.body)
                 .fixedSize(horizontal: false, vertical: true)

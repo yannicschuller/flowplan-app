@@ -67,6 +67,11 @@ struct DisplayView: View {
                 // The playlist turns (and loads) only while it is on screen.
                 model.content.setActive(playing)
             }
+            // A presentation or a laptop's screen covers a room whose call
+            // can be joined: "Join" in the corner for 20 seconds (§3).
+            .onChange(of: model.joinOfferBooking(at: context.date)?.id, initial: true) { _, id in
+                if id != nil { model.showJoinOffer() }
+            }
         }
         .environment(\.images, images)
         .onChange(of: model.content.generation) { _, _ in images.removeAll() }
@@ -102,17 +107,36 @@ private struct ScreenView: View {
         case .playlist(let item):
             PlaylistView(model: model, state: state, item: item, now: now, takesFocus: !RoomShortcut.shown(state))
         case .present(let present):
-            PresentView(model: model, presentation: present, local: Date())
+            PresentView(model: model, presentation: present, local: Date(), offer: model.joinOffer(), offerPossible: model.joinOfferBooking() != nil)
         case .notes(let room):
             LiveNotesView(model: model, state: state, room: room, now: now, local: Date())
         case .share(let share):
-            ShareView(model: model, share: share, local: Date())
+            ShareView(model: model, share: share, local: Date(), offer: model.joinOffer(), offerPossible: model.joinOfferBooking() != nil)
         case .call:
             // Drawn by CallScreen above, as long as the room is in the call.
             Color.clear
         case .welcome:
             WelcomePlaceholder(state: state)
         }
+    }
+}
+
+/// "Join" in a corner of a presentation or a laptop's screen (§3).
+struct JoinCorner: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L("Join the meeting"), systemImage: "video.fill")
+                .font(TV.body)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityLabel(L("Join the meeting now"))
+        .accessibilityIdentifier("offer.join")
     }
 }
 

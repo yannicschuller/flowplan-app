@@ -165,5 +165,20 @@
   "End sharing": "Dejar de compartir",
   "plist.NSLocalNetworkUsageDescription": "Flowplan se conecta al servidor de Flowplan de tu red.",
   "plist.NSCameraUsageDescription": "En las reuniones, la sala muestra la imagen de su cámara a los demás participantes.",
-  "plist.NSMicrophoneUsageDescription": "En las reuniones, la sala habla con los demás participantes."
+  "plist.NSMicrophoneUsageDescription": "En las reuniones, la sala habla con los demás participantes.",
+  "Recording is ending": "La grabación está terminando",
+  "The recording is ending": "La grabación está terminando",
+  "Audio recording": "Grabación de audio",
+  "Recording is about to start": "La grabación empieza en breve",
+  "This meeting is about to be recorded": "Esta reunión se va a grabar",
+  "%@ wants to record this meeting": "%@ quiere grabar esta reunión",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "También se grabaría a todas las personas de esta sala, en imagen y sonido. ¿Estáis de acuerdo?",
+  "Everything said in this room would be recorded too. Do you agree?": "También se grabaría todo lo que se diga en esta sala. ¿Estáis de acuerdo?",
+  "Agree": "Aceptar",
+  "Do not agree": "No aceptar",
+  "Webinar: the room only listens. Nobody sees or hears it.": "Webinar: la sala solo escucha. Nadie la ve ni la oye.",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "Esta reunión es un webinar: la sala se une y solo escucha. La cámara y el micrófono siguen apagados.",
+  "A webinar: the room joins and only listens.": "Un webinar: la sala se une y solo escucha.",
+  "Join and listen": "Unirse y escuchar",
+  "Join the meeting": "Unirse a la reunión"
 }

@@ -48,7 +48,9 @@ public struct RoomNow: Sendable, Equatable {
             return RoomNow(status: .unknown, until: nil, current: nil, upcoming: [], checkinBy: nil, bookMinutes: [], canCheckin: false, extendMinutes: [], canEnd: false, equipment: equipment)
         }
         var seen = Set<String>()
+        let external = room.source.known == .external
         let bookings = ([room.current].compactMap { $0 } + room.next)
+            .map { external ? $0.fromExternalCalendar : $0 }
             .filter { $0.end.date > now && !missedCheckin($0, now: now) }
             .filter { $0.id.isEmpty || seen.insert($0.id).inserted }
             .sorted { $0.start < $1.start }
@@ -114,6 +116,17 @@ public struct RoomNow: Sendable, Equatable {
 }
 
 extension Booking {
+    /// A booking of an external calendar (`room.source: external`, §4): no
+    /// check-in, no call, neither end nor extend, whatever else a field says.
+    public var fromExternalCalendar: Booking {
+        var booking = self
+        booking.checkin = nil
+        booking.join = nil
+        booking.canEnd = false
+        booking.canExtend = []
+        return booking
+    }
+
     /// What the display may write: nothing for a private booking (§1, §4).
     public var shownTitle: String? { `private` ? nil : title.flatMap { $0.isEmpty ? nil : $0 } }
     public var shownOrganizer: String? { `private` ? nil : organizer.flatMap { $0.isEmpty ? nil : $0 } }

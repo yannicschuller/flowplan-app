@@ -165,5 +165,20 @@
   "End sharing": "शेयरिंग बंद करें",
   "plist.NSLocalNetworkUsageDescription": "Flowplan आपके नेटवर्क में Flowplan सर्वर से जुड़ता है।",
   "plist.NSCameraUsageDescription": "मीटिंग में कमरा दूसरे प्रतिभागियों को अपने कैमरे की तस्वीर दिखाता है।",
-  "plist.NSMicrophoneUsageDescription": "मीटिंग में कमरा दूसरे प्रतिभागियों से बात करता है।"
+  "plist.NSMicrophoneUsageDescription": "मीटिंग में कमरा दूसरे प्रतिभागियों से बात करता है।",
+  "Recording is ending": "रिकॉर्डिंग ख़त्म हो रही है",
+  "The recording is ending": "रिकॉर्डिंग ख़त्म हो रही है",
+  "Audio recording": "ऑडियो रिकॉर्डिंग",
+  "Recording is about to start": "रिकॉर्डिंग जल्द शुरू होगी",
+  "This meeting is about to be recorded": "यह मीटिंग रिकॉर्ड होने वाली है",
+  "%@ wants to record this meeting": "%@ इस मीटिंग को रिकॉर्ड करना चाहते हैं",
+  "Everyone in this room would be recorded too, seen and heard. Do you agree?": "इस कमरे में मौजूद सभी लोग भी रिकॉर्ड होंगे, चित्र और आवाज़ के साथ। क्या आप सहमत हैं?",
+  "Everything said in this room would be recorded too. Do you agree?": "इस कमरे में कही गई हर बात भी रिकॉर्ड होगी। क्या आप सहमत हैं?",
+  "Agree": "सहमत हैं",
+  "Do not agree": "सहमत नहीं हैं",
+  "Webinar: the room only listens. Nobody sees or hears it.": "वेबिनार: कमरा केवल सुनता है। उसे कोई देखता या सुनता नहीं।",
+  "This meeting is a webinar: the room joins and only listens. Camera and microphone stay off.": "यह मीटिंग एक वेबिनार है: कमरा जुड़ता है और केवल सुनता है। कैमरा और माइक्रोफ़ोन बंद रहते हैं।",
+  "A webinar: the room joins and only listens.": "एक वेबिनार: कमरा जुड़ता है और केवल सुनता है।",
+  "Join and listen": "जुड़ें और सुनें",
+  "Join the meeting": "मीटिंग में जुड़ें"
 }

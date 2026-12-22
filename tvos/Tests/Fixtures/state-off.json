@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": 1797902567181,
+  "at": 1797937123673,
   "zone": "Europe/Berlin",
   "lang": "de",
   "hour12": false,
@@ -17,7 +17,7 @@
   "appearance": "dark",
   "power": {
     "on": false,
-    "until": 1797909767181
+    "until": 1797944323673
   },
   "message": null,
   "room": {
@@ -31,16 +31,16 @@
       "phone"
     ],
     "status": "busy",
-    "statusUntil": 1797904667180,
+    "statusUntil": 1797939223672,
     "current": {
-      "id": "981ec7c8-2a0c-4506-abf7-4ed159105514",
-      "start": 1797901967180,
-      "end": 1797904667180,
+      "id": "ea11a13b-c8aa-4080-a68a-c2f84b4200a0",
+      "start": 1797936523672,
+      "end": 1797939223672,
       "private": false,
       "checkin": {
         "required": true,
         "done": true,
-        "by": 1797902567180
+        "by": 1797937123672
       },
       "title": "Sprint-Planung",
       "organizer": "Anna Berg",
@@ -57,9 +57,9 @@
     },
     "next": [
       {
-        "id": "2cdfe09d-9614-4d4a-abfe-bcb2aa72f5b3",
-        "start": 1797907967180,
-        "end": 1797909767180,
+        "id": "c7805146-62f1-4b9f-a70a-2cd89dbdb024",
+        "start": 1797942523672,
+        "end": 1797944323672,
         "private": false,
         "checkin": null,
         "title": "Kundentermin ACME",
@@ -76,9 +76,9 @@
         ]
       },
       {
-        "id": "15519454-7e2c-4241-8a00-3561bacf9017",
-        "start": 1797911567180,
-        "end": 1797913367180,
+        "id": "bbb61d86-66c7-466f-a94d-bdec87a988f3",
+        "start": 1797946123672,
+        "end": 1797947923672,
         "private": true,
         "checkin": null,
         "join": null,
@@ -121,14 +121,14 @@
         "id": "announcements",
         "type": "announcements",
         "title": "Neues im Haus",
-        "rev": "7cdce084",
+        "rev": "02967a17",
         "seconds": null
       },
       {
         "id": "roomPlan",
         "type": "roomPlan",
         "title": "Räume",
-        "rev": "ebf436ed",
+        "rev": "7784ca6e",
         "seconds": null
       },
       {
@@ -142,7 +142,7 @@
         "id": "calendar",
         "type": "calendar",
         "title": "Diese Woche",
-        "rev": "b753c0e3",
+        "rev": "d7f4fe0a",
         "seconds": null
       },
       {
@@ -174,16 +174,11 @@
         "seconds": null
       }
     ],
-    "until": 1797906167181
+    "until": 1797940723673
   },
   "present": null,
   "call": null,
-  "share": {
-    "code": "4821",
-    "url": "https://flowplan.example/share-screen/4821",
-    "expiresAt": 1797903467181,
-    "active": null
-  },
+  "share": null,
   "features": {
     "book": true,
     "checkin": true,

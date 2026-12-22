@@ -32,7 +32,7 @@ struct InCallView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .overlay(alignment: .bottom) { captions.padding(.bottom, 70) }
                     // The meeting's live notes, when the organizer shows them (§9).
-                    if model.notes.notes != nil {
+                    if model.notes.shown {
                         NotesColumn(model: model, local: local)
                             .frame(width: 560)
                     }
@@ -42,7 +42,9 @@ struct InCallView: View {
             }
             .padding(.horizontal, TV.margin)
             .padding(.vertical, TV.margin / 2)
-            if !controls {
+            // Nothing below takes the focus while the room is asked.
+            .disabled(call.askingConsent)
+            if !controls, !call.askingConsent {
                 // Hidden bar: any press brings it back, nothing else happens.
                 Button { call.touched() } label: { Color.clear }
                     .buttonStyle(CallWakeStyle())
@@ -50,6 +52,10 @@ struct InCallView: View {
                     .ignoresSafeArea()
                     .accessibilityLabel(L("Show the controls"))
                     .accessibilityIdentifier("call.wake")
+            }
+            if call.askingConsent {
+                RecordingQuestion(call: call)
+                    .transition(.opacity)
             }
         }
         .environment(\.colorScheme, .dark)
@@ -112,14 +118,23 @@ struct InCallView: View {
         HStack(alignment: .top, spacing: 24) {
             if call.recording {
                 // While recorded, always on screen (§8).
-                Label(L("Recording"), systemImage: "record.circle.fill")
+                Label(recordingWord, systemImage: "record.circle.fill")
                     .font(TV.small.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
                     .background(Color(red: 0.75, green: 0.08, blue: 0.1), in: Capsule())
-                    .accessibilityLabel(L("This meeting is being recorded"))
+                    .accessibilityLabel(call.recordingState?.isStopping == true ? L("The recording is ending") : L("This meeting is being recorded"))
                     .accessibilityIdentifier("call.recording")
+            } else if call.recordingState?.isAsking == true, call.consentAnswer != nil {
+                // Answered; the recording has not begun yet.
+                Label(L("Recording is about to start"), systemImage: "record.circle")
+                    .font(TV.small.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.recording.soon")
             }
             if call.phase == .reconnecting {
                 Label(L("Connecting again …"), systemImage: "wifi.exclamationmark")
@@ -130,7 +145,15 @@ struct InCallView: View {
                     .background(.black.opacity(0.6), in: Capsule())
                     .accessibilityIdentifier("call.reconnecting")
             }
-            if call.isViewer {
+            if call.listenOnly {
+                Label(L("Webinar: the room only listens. Nobody sees or hears it."), systemImage: "ear")
+                    .font(TV.small)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .accessibilityIdentifier("call.listening")
+            } else if call.isViewer {
                 Label(L("The room is a viewer: without an iPhone it has no camera and no microphone."), systemImage: "eye")
                     .font(TV.small)
                     .foregroundStyle(.white)
@@ -148,6 +171,12 @@ struct InCallView: View {
                     .accessibilityLabel(L("This room's camera"))
             }
         }
+    }
+
+    private var recordingWord: String {
+        guard let state = call.recordingState else { return L("Recording") }
+        if state.isStopping { return L("Recording is ending") }
+        return state.audioOnly ? L("Audio recording") : L("Recording")
     }
 
     private var captions: some View {
@@ -228,6 +257,65 @@ private struct CallControlButton: View {
         .buttonStyle(.bordered)
         .disabled(!enabled)
         .accessibilityLabel(text)
+    }
+}
+
+/// A recording starts during the call (§8): the room is asked, over the
+/// call, which goes on. "No" has the focus; nobody answering is a "no"
+/// after a minute (CallModel), Back is "no" at once.
+private struct RecordingQuestion: View {
+    let call: CallModel
+    @FocusState private var focus: Answer?
+
+    private enum Answer: Hashable { case yes, no }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.72).ignoresSafeArea()
+            VStack(spacing: 40) {
+                Image(systemName: "record.circle")
+                    .font(.system(size: 100))
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+                Text(question)
+                    .font(TV.title)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(call.recordingState?.audioOnly == true ? L("Everything said in this room would be recorded too. Do you agree?") : L("Everyone in this room would be recorded too, seen and heard. Do you agree?"))
+                    .font(TV.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 40) {
+                    Button { call.answerConsent(true) } label: {
+                        Label(L("Agree"), systemImage: "checkmark")
+                            .font(TV.headline)
+                            .padding(.horizontal, 16)
+                    }
+                    .focused($focus, equals: .yes)
+                    .accessibilityIdentifier("recording.agree")
+                    Button { call.answerConsent(false) } label: {
+                        Label(L("Do not agree"), systemImage: "xmark")
+                            .font(TV.headline)
+                            .padding(.horizontal, 16)
+                    }
+                    .focused($focus, equals: .no)
+                    .accessibilityIdentifier("recording.decline")
+                }
+                .buttonStyle(.bordered)
+            }
+            .foregroundStyle(.white)
+            .padding(TV.margin * 2)
+            .frame(maxWidth: 1400)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("recording.question")
+        .onAppear { focus = .no }
+        .onExitCommand { call.answerConsent(false) }
+    }
+
+    private var question: String {
+        if let by = call.recordingState?.by, !by.isEmpty { return L("%@ wants to record this meeting", by) }
+        return L("This meeting is about to be recorded")
     }
 }
 

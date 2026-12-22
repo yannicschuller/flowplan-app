@@ -75,6 +75,8 @@ struct CallModelTests {
         let call = model.call
         call.openLobby(booking: model.state?.room?.current)
         #expect(call.phase == .lobby)
+        #expect(!call.microphone && !call.camera, "microphone and camera start off (§8)")
+        call.toggleMicrophone()
         #expect(transport.count("/api/display/call/join") == 0, "nothing is sent before Join")
         call.join()
         await until { call.phase == .inCall }
@@ -165,6 +167,7 @@ struct CallModelTests {
         let (model, engine) = try await paired(transport)
         let call = model.call
         call.openLobby(booking: model.state?.room?.current)
+        call.toggleMicrophone()
         call.join()
         await until { call.phase == .inCall }
         #expect(call.sendsMicrophone)
