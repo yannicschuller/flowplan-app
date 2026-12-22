@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The app's texts, keyed by the English text (tvos/locales). Before pairing
 /// in the Apple TV's language, afterwards in the language the server names
@@ -9,8 +10,17 @@ enum Strings {
     /// Server language → folder of the app's texts.
     private static let folders = ["de": "de", "en": "en", "es": "es", "fr": "fr", "hi": "hi", "pl": "pl", "pt": "pt-PT", "ru": "ru", "zh": "zh-Hans", "zh-hans": "zh-Hans", "zh-hant": "zh-Hant", "zh-tw": "zh-Hant"]
 
-    private(set) static var bundle = Bundle.main
-    private(set) static var locale = Locale.current
+    /// Observed, so every view with a text is drawn again when the language
+    /// changes, also one whose own values stay the same.
+    @Observable @MainActor
+    final class Language {
+        fileprivate(set) var bundle = Bundle.main
+        fileprivate(set) var locale = Locale.current
+    }
+
+    private static let language = Language()
+    static var bundle: Bundle { language.bundle }
+    static var locale: Locale { language.locale }
 
     /// The contract's language code of the Apple TV's own language.
     nonisolated static var deviceLanguage: String {
@@ -23,16 +33,16 @@ enum Strings {
     }
 
     /// nil: the Apple TV's language.
-    static func use(_ language: String?) {
-        guard let language, let folder = folders[language.lowercased()] ?? folders[String(language.lowercased().prefix(2))],
+    static func use(_ code: String?) {
+        guard let code, let folder = folders[code.lowercased()] ?? folders[String(code.lowercased().prefix(2))],
               let path = Bundle.main.path(forResource: folder, ofType: "lproj"), let bundle = Bundle(path: path)
         else {
-            self.bundle = .main
-            locale = .current
+            language.bundle = .main
+            language.locale = .current
             return
         }
-        self.bundle = bundle
-        locale = Locale(identifier: folder)
+        language.bundle = bundle
+        language.locale = Locale(identifier: folder)
     }
 }
 
