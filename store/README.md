@@ -173,6 +173,7 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
 | `previews` | off | App Preview video of every language onto the version (iPhone 6.9″), poster frame at 5 s |
 | `submit` | off | Submit the version for review; needs a processed build of that version in TestFlight. Once Apple approves it, it is released to everyone automatically. With *creative* or *previews* on, only after every asset is placed and every video processed |
 | `tvos` | off | Also the Apple TV app: its App Store profile (match, platform `tvos`, with *signing*) and its listing from `app-store-tvos` (with *listing*; see [Apple TV](#apple-tv)) |
+| `tvos_submit` | off | Only the Apple TV version: uploads its listing and submits it for review; ignores every other switch (see [Apple TV](#apple-tv)) |
 
 **Only the creative assets and preview videos** (e.g. after `npm run preview` or a new `universal.png`): `identifiers`, `signing`, `listing` and `submit` off, `creative` and `previews` on (`screenshots` and `force_profiles` then do nothing). The version must already exist with its localizations (a run with *listing* creates them).
 
@@ -224,7 +225,9 @@ The app icon (layered, App Store icon 1280×768) and the Top Shelf images are in
 
 **Screenshots** come from the display mock in an Apple TV 4K simulator: `npm run tvos:build`, then `npm run tvos:screenshots -- --device <udid>` (`--locales de-DE,fr-FR` for a part). The mock answers in the listing's language (`/mock/lang/<code>`, texts in `tools/display-mock-store.mjs`), the app speaks it after pairing, and a zone is chosen in which it is about ten in the morning. Traditional Chinese has texts only, like its iPhone listing.
 
-**Upload:** `fastlane ios tvos_metadata`, or iOS setup with *tvos* and *listing* on. It uploads only after the tvOS platform exists; until then the run ends with that browser step. Nothing is submitted: the tvOS version goes to review in the browser (App Store Connect → the tvOS version → *Add for Review*), with a processed tvOS build from TestFlight (Actions → Build with *tvos* and *upload* on).
+**Upload:** `fastlane ios tvos_metadata`, or iOS setup with *tvos* and *listing* on. It uploads only after the tvOS platform exists; until then the run ends with that browser step. Nothing is submitted.
+
+**Submit:** iOS setup with *tvos_submit* on (every other switch is ignored), or `fastlane ios tvos_submit`. It uploads the listing, takes the newest processed tvOS build of the version in `package.json` from TestFlight (Actions → Build with *tvos* and *upload* on) and submits only the tvOS version; the iOS version is not touched. Once Apple approves it, it is released automatically. Before that, on app.flowplan.org: displays are allowed, also for members, and the demo account can pair one as the review notes describe.
 
 ## App Review: demo account and contact
 

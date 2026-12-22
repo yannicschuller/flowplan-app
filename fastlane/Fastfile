@@ -18,6 +18,7 @@
 #   fastlane ios tvos_beta    … and upload it to TestFlight (Apple TV)
 #   fastlane ios tvos_metadata texts and screenshots of the tvOS version
 #                             (store/app-store-tvos)
+#   fastlane ios tvos_submit  … and submit the tvOS version for review
 #   fastlane android build    signed bundle and APK (android/app/build/outputs)
 #   fastlane android internal … and upload it to Play's internal testing track
 #   fastlane android metadata texts and images from store/google-play
@@ -361,7 +362,7 @@ platform :ios do
   # TV screenshots of the tvOS version, from store/app-store-tvos. Name,
   # subtitle, privacy policy, categories and age rating belong to the app
   # record and stay as the iOS listing sets them.
-  def upload_tvos_listing(screenshots: true)
+  def upload_tvos_listing(screenshots: true, submit: false)
     review = review_information
     unless review[:email_address] && review[:phone_number]
       UI.user_error!("Set the secrets REVIEW_EMAIL and REVIEW_PHONE – App Store Connect needs a review contact before the listing can be uploaded.")
@@ -379,10 +380,29 @@ platform :ios do
       skip_app_version_update: false,
       skip_screenshots: !screenshots,
       overwrite_screenshots: true,
-      submit_for_review: false,
+      submit_for_review: submit,
+      # Released to everyone as soon as Apple approves it, as the iOS version.
+      automatic_release: true,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        content_rights_contains_third_party_content: false,
+      },
       precheck_include_in_app_purchases: false,
       force: true,
     )
+  end
+
+  # Only the tvOS version: the iOS version, which may already wait for
+  # review, is not touched. Needs a processed tvOS build in TestFlight.
+  desc "Texts, review notes and screenshots of the tvOS version, then submitted for review"
+  lane :tvos_submit do
+    if tvos_platform?
+      upload_tvos_listing(submit: true)
+      step_summary("### Apple TV review\n\ntvOS version #{package_version} submitted for review.")
+    end
+    unless manual_steps.empty?
+      UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
+    end
   end
 
   desc "Texts, review notes and screenshots of the tvOS version (store/app-store-tvos), not submitted"
