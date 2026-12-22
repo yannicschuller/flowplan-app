@@ -321,6 +321,40 @@ WKWebView runs service workers only for a fixed list of domains, so Flowplan's o
 - **Gone** with **Sign out** in Flowplan or **Sign out and remove the profile** in the app.
 - **Check:** `FLOWPLAN_DIR=../flowplan npm run check:offline` runs a production build of Flowplan (`npm run build` or `npm run build:e2e` there) in Chromium with the bridge and the copy simulated (`CHROMIUM_PATH` for another Chromium, `OFFLINE_PORT` for the server's port).
 
+## Apple TV
+
+A native SwiftUI app for tvOS 17 and newer turns an Apple TV into a Flowplan display: a room screen next to a meeting room, a dashboard or signage in the hall (flowplan#1476, overview flowplan#1480). It is not React Native and has no web view (tvOS has none): the server sends render models and pictures, the app draws them. Its contract with the server is [`docs/specs/displays.md`](https://github.com/yannicschuller/flowplan/blob/main/docs/specs/displays.md) in the server repository.
+
+It lives in [`tvos/`](tvos), an Xcode project of its own described by [`tvos/project.yml`](tvos/project.yml) (XcodeGen); the generated `.xcodeproj` and `tvos/Generated/` are not committed, and `ios/` (Expo's) is not touched. Same bundle ID as the iPhone app (`app.flowplan.mobile`, one App Store record for all platforms); version and build number come from `package.json` as for iOS ([Versioning](#versioning)).
+
+```sh
+brew install xcodegen
+npm run tvos                 # Generated/ and "tvos/Flowplan TV.xcodeproj"; open it in Xcode
+npm run tvos:build           # unsigned simulator build into tvos/build
+npm run tvos:test            # unit tests (TVOS_SIMULATOR=<name> picks the simulator)
+npm run tvos:icons           # icon and Top Shelf images from resources/ (committed)
+npm run tvos:fixtures        # the mock's answers as test fixtures (committed)
+```
+
+- **Targets:** `Flowplan` (the app: SwiftUI views only), `FlowplanCore` (a static framework without any view: models, network, state, the decisions) and `FlowplanCoreTests` (Swift Testing, no host app). Swift 6 with strict concurrency checking. The only dependency will be the LiveKit Swift SDK, pinned to an exact version, when calls come.
+- **Pairing:** on first start the app asks for the server's address (filled in with `https://app.flowplan.org`; tvOS offers the iPhone's keyboard by itself), then shows a code and its QR code. An administrator enters it under Settings → Instance → Displays. Expired codes are renewed without a word; declined, displays switched off, a server older than displays, too many attempts and no answer each have their own screen, and every one of them tries again by itself.
+- **Token:** only in the keychain (`AfterFirstUnlockThisDeviceOnly`, so the Apple TV works after a restart without anyone at it), together with the server's address. tvOS has no lasting documents folder: the user defaults keep the last address and the installation's id, the caches folder the last state (without media tokens, share code and guest QR codes), which may vanish anytime. Token and pairing secret never appear in a log or a description of a value (tested).
+- **State:** `GET /api/display/state` with ETag, the event stream (`/api/display/events`) with reconnects after 1 to 60 seconds with jitter, 60-second polling while it is down, the next `until` of the state, and a heartbeat every minute. 401 on any call deletes the token and shows a new code; every other failure keeps the last state, and after 2 minutes without contact a small mark appears in a corner. Coming back from standby reads the state at once.
+- **What is on screen** is a pure function (`Screen.decide` in `tvos/Core/Screen.swift`, a test for every level): urgent message, the call the display is in, presenting, screen sharing, black (`power.on: false`), the room within 10 minutes before and during a booking, the playlist, then the room or a welcome screen. Done so far: black screen, messages of the administration (info as a banner, urgent above everything) and the display's name (`identify`, 10 seconds); room, playlist, presenting, sharing and calls are placeholders for the next blocks.
+- **Always on:** no screen saver while something is shown, everything moves by up to 6 points every 3 minutes against burn-in, and a message never waits for a button: the TV hangs on a wall.
+- **Hidden menu:** hold the Menu (Back) button: server, name, version and *Pair again* (asks first; signs out at the server and shows a new code).
+- **Remote and accessibility:** big type and margins inside tvOS's overscan-safe area, every control reachable with the Siri Remote and labelled for VoiceOver, Reduce Motion (no transitions) and Increase Contrast (stronger text and colours) followed.
+- **Texts** in the iPhone app's languages, flat catalogues in `tvos/locales/` keyed by the English text (`plist.<key>`: Info.plist texts), checked by `test/catalogues.test.ts`; `npm run tvos` writes the `.strings` files. After pairing, the display speaks the server's `lang` for it.
+- **Privacy:** `tvos/App/PrivacyInfo.xcprivacy`: no tracking, nothing collected by the developer; the app talks only to the server it is paired with.
+- **http** only in a debug build and only to an address in the local network (the mock); release builds need https.
+
+Until the server has displays, `node tools/display-mock.mjs` stands in for it (port 4400, pairs by itself after 5 seconds, steered at `http://localhost:4400/mock`, scenes in the file's head): enter `http://localhost:4400` in the simulator. The tests in `tvos/Tests/MockIntegrationTests.swift` run the app's model against it over the network, through every scene, a failing server, unpairing and (with `TEST_RUNNER_FLOWPLAN_MOCK_RESTART=1`) a restart of the mock:
+
+```sh
+node tools/display-mock.mjs 4400 &
+TEST_RUNNER_FLOWPLAN_MOCK=http://localhost:4400 npm run tvos:test
+```
+
 ## Development
 
 Node.js 22 or newer; for native builds Xcode 27.1 or newer (iOS 16.4+; Xcode 26 still builds, but on iPhone Duo such a build runs in compatibility mode) with CocoaPods, or JDK 21 and the Android SDK (API 36).

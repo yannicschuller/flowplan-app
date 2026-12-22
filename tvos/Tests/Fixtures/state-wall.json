@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "at": 1797902567179,
+  "zone": "Europe/Berlin",
+  "lang": "de",
+  "hour12": false,
+  "display": {
+    "id": "display0",
+    "name": "Foyer",
+    "kind": "wall"
+  },
+  "brand": {
+    "name": "Beispiel GmbH",
+    "accent": "#4146E6",
+    "logoUrl": "/api/display/media/logo"
+  },
+  "appearance": "dark",
+  "power": {
+    "on": true,
+    "until": 1797909767179
+  },
+  "message": null,
+  "room": null,
+  "playlist": {
+    "rotateSeconds": 15,
+    "items": [
+      {
+        "id": "dashboard",
+        "type": "dashboard",
+        "title": "Vertrieb",
+        "rev": "e280522f",
+        "seconds": null
+      },
+      {
+        "id": "announcements",
+        "type": "announcements",
+        "title": "Neues im Haus",
+        "rev": "7cdce084",
+        "seconds": null
+      },
+      {
+        "id": "roomPlan",
+        "type": "roomPlan",
+        "title": "Räume",
+        "rev": "ebf436ed",
+        "seconds": null
+      },
+      {
+        "id": "board",
+        "type": "board",
+        "title": "Team-Board",
+        "rev": "d0961fda",
+        "seconds": null
+      },
+      {
+        "id": "calendar",
+        "type": "calendar",
+        "title": "Diese Woche",
+        "rev": "b753c0e3",
+        "seconds": null
+      },
+      {
+        "id": "welcome",
+        "type": "welcome",
+        "title": "Willkommen",
+        "rev": "9698bcf2",
+        "seconds": null
+      },
+      {
+        "id": "qr",
+        "type": "qr",
+        "title": "Für Gäste",
+        "rev": "85a7e26d",
+        "seconds": null
+      },
+      {
+        "id": "page",
+        "type": "page",
+        "title": "Hausordnung",
+        "rev": "9298d3cb",
+        "seconds": null
+      },
+      {
+        "id": "picture",
+        "type": "picture",
+        "title": "Whiteboard",
+        "rev": "6c76c325",
+        "seconds": null
+      }
+    ],
+    "until": 1797906167179
+  },
+  "present": null,
+  "call": null,
+  "share": {
+    "code": "4821",
+    "url": "https://flowplan.example/share-screen/4821",
+    "expiresAt": 1797903467179,
+    "active": null
+  },
+  "features": {
+    "book": true,
+    "checkin": true,
+    "calls": true,
+    "screenShare": true,
+    "notes": true
+  }
+}

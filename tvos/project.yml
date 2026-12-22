@@ -1,0 +1,107 @@
+# The Apple TV app (flowplan#1476): native SwiftUI, tvOS 17 and newer.
+# `npm run tvos` writes Generated/ (version, texts, Info.plist) and the Xcode
+# project from this file; neither is committed. ios/ is Expo's and stays
+# untouched.
+name: Flowplan TV
+options:
+  bundleIdPrefix: app.flowplan
+  developmentLanguage: en
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+configFiles:
+  Debug: Generated/Version.xcconfig
+  Release: Generated/Version.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+    TVOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "3"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+    DEAD_CODE_STRIPPING: YES
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: $(FLOWPLAN_TEAM_ID)
+targets:
+  Flowplan:
+    type: application
+    platform: tvOS
+    sources:
+      - path: App
+      - path: Generated/Localizable
+        buildPhase: resources
+    dependencies:
+      - target: FlowplanCore
+        link: true
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Flowplan
+        CFBundleName: Flowplan
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: false
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Automatic
+        # A server in the local network (http only in debug builds, see
+        # ServerAddress; a LAN server with https also needs the permission).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Flowplan connects to the Flowplan server in your network.
+    settings:
+      base:
+        PRODUCT_NAME: Flowplan
+        PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+  FlowplanCore:
+    type: framework.static
+    platform: tvOS
+    sources:
+      - path: Core
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile.core
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+  FlowplanCoreTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - path: Tests
+        excludes:
+          - Fixtures
+      - path: Tests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: FlowplanCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.flowplan.mobile.core-tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Flowplan:
+    build:
+      targets:
+        Flowplan: all
+        FlowplanCoreTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FlowplanCoreTests
+      gatherCoverageData: false
+    archive:
+      config: Release

@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "at": 1797902567186,
+  "zone": "Europe/Berlin",
+  "lang": "de",
+  "hour12": false,
+  "display": {
+    "id": "display0",
+    "name": "Besprechungsraum Alster",
+    "kind": "room"
+  },
+  "brand": {
+    "name": "Beispiel GmbH",
+    "accent": "#4146E6",
+    "logoUrl": "/api/display/media/logo"
+  },
+  "appearance": "dark",
+  "power": {
+    "on": true,
+    "until": 1797909767186
+  },
+  "message": null,
+  "room": {
+    "id": "room0",
+    "name": "Alster",
+    "capacity": 8,
+    "equipment": [
+      "screen",
+      "camera",
+      "whiteboard",
+      "phone"
+    ],
+    "status": "busy",
+    "statusUntil": 1797904667186,
+    "current": {
+      "id": "f85eed73-357b-46a0-ba87-dae3275f6b7b",
+      "start": 1797901967186,
+      "end": 1797904667186,
+      "private": false,
+      "checkin": {
+        "required": true,
+        "done": true,
+        "by": 1797902567186
+      },
+      "title": "Sprint-Planung",
+      "organizer": "Anna Berg",
+      "join": {
+        "kind": "flowplan",
+        "available": false,
+        "reason": "no_media_server"
+      },
+      "canEnd": true,
+      "canExtend": [
+        15,
+        30
+      ]
+    },
+    "next": [
+      {
+        "id": "78693b5a-1378-47f8-8ecd-7f08697a83bf",
+        "start": 1797907967186,
+        "end": 1797909767186,
+        "private": false,
+        "checkin": null,
+        "title": "Kundentermin ACME",
+        "organizer": "Ben Kurz",
+        "join": {
+          "kind": "flowplan",
+          "available": false,
+          "reason": "no_media_server"
+        },
+        "canEnd": true,
+        "canExtend": [
+          15,
+          30
+        ]
+      },
+      {
+        "id": "123ad77d-5ece-4d3a-aa96-d0795d9d13b3",
+        "start": 1797911567186,
+        "end": 1797913367186,
+        "private": true,
+        "checkin": null,
+        "join": null,
+        "canEnd": true,
+        "canExtend": [
+          15,
+          30
+        ]
+      }
+    ],
+    "book": {
+      "minutes": [
+        15,
+        30,
+        60
+      ],
+      "maxMinutes": 60
+    },
+    "guestQr": [
+      {
+        "id": "q1",
+        "title": "Gäste-WLAN",
+        "text": "Netz: Gast",
+        "qr": "WIFI:T:WPA;S:Gast;P:willkommen;;"
+      }
+    ],
+    "source": "flowplan"
+  },
+  "playlist": {
+    "rotateSeconds": 15,
+    "items": [
+      {
+        "id": "dashboard",
+        "type": "dashboard",
+        "title": "Vertrieb",
+        "rev": "e280522f",
+        "seconds": null
+      },
+      {
+        "id": "announcements",
+        "type": "announcements",
+        "title": "Neues im Haus",
+        "rev": "7cdce084",
+        "seconds": null
+      },
+      {
+        "id": "roomPlan",
+        "type": "roomPlan",
+        "title": "Räume",
+        "rev": "ebf436ed",
+        "seconds": null
+      },
+      {
+        "id": "board",
+        "type": "board",
+        "title": "Team-Board",
+        "rev": "d0961fda",
+        "seconds": null
+      },
+      {
+        "id": "calendar",
+        "type": "calendar",
+        "title": "Diese Woche",
+        "rev": "b753c0e3",
+        "seconds": null
+      },
+      {
+        "id": "welcome",
+        "type": "welcome",
+        "title": "Willkommen",
+        "rev": "9698bcf2",
+        "seconds": null
+      },
+      {
+        "id": "qr",
+        "type": "qr",
+        "title": "Für Gäste",
+        "rev": "85a7e26d",
+        "seconds": null
+      },
+      {
+        "id": "page",
+        "type": "page",
+        "title": "Hausordnung",
+        "rev": "9298d3cb",
+        "seconds": null
+      },
+      {
+        "id": "picture",
+        "type": "picture",
+        "title": "Whiteboard",
+        "rev": "6c76c325",
+        "seconds": null
+      }
+    ],
+    "until": 1797906167186
+  },
+  "present": null,
+  "call": null,
+  "share": {
+    "code": "4821",
+    "url": "https://flowplan.example/share-screen/4821",
+    "expiresAt": 1797903467186,
+    "active": null
+  },
+  "features": {
+    "book": true,
+    "checkin": true,
+    "calls": true,
+    "screenShare": true,
+    "notes": true
+  }
+}

@@ -1,0 +1,115 @@
+// The stand-in for a server with displays (tools/display-mock.mjs): the
+// Apple TV app is built against it, so it has to keep to the contract
+// (docs/specs/displays.md in yannicschuller/flowplan).
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import { createMock } from "../tools/display-mock.mjs";
+
+const server = createMock({ env: { LIVEKIT_URL: "ws://localhost:7880", LIVEKIT_KEY: "devkey", LIVEKIT_SECRET: "secret" }, pairAfter: 0 });
+let base = "";
+let token = "";
+const call = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const response = await fetch(base + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Idempotency-Key": randomUUID(), ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const raw = await response.text();
+  return { status: response.status, etag: response.headers.get("etag"), body: raw ? JSON.parse(raw) : null };
+};
+
+before(async () => {
+  console.log = () => {};
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done()));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+after(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+test("pairing: a code, a token for the one who asked, 401 without it", async () => {
+  assert.equal((await call("/api/display/state")).status, 401);
+  const pair = (await call("/api/display/pair", { deviceId: randomUUID(), platform: "tvos" })).body;
+  assert.match(pair.code, /^[A-HJKMNP-Z2-9]{8}$/);
+  assert.equal((await call("/api/display/pair/poll", { pairId: pair.pairId, secret: "wrong" })).status, 410);
+  const paired = (await call("/api/display/pair/poll", { pairId: pair.pairId, secret: pair.secret })).body;
+  assert.equal(paired.state, "paired");
+  token = paired.token;
+  assert.match(token, /^fpt_/);
+});
+
+test("state: an ETag, no title of a private booking, no-one's room on a wall display", async () => {
+  const state = await call("/api/display/state");
+  assert.equal(state.body.room.current.title, "Sprint-Planung");
+  assert.equal((await call("/api/display/state", undefined, { "If-None-Match": state.etag! })).status, 304);
+  await call("/mock/scene/private");
+  const hidden = (await call("/api/display/state")).body.room.current;
+  assert.equal(hidden.private, true);
+  assert.ok(!("title" in hidden) && !("organizer" in hidden));
+  await call("/mock/scene/wall");
+  assert.equal((await call("/api/display/state")).body.room, null);
+});
+
+test("rooms: book once per key, conflicts, extend, end, check-in", async () => {
+  await call("/mock/scene/free");
+  const key = { "Idempotency-Key": randomUUID() };
+  const booked = await call("/api/display/room/book", { minutes: 30 }, key);
+  assert.equal(booked.body.state.room.status, "busy");
+  assert.equal((await call("/api/display/room/book", { minutes: 30 }, key)).status, 200);
+  const again = await call("/api/display/room/book", { minutes: 15 });
+  assert.deepEqual([again.status, again.body.code], [409, "conflict"]);
+  const booking = booked.body.state.room.current.id;
+  assert.equal((await call("/api/display/room/extend", { booking, minutes: 15 })).status, 200);
+  assert.equal((await call("/api/display/room/end", { booking })).body.state.room.status, "free");
+  await call("/mock/scene/checkin");
+  const waiting = (await call("/api/display/state")).body.room;
+  assert.equal(waiting.status, "checkin");
+  assert.equal((await call("/api/display/room/checkin", { booking: waiting.current.id })).body.state.room.status, "busy");
+});
+
+test("content: every item of the playlist loads, its pictures too", async () => {
+  const { playlist } = (await call("/api/display/state")).body;
+  for (const item of playlist.items) {
+    const content = await call(`/api/display/content/${item.id}`);
+    assert.deepEqual([content.status, content.body.type, content.body.rev], [200, item.type, item.rev]);
+  }
+  const picture = await fetch(`${base}/api/display/media/photo?w=480`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(Buffer.from(await picture.arrayBuffer()).readUInt32BE(16), 480);
+  assert.equal((await call("/api/display/content/other")).status, 403);
+});
+
+test("events, presenting, calls and notes", async () => {
+  await call("/mock/scene/present");
+  const events = await fetch(`${base}/api/display/events`, { headers: { Authorization: `Bearer ${token}` } });
+  const reader = events.body!.getReader();
+  await call("/mock/next");
+  let seen = "";
+  while (!seen.includes("event: present")) seen += new TextDecoder().decode((await reader.read()).value);
+  assert.match(seen, /"index":1/);
+  await reader.cancel();
+  assert.equal((await call("/api/display/present/present0/slides/1")).body.type, "slide");
+  await call("/mock/scene/recording");
+  assert.deepEqual((await call("/api/display/call/join", { booking: "x" })).status, 428);
+  const joined = (await call("/api/display/call/join", { booking: "x", consent: true })).body;
+  const claims = JSON.parse(Buffer.from(joined.media.token.split(".")[1], "base64url").toString());
+  assert.deepEqual([claims.iss, claims.video.room], ["devkey", "display-mock"]);
+  assert.equal((await call("/api/display/state")).body.call.callId, "call0");
+  await call("/api/display/call/leave", { callId: "call0" });
+  assert.equal((await call("/api/display/call/alive", { callId: "call0" })).status, 410);
+  assert.equal((await call("/api/display/notes")).body.transcribing, true);
+});
+
+test("steering: failures and an ended pairing", async () => {
+  await call("/mock/fail/503");
+  assert.equal((await call("/api/display/state")).status, 503);
+  await call("/mock/fail/0");
+  await call("/mock/off");
+  assert.equal((await call("/api/display/state")).body.code, "displays_off");
+  await call("/mock/on");
+  assert.equal((await call("/api/display/state")).status, 200);
+  await call("/mock/unpair");
+  assert.equal((await call("/api/display/state")).status, 401);
+});

@@ -10,7 +10,7 @@ import { sampleResult } from "../src/widgets/present";
 // translate.flowplan.org. They must stay in step with German and keep the
 // format the translation tool writes.
 const root = join(import.meta.dirname, "..");
-const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales", "plugins/watch/locales"];
+const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales", "plugins/watch/locales", "tvos/locales"];
 const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const;
 
 const read = (folder: string, name: string) => {
@@ -50,7 +50,8 @@ for (const folder of FOLDERS)
   });
 
 test("the native catalogues key their plain texts by the English text", () => {
-  for (const folder of ["plugins/intents/locales", "plugins/widget-suite/locales", "plugins/watch/locales"]) {
+  // tvos/locales: the Apple TV app; `plist.<key>` are its Info.plist texts.
+  for (const folder of ["plugins/intents/locales", "plugins/widget-suite/locales", "plugins/watch/locales", "tvos/locales"]) {
     const en = read(folder, "en");
     for (const [key, text] of Object.entries(en)) if (!/^(phrase|gallery|plist)\./.test(key)) assert.equal(text, key, `${folder}: ${key}`);
   }
