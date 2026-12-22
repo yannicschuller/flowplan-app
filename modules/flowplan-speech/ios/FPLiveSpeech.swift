@@ -71,8 +71,8 @@ final class FPLiveSpeech {
         for (tag, ready) in await FPAnalyzerEngine.languages() { languages[tag] = ready }
       }
       // SFSpeechRecognizer's on-device languages come with the system's
-      // dictation: there is nothing to download through the app.
-      for tag in FPRecognizerEngine.languages() where languages[tag] == nil { languages[tag] = true }
+      // dictation: ready now, also where SpeechAnalyzer's model is missing.
+      for tag in FPRecognizerEngine.languages() { languages[tag] = true }
       let list = languages.keys.sorted().prefix(200).map { ["tag": $0, "ready": languages[$0]!] as [String: Any] }
       if list.isEmpty {
         done(["available": false, "reason": "device-not-eligible", "permission": permission, "audio": "page", "languages": []])
@@ -127,11 +127,13 @@ final class FPLiveSpeech {
       }
       if #available(iOS 26.0, *) {
         Task {
-          if let engine = await FPAnalyzerEngine.make(language: language, purpose: purpose, sink: sink) {
+          let (analyzer, missing) = await FPAnalyzerEngine.make(language: language, purpose: purpose, sink: sink)
+          if let engine = analyzer {
             ready(engine, nil)
           } else {
             let (engine, error) = FPRecognizerEngine.make(language: language, purpose: purpose, sink: sink)
-            ready(engine, error)
+            // SpeechAnalyzer knows the language but its model is not loaded yet.
+            ready(engine, engine == nil && missing ? "download" : error)
           }
         }
       } else {
@@ -271,7 +273,7 @@ final class FPRecognizerEngine: FPLiveEngine {
 
   private static let pause = 12_000        // 0.75 s of quiet ends an utterance
   private static let longest = 50 * 16_000 // and 50 s of sound at the latest
-  private static let quietLevel: Float = 0.012
+  static let quietLevel: Float = 0.008
 
   static func languages() -> [String] {
     return SFSpeechRecognizer.supportedLocales().compactMap { locale in
@@ -444,8 +446,22 @@ final class FPAnalyzerEngine: FPLiveEngine {
   private let converter: AVAudioConverter?
   private let target: AVAudioFormat
   private var results: Task<Void, Never>?
-  private let lock = NSLock()
-  private var closed = false
+  // Shared with the task that reads the results, which outlives a stop.
+  private let state = FPFlag()
+  // A guess waits to be settled; a final came.
+  private let guessing = FPFlag()
+  private let finalCame = FPFlag()
+  // SpeechAnalyzer settles by itself, mostly after a few seconds; in some
+  // languages only much later. A guess open for 20 seconds of sound is
+  // settled at the next pause, at 45 seconds anyway (finalize(through:),
+  // the session goes on). Not sooner: settling early makes the words after
+  // it worse (tried with English and German).
+  private var fed = 0
+  private var quiet = 0
+  private var settled = 0
+  private static let pause = 12_000
+  private static let long = 20 * 16_000
+  private static let longest = 45 * 16_000
 
   static func languages() async -> [(String, Bool)] {
     guard SpeechTranscriber.isAvailable else { return [] }
@@ -478,11 +494,12 @@ final class FPAnalyzerEngine: FPLiveEngine {
     }
   }
 
-  /// nil: SpeechAnalyzer does not have this language (SFSpeechRecognizer may).
-  static func make(language: String, purpose: String, sink: @escaping Sink) async -> FPLiveEngine? {
-    guard let locale = await locale(language) else { return nil }
+  /// No engine: SpeechAnalyzer does not have this language, or (missing)
+  /// not its model yet; SFSpeechRecognizer may.
+  static func make(language: String, purpose: String, sink: @escaping Sink) async -> (FPLiveEngine?, Bool) {
+    guard let locale = await locale(language) else { return (nil, false) }
     let installed = await SpeechTranscriber.installedLocales
-    guard installed.contains(where: { FPLiveSpeech.tag($0).lowercased() == language.lowercased() }) else { return nil }
+    guard installed.contains(where: { FPLiveSpeech.tag($0).lowercased() == language.lowercased() }) else { return (nil, true) }
     let transcriber = SpeechTranscriber(
       locale: locale,
       transcriptionOptions: [],
@@ -490,17 +507,17 @@ final class FPAnalyzerEngine: FPLiveEngine {
       attributeOptions: [.audioTimeRange]
     )
     let analyzer = SpeechAnalyzer(modules: [transcriber])
-    guard let target = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return nil }
+    guard let target = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return (nil, false) }
     let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
     let engine = FPAnalyzerEngine(analyzer: analyzer, transcriber: transcriber, input: continuation, target: target)
     do {
       try await analyzer.start(inputSequence: stream)
     } catch {
       continuation.finish()
-      return nil
+      return (nil, false)
     }
     engine.listen(sink)
-    return engine
+    return (engine, false)
   }
 
   private init(analyzer: SpeechAnalyzer, transcriber: SpeechTranscriber, input: AsyncStream<AnalyzerInput>.Continuation, target: AVAudioFormat) {
@@ -513,13 +530,18 @@ final class FPAnalyzerEngine: FPLiveEngine {
 
   private func listen(_ sink: @escaping Sink) {
     let transcriber = self.transcriber
-    results = Task { [weak self] in
+    let state = self.state
+    let guessing = self.guessing
+    let finalCame = self.finalCame
+    results = Task {
       var lastPartial = Date.distantPast
       do {
         for try await result in transcriber.results {
-          if self?.isClosed ?? true { return }
+          if state.value { return }
           let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
           if text.isEmpty { continue }
+          guessing.value = !result.isFinal
+          if result.isFinal { finalCame.value = true }
           if result.isFinal {
             let range = result.range
             let start = range.start.isNumeric ? Int(range.start.seconds * 1000) : nil
@@ -534,19 +556,37 @@ final class FPAnalyzerEngine: FPLiveEngine {
           }
         }
       } catch {
-        if !(self?.isClosed ?? true) { sink(.failed("error")) }
+        if !state.value { sink(.failed("error")) }
       }
     }
   }
 
-  private var isClosed: Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    return closed
-  }
-
   override func append(_ buffer: AVAudioPCMBuffer) {
-    if isClosed { return }
+    if state.value { return }
+    let count = Int(buffer.frameLength)
+    var sum: Float = 0
+    if let samples = buffer.floatChannelData?[0] {
+      for i in 0..<count { sum += samples[i] * samples[i] }
+    }
+    fed += count
+    quiet = count > 0 && (sum / Float(count)).squareRoot() < FPRecognizerEngine.quietLevel ? quiet + count : 0
+    if finalCame.value {
+      finalCame.value = false
+      settled = fed
+    }
+    defer {
+      let open = fed - settled
+      if guessing.value, (open >= FPAnalyzerEngine.long && quiet >= FPAnalyzerEngine.pause) || open >= FPAnalyzerEngine.longest {
+        // Through a quarter of a second into the pause: what is said after
+        // it (its soft beginning may count as quiet) stays open.
+        let at = quiet >= FPAnalyzerEngine.pause ? fed - quiet + 4_000 : fed
+        settled = fed
+        guessing.value = false
+        let analyzer = self.analyzer
+        let through = CMTime(value: CMTimeValue(at), timescale: CMTimeScale(FPLiveSpeech.sampleRate))
+        Task { try? await analyzer.finalize(through: through) }
+      }
+    }
     guard let converter = converter else {
       input.yield(AnalyzerInput(buffer: buffer))
       return
@@ -579,12 +619,28 @@ final class FPAnalyzerEngine: FPLiveEngine {
   }
 
   override func cancel() {
-    lock.lock()
-    closed = true
-    lock.unlock()
+    state.value = true
     input.finish()
     results?.cancel()
     let analyzer = self.analyzer
     Task { await analyzer.cancelAndFinishNow() }
+  }
+}
+
+/// A flag read from more than one thread.
+final class FPFlag {
+  private let lock = NSLock()
+  private var closed = false
+  var value: Bool {
+    get {
+      lock.lock()
+      defer { lock.unlock() }
+      return closed
+    }
+    set {
+      lock.lock()
+      closed = newValue
+      lock.unlock()
+    }
   }
 }
