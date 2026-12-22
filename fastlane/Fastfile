@@ -813,6 +813,7 @@ platform :ios do
       gaps << "#{t[:bundle_id]}: App Group #{APP_GROUP} missing" unless Array(entitlements["com.apple.security.application-groups"]).include?(APP_GROUP)
       gaps << "#{t[:bundle_id]}: push (aps-environment) missing" if t[:capabilities].include?("PUSH_NOTIFICATIONS") && !entitlements.key?("aps-environment")
       gaps << "#{t[:bundle_id]}: Communication Notifications missing" if t[:capabilities].include?("USERNOTIFICATIONS_COMMUNICATION") && !entitlements.key?("com.apple.developer.usernotifications.communication")
+      gaps << "#{t[:bundle_id]}: HealthKit missing" if t[:capabilities].include?("HEALTHKIT") && !entitlements.key?("com.apple.developer.healthkit")
       gaps
     end
   end
