@@ -38,7 +38,7 @@ final class FWModel: ObservableObject {
 
   private var observer: NSObjectProtocol?
   private var refreshing: Task<Void, Never>?
-  private var flushing = false
+  private var flushing: Task<Void, Never>?
 
   init() {
     observer = NotificationCenter.default.addObserver(forName: FWConnector.changed, object: nil, queue: .main) { [weak self] _ in
@@ -177,13 +177,20 @@ final class FWModel: ObservableObject {
     }
   }
 
+  /// Sends the queue. One send at a time; a caller that comes while one
+  /// runs waits for it and sends what was queued since, so a snapshot asked
+  /// for after flush() never predates an action of this watch.
   func flush() async {
-    guard let id = profileId, !flushing else { return }
-    flushing = true
-    defer {
-      flushing = false
-      pending = FWQueue.count(id)
-    }
+    while let running = flushing { await running.value }
+    let task = Task { await self.send() }
+    flushing = task
+    await task.value
+    flushing = nil
+  }
+
+  private func send() async {
+    guard let id = profileId else { return }
+    defer { pending = FWQueue.count(id) }
     let credential = FWKeychain.credential(id)
     // Voice notes first: their audio goes up, the capture follows with its id.
     for action in FWQueue.all(id) where action.audio != nil {

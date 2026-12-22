@@ -372,9 +372,24 @@ enum FWFormat {
     return format
   }()
 
-  /// "2026-12-21T09:30" in the watch's zone (the instance sends local times).
+  private static let instantFormat: ISO8601DateFormatter = {
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return format
+  }()
+
+  private static let instantFormatWhole: ISO8601DateFormatter = {
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime]
+    return format
+  }()
+
+  /// "2026-12-21T09:30" in the watch's zone, or an instant with its zone
+  /// ("2026-12-21T08:30:00.000Z", as the instance's event widgets send it).
   static func local(_ text: String?) -> Date? {
     guard let text else { return nil }
+    let zoned = text.count > 16 && (text.hasSuffix("Z") || text.dropFirst(16).contains("+") || text.dropFirst(16).contains("-"))
+    if zoned, let date = instantFormat.date(from: text) ?? instantFormatWhole.date(from: text) { return date }
     return localFormat.date(from: String(text.prefix(16)))
   }
 

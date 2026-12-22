@@ -182,13 +182,16 @@ struct FWQuickRow: View {
         }, set: { on in model.set(item, value: .bool(on)) }))
           .disabled(!editable)
       case "number":
+        // Plain buttons: in a list row, bordered ones would all fire on one tap.
         HStack {
-          Button { model.set(item, delta: -1) } label: { Image(systemName: "minus") }
+          Button { model.set(item, delta: -1) } label: { Image(systemName: "minus").frame(minWidth: 36, minHeight: 32) }
+            .buttonStyle(.plain)
             .disabled(!editable)
           Spacer()
           Text(Self.number(item.value)).font(.title3.monospacedDigit())
           Spacer()
-          Button { model.set(item, delta: 1) } label: { Image(systemName: "plus") }
+          Button { model.set(item, delta: 1) } label: { Image(systemName: "plus").frame(minWidth: 36, minHeight: 32) }
+            .buttonStyle(.plain)
             .disabled(!editable)
         }
       case "select":
