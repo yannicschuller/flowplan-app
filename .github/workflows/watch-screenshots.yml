@@ -1,0 +1,47 @@
+# App Store screenshots of the Apple Watch app: tools/watch-snapshots draws
+# the shipped screens with sample content in the watchOS simulator, in every
+# language. The images are the run's artifact; the ones the store shows are
+# committed to store/app-store/screenshots/<locale>/ (store/README.md).
+name: Watch screenshots
+
+on:
+  pull_request:
+    paths:
+      - tools/watch-snapshots/**
+      - .github/workflows/watch-screenshots.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The newest stable Xcode on the runner (betas are skipped).
+      - name: Select Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode/Contents/Developer"; fi
+          xcodebuild -version
+      - name: Build the screenshot app
+        run: tools/watch-snapshots/build.sh "$RUNNER_TEMP/build"
+      - name: Render in the simulator
+        run: tools/watch-snapshots/run.sh "$RUNNER_TEMP/build/WatchSnapshots.app" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: watch-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          retention-days: 14
