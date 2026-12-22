@@ -2,9 +2,9 @@ import FlowplanCore
 import SwiftUI
 
 /// What the display shows, decided by `Screen.decide` (Core) every second.
-/// Black screen, messages and the display's name are done; the room, the
-/// playlist, presenting, sharing and calls are placeholders for the next
-/// blocks.
+/// Black screen, messages, the display's name and the room (RoomView) are
+/// done; the playlist, presenting, sharing and calls are placeholders for
+/// the next blocks.
 struct DisplayView: View {
     let model: DisplayModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,6 +17,9 @@ struct DisplayView: View {
                     ScreenView(model: model, state: state, screen: screen, now: now)
                         .id(key(screen))
                         .transition(.opacity)
+                    if case .playlist = screen, let room = state.room, state.display?.kind.known != .wall {
+                        RoomShortcut(model: model, room: room)
+                    }
                     if let banner = Screen.banner(state, screen: screen, now: now) {
                         InfoBanner(message: banner)
                     }
@@ -57,7 +60,7 @@ private struct ScreenView: View {
         case .message(let message):
             MessageView(message: message, brand: state.brand)
         case .room(let room):
-            RoomPlaceholder(room: room, clock: Clock(state: state), now: now, stale: model.isStale())
+            RoomView(model: model, state: state, room: room, now: now, local: Date())
         case .playlist(let item):
             Placeholder(icon: "rectangle.on.rectangle", title: item.title ?? "", detail: item.type.raw)
         case .present(let present):
@@ -200,91 +203,6 @@ struct Placeholder: View {
         .padding(TV.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The room, simply: name, free or busy until when, what comes next.
-struct RoomPlaceholder: View {
-    let room: Room
-    let clock: Clock
-    let now: Date
-    let stale: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(room.name)
-                    .font(TV.title)
-                Spacer()
-                Text(clock.time(now))
-                    .font(TV.headline)
-                    .monospacedDigit()
-                    .secondary()
-            }
-            if stale {
-                Label(L("No connection"), systemImage: "wifi.slash")
-                    .font(TV.hero)
-            } else {
-                Text(status)
-                    .font(TV.hero)
-                    .foregroundStyle(color)
-                if let line = currentLine {
-                    Text(line)
-                        .font(TV.headline)
-                        .lineLimit(2)
-                }
-                if let until = untilLine {
-                    Text(until)
-                        .font(TV.body)
-                        .secondary()
-                }
-                if !upcoming.isEmpty {
-                    Text(L("Next"))
-                        .font(TV.small)
-                        .secondary()
-                        .padding(.top, 20)
-                    ForEach(upcoming) { booking in
-                        Text("\(clock.time(booking.start.date))–\(clock.time(booking.end.date))  \(booking.private ? L("Busy") : booking.title ?? L("Busy"))")
-                            .font(TV.body)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(TV.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var current: Booking? { room.current.flatMap { $0.end.date > now ? $0 : nil } }
-    private var upcoming: [Booking] { Array(room.next.filter { $0.start.date > now }.prefix(3)) }
-
-    private var status: String {
-        switch room.status.known {
-        case .busy: L("Busy")
-        case .checkin: L("Waiting for check-in")
-        case .free, nil: current == nil ? L("Free") : L("Busy")
-        }
-    }
-
-    private var color: Color {
-        switch room.status.known {
-        case .busy: .red
-        case .checkin: .orange
-        case .free, nil: current == nil ? .green : .red
-        }
-    }
-
-    private var currentLine: String? {
-        guard let current else { return nil }
-        if current.private { return nil }
-        return [current.title, current.organizer].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private var untilLine: String? {
-        guard let until = room.statusUntil else { return room.status.known == .free ? L("Free all day") : nil }
-        return L("until %@", clock.time(until.date))
     }
 }
 
