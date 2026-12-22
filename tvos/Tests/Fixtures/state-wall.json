@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": 1797937123672,
+  "at": 1797959279174,
   "zone": "Europe/Berlin",
   "lang": "de",
   "hour12": false,
@@ -17,7 +17,7 @@
   "appearance": "dark",
   "power": {
     "on": true,
-    "until": 1797944323672
+    "until": 1797966479174
   },
   "message": null,
   "room": null,
@@ -35,14 +35,14 @@
         "id": "announcements",
         "type": "announcements",
         "title": "Neues im Haus",
-        "rev": "02967a17",
+        "rev": "f1dd4604",
         "seconds": null
       },
       {
         "id": "roomPlan",
         "type": "roomPlan",
         "title": "Räume",
-        "rev": "7784ca6e",
+        "rev": "7a0f63de",
         "seconds": null
       },
       {
@@ -56,7 +56,7 @@
         "id": "calendar",
         "type": "calendar",
         "title": "Diese Woche",
-        "rev": "d7f4fe0a",
+        "rev": "85c9cf4d",
         "seconds": null
       },
       {
@@ -88,13 +88,14 @@
         "seconds": null
       }
     ],
-    "until": 1797940723672
+    "until": 1797962879174
   },
   "present": null,
   "call": null,
+  "sent": null,
   "share": {
     "code": "7K4M2QXP",
-    "expiresAt": 1797938023629,
+    "expiresAt": 1797960179134,
     "url": "https://flowplan.example/share-screen/7K4M2QXP",
     "active": null
   },

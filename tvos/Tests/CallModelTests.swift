@@ -9,6 +9,7 @@ final class FakeEngine: CallEngine {
     var connects: [(url: String, token: String, microphone: Bool, camera: Bool)] = []
     var disconnects = 0
     var microphone: [Bool] = []
+    var camera: [Bool] = []
     var fail = 0
 
     func connect(url: String, token: String, microphone: Bool, camera: Bool) async throws {
@@ -21,7 +22,21 @@ final class FakeEngine: CallEngine {
 
     func disconnect() async { disconnects += 1 }
     func setMicrophone(_ on: Bool) async throws { microphone.append(on) }
-    func setCamera(_: Bool) async throws {}
+    func setCamera(_ on: Bool) async throws { camera.append(on) }
+
+    /// The right to send; with `rightAfter` it arrives after so many looks.
+    var rightAfter: Int?
+    private var allowed = true
+    var canPublish: Bool {
+        get {
+            if let left = rightAfter {
+                rightAfter = left - 1
+                if left <= 0 { allowed = true }
+            }
+            return allowed
+        }
+        set { allowed = newValue }
+    }
 }
 
 @MainActor

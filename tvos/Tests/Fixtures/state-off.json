@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": 1797937123673,
+  "at": 1797959279174,
   "zone": "Europe/Berlin",
   "lang": "de",
   "hour12": false,
@@ -17,7 +17,7 @@
   "appearance": "dark",
   "power": {
     "on": false,
-    "until": 1797944323673
+    "until": 1797966479174
   },
   "message": null,
   "room": {
@@ -31,16 +31,16 @@
       "phone"
     ],
     "status": "busy",
-    "statusUntil": 1797939223672,
+    "statusUntil": 1797961379174,
     "current": {
-      "id": "ea11a13b-c8aa-4080-a68a-c2f84b4200a0",
-      "start": 1797936523672,
-      "end": 1797939223672,
+      "id": "092582d3-46cb-4d28-ac8a-8197c834d95f",
+      "start": 1797958679174,
+      "end": 1797961379174,
       "private": false,
       "checkin": {
         "required": true,
         "done": true,
-        "by": 1797937123672
+        "by": 1797959279174
       },
       "title": "Sprint-Planung",
       "organizer": "Anna Berg",
@@ -57,9 +57,9 @@
     },
     "next": [
       {
-        "id": "c7805146-62f1-4b9f-a70a-2cd89dbdb024",
-        "start": 1797942523672,
-        "end": 1797944323672,
+        "id": "7c8e424e-d10e-4bfa-8448-33f68164c88f",
+        "start": 1797964679174,
+        "end": 1797966479174,
         "private": false,
         "checkin": null,
         "title": "Kundentermin ACME",
@@ -76,9 +76,9 @@
         ]
       },
       {
-        "id": "bbb61d86-66c7-466f-a94d-bdec87a988f3",
-        "start": 1797946123672,
-        "end": 1797947923672,
+        "id": "89df748e-f843-4733-bbd1-cf7cc3d4b424",
+        "start": 1797968279174,
+        "end": 1797970079174,
         "private": true,
         "checkin": null,
         "join": null,
@@ -121,14 +121,14 @@
         "id": "announcements",
         "type": "announcements",
         "title": "Neues im Haus",
-        "rev": "02967a17",
+        "rev": "f1dd4604",
         "seconds": null
       },
       {
         "id": "roomPlan",
         "type": "roomPlan",
         "title": "Räume",
-        "rev": "7784ca6e",
+        "rev": "7a0f63de",
         "seconds": null
       },
       {
@@ -142,7 +142,7 @@
         "id": "calendar",
         "type": "calendar",
         "title": "Diese Woche",
-        "rev": "d7f4fe0a",
+        "rev": "85c9cf4d",
         "seconds": null
       },
       {
@@ -174,10 +174,11 @@
         "seconds": null
       }
     ],
-    "until": 1797940723673
+    "until": 1797962879174
   },
   "present": null,
   "call": null,
+  "sent": null,
   "share": null,
   "features": {
     "book": true,

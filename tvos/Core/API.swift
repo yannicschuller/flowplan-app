@@ -162,6 +162,12 @@ public struct DisplayAPI: Sendable {
         let _: OK = try await json(post("/api/display/call/leave", ["callId": callId]))
     }
 
+    /// Somebody at the display pressed "microphone" or "camera" in a call that
+    /// was sent here; never called without a press (§8).
+    public func callSpeak(callId: String) async throws -> SpeakAnswer {
+        try await json(post("/api/display/call/speak", ["callId": callId]))
+    }
+
     public func stopShare() async throws {
         let _: OK = try await json(post("/api/display/share/stop", [String: String]()))
     }

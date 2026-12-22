@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": 1797937123664,
+  "at": 1797959279166,
   "zone": "Europe/Berlin",
   "lang": "de",
   "hour12": false,
@@ -17,7 +17,7 @@
   "appearance": "dark",
   "power": {
     "on": true,
-    "until": 1797944323664
+    "until": 1797966479166
   },
   "message": null,
   "room": {
@@ -31,13 +31,13 @@
       "phone"
     ],
     "status": "free",
-    "statusUntil": 1797942523663,
+    "statusUntil": 1797964679165,
     "current": null,
     "next": [
       {
-        "id": "c8746afc-8552-46a7-ae88-bd132fb8c64c",
-        "start": 1797942523663,
-        "end": 1797944323663,
+        "id": "b3d406fd-0a72-491f-8586-1d1b6e493153",
+        "start": 1797964679165,
+        "end": 1797966479165,
         "private": false,
         "checkin": null,
         "title": "Kundentermin ACME",
@@ -54,9 +54,9 @@
         ]
       },
       {
-        "id": "7d0794ed-e903-4ce4-a372-f617863f8e98",
-        "start": 1797946123663,
-        "end": 1797947923663,
+        "id": "837c46ac-2cf6-4c64-84e3-a78b5fd102aa",
+        "start": 1797968279165,
+        "end": 1797970079165,
         "private": true,
         "checkin": null,
         "join": null,
@@ -99,14 +99,14 @@
         "id": "announcements",
         "type": "announcements",
         "title": "Neues im Haus",
-        "rev": "02967a17",
+        "rev": "f1dd4604",
         "seconds": null
       },
       {
         "id": "roomPlan",
         "type": "roomPlan",
         "title": "Räume",
-        "rev": "7784ca6e",
+        "rev": "7a0f63de",
         "seconds": null
       },
       {
@@ -120,7 +120,7 @@
         "id": "calendar",
         "type": "calendar",
         "title": "Diese Woche",
-        "rev": "d7f4fe0a",
+        "rev": "85c9cf4d",
         "seconds": null
       },
       {
@@ -152,13 +152,14 @@
         "seconds": null
       }
     ],
-    "until": 1797940723664
+    "until": 1797962879166
   },
   "present": null,
   "call": null,
+  "sent": null,
   "share": {
     "code": "7K4M2QXP",
-    "expiresAt": 1797938023629,
+    "expiresAt": 1797960179134,
     "url": "https://flowplan.example/share-screen/7K4M2QXP",
     "active": null
   },

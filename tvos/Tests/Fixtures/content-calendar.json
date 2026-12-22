@@ -2,7 +2,7 @@
   "id": "calendar",
   "type": "calendar",
   "title": "Diese Woche",
-  "rev": "d7f4fe0a",
+  "rev": "85c9cf4d",
   "updatedAt": 0,
   "body": {
     "from": "2026-12-22",
@@ -12,8 +12,8 @@
         "id": "e1",
         "day": "2026-12-22",
         "endDay": "2026-12-22",
-        "start": 1797940723628,
-        "end": 1797942523628,
+        "start": 1797962879133,
+        "end": 1797964679133,
         "title": "Sprint-Planung",
         "color": "blue",
         "location": "Alster"

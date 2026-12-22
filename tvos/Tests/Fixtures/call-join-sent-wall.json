@@ -1,0 +1,21 @@
+{
+  "callId": "call0",
+  "title": "Sprint-Planung",
+  "media": {
+    "url": "ws://livekit.test:7880",
+    "token": "test-media-token",
+    "expiresAt": 1797959579211
+  },
+  "me": "room-mock",
+  "publish": {
+    "microphone": false,
+    "camera": false,
+    "screen": false
+  },
+  "captions": false,
+  "recording": null,
+  "sent": {
+    "by": "Anna Berg",
+    "speak": false
+  }
+}

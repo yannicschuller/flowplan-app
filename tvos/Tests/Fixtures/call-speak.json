@@ -1,0 +1,12 @@
+{
+  "publish": {
+    "microphone": true,
+    "camera": true,
+    "screen": false
+  },
+  "media": {
+    "url": "ws://livekit.test:7880",
+    "token": "test-media-token",
+    "expiresAt": 1797959579209
+  }
+}

@@ -41,5 +41,8 @@
   "plist.NSMicrophoneUsageDescription": "Why the Apple TV app asks for the microphone of an iPhone nearby (system dialog)",
   "%@ wants to record this meeting": "%@ is the name of the person who starts the recording of a call; the question is shown on the meeting room's TV",
   "Do not agree": "Answer of the people in a meeting room to the question whether they may be recorded",
-  "Recording is ending": "A short mark on the TV during a call: the recording is being stopped"
+  "Recording is ending": "A short mark on the TV during a call: the recording is being stopped",
+  "Sent by %@": "%@ is the name of the person who sent a running meeting to this TV",
+  "%@ is sending a meeting to this display …": "%@ is a person's name",
+  "End it here": "Button: ends the meeting on this TV only, the meeting itself goes on"
 }

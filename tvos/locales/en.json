@@ -182,5 +182,20 @@
   "Join and listen": "Join and listen",
   "Join the meeting": "Join the meeting",
   "Please update Flowplan": "Please update Flowplan",
-  "This Flowplan server needs a newer version of the app on this Apple TV.": "This Flowplan server needs a newer version of the app on this Apple TV."
+  "This Flowplan server needs a newer version of the app on this Apple TV.": "This Flowplan server needs a newer version of the app on this Apple TV.",
+  "Sent by %@": "Sent by %@",
+  "Sent to this display": "Sent to this display",
+  "%@ is sending a meeting to this display …": "%@ is sending a meeting to this display …",
+  "A meeting is being sent to this display …": "A meeting is being sent to this display …",
+  "It has not worked yet. This display tries again by itself.": "It has not worked yet. This display tries again by itself.",
+  "End it here": "End it here",
+  "This display only watches and listens": "This display only watches and listens",
+  "The meeting on this display has ended.": "The meeting on this display has ended.",
+  "This display may not join this meeting.": "This display may not join this meeting.",
+  "The server does not allow speaking from this display.": "The server does not allow speaking from this display.",
+  "Microphone and camera could not be switched on. Please try again.": "Microphone and camera could not be switched on. Please try again.",
+  "The microphone could not be switched on.": "The microphone could not be switched on.",
+  "The camera could not be switched on.": "The camera could not be switched on.",
+  "Switching on …": "Switching on …",
+  "Microphone and camera stay off until somebody here switches them on.": "Microphone and camera stay off until somebody here switches them on."
 }

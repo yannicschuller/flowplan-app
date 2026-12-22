@@ -115,6 +115,21 @@ await lkCall("/mock/scene/busy");
 await lkCall("/mock/join/listeners");
 save("state-webinar", (await lkCall("/api/display/state")).body);
 save("call-join-webinar", (await lkCall("/api/display/call/join", { method: "POST", body: { booking: "x" } })).body);
+await lkCall("/mock/join/ok");
+
+// A call that somebody sent here (#1518): the state, joining, the right to
+// speak after a press; a display of one's own only watches.
+await lkCall("/mock/scene/busy");
+await lkCall("/mock/sent/anna");
+const sentState = (await lkCall("/api/display/state")).body;
+save("state-sent", { ...sentState, sent: { ...sentState.sent, id: "sent-1" } });
+save("call-join-sent", (await lkCall("/api/display/call/join", { method: "POST", body: { callId: "call0" } })).body);
+save("call-speak", (await lkCall("/api/display/call/speak", { method: "POST", body: { callId: "call0" } })).body);
+await lkCall("/mock/scene/wall");
+await lkCall("/mock/sent/anna");
+const wallState = (await lkCall("/api/display/state")).body;
+save("state-sent-wall", { ...wallState, sent: { ...wallState.sent, id: "sent-2" } });
+save("call-join-sent-wall", (await lkCall("/api/display/call/join", { method: "POST", body: { callId: "call0" } })).body);
 await reader.cancel();
 media.closeAllConnections();
 media.close();

@@ -258,6 +258,46 @@ public enum JoinOutcome: Sendable, Equatable {
     }
 }
 
+/// What a failed join of a call that was sent here means (§8): it is tried
+/// again every 10 seconds while the state names it, unless the server says
+/// that it is over or not for this display.
+public enum SentOutcome: Sendable, Equatable {
+    case askConsent
+    case unpaired
+    case again(after: TimeInterval)
+    case end(CallEnd)
+
+    public static let againInterval: TimeInterval = 10
+    /// The server takes a display out that has not joined after 3 minutes;
+    /// a little later the display gives up as well when it hears nothing.
+    public static let deadline: TimeInterval = 3 * 60 + 10
+
+    /// - Parameter listens: a display of one's own is never asked.
+    public static func decide(_ error: APIError, listens: Bool) -> SentOutcome {
+        switch error {
+        case .unauthorized: return .unpaired
+        case .status(428, _, _) where !listens: return .askConsent
+        case .status(410, _, _): return .end(.ended)
+        case .status(403, _, _): return .end(.notAllowed)
+        case .status(409, "no_media_server", _): return .end(.noMediaServer)
+        case .status(_, _, let retryAfter): return .again(after: max(againInterval, retryAfter ?? 0))
+        default: return .again(after: againInterval)
+        }
+    }
+}
+
+/// Why the microphone or the camera did not go on after a press in a call
+/// that was sent here; shown for a few seconds.
+public enum SpeakProblem: Sendable, Equatable {
+    /// 403 of `call/speak`
+    case notAllowed
+    case failed
+    case noMicrophone
+    case noCamera
+
+    public static let shownFor: TimeInterval = 8
+}
+
 /// When to ask for a new media token: a minute before it ends, so that a
 /// reconnect always has one that works (§8: needed after `expiresAt`, a
 /// running connection lives on).

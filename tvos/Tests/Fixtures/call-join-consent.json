@@ -4,7 +4,7 @@
   "media": {
     "url": "ws://livekit.test:7880",
     "token": "test-media-token",
-    "expiresAt": 1797937423705
+    "expiresAt": 1797959579202
   },
   "me": "room-mock",
   "publish": {
