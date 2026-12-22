@@ -1,0 +1,19 @@
+Privacy of the Flowplan app for Apple TV
+
+The app shows on your TV what a Flowplan server releases for this screen: dashboards, calendars, pages and meetings. You choose the server when you pair the screen: app.flowplan.org or one you or your organization runs.
+
+What the app sends to that server
+- a random identifier of this installation, the device model, the versions of the app and tvOS, and the language
+- at regular intervals, which kind of content is showing, how long the app has been running and, if there is one, the last error message
+- the IP address, as with every connection
+- in a meeting, the room's picture and sound, if the camera and microphone of an iPhone or iPad are connected and switched on
+
+What stays on the Apple TV
+The pairing key is kept in the keychain; the content shown last and the settings are kept in the app's storage. Disconnecting the screen deletes the key and the content.
+
+What the app does not do
+No ads, no analytics, no tracking, nothing passed on to data brokers.
+
+Who is responsible
+The operator of a server is responsible for the content and data on it. For app.flowplan.org, the full privacy policy names the controller, the contact, how long data is kept and your rights:
+https://flowplan.org/datenschutz

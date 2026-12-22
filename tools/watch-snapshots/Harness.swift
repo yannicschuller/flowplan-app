@@ -28,7 +28,6 @@ struct ShotRootView: View {
   @ViewBuilder private var screen: some View {
     switch env["SHOT_SCREEN"] {
     case "today": FWTodayView()
-    case "time": FWTimeView()
     case "agenda": FWAgendaView()
     case "chat": FWChatView()
     default: FWHomeView()

@@ -24,7 +24,7 @@ while read -r locale; do
   [ -n "$locale" ] || continue
   mkdir -p "$out/$locale"
   n=0
-  for screen in today agenda time chat home; do
+  for screen in today agenda chat home; do
     n=$((n + 1))
     SIMCTL_CHILD_SHOT_SCREEN="$screen" SIMCTL_CHILD_SHOT_SNAPSHOT="$(node "$here/content.mjs" "$locale")" \
       xcrun simctl launch --terminate-running-process "$udid" "$id" -AppleLanguages "($locale)" -AppleLocale "${locale/-/_}" >/dev/null
@@ -32,11 +32,7 @@ while read -r locale; do
     if [ -n "$first" ]; then sleep 25; first=""; else sleep 5; fi
     file="$out/$locale/0$n-$screen-watch.png"
     xcrun simctl io "$udid" screenshot --type=png --mask=ignored "$file" >/dev/null 2>&1
-    # App Store Connect takes no alpha channel.
-    sips -s format bmp "$file" --out "$file.bmp" >/dev/null
-    sips -s format png "$file.bmp" --out "$file" >/dev/null
-    rm "$file.bmp"
   done
 done < <(node "$here/content.mjs" --locales; echo)
-sips -g pixelWidth -g pixelHeight -g hasAlpha "$out/en-US/01-today-watch.png"
+sips -g pixelWidth -g pixelHeight "$out/en-US/01-today-watch.png"
 echo "$(find "$out" -name '*.png' | wc -l | tr -d ' ') images in $out"

@@ -11,6 +11,7 @@ So texts and images can be uploaded with one command or copied into App Store Co
 | --- | --- |
 | App name, subtitle, description, keywords, promotional text, release notes | `app-store/<locale>/*.txt` |
 | Support, marketing and privacy URLs | `app-store/<locale>/{support,marketing,privacy}_url.txt` |
+| Privacy policy as text (Apple TV has no browser; required as soon as the app record has a tvOS version) | `app-store/<locale>/apple_tv_privacy_policy.txt` |
 | Categories, copyright, age rating | `app-store/{primary,secondary}_category.txt`, `copyright.txt`, `app_rating_config.json` |
 | Notes and name for App Review | `app-store/review_information/` (demo account and contact: environment, see below) |
 | iPhone 6.9" (1320×2868), iPhone 6.5" (1284×2778), iPad 13" (2064×2752) | `app-store/screenshots/<locale>/NN-name-<device>.png` (8 each, see [Screenshots](#screenshots)) |
@@ -77,6 +78,10 @@ npm test                       # sizes, alpha, counts
 Google Play's images come from `npm run store:images` (`scripts/store-images.mjs`), not from the editor: the same screens as the App Store set in its order, with the channel in place of the closer (home, tasks, together, inbox, board, whiteboard, plan, chat), each under a headline from `CAPTIONS` (`scripts/store-style.mjs`), plus the feature graphic. They need Play's captures, which the App Store run leaves out: `npm run screenshots -- --locales es --only iphone-69,ipad-13,android-phone,android-7,android-10`, then `npm run store:images -- --locales es`. Spanish, Hindi, Polish, Portuguese and Russian have this set; German, English, French and Chinese still have the earlier one (made from captures that no longer exist; running `store:images` for them replaces it with this set).
 
 The Flowplan dev server's first compile takes several GB of memory and disk (the dist folder `.next/store-screenshots` in the Flowplan checkout grows to 6–14 GB; delete it when done). On a small machine run one language at a time.
+
+### Apple Watch
+
+App Store Connect asks for them because the iPhone app contains the watch app. `NN-name-watch.png` (416×496, Series 10 and 11, 46 mm; smaller watches show them scaled) next to the iPhone's in `app-store/screenshots/<locale>/`. The workflow **Watch screenshots** (`tools/watch-snapshots`) draws the shipped screens with sample content in the watchOS simulator, in every language; look at its artifact, copy the files here without their alpha channel (`convert in.png -background black -alpha remove -alpha off -define png:color-type=2 out.png`) and upload them with `screenshots` in *iOS setup*.
 
 ## Preview video
 

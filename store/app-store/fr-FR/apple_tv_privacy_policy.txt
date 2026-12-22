@@ -1,0 +1,19 @@
+Confidentialité de l’app Flowplan pour Apple TV
+
+L’app affiche sur le téléviseur ce qu’un serveur Flowplan partage avec cet écran : tableaux de bord, calendriers, pages et réunions. Vous choisissez le serveur lors du jumelage : app.flowplan.org ou un serveur que vous gérez.
+
+Ce que l’app envoie à ce serveur
+- un identifiant aléatoire de cette installation, le modèle de l’appareil, les versions de l’app et de tvOS et la langue
+- à intervalles réguliers, le type de contenu affiché, la durée de fonctionnement de l’app et, le cas échéant, le dernier message d’erreur
+- l’adresse IP, comme pour toute connexion
+- pendant une réunion, l’image et le son de la salle, si l’appareil photo et le micro d’un iPhone ou d’un iPad sont connectés et activés
+
+Ce qui reste sur l’Apple TV
+La clé de jumelage est conservée dans le trousseau ; les derniers contenus affichés et les réglages, dans le stockage de l’app. Déconnecter l’écran supprime la clé et les contenus.
+
+Ce que l’app ne fait pas
+Pas de publicité, pas d’analyse, pas de suivi, aucune transmission à des courtiers en données.
+
+Qui est responsable
+L’exploitant d’un serveur est responsable de ses contenus et données. Pour app.flowplan.org, la politique de confidentialité complète indique le responsable du traitement, le contact, les durées de conservation et vos droits :
+https://flowplan.org/datenschutz

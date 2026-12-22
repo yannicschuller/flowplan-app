@@ -1,0 +1,19 @@
+Prywatność aplikacji Flowplan na Apple TV
+
+Aplikacja pokazuje na telewizorze to, co serwer Flowplan udostępnia temu ekranowi: pulpity, kalendarze, strony i spotkania. Serwer wybierasz podczas parowania: app.flowplan.org albo własny.
+
+Co aplikacja wysyła do tego serwera
+- losowy identyfikator tej instalacji, model urządzenia, wersje aplikacji i tvOS oraz język
+- w regularnych odstępach rodzaj wyświetlanej treści, czas działania aplikacji i ewentualnie ostatni komunikat o błędzie
+- adres IP, jak przy każdym połączeniu
+- podczas spotkania obraz i dźwięk z sali, jeśli aparat i mikrofon iPhone’a lub iPada są podłączone i włączone
+
+Co zostaje na Apple TV
+Klucz parowania jest przechowywany w pęku kluczy, a ostatnio pokazane treści i ustawienia w pamięci aplikacji. Odłączenie ekranu usuwa klucz i treści.
+
+Czego aplikacja nie robi
+Bez reklam, bez analityki, bez śledzenia, bez przekazywania danych brokerom.
+
+Kto odpowiada za dane
+Za treści i dane na serwerze odpowiada jego operator. W przypadku app.flowplan.org pełna polityka prywatności podaje administratora, kontakt, okres przechowywania danych i Twoje prawa:
+https://flowplan.org/datenschutz
