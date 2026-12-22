@@ -97,11 +97,20 @@ struct InCallView: View {
             .accessibilityElement(children: .combine)
         case .gallery(let tiles, let more):
             let columns = tiles.count <= 1 ? 1 : tiles.count <= 4 ? 2 : 3
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columns), spacing: 20) {
-                ForEach(tiles) { tile in
-                    CallTileView(tile: tile, engine: engine, large: columns == 1)
-                        .aspectRatio(16 / 9, contentMode: .fit)
+            // As large as fits in width and height: the lines above and below
+            // stay on the screen, whoever is in the call.
+            GeometryReader { space in
+                let rows = max(1, (tiles.count + columns - 1) / columns)
+                let across = (space.size.width - 20 * CGFloat(columns - 1)) / CGFloat(columns)
+                let down = (space.size.height - 20 * CGFloat(rows - 1)) / CGFloat(rows) * 16 / 9
+                let width = max(0, min(across, down))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 20), count: columns), spacing: 20) {
+                    ForEach(tiles) { tile in
+                        CallTileView(tile: tile, engine: engine, large: columns == 1)
+                            .frame(width: width, height: width * 9 / 16)
+                    }
                 }
+                .frame(width: space.size.width, height: space.size.height)
             }
             .overlay(alignment: .bottomTrailing) { CallMoreBadge(more: more) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -240,7 +249,7 @@ struct InCallView: View {
         HStack(alignment: .bottom, spacing: 32) {
             if call.onlyWatches {
                 Label(L("This display only watches and listens"), systemImage: "eye")
-                    .font(TV.body.weight(.semibold))
+                    .font(TV.small.weight(.semibold))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(.white)
@@ -251,7 +260,7 @@ struct InCallView: View {
             } else {
                 // The microphone's state, always.
                 Label(call.sendsMicrophone ? L("Microphone on") : L("Microphone off"), systemImage: call.sendsMicrophone ? "mic.fill" : "mic.slash.fill")
-                    .font(TV.body.weight(.semibold))
+                    .font(TV.small.weight(.semibold))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(.white)
@@ -262,7 +271,7 @@ struct InCallView: View {
             }
             Spacer(minLength: 0)
             if controls {
-                HStack(spacing: 28) {
+                HStack(spacing: 20) {
                     if call.offersMedia {
                         CallControlButton(text: call.sendsMicrophone ? L("Mute") : L("Unmute"), icon: call.sendsMicrophone ? "mic.slash.fill" : "mic.fill", enabled: call.microphoneUsable) {
                             call.toggleMicrophone()
@@ -310,10 +319,9 @@ private struct CallControlButton: View {
     var body: some View {
         Button(role: role, action: action) {
             Label(text, systemImage: icon)
-                .font(TV.body)
+                .font(TV.small)
                 .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 10)
+                .minimumScaleFactor(0.75)
                 .padding(.vertical, 4)
         }
         .buttonStyle(.bordered)

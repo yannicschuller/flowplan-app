@@ -21,7 +21,12 @@ final class FakeEngine: CallEngine {
     }
 
     func disconnect() async { disconnects += 1 }
-    func setMicrophone(_ on: Bool) async throws { microphone.append(on) }
+    func setMicrophone(_ on: Bool) async throws {
+        microphone.append(on)
+        if on, slow { try? await Task.sleep(for: .milliseconds(80)) }
+    }
+    /// Switching the microphone on takes a moment.
+    var slow = false
     func setCamera(_ on: Bool) async throws { camera.append(on) }
 
     /// The right to send; with `rightAfter` it arrives after so many looks.

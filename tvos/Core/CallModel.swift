@@ -869,7 +869,11 @@ public final class CallModel {
                 phase = .inCall
             }
             if wanted { try await engine.setMicrophone(true) } else { try await engine.setCamera(true) }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                // Closed again while it was switched on: off it goes.
+                if wanted { try? await engine.setMicrophone(false) } else { try? await engine.setCamera(false) }
+                return
+            }
             if wanted { microphone = devices.microphone } else { camera = devices.camera }
             endSpeaking()
             reportMedia()

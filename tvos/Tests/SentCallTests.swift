@@ -466,6 +466,22 @@ struct SentCallTests {
         model.changeServer()
     }
 
+    @Test func closedWhileSwitchingOnItGoesOffAgain() async throws {
+        let transport = FakeTransport()
+        transport.on(Self.joinPath, json: join())
+        transport.on(Self.speakPath, json: Self.speak)
+        let (model, engine) = try await paired(transport, .entry("a"))
+        await until { model.call.phase == .inCall }
+        engine.slow = true
+        model.call.toggleMicrophone()
+        await until { engine.microphone == [true] }
+        model.call.leave()
+        await until { engine.microphone.last == false }
+        #expect(engine.microphone.last == false)
+        #expect(!model.call.microphone)
+        model.changeServer()
+    }
+
     // MARK: Displays that only watch
 
     @Test func nobodyMaySpeak() async throws {

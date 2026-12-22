@@ -52,6 +52,16 @@ final class SentCallUITests: XCTestCase {
 
     private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// All of it is on the screen, not only in the tree.
+    private func visible(_ element: XCUIElement, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.windows.firstMatch.frame
+        XCTAssert(element.exists && screen.contains(element.frame), "\(element) \(element.frame) is not on \(screen)", file: file, line: line)
+    }
+
+    private func bars(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for id in ["call.sender", "call.mic.state", "call.mic", "call.camera", "call.view", "call.leave"] { visible(any(app, id), app, file: file, line: line) }
+    }
+
     private func launch(_ paths: [String]) throws -> XCUIApplication {
         guard let base = environment["FLOWPLAN_MOCK"] else { throw XCTSkip("FLOWPLAN_MOCK names no mock") }
         guard try mock("/mock")["livekit"] as? Bool == true else { throw XCTSkip("the mock has no media server") }
@@ -75,8 +85,9 @@ final class SentCallUITests: XCTestCase {
         XCTAssertFalse(app.buttons["call.mic"].hasFocus, "a stray press must not switch the microphone on")
         sleep(2)
         shot("60-sent-call")
+        bars(app)
         sleep(9)
-        XCTAssert(sender.exists, "still there when the bar is gone")
+        visible(sender, app)
         XCTAssertEqual(try asked("speaks"), 0)
         remote.press(.select)
         let leave = app.buttons["call.leave"]
@@ -119,6 +130,7 @@ final class SentCallUITests: XCTestCase {
             XCTAssertEqual(try asked("speaks"), 1)
             XCTAssertEqual(try asked("joins"), 1)
             sleep(1)
+            bars(app)
             shot("63-sent-microphone-\(answer)")
             try mock("/mock/sent/off")
             XCTAssert(gone(any(app, "call.mic.state"), timeout: 20))
@@ -136,6 +148,24 @@ final class SentCallUITests: XCTestCase {
         shot("64-sent-refused")
         try mock("/mock/sent/off")
         try mock("/mock/speak/ok")
+    }
+
+    /// The bar fits in every language.
+    func testLanguages() throws {
+        let app = try launch(["/mock/scene/busy"])
+        defer { _ = try? mock("/mock/lang/none") }
+        let words = ["en": "Sent by", "es": "Enviado por", "fr": "Envoyé par", "hi": "ने भेजा", "pl": "Wysłane przez", "pt": "Enviado por", "ru": "Отправитель", "zh": "发送"]
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            try mock("/mock/lang/\(language)")
+            try mock("/mock/sent/anna")
+            XCTAssert(any(app, "call.mic").waitForExistence(timeout: 40))
+            sleep(2)
+            bars(app)
+            XCTAssert(any(app, "call.sender").label.contains(word), any(app, "call.sender").label)
+            if ["fr", "ru"].contains(language) { shot("68-sent-\(language)") }
+            try mock("/mock/sent/off")
+            XCTAssert(gone(any(app, "call.mic.state"), timeout: 20))
+        }
     }
 
     /// A recorded call asks first, on a black screen too; "no" ends it.
@@ -171,7 +201,7 @@ final class SentCallUITests: XCTestCase {
         XCTAssert(any(app, "call.watches").waitForExistence(timeout: 30), "joined without a question")
         XCTAssertFalse(app.buttons["call.mic"].exists)
         XCTAssertFalse(app.buttons["call.camera"].exists)
-        XCTAssert(app.buttons["call.leave"].exists)
+        for id in ["call.sender", "call.watches", "call.view", "call.leave"] { visible(any(app, id), app) }
         sleep(2)
         shot("67-sent-own-display")
         try mock("/mock/event/ended")
