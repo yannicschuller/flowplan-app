@@ -1,0 +1,11 @@
+Flowplan for Apple TV turns an Apple TV into a display of the open-source Flowplan workspace: a room screen next to a meeting room, a dashboard or signage. It has no sign-in and no content of its own; everything it shows comes from the Flowplan server it is paired with. A display is paired once by an administrator of that server, as with other room display systems.
+
+To see a paired display:
+1. Start the app. It suggests https://app.flowplan.org: keep it and select "Continue".
+2. The TV shows "Pair this display" with a code and a QR code.
+3. On a computer (or an iPhone), sign in at https://app.flowplan.org with the demo account from this record's sign-in information. Open Settings → Instance → Displays, choose "Pair display" and enter the code from the TV (or scan the QR code with the iPhone camera, which opens that page with the code filled in). The demo account's workspace has a demo meeting room "Alster" and a playlist with a dashboard, a board and announcements; choose the room "Alster" and save.
+4. Within a few seconds the TV shows the room: free or busy, today's bookings and buttons to book, check in, extend or end a meeting. When the room is free, the playlist runs; "Show room Alster" brings the room view back. Left and right on the remote move through the playlist.
+
+Hidden menu: hold the Back (Menu) button on any screen. It shows the server, the display's name, the version and "Pair again", which unpairs this Apple TV and shows a new code.
+
+The app is built for a TV that hangs on a wall and is used by passers-by: it never waits for a button, keeps the screen awake while it shows something and retries by itself when the server cannot be reached. It contains no tracking, no ads and no in-app purchases, and talks only to the server it is paired with.

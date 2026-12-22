@@ -1,0 +1,18 @@
+O Flowplan transforma uma Apple TV num ecrã para o seu espaço de trabalho Flowplan: um ecrã junto à sala de reuniões, um painel no escritório ou sinalética digital na receção.
+
+ECRÃS DE SALA
+Num relance: se a sala está livre, ocupada ou à espera de check-in, até quando e o que vem a seguir hoje. Reserve a sala por 15, 30 ou 60 minutos, faça o check-in, prolongue ou termine uma reunião com o Siri Remote. As reservas privadas aparecem apenas como «Ocupada».
+
+PAINÉIS E SINALÉTICA
+Números-chave e gráficos das suas bases de dados, quadros, calendários, anúncios, um ecrã de boas-vindas para convidados, plantas das salas e códigos QR – desenhados de forma nativa, nítidos em qualquer televisor, a mudar sozinhos.
+
+APRESENTAÇÕES E NOTAS DE REUNIÃO
+Diapositivos e quadros brancos em ecrã inteiro, em direto com quem apresenta. Durante uma reunião, a sala mostra a ordem de trabalhos, as decisões e as tarefas à medida que são anotadas.
+
+FEITO PARA A PAREDE
+Associe a Apple TV com um código ou um código QR; a administração escolhe o que mostra. Nenhuma mensagem fica à espera de que alguém carregue num botão e, depois de uma falha de energia, o ecrã volta sozinho. Suporta texto grande, VoiceOver, Reduzir movimento e Aumentar contraste.
+
+PRIVADO
+A app só comunica com o servidor Flowplan a que está associada – app.flowplan.org ou o seu. Sem rastreio, sem anúncios.
+
+Requer uma instância Flowplan com ecrãs e um administrador que associe a Apple TV.

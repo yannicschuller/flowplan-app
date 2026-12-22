@@ -214,3 +214,45 @@ test("Google Play images: sizes, no alpha, two to eight screenshots per device",
     assert.ok(existsSync(join(images, "icon.png")), `${locale} icon`);
   }
 });
+
+// The Apple TV app's listing (store/app-store-tvos, fastlane ios
+// tvos_metadata): only what belongs to the tvOS version. Name, subtitle,
+// privacy policy, categories and age rating are the app record's, shared
+// with iOS.
+const TVOS = join(STORE, "app-store-tvos");
+
+test("Apple TV texts of every language stay within App Store Connect's limits, version texts only", () => {
+  const folders = readdirSync(TVOS).filter((f) => /^[a-z]{2}(-[A-Za-z]+)?$/.test(f)).sort();
+  assert.deepEqual(folders, [...APP_STORE].sort());
+  for (const locale of APP_STORE) {
+    const at = (file: string) => readFileSync(join(TVOS, locale, `${file}.txt`), "utf8").trim();
+    for (const file of ["description", "keywords", "promotional_text", "support_url", "marketing_url"]) assert.ok(at(file), `${locale}/${file}.txt is empty`);
+    for (const file of ["name", "subtitle", "privacy_url"]) assert.ok(!existsSync(join(TVOS, locale, `${file}.txt`)), `${locale}/${file}.txt belongs to the app record (store/app-store)`);
+    assert.ok(bytes(at("keywords")) <= 100, `${locale} keywords: ${bytes(at("keywords"))} bytes > 100`);
+    const keywords = at("keywords").split(",");
+    assert.ok(keywords.every((word) => word && word === word.trim()), `${locale} keywords: no empty entries, no spaces around commas`);
+    assert.equal(new Set(keywords).size, keywords.length, `${locale} keywords repeat`);
+    assert.ok(chars(at("promotional_text")) <= 170, `${locale} promotional text: ${chars(at("promotional_text"))} > 170`);
+    assert.ok(chars(at("description")) <= 4000, `${locale} description`);
+    for (const file of ["support_url", "marketing_url"]) assert.match(at(file), /^https:\/\/\S+$/, `${locale}/${file}.txt`);
+    for (const file of ["keywords", "promotional_text", "description"]) assert.doesNotMatch(at(file), COMPETITORS, `${locale}/${file}.txt names another app`);
+  }
+  assert.ok(readFileSync(join(TVOS, "review_information", "notes.txt"), "utf8").trim().length <= 4000, "review notes > 4000");
+});
+
+test("Apple TV screenshots: 3840×2160, PNG without alpha, the same 1 to 10 in every language", () => {
+  const frames = (locale: string) => readdirSync(join(TVOS, "screenshots", locale)).filter((f) => !f.startsWith(".")).sort();
+  const reference = frames(APP_STORE[0]);
+  assert.ok(reference.length >= 1 && reference.length <= 10, `${reference.length} screenshots`);
+  for (const locale of APP_STORE.filter((l) => TEXT_ONLY.has(l))) assert.ok(!existsSync(join(TVOS, "screenshots", locale)), `${locale} has Apple TV screenshots now: take it out of TEXT_ONLY`);
+  for (const locale of SHOTS) {
+    assert.deepEqual(frames(locale), reference, `${locale} has other Apple TV screenshots than ${APP_STORE[0]}`);
+    for (const file of reference) {
+      // deliver tells Apple TV from Vision Pro (both 3840×2160) by the path.
+      assert.match(file, /^\d\d-[a-z-]+-appletv\.png$/, `${locale}/${file}`);
+      const image = png(join(TVOS, "screenshots", locale, file));
+      assert.deepEqual([image.width, image.height], [3840, 2160], `${locale}/${file} size`);
+      assert.equal(image.alpha, false, `${locale}/${file} has an alpha channel`);
+    }
+  }
+});
