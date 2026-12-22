@@ -292,7 +292,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       const pair = { secret: randomBytes(32).toString("base64url"), code: [...randomBytes(8)].map((n) => letters[n % letters.length]).join(""), at: Date.now() };
       const pairId = randomUUID();
       pairs.set(pairId, pair);
-      return reply(201, { pairId, secret: pair.secret, code: pair.code, url: `https://flowplan.example/#settings/displays/pair/${pair.code}`, expiresAt: pair.at + 10 * MIN, pollMs: 3000 });
+      return reply(201, { pairId, secret: pair.secret, code: pair.code, url: `https://flowplan.example/#settings/displays/pair/${pair.code}`, at: Date.now(), expiresAt: pair.at + 10 * MIN, pollMs: 3000 });
     }
     if (path === "/api/display/pair/poll" && request.method === "POST") {
       const pair = pairs.get(body.pairId);
