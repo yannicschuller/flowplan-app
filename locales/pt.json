@@ -6,7 +6,7 @@
     "NSPhotoLibraryUsageDescription": "O Flowplan abre as suas fotografias quando escolhe imagens para adicionar a uma página.",
     "NSPhotoLibraryAddUsageDescription": "O Flowplan guarda imagens nas suas fotografias quando o pede.",
     "NSFaceIDUsageDescription": "O Flowplan usa o Face ID para desbloquear a app quando o bloqueio da app está ativado e para confirmar aprovações de fluxos de trabalho.",
-    "NSSpeechRecognitionUsageDescription": "O Flowplan converte as suas notas de voz em texto neste dispositivo.",
+    "NSSpeechRecognitionUsageDescription": "O Flowplan converte em texto neste dispositivo as suas notas de voz e o que diz em chamadas e gravações de reuniões.",
     "NSLocalNetworkUsageDescription": "O Flowplan liga-se à sua instância Flowplan quando esta funciona na sua rede local.",
     "NSCalendarsFullAccessUsageDescription": "O Flowplan lê os calendários que escolher e traz os seus eventos para o seu espaço de trabalho. Não altera nada nos seus calendários.",
     "NSCalendarsUsageDescription": "O Flowplan lê os calendários que escolher e traz os seus eventos para o seu espaço de trabalho. Não altera nada nos seus calendários."
