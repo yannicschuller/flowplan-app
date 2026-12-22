@@ -142,5 +142,6 @@
   "phrase.stopTimer": "",
   "phrase.startFocus": "",
   "plist.NSHealthUpdateUsageDescription": "",
+  "plist.NSHealthShareUsageDescription": "",
   "plist.NSMicrophoneUsageDescription": ""
 }
