@@ -66,6 +66,9 @@ jobs:
       PUSH_RELAY_URL: ${{ vars.PUSH_RELAY_URL }}
       IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
       SIGNED: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && vars.IOS_TEAM_ID != '' }}
+      # "0" builds without the Apple Watch app (app.config.ts, fastlane/Fastfile):
+      # for signed builds until iOS setup has made the watch's profiles.
+      FLOWPLAN_WATCH: ${{ vars.FLOWPLAN_WATCH }}
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v7
