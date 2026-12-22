@@ -1,0 +1,8 @@
+{
+  "pairId": "bb9a1d3a-9f27-4f4a-9b6b-8335f32d50a3",
+  "secret": "test-secret",
+  "code": "53PQZ3WE",
+  "url": "https://flowplan.example/#settings/displays/pair/53PQZ3WE",
+  "expiresAt": 1797903167161,
+  "pollMs": 3000
+}

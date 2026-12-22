@@ -1,0 +1,66 @@
+{
+  "id": "announcements",
+  "type": "announcements",
+  "title": "Neues im Haus",
+  "rev": "7cdce084",
+  "updatedAt": 0,
+  "body": {
+    "items": [
+      {
+        "id": "a1",
+        "title": "Weihnachtsfeier am Donnerstag",
+        "author": "Anna Berg",
+        "at": 1797891767111,
+        "imageUrl": "/api/display/media/photo",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Treffpunkt 17 Uhr im Foyer. Partner sind willkommen."
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "items": [
+              {
+                "spans": [
+                  {
+                    "text": "Buffet ab 18 Uhr"
+                  }
+                ],
+                "depth": 0
+              },
+              {
+                "spans": [
+                  {
+                    "text": "Bitte bis Mittwoch zusagen",
+                    "bold": true
+                  }
+                ],
+                "depth": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "a2",
+        "title": "Neue Parkplätze",
+        "at": 1797729767111,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Hinter Halle 3 gibt es zwölf neue Plätze."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

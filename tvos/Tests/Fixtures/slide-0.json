@@ -1,0 +1,23 @@
+{
+  "index": 0,
+  "type": "slide",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "spans": [
+        {
+          "text": "Quartalsbericht"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Q4, Stand Dezember"
+        }
+      ]
+    }
+  ]
+}

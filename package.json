@@ -71,7 +71,7 @@
     "start": "expo start --dev-client",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && node --import tsx --test test/*.test.ts && node --check scripts/icons.mjs && node --check scripts/screenshots.mjs && node --check scripts/store-images.mjs && node --check scripts/devices.mjs && node --check scripts/frame.mjs && node --check scripts/preview-video.mjs && node --check scripts/store-style.mjs && node --check scripts/store-flowplan.mjs && node --check scripts/store-captures.mjs && node --check scripts/store-widgets.mjs && node --check scripts/store-export.mjs && node --check tools/display-mock.mjs",
+    "check": "tsc --noEmit && node --import tsx --test test/*.test.ts && node --check scripts/icons.mjs && node --check scripts/screenshots.mjs && node --check scripts/store-images.mjs && node --check scripts/devices.mjs && node --check scripts/frame.mjs && node --check scripts/preview-video.mjs && node --check scripts/store-style.mjs && node --check scripts/store-flowplan.mjs && node --check scripts/store-captures.mjs && node --check scripts/store-widgets.mjs && node --check scripts/store-export.mjs && node --check tools/display-mock.mjs && node --check tvos/scripts/project.mjs && node --check tvos/scripts/brand-assets.mjs && node --check tvos/scripts/fixtures.mjs",
     "check:offline": "node --import tsx scripts/offline-e2e.mts",
     "prebuild": "expo prebuild --clean --no-install",
     "ios": "expo run:ios",
@@ -84,7 +84,12 @@
     "store:captures": "node scripts/store-captures.mjs",
     "store:editor": "cd tools/store-editor && npm install --no-audit --no-fund && npm run dev -- --port 3300",
     "store:export": "node scripts/store-export.mjs",
-    "preview": "node scripts/preview-video.mjs"
+    "preview": "node scripts/preview-video.mjs",
+    "tvos": "node tvos/scripts/project.mjs",
+    "tvos:build": "node tvos/scripts/project.mjs && xcodebuild -project \"tvos/Flowplan TV.xcodeproj\" -scheme Flowplan -configuration Debug -destination \"generic/platform=tvOS Simulator\" -derivedDataPath tvos/build CODE_SIGNING_ALLOWED=NO build",
+    "tvos:test": "node tvos/scripts/project.mjs && xcodebuild -project \"tvos/Flowplan TV.xcodeproj\" -scheme Flowplan -destination \"platform=tvOS Simulator,name=${TVOS_SIMULATOR:-Apple TV 4K (3rd generation)}\" -derivedDataPath tvos/build CODE_SIGNING_ALLOWED=NO test",
+    "tvos:icons": "node tvos/scripts/brand-assets.mjs",
+    "tvos:fixtures": "node tvos/scripts/fixtures.mjs"
   },
   "expo": {
     "autolinking": {
