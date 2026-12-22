@@ -8,8 +8,9 @@ import { appLinkHosts, APP_LINK_PATHS } from "./src/app-link-hosts";
 
 // The native texts of the widgets, controls and App Shortcuts (German,
 // English, Spanish, French, Hindi, Polish, European Portuguese, Russian,
-// Simplified Chinese): Localizable.strings of the app and the widget extension.
-type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh";
+// Simplified and Traditional Chinese): Localizable.strings of the app and the
+// widget extension.
+type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh" | "zh-Hant";
 const nativeStrings = require("./plugins/widget-suite/strings") as {
   strings: Record<string, Record<Lang, string>>;
   gallery: Record<string, { label: string[]; description: string[] }>;
@@ -31,7 +32,10 @@ const PUSH_PLACEHOLDER = {
   pt: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nova notificação" },
   ru: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Новое уведомление" },
   zh: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
+  "zh-Hant": { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
 } as const;
+// The calendar permission's text (English; translations in locales/*.json).
+const DEVICE_CALENDARS_TEXT = "Flowplan reads the calendars you choose and brings their events into your workspace. It never changes anything in your calendars.";
 const locale = (lang: Lang) => {
   const json = JSON.parse(readFileSync(`./locales/${lang}.json`, "utf8")) as { ios: Record<string, string>; android: Record<string, string> };
   return {
@@ -114,6 +118,11 @@ const APP_GROUP = `group.${IOS_BUNDLE_ID}`;
 // in the App Group like the others. Not in personal builds (no App Group
 // of their own); FLOWPLAN_IOS_BROADCAST=0 leaves it out.
 const BROADCAST = WIDGETS && !PERSONAL && process.env.FLOWPLAN_IOS_BROADCAST !== "0";
+// The Apple Watch app (flowplan#1471, plugins/with-watch.js): a watchOS
+// target with its complications, App IDs of their own, embedded in the
+// iPhone app. Not in personal builds (no App Group, no HealthKit with a free
+// account); FLOWPLAN_WATCH=0 leaves it out.
+const WATCH = WIDGETS && !PERSONAL && process.env.FLOWPLAN_WATCH !== "0";
 const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const BRAND = "#4146e6";
 // Android push needs a Firebase project (README → Push notifications); the
@@ -150,9 +159,10 @@ const config: ExpoConfig = {
   backgroundColor: BACKGROUND.light,
   primaryColor: BRAND,
   // Simplified Chinese as zh-Hans: iOS zh-Hans.lproj, Android
-  // values-b+zh+Hans – used for zh-CN, zh-SG and zh-Hans, not for Traditional
-  // Chinese (zh-Hant, zh-TW, zh-HK), which falls back to English like the
-  // app's own texts (src/i18n.ts → pickLocale). European Portuguese as
+  // values-b+zh+Hans – used for zh-CN, zh-SG and zh-Hans. Traditional Chinese
+  // (Taiwan's usage) as zh-Hant: iOS zh-Hant.lproj, Android values-b+zh+Hant –
+  // used for zh-TW, zh-HK, zh-MO and zh-Hant, like the app's own texts
+  // (src/i18n.ts → pickLocale). European Portuguese as
   // pt-PT: iOS pt-PT.lproj, Android values-b+pt+PT; Brazilian Portuguese
   // devices get it as their nearest Portuguese, as the app's own texts do.
   // Spanish as plain es (es.lproj, values-es): one neutral Spanish for Spain
@@ -168,6 +178,7 @@ const config: ExpoConfig = {
     "pt-PT": locale("pt"),
     ru: locale("ru"),
     "zh-Hans": locale("zh"),
+    "zh-Hant": locale("zh-Hant"),
   },
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
@@ -177,7 +188,7 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       CFBundleAllowMixedLocalizations: true,
-      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans"],
+      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"],
       // The web app records audio (voice notes: getUserMedia({ audio })) and
       // takes files with <input type=file accept="image/*"> (pages,
       // whiteboard), for which the web view offers "Take Photo or Video";
@@ -200,6 +211,13 @@ const config: ExpoConfig = {
       // An instance in the local network (#62): iOS asks before the app
       // reaches it (local network privacy), over HTTPS or HTTP.
       NSLocalNetworkUsageDescription: "Flowplan connects to your Flowplan instance when it runs in your local network.",
+      // Device calendars (src/native/device-calendars.ts): the chosen
+      // calendars' events go to the instance, read only. iOS 17+ asks for
+      // full access (the only access that can read events), iOS 16 for
+      // calendars; plugins/with-device-calendars.js drops the reminder and
+      // write-only texts expo-calendar's plugin adds.
+      NSCalendarsFullAccessUsageDescription: DEVICE_CALENDARS_TEXT,
+      NSCalendarsUsageDescription: DEVICE_CALENDARS_TEXT,
       // Plain HTTP only in the local network (src/server.ts → plainHttpAllowed):
       // App Transport Security lets IP addresses, names without a dot and
       // .local names through, nothing else (no NSAllowsArbitraryLoads).
@@ -246,6 +264,8 @@ const config: ExpoConfig = {
       "android.permission.POST_PROMOTED_NOTIFICATIONS",
       "android.permission.USE_BIOMETRIC",
       "android.permission.VIBRATE",
+      // Device calendars, read only (src/native/device-calendars.ts).
+      "android.permission.READ_CALENDAR",
       // Hands the downloaded update to Android's installer (modules/flowplan-native AppUpdates.kt).
       ...(ANDROID_UPDATES ? ["android.permission.REQUEST_INSTALL_PACKAGES"] : []),
     ],
@@ -253,6 +273,8 @@ const config: ExpoConfig = {
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.SYSTEM_ALERT_WINDOW",
+      // expo-calendar's plugin declares it; the app never writes to a calendar.
+      "android.permission.WRITE_CALENDAR",
       ...(ANDROID_UPDATES ? [] : ["android.permission.REQUEST_INSTALL_PACKAGES"]),
     ],
     intentFilters: [
@@ -293,6 +315,10 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
   },
   plugins: [
+    // Device calendars, read only: before expo-calendar (mods run
+    // last-added first), so it takes out what expo-calendar adds.
+    "./plugins/with-device-calendars",
+    ["expo-calendar", { calendarPermission: DEVICE_CALENDARS_TEXT }],
     [
       "expo-build-properties",
       {
@@ -359,6 +385,10 @@ const config: ExpoConfig = {
     // iOS: Siri and Shortcuts, the Focus filter and two more controls, on
     // top of the suite (plugins/with-intents.js) – listed before it, so it
     // runs after it.
+    // iOS: the Apple Watch app and its complications (plugins/with-watch.js) –
+    // listed first of these, so it runs after the widget suite linked
+    // AppIntents.framework.
+    WATCH && ["./plugins/with-watch", { appGroup: APP_GROUP, bundleIdentifier: `${IOS_BUNDLE_ID}.watchkitapp` }],
     WIDGETS && "./plugins/with-intents",
     WIDGETS && ["./plugins/with-widget-suite", { apsEnvironment: PERSONAL ? null : APS_ENVIRONMENT }],
     // iOS: the share extension (links, text, images and PDFs from other apps
@@ -530,13 +560,17 @@ const config: ExpoConfig = {
       },
     ],
     "./plugins/with-managed-config",
-    // Android: static app shortcuts, the share sheet's name for several files.
+    // Android: static app shortcuts with the App Actions of the Assistant,
+    // the share sheet's name for several files.
     "./plugins/with-android-extras",
     // Android: trusts the CAs the person installed besides the system's
     // (self-hosted instances, #271); plain HTTP stays as it is.
     "./plugins/with-network-security",
     // iPad: several windows and Handoff of the open page (modules/flowplan-ipad).
     "./plugins/with-ipad",
+    // Android tablets, foldables and ChromeOS: several windows and the
+    // keyboard shortcut overlay (modules/flowplan-android's Windows.kt).
+    "./plugins/with-android-windows",
     "./plugins/with-android-signing",
     // Android: the push relay's messages are decrypted by modules/flowplan-push
     // (the only FCM service).
@@ -560,6 +594,8 @@ const config: ExpoConfig = {
     pushRelay: PUSH_RELAY,
     // iOS: the broadcast extension for screen sharing is built in (src/native/calls.ts).
     broadcast: BROADCAST,
+    // iOS: the Apple Watch app is built in (src/native/watch.ts).
+    watch: WATCH,
     // Android outside the stores: look for a newer APK on the website and
     // install it (src/android-update.ts); FLOWPLAN_ANDROID_UPDATES=0 for a store build.
     androidUpdates: ANDROID_UPDATES,

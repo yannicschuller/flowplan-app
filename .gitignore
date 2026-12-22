@@ -31,3 +31,7 @@ fastlane/test_output
 
 store/.cache
 test-results
+
+# Gradle output of local Expo modules
+modules/*/android/build/
+modules/*/android/.gradle/

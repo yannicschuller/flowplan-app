@@ -13,11 +13,12 @@
 //   opens an address of the instance in the browser (a configuration
 //   profile installs only from Safari) and has the app record a voice
 //   note (src/voice-bridge.ts; lib/native-app.ts in Flowplan); where the
-//   device can (iOS, Vision) it reads the handwriting of the page's ink
-//   (recognizeInk, src/ink-bridge.ts) and answers with the event
-//   "flowplan:ink-recognized"; on iOS with the on-device AI module
-//   (modules/flowplan-ai) window.FlowplanApp.ai – Apple's on-device model
-//   for the page's light AI actions (src/ai-bridge.ts), answering with the
+//   device can (iOS: Vision; Android: ML Kit Digital Ink Recognition) it
+//   reads the handwriting of the page's ink (recognizeInk, src/ink-bridge.ts)
+//   and answers with the event "flowplan:ink-recognized"; with the on-device
+//   AI module (modules/flowplan-ai) window.FlowplanApp.ai – Apple's on-device
+//   model on iOS, Gemini Nano on Android – for the page's light AI actions
+//   (src/ai-bridge.ts), answering with the
 //   event "flowplan:ai"; and it opens the app's profiles (openProfiles: switch
 //   to or add another instance, or – for a profile never signed in – change
 //   its address; the sign-in pages' "Other server?", #69), with the page's
@@ -48,6 +49,10 @@
 //   "24-Hour Time"), which the page's "Time format: Automatic" follows;
 //   a change (back in the foreground) comes as the event "flowplan:clock"
 //   with the new value (clockScript) – an instance from before ignores both;
+//   and it keeps the secrets of the page's locks behind Face ID, Touch ID
+//   or the fingerprint (biometricUnlock, src/biometric-unlock.ts), with a
+//   token only this top frame's bridge knows, answering with the event
+//   "flowplan:biometric";
 // - on iOS the offline copy: window.FlowplanApp.offline, the caches the
 //   page's offline module fills, kept by the app, and the loader that runs
 //   the stored page without a connection (src/offline/loader.ts);
@@ -64,6 +69,7 @@
 // - no zooming into form fields on iOS (it zooms into text below 16px).
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
+import { postFromApp } from "./bridge-token";
 
 export type PageMessage =
   // insets: what the web view reports as env(safe-area-inset-*); safeAreas:
@@ -128,6 +134,7 @@ export type PageMessage =
   // checks it), and the person's "Animations" (src/motion.ts parseMotion).
   | { type: "offlineStatus"; status: unknown }
   | { type: "motion"; value: unknown }
+
   // "Print / PDF" (#424): the page's lean print copy as one HTML document,
   // for the system's print dialog (print.ts printRequest checks it).
   | { type: "print"; html: unknown; title?: unknown; paper?: unknown }
@@ -137,7 +144,10 @@ export type PageMessage =
   // callToken: the instance's call token for the app (flowplan#955), not the bridge's token.
   | { type: "callJoin"; kind: unknown; id: unknown; token: unknown; callToken?: unknown }
   | { type: "callProxy"; id: unknown; status: unknown; body: unknown; token: unknown }
-  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown };
+  | { type: "callStream"; id: unknown; event: unknown; data?: unknown; token: unknown }
+  // "Mit Face ID entsperren" (biometric-unlock.ts checks it): the page's
+  // call of window.FlowplanApp.biometricUnlock with the top frame's token.
+  | { type: "biometric"; id: unknown; op: unknown; slot?: unknown; secret?: unknown; token: unknown };
 
 export function parsePageMessage(data: string): PageMessage | null {
   try {
@@ -158,8 +168,8 @@ export function bridgeScript(options: {
   scanner?: boolean;
   windows?: boolean;
   inkRecognition?: boolean;
-  // iOS: Apple's on-device model (modules/flowplan-ai; availability() says
-  // whether it runs on this device).
+  // The on-device model (modules/flowplan-ai: Apple's on iOS, Gemini Nano on
+  // Android; availability() says whether it runs on this device).
   ai?: boolean;
   // iOS: the app keeps the offline copy (src/offline/loader.ts).
   offline?: boolean;
@@ -174,21 +184,31 @@ export function bridgeScript(options: {
   callToken?: string;
   // The device's clock (flowplan#986): true 24 hours, false 12, null unknown.
   hours24?: boolean | null;
+  // Unlocking with Face ID, Touch ID or the fingerprint (biometric-unlock.ts):
+  // the token of window.FlowplanApp.biometricUnlock, made once per window;
+  // none where the device has no biometrics.
+  biometricToken?: string;
 }) {
   return `(() => {
-  if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;
-  const post = (message) => {
+  // The document's own origin as well: one the instance serves with a
+  // sandbox policy (an uploaded file's preview) keeps the instance's address
+  // but has the opaque origin "null", and gets no bridge.
+  if (window.top !== window || location.origin !== ${JSON.stringify(options.server)} || window.origin !== ${JSON.stringify(options.server)} || window.FlowplanApp) return;${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}
+  // Every message carries the window's token (switcherToken), which only
+  // this top frame's bridge knows: the app takes no message without it
+  // (fromBridge), also not from a frame inside the page.
+  const post = (message) => {${options.switcherToken ? `\n    if (!("token" in message)) message.token = switcherToken;` : ""}
     try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (e) {}
   };
   // The device's clock (flowplan#986); clockScript brings a change.
   let hours24 = ${typeof options.hours24 === "boolean" ? String(options.hours24) : "null"};
   try {
     addEventListener("flowplan:clock", (event) => { hours24 = typeof event.detail === "boolean" ? event.detail : null; }, true);
-  } catch (e) {}${options.switcherToken ? `\n  const switcherToken = ${JSON.stringify(String(options.switcherToken))};` : ""}${
+  } catch (e) {}${
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
       : ""
-  }${options.offline ? offlineScript() : ""}${
+  }${options.biometricToken ? biometricScriptPart(options.biometricToken) : ""}${options.offline ? offlineScript(options.switcherToken) : ""}${
     options.windows
       ? `
   // Whether this window can open another one now (windowsScript: the app
@@ -284,7 +304,7 @@ export function bridgeScript(options: {
         ? `
     scanDocument: (target) => post({ type: "scanDocument", pageId: String((target && target.pageId) || ""), rowId: target && target.rowId ? String(target.rowId) : undefined }),`
         : ""
-    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}
+    }${options.inkRecognition ? `\n    recognizeInk,` : ""}${options.ai ? `\n    ai,` : ""}${options.biometricToken ? `\n    biometricUnlock,` : ""}
     quickCapture: () => post({ type: "quickCapture" }),
     openInBrowser: (url) => post({ type: "openInBrowser", url: String(url) }),
     signIn: (via) => post({ type: "signIn", via: via === "sso" ? "sso" : null }),
@@ -354,7 +374,7 @@ ${options.platform === "android" ? androidSafeAreas : ""}
     reportMotion();
     const page = document.scrollingElement || document.documentElement;
     const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
-    const message = JSON.stringify({
+    const data = {
       type: "edges",
       top: row(1) || base,
       bottom: row(innerHeight - 2) || base,
@@ -369,10 +389,11 @@ ${options.platform === "android" ? androidSafeAreas : ""}
       insets: safeInsets(),
       safeAreas,` : ""
       }
-    });
+    };
+    const message = JSON.stringify(data);
     if (message === last) return;
     last = message;
-    try { window.ReactNativeWebView.postMessage(message); } catch (e) {}
+    post(data);
   };
   const changed = () => {
     if (frame) return;
@@ -389,6 +410,37 @@ ${options.platform === "android" ? androidSafeAreas : ""}
   changed();
 })();
 true;`;
+}
+
+// window.FlowplanApp.biometricUnlock (biometric-unlock.ts): every call
+// waits for the event "flowplan:biometric" { id, ok, result | code }; a
+// failure rejects with an Error whose code is "cancelled", "unavailable",
+// "missing", "busy", "refused" or "failed".
+function biometricScriptPart(token: string) {
+  return `
+  const biometricToken = ${JSON.stringify(String(token))};
+  const biometricPending = new Map();
+  let biometricCount = 0;
+  addEventListener("flowplan:biometric", (event) => {
+    const detail = event.detail || {};
+    const entry = biometricPending.get(detail.id);
+    if (!entry) return;
+    biometricPending.delete(detail.id);
+    if (detail.ok === true) entry.resolve(detail.result);
+    else entry.reject(Object.assign(new Error(String(detail.code || "failed")), { code: String(detail.code || "failed") }));
+  }, true);
+  const biometricCall = (op, slot, secret) => new Promise((resolve, reject) => {
+    const id = "b" + ++biometricCount;
+    biometricPending.set(id, { resolve, reject });
+    post({ type: "biometric", id, op, slot: slot === undefined ? undefined : String(slot), secret: secret === undefined ? undefined : String(secret), token: biometricToken });
+  });
+  const biometricUnlock = Object.freeze({
+    version: 1,
+    status: () => biometricCall("status"),
+    save: (slot, secret) => biometricCall("save", slot, secret).then(() => undefined),
+    read: (slot) => biometricCall("read", slot).then((result) => result && result.secret),
+    remove: (slot) => biometricCall("remove", slot).then(() => undefined),
+  });`;
 }
 
 // Android: who keeps the page clear of the system bars (src/safe-areas.ts).
@@ -445,7 +497,7 @@ export function safeAreasScript(mode: "app" | "page") {
 // Registers this installation for the page's session (lib/mobile-devices.ts
 // in Flowplan); the answer comes back as a "registered" message. Instances
 // without the endpoint answer 404 – the app then simply has no widgets data.
-export function registerScript(body: Record<string, unknown>) {
+export function registerScript(body: Record<string, unknown>, token?: string) {
   return `(async () => {
   try {
     const response = await fetch("/api/mobile/register", {
@@ -455,9 +507,9 @@ export function registerScript(body: Record<string, unknown>) {
       body: JSON.stringify(${JSON.stringify(body)}),
     });
     const answer = await response.json().catch(() => null);
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "registered", status: response.status, body: answer }));
+    ${postFromApp(`{ type: "registered", status: response.status, body: answer }`, token)};
   } catch (e) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "registered", status: 0, body: null }));
+    ${postFromApp(`{ type: "registered", status: 0, body: null }`, token)};
   }
 })();
 true;`;
@@ -483,10 +535,12 @@ export function pencilScript(action: { gesture: string; preferred: string }) {
 }
 
 // Signs the web view out of the instance (Settings → forget the server).
-export const signOutScript = `fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
+export function signOutScript(token?: string) {
+  return `fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
   .catch(() => {})
-  .then(() => window.ReactNativeWebView.postMessage(JSON.stringify({ type: "signedOut" })));
+  .then(() => ${postFromApp(`{ type: "signedOut" }`, token)});
 true;`;
+}
 
 export function unregisterScript(installationId: string) {
   return `fetch("/api/mobile/unregister", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(${JSON.stringify({ installationId })}) }).catch(() => {}); true;`;
@@ -494,7 +548,7 @@ export function unregisterScript(installationId: string) {
 
 // A download the web view cannot do itself (iOS): the page fetches it with its
 // cookies and hands it to the share sheet.
-export function downloadScript(url: string) {
+export function downloadScript(url: string, token?: string) {
   return `(async () => {
   const name = decodeURIComponent((${JSON.stringify(url)}.split("?")[0].split("/").pop()) || "download");
   try {
@@ -508,7 +562,7 @@ export function downloadScript(url: string) {
     reader.onload = () => window.FlowplanApp.saveFile(file, String(reader.result).split(",")[1] || "", blob.type);
     reader.readAsDataURL(blob);
   } catch (e) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "downloadFailed", name }));
+    ${postFromApp(`{ type: "downloadFailed", name }`, token)};
   }
 })();
 true;`;
@@ -518,15 +572,17 @@ true;`;
 // way its interface is built and says whether it did (lib/app-back.ts in
 // Flowplan). Instances without it answer null; the app then uses the web
 // view's history.
-export const backScript = `(() => {
+export function backScript(token?: string) {
+  return `(() => {
   const nav = window.FlowplanNavigation;
   let handled = null;
   if (nav && typeof nav.back === "function") {
     try { handled = nav.back() === true; } catch (e) { handled = false; }
   }
-  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: "back", handled })); } catch (e) {}
+  try { ${postFromApp(`{ type: "back", handled }`, token)}; } catch (e) {}
 })();
 true;`;
+}
 
 // The predictive back gesture's progress for the page (Android; src/back.ts
 // parseBackProgress has checked it). Instances without backProgress ignore it.

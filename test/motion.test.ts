@@ -49,6 +49,7 @@ function runBridge(document: Record<string, unknown>) {
   };
   page.window = page;
   page.top = page;
+  page.origin = server;
   vm.runInNewContext(bridgeScript({ server, platform: "ios", version: "1.0.12" }), page);
   const flush = () => {
     while (frames.length) frames.shift()!();

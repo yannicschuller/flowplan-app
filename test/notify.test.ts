@@ -157,6 +157,7 @@ test("the page opens the browser and asks for voice notes through FlowplanApp", 
   const posted: unknown[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (data: string) => posted.push(parsePageMessage(data)) } };
   window.top = window;
+  window.origin = "https://flowplan.example.com";
   const head = script.slice(0, script.indexOf("// Vibrations")) + "})();";
   new Function("window", "location", "navigator", head)(window, { origin: "https://flowplan.example.com" }, {});
   const app = window.FlowplanApp as { openInBrowser: (url: unknown) => void; recordVoiceNote: (request: unknown) => void };

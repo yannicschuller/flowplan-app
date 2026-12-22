@@ -1,7 +1,7 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["FlowplanNativeModule"],
+    "modules": ["FlowplanNativeModule", "FlowplanWatchModule"],
     "appDelegateSubscribers": ["FlowplanNativeAppDelegate"]
   },
   "android": {

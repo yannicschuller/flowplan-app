@@ -17,12 +17,15 @@
 //
 // Only paths of the instance's own app files (/_next/static, /fonts.css,
 // /fonts, /icons) are looked up; the app checks them again.
+import { postFromApp } from "../bridge-token";
+
 export const ANSWER_EVENT = "flowplan:offline-answer";
 export const REACHED_EVENT = "flowplan:offline-reached";
 export const REFRESH_EVENT = "flowplan:offline-refresh";
 
-// A fragment of the bridge script: `post` sends a message to the app.
-export function offlineScript() {
+// A fragment of the bridge script: `post` sends a message to the app, with
+// the window's token (bridge-token.ts).
+export function offlineScript(token?: string) {
   return `
   const offlineWaiting = new Map();
   let offlineSeq = 0;
@@ -40,7 +43,7 @@ export function offlineScript() {
     const timer = setTimeout(() => { if (offlineWaiting.delete(id)) reject(new Error("timeout")); }, 120000);
     offlineWaiting.set(id, { resolve, reject, timer });
     try {
-      window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({ type: "offline", id, op }, args)));
+      ${postFromApp(`Object.assign({ type: "offline", id, op }, args)`, token)};
     } catch (e) {
       // No app to ask (yet): no answer will come.
       offlineWaiting.delete(id);
@@ -280,15 +283,17 @@ export const refreshScript = `window.dispatchEvent(new Event(${JSON.stringify(RE
 // Back online on the stored page: the app loads the live page once nobody
 // is typing (what is typed offline is kept by the page – IndexedDB and the
 // queue of record changes – and sent after the reload).
-export const returnScript = `(() => {
+export function returnScript(token?: string) {
+  return `(() => {
   const busy = () => {
     const active = document.activeElement;
     return !!active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
   };
   const check = () => {
     if (busy() || document.visibilityState !== "visible") return void setTimeout(check, 3000);
-    try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: "offlineReturn" })); } catch (e) {}
+    try { ${postFromApp(`{ type: "offlineReturn" }`, token)}; } catch (e) {}
   };
   setTimeout(check, 4000);
 })();
 true;`;
+}

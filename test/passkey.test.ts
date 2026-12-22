@@ -105,6 +105,7 @@ test("the page hears the answer; the bridge offers addPasskey", () => {
   const posted: string[] = [];
   const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) } };
   window.top = window;
+  window.origin = server;
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", bridgeScript({ server, platform: "ios", version: "1.0.18" }))(
     window,
     { origin: server },

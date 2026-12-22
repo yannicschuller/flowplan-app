@@ -3,9 +3,11 @@
 # Actions → Build → Run workflow, from any branch. Without the store secrets
 # the builds are unsigned (an .ipa for inspection, a simulator app, APK and
 # AAB); with them they are signed and can go to TestFlight and Play's
-# internal testing track. The release workflow uses the same jobs.
+# internal testing track. The release workflow uses the same jobs. The Apple
+# TV app (tvos/) is built only with "tvos" on: signed with the same secrets
+# (its profile from iOS setup with "tvos" on), unsigned without them.
 name: Build
-run-name: "Build · ${{ inputs.platform }} · ${{ github.ref_name }}${{ inputs.upload && ' · upload' || '' }}"
+run-name: "Build · ${{ inputs.platform }}${{ inputs.tvos && ' + Apple TV' || '' }} · ${{ github.ref_name }}${{ inputs.upload && ' · upload' || '' }}"
 
 on:
   workflow_dispatch:
@@ -23,6 +25,10 @@ on:
         description: "Upload signed builds to TestFlight and Play internal testing (needs the secrets)"
         type: boolean
         default: false
+      tvos:
+        description: "Also build the Apple TV app (tvos/); with upload, to TestFlight"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       platform:
@@ -32,6 +38,9 @@ on:
         type: string
         default: "0"
       upload:
+        type: boolean
+        default: false
+      tvos:
         type: boolean
         default: false
       ref:
@@ -66,6 +75,9 @@ jobs:
       PUSH_RELAY_URL: ${{ vars.PUSH_RELAY_URL }}
       IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
       SIGNED: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && vars.IOS_TEAM_ID != '' }}
+      # "0" builds without the Apple Watch app (app.config.ts, fastlane/Fastfile):
+      # for signed builds until iOS setup has made the watch's profiles.
+      FLOWPLAN_WATCH: ${{ vars.FLOWPLAN_WATCH }}
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v7
@@ -132,6 +144,10 @@ jobs:
           IOS_NOTIFICATIONS_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_NOTIFICATIONS_PROVISIONING_PROFILE_NAME }}
           IOS_BROADCAST_PROVISIONING_PROFILE: ${{ secrets.IOS_BROADCAST_PROVISIONING_PROFILE }}
           IOS_BROADCAST_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_BROADCAST_PROVISIONING_PROFILE_NAME }}
+          IOS_WATCH_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
+          IOS_WATCH_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_WATCH_PROVISIONING_PROFILE_NAME }}
+          IOS_WATCH_WIDGETS_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_WIDGETS_PROVISIONING_PROFILE }}
+          IOS_WATCH_WIDGETS_PROVISIONING_PROFILE_NAME: ${{ vars.IOS_WATCH_WIDGETS_PROVISIONING_PROFILE_NAME }}
         run: bundle exec fastlane ios ${{ inputs.upload && 'beta' || 'build' }}
       - name: Unsigned build
         if: env.SIGNED != 'true'
@@ -144,8 +160,10 @@ jobs:
           mkdir -p ios/build/Payload
           cp -R ios/build/Flowplan.xcarchive/Products/Applications/Flowplan.app ios/build/Payload/
           (cd ios/build && zip -qry Flowplan.ipa Payload)
+          # The destination alone, no -sdk: -sdk iphonesimulator would build the
+          # embedded Apple Watch app (plugins/with-watch.js) with the iPhone's SDK.
           xcodebuild -workspace ios/Flowplan.xcworkspace -scheme Flowplan -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO build | tail -n 10
           (cd ios/build/sim/Build/Products/Release-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/ios/build/Flowplan-simulator.zip" Flowplan.app)
       - name: Name the files
@@ -158,6 +176,84 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: flowplan-ios-${{ inputs.release != '' && format('v{0}', inputs.release) || github.sha }}
+          path: out/*
+          retention-days: 14
+      - name: Attach to the release
+        if: inputs.release != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/github-release.mjs upload "v${{ inputs.release }}" out/*
+
+  # The Apple TV app (tvos/, README → Apple TV): its own Xcode project from
+  # XcodeGen, same bundle ID and version as the iPhone app. Signed: fastlane
+  # ios tvos_build / tvos_beta (match, platform tvos, after iOS setup with
+  # "tvos" on; otherwise Xcode's cloud signing with the API key).
+  tvos:
+    if: inputs.tvos
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      FLOWPLAN_BUILD: ${{ inputs.build }}
+      IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+      SIGNED: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && vars.IOS_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # The newest stable Xcode on the runner (betas are skipped).
+      - name: Select Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode/Contents/Developer"; fi
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      # LiveKit's Swift package and its binaries, as in CI (ci.yml).
+      - uses: actions/cache@v6
+        with:
+          path: tvos/build/spm
+          key: tvos-spm-${{ runner.os }}-${{ hashFiles('tvos/project.yml', 'tvos/Package.resolved') }}
+          restore-keys: tvos-spm-${{ runner.os }}-
+      - name: Signed build${{ inputs.upload && ' and TestFlight' || '' }}
+        if: env.SIGNED == 'true'
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_GIT_URL: ${{ vars.MATCH_GIT_URL || 'https://github.com/yannicschuller/flowplan-certificates.git' }}
+        run: bundle exec fastlane ios ${{ inputs.upload && 'tvos_beta' || 'tvos_build' }}
+      - name: Unsigned build
+        if: env.SIGNED != 'true'
+        run: |
+          set -o pipefail
+          node tvos/scripts/project.mjs
+          xcodebuild -project "tvos/Flowplan TV.xcodeproj" -scheme Flowplan -configuration Release \
+            -destination 'generic/platform=tvOS' -archivePath tvos/build/Flowplan.xcarchive \
+            -derivedDataPath tvos/build/release -clonedSourcePackagesDirPath tvos/build/spm -packageAuthorizationProvider netrc \
+            CODE_SIGNING_ALLOWED=NO archive | tail -n 30
+          # An .ipa without a signature: for inspection or re-signing, not for devices.
+          mkdir -p tvos/build/Payload
+          cp -R tvos/build/Flowplan.xcarchive/Products/Applications/Flowplan.app tvos/build/Payload/
+          (cd tvos/build && zip -qry Flowplan-tvOS.ipa Payload)
+      - name: Name the files
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          suffix=$([ "$SIGNED" = true ] && echo "" || echo "-unsigned")
+          mkdir -p out
+          cp tvos/build/Flowplan-tvOS.ipa "out/Flowplan-$version-tvos$suffix.ipa"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flowplan-tvos-${{ inputs.release != '' && format('v{0}', inputs.release) || github.sha }}
           path: out/*
           retention-days: 14
       - name: Attach to the release

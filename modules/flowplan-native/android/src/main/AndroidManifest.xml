@@ -11,6 +11,18 @@
         <action android:name="android.service.quicksettings.action.QS_TILE" />
       </intent-filter>
     </service>
+    <!-- "Timer" in Quick Settings: starts and stops the timer (TimerTileService.kt, flowplan#1467). -->
+    <service
+      android:name="app.flowplan.nativeshell.TimerTileService"
+      android:exported="true"
+      android:icon="@drawable/flowplan_tile_timer"
+      android:label="@string/flowplan_tile_timer"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+      <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+    </service>
     <!-- The downloaded update for Android's installer (AppUpdates.kt, src/android-update.ts). -->
     <provider
       android:name="app.flowplan.nativeshell.UpdateFileProvider"

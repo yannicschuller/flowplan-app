@@ -1,7 +1,10 @@
 // The app in several windows on the iPad (Split View, Slide Over, Stage
-// Manager, "Open in new window"). All windows run in one JavaScript runtime,
-// each as its own root component (the app's SceneDelegate starts it with
-// { flowplanWindow: { scene, url } }, plugins/with-ipad.js).
+// Manager, "Open in new window") and on Android tablets, foldables and
+// ChromeOS (split screen, desktop windows; flowplan#1469). All windows run in
+// one JavaScript runtime, each as its own root component (the app's
+// SceneDelegate starts it with { flowplanWindow: { scene, url } },
+// plugins/with-ipad.js; on Android FlowplanWindowActivity,
+// plugins/with-android-windows.js – the main activity has no scene).
 //
 // The first window is the main window: setup, app settings, push, widgets,
 // Live Activities and links from outside belong to it (App.tsx → Root). The
@@ -32,6 +35,17 @@ export function windowRegistry() {
     add(id: string) {
       if (!open.includes(id)) changing(() => open.push(id));
     },
+    // Android: the main activity is the main window also when it comes back
+    // after it was closed and a further window had taken over – links, the
+    // launcher icon and notifications start it. Called while it renders, so
+    // the window that steps back hears it right after.
+    addMain(id: string) {
+      if (open.includes(id)) return;
+      const over = open.length > 0;
+      open.unshift(id);
+      if (over) queueMicrotask(() => listeners.forEach((listener) => listener()));
+      else listeners.forEach((listener) => listener());
+    },
     remove(id: string) {
       urls.delete(id);
       const at = open.indexOf(id);
@@ -60,7 +74,8 @@ export const useAppWindowContext = () => useContext(WindowContext);
 export function useAppWindow(props?: WindowProps["flowplanWindow"]): AppWindow {
   const [id] = useState(() => {
     const id = props?.scene ? `scene-${props.scene}` : `window-${++counter}`;
-    windows.add(id);
+    if (props?.scene) windows.add(id);
+    else windows.addMain(id);
     return id;
   });
   useEffect(() => {

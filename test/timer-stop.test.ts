@@ -70,7 +70,7 @@ test("the Live Activity gets the app's Stop; without it (an instance's push) the
 });
 
 test("Stop, Stopping and Not stopped in every language", () => {
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const) {
     for (const key of ["timerStop", "timerStopping", "timerStopFailed", "timerStopFailedTitle", "timerStopFailedBody"] as const) {
       const text = t(key, {}, lang);
       assert.ok(text && text !== key, `${lang} ${key}`);
@@ -90,7 +90,9 @@ test("Android: the notification's Stop reaches the widget task, which stops the 
   assert.match(kotlin, /putExtra\("clickAction", TIMER_STOP_CLICK\)/);
   assert.match(kotlin, /putExtra\("clickActionData", Bundle\(\)/);
   assert.match(kotlin, /PendingIntent\.getBroadcast\(/);
-  assert.match(kotlin, /if \(options\.stopLabel\.isNotEmpty\(\)\) builder\.addAction\(0, options\.stopLabel, stopIntent\(\)\)/);
+  // The button, in the background also on a watch (flowplan#1471): no interface of its own.
+  assert.match(kotlin, /if \(options\.stopLabel\.isNotEmpty\(\)\) NotificationCompat\.Action\.Builder\(0, options\.stopLabel, stopIntent\(\)\)\.setShowsUserInterface\(false\)\.build\(\)/);
+  assert.match(kotlin, /stop\?\.let \{ builder\.addAction\(it\) \}/);
   assert.match(kotlin, /@Field val stopLabel: String = ""/);
   // Without a widget provider the app opens and stops it (navigation.ts doLink).
   assert.match(kotlin, /flowplan:\/\/do\?action=timer\.stop/);
@@ -99,7 +101,7 @@ test("Android: the notification's Stop reaches the widget task, which stops the 
   assert.match(library, /getStringExtra\("clickAction"\)/);
   assert.match(library, /getBundleExtra\("clickActionData"\)/);
   const task = read("src/native/widget-task.ts");
-  assert.match(task, /widgetAction === "WIDGET_CLICK" && clickAction === TIMER_STOP_CLICK\) return stopTimerFromNotification\(\)/);
+  assert.match(task, /widgetAction === "WIDGET_CLICK" && clickAction === TIMER_STOP_CLICK\) return void \(await stopTimerFromNotification\(\)\)/);
   // Before the configurable widgets' clicks: the provider may be any widget.
   assert.ok(task.indexOf("TIMER_STOP_CLICK) return") < task.indexOf("const kind = kindOfWidget"));
 });

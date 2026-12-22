@@ -184,14 +184,16 @@ test("the app speaks German, English, French and Simplified Chinese", () => {
   assert.equal(pickLocale(["de_DE"]), "de");
   // Simplified Chinese: iOS names the script, Android often only the region.
   for (const tag of ["zh-Hans-CN", "zh-Hans", "zh-CN", "zh_CN", "zh-SG", "zh-Hans-HK", "zh"]) assert.equal(pickLocale([tag, "en"]), "zh", tag);
-  // Traditional Chinese is not "zh": the next language, else English.
-  for (const tag of ["zh-Hant-TW", "zh-Hant-HK", "zh-Hant", "zh-TW", "zh-HK", "zh-MO", "zh_TW"]) {
-    assert.equal(pickLocale([tag]), "en", tag);
-    assert.equal(pickLocale([tag, "de-DE"]), "de", tag);
+  // Traditional Chinese is its own language, never the Simplified "zh".
+  for (const tag of ["zh-Hant-TW", "zh-Hant-HK", "zh-Hant", "zh-TW", "zh-HK", "zh-MO", "zh_TW", "zh_HK", "zh-Hant-MO"]) {
+    assert.equal(pickLocale([tag]), "zh-Hant", tag);
+    assert.equal(pickLocale([tag, "de-DE"]), "zh-Hant", tag);
   }
+  assert.equal(pickLocale(["zh-Hans-TW", "en"]), "zh", "an explicit script wins over the region");
+  assert.equal(pickLocale(["zh-CN", "zh-TW"]), "zh");
   assert.equal(pickLocale(["constructor"]), "en");
   assert.equal(t("redirect", { server: "a", detail: "b" }, "de"), "a leitet auf b weiter. Gib bitte diese Adresse ein.");
-  for (const lang of ["de", "fr", "zh"] as const) {
+  for (const lang of ["de", "fr", "zh", "zh-Hant"] as const) {
     assert.deepEqual(Object.keys(strings[lang]).sort(), Object.keys(strings.en).sort(), `${lang} misses texts`);
     for (const [key, text] of Object.entries(strings[lang]))
       assert.deepEqual(

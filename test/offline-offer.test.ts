@@ -46,6 +46,7 @@ function runBridge(platform: "ios" | "android") {
   };
   page.window = page;
   page.top = page;
+  page.origin = server;
   vm.runInNewContext(bridgeScript({ server, platform, version: "1.0.12" }), page);
   return { app: page.FlowplanApp as { offlineStatus?: (status: unknown) => void }, posted };
 }

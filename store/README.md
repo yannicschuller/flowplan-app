@@ -1,6 +1,6 @@
 # Store material
 
-Everything for the App Store and Google Play listings, in German (`de-DE`), English (`en-US`), Spanish (`es-ES` in both, one neutral Spanish for Spain and Latin America), French (`fr-FR`), Hindi (App Store `hi`, Google Play `hi-IN`), Polish (App Store `pl`, Google Play `pl-PL`), European Portuguese (`pt-PT` in both), Russian (App Store `ru`, Google Play `ru-RU`) and Simplified Chinese (App Store `zh-Hans`, Google Play `zh-CN` – the names `deliver` and `supply` use for them). The folders follow the layout fastlane reads:
+Everything for the App Store and Google Play listings, in German (`de-DE`), English (`en-US`), Spanish (`es-ES` in both, one neutral Spanish for Spain and Latin America), French (`fr-FR`), Hindi (App Store `hi`, Google Play `hi-IN`), Polish (App Store `pl`, Google Play `pl-PL`), European Portuguese (`pt-PT` in both), Russian (App Store `ru`, Google Play `ru-RU`), Simplified Chinese (App Store `zh-Hans`, Google Play `zh-CN`) and Traditional Chinese (App Store `zh-Hant`, Google Play `zh-TW` – the names `deliver` and `supply` use for them). The folders follow the layout fastlane reads:
 
 - `app-store/` for `deliver` (`fastlane ios metadata`);
 - `google-play/` for `supply` (`fastlane android metadata`).
@@ -35,9 +35,9 @@ Spanish, Hindi, Polish, European Portuguese and Russian have their texts (name, 
 
 ## Simplified Chinese
 
-The listing has a Simplified Chinese localization: `app-store/zh-Hans/` (App Store Connect: *Chinese (Simplified)*, *Chinesisch (vereinfacht)*) and `google-play/zh-CN/` (Play Console: *Chinese (Simplified) – zh-CN*). The app speaks it too (main README → Languages); Traditional Chinese devices get the English app, and there is no Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`) listing.
+The listing has a Simplified Chinese localization: `app-store/zh-Hans/` (App Store Connect: *Chinese (Simplified)*, *Chinesisch (vereinfacht)*) and `google-play/zh-CN/` (Play Console: *Chinese (Simplified) – zh-CN*). The app speaks it too (main README → Languages). Traditional Chinese (Taiwan's usage) has its own listing: `app-store/zh-Hant/` (App Store Connect: *Chinese (Traditional)*) and `google-play/zh-TW/` (Play Console: *Chinese (Traditional) – zh-TW*), texts only so far – no screenshots, creative or preview video of its own yet (`TEXT_ONLY` in `test/store.test.ts`), so both stores show the en-US screenshots there.
 
-- **App Store.** `fastlane ios metadata` (or iOS setup with *listing*) creates the `zh-Hans` localization of the version and its texts and screenshots like any other language; `fastlane ios creative` places `creative/zh-Hans/universal.png` and `fastlane ios previews` uploads `preview/zh-Hans/`. Which localization a storefront shows depends on the storefront's languages and the device's language – check App Store Connect Help → *App Store localizations*: where a storefront (e.g. Taiwan, Hong Kong, Macao) lists only Traditional Chinese, readers there may see the English listing until a `zh-Hant` localization exists.
+- **App Store.** `fastlane ios metadata` (or iOS setup with *listing*) creates the `zh-Hans` localization of the version and its texts and screenshots like any other language; `fastlane ios creative` places `creative/zh-Hans/universal.png` and `fastlane ios previews` uploads `preview/zh-Hans/`. Which localization a storefront shows depends on the storefront's languages and the device's language – check App Store Connect Help → *App Store localizations*: where a storefront (e.g. Taiwan, Hong Kong, Macao) lists only Traditional Chinese, readers there see the `zh-Hant` localization (texts only; the screenshots are the en-US ones until `zh-Hant` has its own).
 - **Mainland China stays excluded.** An app in the App Store of China mainland needs an ICP filing number, which Flowplan does not have. Availability is set **by hand**, fastlane does not touch it: App Store Connect → the app → *Pricing and Availability* (*Preise und Verfügbarkeit*) → *Country or Region Availability* → *Edit* → untick **China mainland** (*China (Festland)*) → *Done* → *Save*. Check it again when "all countries or regions" is chosen anew (One-click setup → What stays in the browser, step 6). Taiwan, Hong Kong, Macao, Singapore and every other country stay on.
 - **Google Play** is not offered in mainland China, so nothing is excluded there. `fastlane android metadata` uploads `google-play/zh-CN/` (Play Console → *Grow users → Store presence → Main store listing → Manage translations* shows it); Play shows it to people whose device language is Simplified Chinese.
 - **Preview video:** `app-store/preview/zh-Hans/flowplan-preview-iphone.mp4` and `preview/flowplan-zh.gif` exist (see [Preview video](#preview-video)); `fastlane ios previews` (iOS setup with *previews*) uploads the video. Not in Chinese yet: Play's promo video (`google-play/zh-CN/video.txt` is empty like the others).
@@ -172,6 +172,7 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
 | `creative` | off | Product page header and search results image onto the version (iOS 27): `universal.png` for both |
 | `previews` | off | App Preview video of every language onto the version (iPhone 6.9″), poster frame at 5 s |
 | `submit` | off | Submit the version for review; needs a processed build of that version in TestFlight. Once Apple approves it, it is released to everyone automatically. With *creative* or *previews* on, only after every asset is placed and every video processed |
+| `tvos` | off | Also the Apple TV app: its App Store profile (match, platform `tvos`, with *signing*) and its listing from `app-store-tvos` (with *listing*; see [Apple TV](#apple-tv)) |
 
 **Only the creative assets and preview videos** (e.g. after `npm run preview` or a new `universal.png`): `identifiers`, `signing`, `listing` and `submit` off, `creative` and `previews` on (`screenshots` and `force_profiles` then do nothing). The version must already exist with its localizations (a run with *listing* creates them).
 
@@ -207,6 +208,23 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
    - *User-Generated Content*. Flowplan has comments, shared pages and public share links, so the honest answer is probably *Yes*.
 6. **Pricing and Availability:** price **Free** (USD 0.00), all countries or regions **except China mainland** (no ICP filing; see [Simplified Chinese](#simplified-chinese)).
 7. **Submit:** choose the build on the version page and press *Add for Review* → *Submit*, or run iOS setup with *submit* on.
+
+## Apple TV
+
+The Apple TV app (main README → Apple TV) is the same app record as the iPhone app: same bundle ID `app.flowplan.mobile`, SKU and Apple ID, with the **tvOS platform added** to it (App Store Connect Help → *Add platforms*). Once two platform versions are approved, the app is a universal purchase and a platform can no longer be removed. What belongs to the app record – name, subtitle, privacy policy URL, categories, age rating, App Privacy – is shared with iOS and set by the iOS listing. The tvOS version has its own description, keywords, promotional text, URLs, copyright, review notes and screenshots, in [`app-store-tvos/`](app-store-tvos) (same language folders as `app-store/`, checked by `test/store.test.ts`):
+
+| What | Where |
+| --- | --- |
+| Description, keywords, promotional text, support and marketing URL | `app-store-tvos/<locale>/*.txt` (no `release_notes.txt` for the first tvOS version; add one from the second on) |
+| Copyright | `app-store-tvos/copyright.txt` |
+| Notes for App Review: how to get a paired display | `app-store-tvos/review_information/` (demo account and contact: the same secrets as iOS) |
+| Apple TV screenshots, 3840×2160 (Apple also takes 1920×1080; 1 to 10) | `app-store-tvos/screenshots/<locale>/NN-name-appletv.png`: room, dashboard, meeting notes, presenting, board |
+
+The app icon (layered, App Store icon 1280×768) and the Top Shelf images are in the app's asset catalog (`npm run tvos:icons`), not in App Store Connect.
+
+**Screenshots** come from the display mock in an Apple TV 4K simulator: `npm run tvos:build`, then `npm run tvos:screenshots -- --device <udid>` (`--locales de-DE,fr-FR` for a part). The mock answers in the listing's language (`/mock/lang/<code>`, texts in `tools/display-mock-store.mjs`), the app speaks it after pairing, and a zone is chosen in which it is about ten in the morning. Traditional Chinese has texts only, like its iPhone listing.
+
+**Upload:** `fastlane ios tvos_metadata`, or iOS setup with *tvos* and *listing* on. It uploads only after the tvOS platform exists; until then the run ends with that browser step. Nothing is submitted: the tvOS version goes to review in the browser (App Store Connect → the tvOS version → *Add for Review*), with a processed tvOS build from TestFlight (Actions → Build with *tvos* and *upload* on).
 
 ## App Review: demo account and contact
 
@@ -324,7 +342,7 @@ Apple and Google, however, count the data that the developer's own service recei
    - **Configurable widgets**: add each of the ten without changing anything (it works with its defaults; *Key figure* and *Deadline* ask for a page), then edit its settings (iOS: long press → Edit Widget, lists come from the instance; Android: long press → settings). Check off a task, a habit (also in *My day*), start and stop the timer – on the home screen, without opening the app. Every data widget shows when it was last updated at the bottom; a large *Tasks* fills its rows. Widgets of the old kinds (*Database counter*, *Continue reading*, *Next appointment*) already on a screen still work. Sign out in the page: every widget says *Open Flowplan to sign in* and keeps its settings; sign in again: they fill at once. Switch profiles: nothing of the other instance stays;
    - **Live Activities / ongoing notifications**: start focus (Control Center or quick action), a meeting in a calendar view that runs now (*Open notes*), an import (indeterminate bar), a voice memo (lock the screen, *Stop* from the lock screen); as an administrator an incident (e.g. a failed backup) appears and ends when it is fixed;
    - **Siri / Shortcuts** in German, English, French, Simplified Chinese: "Notiz zu Flowplan hinzufügen", "Was steht heute in Flowplan an", "Timer in Flowplan starten", "在 Flowplan 中添加笔记", "Flowplan 今天有什么安排";
-   - **Simplified Chinese** (iPhone set to 简体中文, Android to 中文（简体）): the app's screens, widgets, notifications, share sheet and permission prompts are Chinese; set to 繁體中文 they are English; Control Center controls and the Action button (iOS 18); Android Quick Settings tile *New note*;
+   - **Simplified Chinese** (iPhone set to 简体中文, Android to 中文（简体）): the app's screens, widgets, notifications, share sheet and permission prompts are Chinese; set to 繁體中文 they are Traditional Chinese; Control Center controls and the Action button (iOS 18); Android Quick Settings tile *New note*;
    - **Back**: the swipe from the left edge (iOS) and Android's back close an open dialog or menu first, then go from a record to its database, from a settings section to the overview and from a page to the previous one; on the start page the iOS gesture is off and Android's back leaves the app;
    - sharing into Flowplan (Android);
    - dark mode.

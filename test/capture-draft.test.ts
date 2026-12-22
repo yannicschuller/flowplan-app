@@ -75,7 +75,7 @@ test("the chips in the person's language, in the order of My tasks", () => {
   assert.deepEqual(draftChips({ ...draft, due: null, repeat: null, reminder: { at: `${today}T17:30`, offset: 0 } }, today, "en").map((c) => c.label), ["🔔 17:30"]);
   assert.deepEqual(draftChips(null, today, "en"), []);
   // Every language has the words of the repeat chip.
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"] as const)
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const)
     for (const rule of [
       { rule: "", freq: "daily" as const, interval: 1 },
       { rule: "", freq: "daily" as const, interval: 3 },

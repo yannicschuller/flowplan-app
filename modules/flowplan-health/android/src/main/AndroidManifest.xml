@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Write only (flowplan#1471): focus sessions as mindful minutes. Flowplan never reads health data. -->
+  <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" />
+
+  <queries>
+    <!-- Health Connect as an app (Android 13 and older). -->
+    <package android:name="com.google.android.apps.healthdata" />
+  </queries>
+
+  <application>
+    <!-- Why Flowplan asks (Health Connect shows the link in its permission screen): the privacy
+         notice. Android 13 and older ask with SHOW_PERMISSIONS_RATIONALE, Android 14 and newer with
+         VIEW_PERMISSION_USAGE in the category HEALTH_PERMISSIONS (activity-alias below). -->
+    <activity
+      android:name="app.flowplan.health.HealthRationaleActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+    </activity>
+    <activity-alias
+      android:name="app.flowplan.health.ViewPermissionUsageActivity"
+      android:exported="true"
+      android:targetActivity="app.flowplan.health.HealthRationaleActivity"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

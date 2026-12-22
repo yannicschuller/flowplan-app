@@ -32,6 +32,8 @@ import { CERTIFICATE_PINS_KEY, parsePins, serializePins, type CertificatePin } f
 import { readHeaders, setHeaderSource, writeHeaders, type CustomHeader } from "./custom-headers";
 import { parseRememberedTarget, serializeTarget, type RememberedTarget } from "./capture-draft";
 import { parseClockRecord, serializeClockRecord, type ClockRecord } from "./clock";
+import { parseWatchRecord, serializeWatchRecord, type WatchRecord } from "./watch";
+import { parseState as parseCalendarState, serializeState as serializeCalendarState, type DeviceCalendarState } from "./device-calendars";
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const KEYS = {
@@ -41,12 +43,18 @@ const KEYS = {
   updateCheck: "flowplan.updateCheck",
   storeCheck: "flowplan.storeCheck",
   storeUpdatesOff: "flowplan.storeUpdatesOff",
+  // iPhone and iPad: the days the app was used and when it last asked for a
+  // rating (src/ios/review.ts); only on this device.
+  review: "flowplan.review",
   // Android (flowplan#955, src/unifiedpush.ts): "auto", "fcm" or "unifiedpush".
   pushService: "flowplan.pushService",
   // When the person said "Not now" to Android 14's full-screen setting.
   fullScreenHintAt: "flowplan.fullScreenHintAt",
   // The capture sheets' text field left open on this device (flowplan#1119, src/capture-text.ts).
   captureTextOpen: "flowplan.captureTextOpen",
+  // The random id the instances know this device's calendars by
+  // (device-calendars.ts), made once.
+  calendarDevice: "flowplan.calendarDevice",
 } as const;
 
 function read(key: string) {
@@ -110,6 +118,19 @@ export const store = {
     return value;
   },
 
+  // This device's id for its calendars on the instances (device-calendars.ts).
+  calendarDeviceId() {
+    let value = read(KEYS.calendarDevice);
+    if (!value) {
+      value = randomUUID();
+      write(KEYS.calendarDevice, value);
+    }
+    return value;
+  },
+  // A profile's device calendars (chosen calendars, workspace, last sync).
+  deviceCalendars: (id: string): DeviceCalendarState => parseCalendarState(read(profileKey(id, "deviceCalendars"))),
+  setDeviceCalendars: (id: string, state: DeviceCalendarState) => write(profileKey(id, "deviceCalendars"), serializeCalendarState(state)),
+
   deviceToken() {
     const key = activeKey("deviceToken");
     return key ? read(key) : null;
@@ -132,6 +153,10 @@ export const store = {
   },
   shareTokenOf: (id: string) => read(profileKey(id, "shareToken")),
   setDeviceTokenOf: (id: string, token: string | null) => write(profileKey(id, "deviceToken"), token),
+
+  // The Apple Watch a profile is connected to (watch.ts; the entry's id, no token).
+  watchRecord: (id: string): WatchRecord | null => parseWatchRecord(read(profileKey(id, "watch"))),
+  setWatchRecord: (id: string, record: WatchRecord | null) => write(profileKey(id, "watch"), record ? serializeWatchRecord(record) : null),
 
   // The widgets' WidgetKit push registration of a profile (iOS 26).
   widgetPushRecord: (id: string): WidgetPushRecord | null => parseWidgetPushRecord(read(profileKey(id, "widgetPush"))),
@@ -194,6 +219,9 @@ export const store = {
   setStoreCheck: (value: string) => write(KEYS.storeCheck, value),
   storeUpdates: () => read(KEYS.storeUpdatesOff) !== "1",
   setStoreUpdates: (on: boolean) => write(KEYS.storeUpdatesOff, on ? null : "1"),
+  // iPhone and iPad: Apple's rating prompt (src/ios-review.ts).
+  review: () => read(KEYS.review),
+  setReview: (value: string) => write(KEYS.review, value),
 
   // Android: which push service delivers (src/unifiedpush.ts; automatic
   // unless chosen), and when the full-screen hint was put off (calls).

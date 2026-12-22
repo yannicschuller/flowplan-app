@@ -32,6 +32,7 @@ function page(hours24?: boolean | null) {
     addEventListener,
   };
   window.top = window;
+  window.origin = server;
   const script = bridgeScript({ server, platform: "android", version: "1", hours24 });
   new Function("window", "location", "navigator", "document", "addEventListener", "matchMedia", "requestAnimationFrame", "MutationObserver", "getComputedStyle", script)(
     window,

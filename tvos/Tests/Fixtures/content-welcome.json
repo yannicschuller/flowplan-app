@@ -1,0 +1,25 @@
+{
+  "id": "welcome",
+  "type": "welcome",
+  "title": "Willkommen",
+  "rev": "9698bcf2",
+  "updatedAt": 0,
+  "body": {
+    "headline": "Herzlich willkommen",
+    "guests": [
+      "Frau Novak, Novak KG",
+      "Herr Lind, ACME"
+    ],
+    "text": [
+      {
+        "type": "paragraph",
+        "spans": [
+          {
+            "text": "Bitte melden Sie sich am Empfang."
+          }
+        ]
+      }
+    ],
+    "imageUrl": "/api/display/media/photo"
+  }
+}
