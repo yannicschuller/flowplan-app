@@ -10,6 +10,8 @@ import Observation
 /// - A change is there at once when the slide is loaded ahead (the next and
 ///   the previous one always are); until a slide has arrived the one before
 ///   stays on screen, never an empty one.
+/// - A slide may change while it is presented: the shown one is asked for
+///   again every minute, and exchanged once its pictures are there.
 /// - The remote moves at once on screen and tells the server (one request at
 ///   a time; quick presses are sent as one). When that fails, the server's
 ///   index comes back, without a word.
@@ -22,7 +24,7 @@ public final class PresentModel {
     /// Slides kept around the current one (the rest is forgotten).
     public static let window = 3
     /// A slide shown again after this long is asked for again (ETag).
-    public static let revalidateAfter: TimeInterval = 60
+    public nonisolated static let revalidateAfter: TimeInterval = 60
 
     /// The presentation of the state, nil when nobody presents.
     public private(set) var present: Present?
@@ -40,7 +42,12 @@ public final class PresentModel {
     /// When the slide last changed (the position shows for a moment).
     public private(set) var changedAt: Date = .distantPast
 
+    /// Loads the pictures of a changed slide before it takes the place of
+    /// the old one; false: they cannot be loaded now. Set by the view.
+    @ObservationIgnored public var prepare: (@MainActor (Slide) async -> Bool)?
+
     @ObservationIgnored private var loader: Loader?
+    @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private var mover: Mover?
     @ObservationIgnored private var refresh: @MainActor () -> Void = {}
     @ObservationIgnored private let now: @MainActor () -> Date
@@ -99,6 +106,7 @@ public final class PresentModel {
             index = clamp(present.index)
             changedAt = now()
             load()
+            polling = Task { await self.poll(present.id) }
             return
         }
         self.present = present
@@ -139,6 +147,8 @@ public final class PresentModel {
     public func clear() {
         for task in tasks.values { task.cancel() }
         tasks = [:]
+        polling?.cancel()
+        polling = nil
         moving?.cancel()
         moving = nil
         pendingMove = nil
@@ -211,6 +221,16 @@ public final class PresentModel {
         settle()
     }
 
+    /// The slide on screen once a minute, with its tag (§7).
+    private func poll(_ id: String) async {
+        while !Task.isCancelled, present?.id == id {
+            do { try await sleep(Self.revalidateAfter) } catch { return }
+            guard !Task.isCancelled, present?.id == id else { return }
+            guard let shown = shownIndex, tasks[shown] == nil else { continue }
+            tasks[shown] = Task { await self.fetch(id, shown) }
+        }
+    }
+
     private func settle() {
         if slides[index] != nil {
             shownIndex = index
@@ -221,14 +241,26 @@ public final class PresentModel {
 
     private func fetch(_ id: String, _ slide: Int) async {
         defer { if present?.id == id { tasks[slide] = nil } }
+        // A slide that is there already is only asked whether it changed.
+        let again = slides[slide] != nil
         var attempt = 0
-        while !Task.isCancelled, present?.id == id, abs(slide - index) <= Self.window {
+        while !Task.isCancelled, present?.id == id, abs(slide - index) <= Self.window || slide == shownIndex {
             do {
                 guard let loader else { return }
                 switch try await loader(id, slide, etags[slide]) {
                 case .fresh(let fresh, let tag):
                     guard present?.id == id else { return }
-                    slides[slide] = fresh
+                    if again {
+                        // Too late when another slide is shown by now: it is
+                        // asked for again when this one comes back.
+                        guard shownIndex == slide else { return stale(slide) }
+                        if fresh != slides[slide], let prepare {
+                            let ready = await prepare(fresh)
+                            guard !Task.isCancelled, present?.id == id else { return }
+                            guard ready, shownIndex == slide else { return stale(slide) }
+                        }
+                    }
+                    if fresh != slides[slide] { slides[slide] = fresh }
                     etags[slide] = tag
                 case .notModified:
                     guard present?.id == id else { return }
@@ -249,10 +281,16 @@ public final class PresentModel {
                 // Kept slides stay; others are tried again, a little slower.
                 if slides[slide] != nil { return }
                 attempt += 1
-                do { try await sleep(min(30, Double(attempt * attempt))) } catch { return }
+                // 429: not before the server says so (120 requests a minute, §10).
+                var wait = min(30, Double(attempt * attempt))
+                if case APIError.status(429, _, let retryAfter) = error { wait = max(wait, retryAfter ?? 60) }
+                do { try await sleep(wait) } catch { return }
             }
         }
     }
+
+    /// Kept as it is, but asked for again the next time it is shown.
+    private func stale(_ slide: Int) { loadedAt[slide] = nil }
 }
 
 /// Zoom of a slide (§7): `scale` around `x`, `y` (0…1 of the slide), as a

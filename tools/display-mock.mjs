@@ -34,6 +34,11 @@
 //                               check-in, no end or extend, private) |
 //                               external-shown (the same, titles shown)
 //   /mock/version/<n>           the state's version (2: newer than the app knows)
+//   /mock/laptop/<name>         on the scene `share`: another laptop shares, in its
+//                               own media room (share-1, share-2 …)
+//   /mock/sharetoken/<seconds>  how long the shared screen's tokens are valid
+//   /mock/slide/<text>          the shown slide changes (its heading, or the
+//                               whiteboard's picture); original: as it was
 //   /mock/sharecode/<seconds>   the laptop's code ends in that many seconds (a new
 //                               one comes); every code works once
 //   /mock/next, /mock/prev      the presentation's next or previous slide
@@ -215,9 +220,9 @@ function livekitAllow(env, identity, publish) {
     body: JSON.stringify({ room: "display-mock", identity, permission: { can_subscribe: true, can_publish: publish, can_publish_data: false, can_publish_sources: publish ? ["MICROPHONE", "CAMERA"] : [] } }),
   }).catch(() => {});
 }
-function livekitToken(env, identity, publish) {
+function livekitToken(env, identity, publish, room = "display-mock") {
   const now = Math.floor(Date.now() / 1000);
-  const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ iss: env.LIVEKIT_KEY, sub: identity, name: "Raum Alster", nbf: now - 5, exp: now + 300, metadata: JSON.stringify({ person: identity, device: identity, room: true }), video: { room: "display-mock", roomJoin: true, canSubscribe: true, canPublish: publish, canPublishData: false, canPublishSources: publish ? ["microphone", "camera"] : [] } })}`;
+  const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ iss: env.LIVEKIT_KEY, sub: identity, name: "Raum Alster", nbf: now - 5, exp: now + 300, metadata: JSON.stringify({ person: identity, device: identity, room: true }), video: { room, roomJoin: true, canSubscribe: true, canPublish: publish, canPublishData: false, canPublishSources: publish ? ["microphone", "camera"] : [] } })}`;
   return `${body}.${createHmac("sha256", env.LIVEKIT_SECRET).update(body).digest("base64url")}`;
 }
 
@@ -296,7 +301,15 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
     send("notes", { rev: notesRev() });
   }
 
-  const media = (publish) => ({ url: env.LIVEKIT_URL, token: livekitToken(env, "room-mock", publish), expiresAt: Date.now() + 5 * MIN });
+  // Who shares the screen; every laptop has its own media room.
+  let laptop = { id: "laptop-1", name: "Laptop von Ben", room: "display-mock", seconds: 4 * 3600 };
+  let laptops = 1;
+  // The state as it was asked for: with or without a tag (for the tests).
+  let stateReads = { full: 0, conditional: 0 };
+  let slideReads = { fresh: 0, unchanged: 0 };
+  let edited = {};
+  let lastShowing = null;
+  const media = (publish, room) => ({ url: env.LIVEKIT_URL, token: livekitToken(env, "room-mock", publish, room), expiresAt: Date.now() + 5 * MIN });
   const send = (event, data = {}) => {
     for (const stream of streams) stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
@@ -380,7 +393,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       call,
       sent: currentSent(),
       // Null while black (§8); during a call the laptop's screen goes into the call.
-      share: scene === "off" ? null : { ...currentShare(), url: `https://flowplan.example/share-screen/${currentShare().code}`, active: scene === "share" && livekit && !call ? { name: "Laptop von Ben", media: media(false) } : null },
+      share: scene === "off" ? null : { ...currentShare(), url: `https://flowplan.example/share-screen/${currentShare().code}`, active: scene === "share" && livekit && !call ? { id: laptop.id, name: laptop.name, media: { ...media(false, laptop.room), expiresAt: now + laptop.seconds * 1000 } } : null },
       features: { book: true, checkin: true, calls: true, screenShare: true, notes: true },
     };
   }
@@ -556,6 +569,16 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       } else if (what === "version") {
         stateVersion = Number(value) || 1;
         send("state");
+      } else if (what === "laptop") {
+        laptops++;
+        laptop = { ...laptop, id: `laptop-${laptops}`, name: `Laptop von ${value ?? "Mara"}`, room: `share-${laptops}` };
+        send("state");
+      } else if (what === "sharetoken") {
+        laptop = { ...laptop, seconds: Number(value) || 0 };
+      } else if (what === "slide") {
+        // No event: the display asks by itself.
+        if (value === "original") edited = {};
+        else edited[slide] = decodeURIComponent(value ?? "Neu");
       } else if (what === "sharecode") {
         share = newShareCode((Number(value) || 0) / 60);
         send("state");
@@ -587,7 +610,7 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
         for (const stream of streams) stream.end();
       }
       if (["kind", "appearance", "off"].includes(what)) send("state");
-      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, sent: currentSent(), sentLog, granted: !!sent?.granted, speak: speakAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
+      return reply(200, { scene, slide, fail, drop, slow, kind, appearance, join: joinAnswer, stateReads, slideReads, showing: lastShowing, laptop: laptop.id, sent: currentSent(), sentLog, granted: !!sent?.granted, speak: speakAnswer, call: !!call, bookings: bookings.length, variant, only, rotate, gone: [...gone], lang: storeLang, hold, paired: !!token, livekit, recording, consents, source, share: currentShare().code, scenes: ["free", "busy", "private", "checkin", "wall", "off", "present", "board-present", "message", "share", "call", "recording"] });
     }
     if (fail) return reply(fail, { error: "Absichtlicher Fehler des Mocks.", code: "mock" });
 
@@ -615,8 +638,14 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       token = null;
       return reply(200, { ok: true });
     }
-    if (area === "state") return tagged(state());
-    if (area === "heartbeat") return reply(200, { ok: true });
+    if (area === "state") {
+      stateReads[request.headers["if-none-match"] ? "conditional" : "full"]++;
+      return tagged(state());
+    }
+    if (area === "heartbeat") {
+      lastShowing = body.showing ?? null;
+      return reply(200, { ok: true });
+    }
     if (area === "events") {
       response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       response.write(": hello\n\n");
@@ -666,7 +695,15 @@ export function createMock({ env = process.env, pairAfter = 5000 } = {}) {
       }
       const n = Number(index);
       if (!slides()[n]) return reply(404, { error: "Nicht gefunden.", code: "not_found" });
-      return tagged(scene === "board-present" ? { index: n, type: "picture", imageUrl: "/api/display/media/board", width: 1920, height: 1080 } : { index: n, ...slides()[n] });
+      const change = edited[n];
+      const blocks = slides()[n].blocks;
+      const answer = tagged(
+        scene === "board-present"
+          ? { index: n, type: "picture", imageUrl: change ? "/api/display/media/photo" : "/api/display/media/board", width: change ? 1600 : 1920, height: change ? 900 : 1080 }
+          : { index: n, ...slides()[n], ...(change ? { blocks: [h(1, change), ...blocks.slice(1)] } : {}) },
+      );
+      slideReads[response.statusCode === 304 ? "unchanged" : "fresh"]++;
+      return answer;
     }
     if (area === "notes") {
       if (!room().current || !notes.shown) return reply(404, { error: "Keine Notizen.", code: "no_notes" });

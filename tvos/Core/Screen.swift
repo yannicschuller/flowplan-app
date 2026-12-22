@@ -19,9 +19,8 @@ public enum Screen: Sendable, Equatable {
     case playlist(PlaylistItem)
     case welcome
 
-    /// `showing` of the heartbeat: the item id or room|call|present|off.
-    /// message, share and welcome are not named by the contract yet (see the
-    /// proposal in the pull request).
+    /// `showing` of the heartbeat (§3): the item id or one of the
+    /// contract's words.
     public var showing: String {
         switch self {
         case .message: "message"
@@ -29,8 +28,8 @@ public enum Screen: Sendable, Equatable {
         case .present: "present"
         case .share: "share"
         case .black: "off"
-        // The contract has no word for the notes yet (see the pull request).
-        case .room, .notes: "room"
+        case .room: "room"
+        case .notes: "notes"
         case .playlist(let item): item.id
         case .welcome: "welcome"
         }

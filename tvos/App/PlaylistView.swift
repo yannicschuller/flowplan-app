@@ -130,15 +130,6 @@ extension View {
 enum ContentPictures {
     /// With about the width (in points) they take on screen.
     static func paths(_ content: Content) -> [(path: String, width: Int)] {
-        func blocks(_ list: [Block]) -> [String] {
-            list.flatMap { block -> [String] in
-                switch block {
-                case .image(let image): [image.imageUrl]
-                case .quote(let inner), .callout(_, _, let inner): blocks(inner)
-                default: []
-                }
-            }
-        }
         let paths: [(String, Int)] = switch content.body {
         case .picture(let picture): [(picture.imageUrl, 1840)]
         case .announcements(let body): body.items.prefix(1).flatMap { [$0.imageUrl].compactMap { $0 }.map { ($0, 720) } + blocks($0.blocks).map { ($0, 1000) } }
@@ -147,6 +138,17 @@ enum ContentPictures {
         default: []
         }
         return paths.filter { !$0.0.isEmpty }.map { (path: $0.0, width: $0.1) }
+    }
+
+    /// The pictures among blocks.
+    static func blocks(_ list: [Block]) -> [String] {
+        list.flatMap { block -> [String] in
+            switch block {
+            case .image(let image): [image.imageUrl]
+            case .quote(let inner), .callout(_, _, let inner): blocks(inner)
+            default: []
+            }
+        }
     }
 }
 
