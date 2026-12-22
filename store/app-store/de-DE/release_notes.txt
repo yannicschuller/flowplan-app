@@ -1,10 +1,8 @@
 Neu in dieser Version:
-• Widgets neu gestaltet: ein einheitlicher, ruhiger Look auf iPhone und iPad, in der Farbe deiner Instanz.
-• Instanz wählen: Jedes Widget folgt standardmäßig dem zuletzt geöffneten Profil, du kannst aber auch direkt eine Instanz wählen. Ein Tipp öffnet immer die richtige Instanz.
-• Neue Widgets: Eingang (mit „gelesen“ direkt im Widget) und Instanz-Status für Administratoren.
-• Mehr Größen: Seiten, Mein Tag und Tagebuch auf dem Sperrbildschirm, Listen extra groß auf dem iPad, StandBy.
-• Frist mit „Erledigt“-Knopf, Lernstapel direkt starten, Anzahl der Einträge einstellbar.
-• Fünf weitere Widgets: Instanz-Cockpit für Administratoren (eine oder alle Instanzen auf einen Blick), ungelesene Chats, Nächster Anruf mit „Beitreten“, An diesem Tag und Fortschritt mit deiner Serie.
-• Timer stoppen ohne die App zu öffnen: mit „Stoppen“ direkt in der Live-Aktivität auf dem Sperrbildschirm und in der Dynamic Island.
-• Die App spricht jetzt auch Spanisch und Hindi.
-• Stabiler: Ein Fehler in einer Ansicht (z. B. in den Benachrichtigungs-Einstellungen) zeigt jetzt einen Hinweis mit Weg zurück, statt die App zu beenden.
+• Neu: Flowplan für die Apple Watch. Heutige Aufgaben abhaken, per Sprache erfassen, Timer und Fokus starten, Termine, Chat, Freigaben, Tagebuch und Gewohnheiten am Handgelenk, mit Komplikationen und Siri.
+• Chat-Nachrichten und Erwähnungen erscheinen als Unterhaltung mit Absender. Antworten, Erledigt und Morgen gehen direkt aus der Mitteilung.
+• Tagebücher mit PIN, geschützte Seiten und den Mail-Tresor mit Face ID oder Touch ID öffnen.
+• Gerätekalender: Lies Kalender deines iPhones oder iPads in einen Arbeitsbereich ein, auch iCloud und Exchange. Flowplan liest sie nur.
+• Uhrzeiten in Widgets und Live-Aktivitäten folgen jetzt dem Zeitformat aus deinem Profil.
+• Die App spricht jetzt auch traditionelles Chinesisch.
+• Einige Funktionen brauchen Flowplan 0.16.0 auf dem Server.

@@ -1,10 +1,8 @@
 What's new:
-• Redesigned widgets: one calm, consistent look on iPhone and iPad, in your instance's colour.
-• Choose the instance: every widget follows the profile you opened last by default, or you pick an instance directly. A tap always opens the right instance.
-• New widgets: Inbox (mark as read right in the widget) and Instance status for administrators.
-• More sizes: Pages, My day and Journal on the Lock Screen, lists in extra large on iPad, StandBy.
-• Deadline with a “Done” button, start a study deck directly, choose how many items a widget shows.
-• Five more widgets: Instance cockpit for administrators (one or all of your instances at a glance), unread chats, Next call with “Join”, On this day, and Progress with your streak.
-• Stop the timer without opening the app: tap “Stop” right in the Live Activity on the Lock Screen and in the Dynamic Island.
-• The app now also speaks Spanish and Hindi.
-• More stable: an error in one screen (such as the notification settings) now shows a message with a way back instead of closing the app.
+• New: Flowplan for Apple Watch. Tick off today's tasks, capture by voice, start the timer and focus, and see events, chat, approvals, journal and habits on your wrist, with complications and Siri.
+• Chat messages and mentions appear as conversations with their sender. Reply, Done and Tomorrow work right from the notification.
+• Open journals with a PIN, protected pages and the mail vault with Face ID or Touch ID.
+• Device calendars: bring calendars of your iPhone or iPad into a workspace, including iCloud and Exchange. Flowplan only reads them.
+• Times in widgets and Live Activities now follow the time format of your profile.
+• The app now also speaks Traditional Chinese.
+• Some features need Flowplan 0.16.0 on the server.

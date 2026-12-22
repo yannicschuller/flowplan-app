@@ -1,10 +1,8 @@
 Novidades:
-• Widgets redesenhados: um aspeto calmo e coerente no iPhone e no iPad, na cor da sua instância.
-• Escolha a instância: por omissão, cada widget segue o último perfil aberto, ou escolhe diretamente uma instância. Um toque abre sempre a instância certa.
-• Novos widgets: Caixa de entrada (marcar como lido no próprio widget) e Estado da instância para administradores.
-• Mais tamanhos: Páginas, O meu dia e Diário no ecrã bloqueado, listas em tamanho extragrande no iPad, StandBy.
-• Prazo com botão «Concluído», iniciar um baralho de estudo diretamente, escolher quantos itens um widget mostra.
-• Mais cinco widgets: Painel de instâncias para administradores (uma ou todas as instâncias num relance), conversas por ler, Próxima chamada com «Entrar», Neste dia e Progresso com a sua sequência.
-• Pare o cronómetro sem abrir a app: toque em «Parar» na Atividade em direto no ecrã bloqueado e na Dynamic Island.
-• A app fala agora também espanhol e hindi.
-• Mais estável: um erro num ecrã (por exemplo, nas definições de notificações) mostra agora uma mensagem com forma de voltar, em vez de fechar a app.
+• Novo: Flowplan para o Apple Watch. Conclua as tarefas de hoje, capture por voz, inicie o temporizador e o foco e veja eventos, chat, aprovações, diário e hábitos no pulso, com complicações e Siri.
+• As mensagens do chat e as menções aparecem como conversas com o remetente. Responder, Concluído e Amanhã funcionam diretamente na notificação.
+• Abra diários com PIN, páginas protegidas e o cofre de correio com Face ID ou Touch ID.
+• Calendários do dispositivo: traga os calendários do iPhone ou iPad para um espaço de trabalho, incluindo iCloud e Exchange. O Flowplan apenas os lê.
+• As horas nos widgets e nas Atividades em direto seguem agora o formato de hora do seu perfil.
+• A app fala agora também chinês tradicional.
+• Algumas funções precisam do Flowplan 0.16.0 no servidor.

@@ -1,10 +1,8 @@
 Nowości:
-• Nowy wygląd widżetów: spokojny, spójny styl na iPhonie i iPadzie, w kolorze Twojej instancji.
-• Wybór instancji: każdy widżet domyślnie pokazuje ostatnio otwarty profil, możesz też wybrać instancję bezpośrednio. Dotknięcie zawsze otwiera właściwą instancję.
-• Nowe widżety: Skrzynka odbiorcza (oznaczanie jako przeczytane w widżecie) oraz Stan instancji dla administratorów.
-• Więcej rozmiarów: Strony, Mój dzień i Dziennik na ekranie blokady, listy w bardzo dużym rozmiarze na iPadzie, StandBy.
-• Termin z przyciskiem „Gotowe”, nauka zestawu jednym dotknięciem, wybór liczby elementów w widżecie.
-• Pięć kolejnych widżetów: Kokpit instancji dla administratorów (jedna lub wszystkie instancje naraz), nieprzeczytane czaty, Następne połączenie z przyciskiem „Dołącz”, Tego dnia oraz Postępy z Twoją serią.
-• Zatrzymaj stoper bez otwierania aplikacji: „Zatrzymaj” bezpośrednio w aktywności na żywo na ekranie blokady i w Dynamic Island.
-• Aplikacja jest teraz dostępna także po hiszpańsku i w hindi.
-• Większa stabilność: błąd na jednym ekranie (np. w ustawieniach powiadomień) pokazuje teraz komunikat z możliwością powrotu zamiast zamykać aplikację.
+• Nowość: Flowplan na Apple Watch. Odhaczaj dzisiejsze zadania, zapisuj głosem, uruchamiaj timer i skupienie, sprawdzaj wydarzenia, czat, zatwierdzenia, dziennik i nawyki na nadgarstku, z komplikacjami i Siri.
+• Wiadomości z czatu i wzmianki pojawiają się jako rozmowy z nadawcą. Odpowiedz, Gotowe i Jutro działają prosto z powiadomienia.
+• Otwieraj dzienniki z kodem PIN, chronione strony i sejf poczty za pomocą Face ID lub Touch ID.
+• Kalendarze urządzenia: dodaj kalendarze z iPhone’a lub iPada do obszaru roboczego, także iCloud i Exchange. Flowplan tylko je odczytuje.
+• Godziny w widżetach i Aktywnościach na żywo są teraz zgodne z formatem czasu z Twojego profilu.
+• Aplikacja mówi teraz także po chińsku tradycyjnym pismem.
+• Niektóre funkcje wymagają Flowplan 0.16.0 na serwerze.

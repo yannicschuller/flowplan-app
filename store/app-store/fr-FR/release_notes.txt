@@ -1,10 +1,8 @@
 Nouveautés :
-• Widgets repensés : un style sobre et cohérent sur iPhone et iPad, aux couleurs de votre instance.
-• Choix de l’instance : chaque widget suit par défaut le dernier profil ouvert, ou vous choisissez directement une instance. Un toucher ouvre toujours la bonne instance.
-• Nouveaux widgets : Boîte de réception (marquer comme lu directement dans le widget) et État de l’instance pour les administrateurs.
-• Plus de tailles : Pages, Ma journée et Journal sur l’écran verrouillé, listes en très grand sur iPad, mode En veille.
-• Échéance avec un bouton « Terminé », lancement direct d’un paquet de cartes, nombre d’éléments réglable.
-• Cinq nouveaux widgets : Tableau de bord de l’instance pour les administrateurs (une ou toutes vos instances en un coup d’œil), discussions non lues, Prochain appel avec « Rejoindre », Ce jour-là et Progression avec votre série.
-• Arrêtez le chronomètre sans ouvrir l’app : touchez « Arrêter » directement dans l’activité en direct, sur l’écran verrouillé et dans la Dynamic Island.
-• L’app est désormais aussi disponible en espagnol et en hindi.
-• Plus stable : une erreur dans un écran (par exemple les réglages des notifications) affiche désormais un message avec un retour possible, au lieu de fermer l’app.
+• Nouveau : Flowplan pour l’Apple Watch. Cochez les tâches du jour, saisissez à la voix, démarrez le chrono et la concentration, et consultez événements, discussions, approbations, journal et habitudes au poignet, avec des complications et Siri.
+• Les messages et les mentions s’affichent comme des conversations avec leur expéditeur. Répondre, Fait et Demain fonctionnent directement depuis la notification.
+• Ouvrez les journaux avec code PIN, les pages protégées et le coffre mail avec Face ID ou Touch ID.
+• Calendriers de l’appareil : ajoutez les calendriers de votre iPhone ou iPad à un espace de travail, y compris iCloud et Exchange. Flowplan les lit seulement.
+• Les heures des widgets et des activités en direct suivent désormais le format de l’heure de votre profil.
+• L’app parle maintenant aussi le chinois traditionnel.
+• Certaines fonctions nécessitent Flowplan 0.16.0 sur le serveur.
