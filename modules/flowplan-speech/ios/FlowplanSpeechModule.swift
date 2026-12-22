@@ -60,8 +60,8 @@ public class FlowplanSpeechModule: Module {
     }
 
     AsyncFunction("liveStart") { (id: String, language: String, purpose: String, promise: Promise) in
-      FPLiveSpeech.start(id: id, language: language, purpose: purpose, emit: { [weak self] body in
-        self?.sendEvent("onSpeech", body)
+      FPLiveSpeech.start(id: id, language: language, purpose: purpose, emit: { body in
+        self.sendEvent("onSpeech", body)
       }) { error in
         if let error = error {
           promise.reject("ERR_SPEECH_LIVE", error)
