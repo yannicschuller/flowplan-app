@@ -69,6 +69,7 @@ import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities,
 import { widgetAction } from "./widgets/api";
 import { addFocusFilterListener } from "../modules/flowplan-intents/src";
 import { sendFocusRule, syncIntentProfiles, takeFocusStep } from "./native/intents";
+import { syncWatch } from "./native/watch";
 import { onNotificationButton, setUpNotificationButtons, syncButtonSession } from "./native/notification-actions";
 import { forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
 import { forgetBiometricKeys } from "./native/biometric-unlock";
@@ -434,6 +435,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         // A missing or outdated session of the configurable widgets is
         // written again (and the widgets reload), also offline.
         syncWidgetSession();
+        syncWatch();
         syncButtonSession();
         if (store.deviceToken()) void refresh().then((result) => "signedOut" in result && setSignedIn(false));
         void retryPushOff();
@@ -971,6 +973,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     void sendFocusRule(connection(), store.profiles().active);
   };
   useEffect(() => syncIntentProfiles(profiles), [profiles]);
+  // The Apple Watch gets the profiles' names and instances (native/watch.ts).
+  useEffect(() => syncWatch(), [profiles]);
   // Captures saved without a connection (flowplan#1042): sent now, back in
   // the foreground and when the network comes back.
   useEffect(() => startCaptureQueue(), []);

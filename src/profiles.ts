@@ -106,7 +106,10 @@ export class ProfileError extends Error {
 // deviceCalendars: the device calendars chosen for the instance, its
 // workspace and the last sync (device-calendars.ts) – stays like the
 // device token, so they keep syncing while another profile is active.
-export const PROFILE_KEYS = ["deviceToken", "summary", "adminSummary", "push", "livePush", "widgetPush", "pushOff", "shareToken", "deviceCalendars"] as const;
+// watch: the Apple Watch connected to the instance (watch.ts: its entry's
+// id, never the watch token) – stays like the device token, whose session
+// the watch token belongs to.
+export const PROFILE_KEYS = ["deviceToken", "summary", "adminSummary", "push", "livePush", "widgetPush", "pushOff", "shareToken", "deviceCalendars", "watch"] as const;
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 export const ACTIVE_ONLY_KEYS: readonly ProfileKey[] = ["summary", "adminSummary", "push", "livePush"];
 export function profileKey(id: string, key: ProfileKey) {
