@@ -18,6 +18,7 @@ import {
   spotlightDomain,
   spotlightEntries,
   targetChoices,
+  withoutTarget,
   type SpotlightData,
 } from "../src/capture";
 import { bridgeScript, parsePageMessage } from "../src/bridge-script";
@@ -283,4 +284,19 @@ test("the share extension is wired into the config with the App Group", () => {
   }
   // Fastlane signs it like the other targets.
   assert.match(readFileSync(join(root, "fastlane/Fastfile"), "utf8"), /target: "FlowplanShare", bundle_id: SHARE_ID/);
+});
+
+test("#1566: quick capture without a target of its own offers the choice, like the share screen", () => {
+  const choices = targetChoices({ inbox: null, targets: [{ id: PAGE, name: "Ideas", kind: "database" }] });
+  assert.equal(withoutTarget(choices), "choose");
+  assert.equal(withoutTarget([]), "none");
+  assert.equal(withoutTarget(null), "offline");
+  assert.equal(withoutTarget(undefined), null);
+  // The hint that there is no database comes only from there, and "Save to"
+  // is on the sheet while nothing is chosen.
+  const sheet = readFileSync(join(root, "src/screens/Capture.tsx"), "utf8");
+  assert.equal(sheet.match(/t\("captureNoTarget"\)/g)?.length, 1);
+  assert.match(sheet, /next === "choose" \? t\("shareChooseTarget"\) : next === "none" \? t\("captureNoTarget"\)/);
+  assert.match(sheet, /setPicking\(next === "choose"\)/);
+  assert.match(sheet, /\{target \|\| choosing \? \(/);
 });
