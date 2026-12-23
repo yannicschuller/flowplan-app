@@ -5,4 +5,5 @@ Nowości:
 • Po zalogowaniu urządzenie rejestruje się na serwerze także wtedy, gdy nie można akurat skonfigurować powiadomień.
 • Szybkie zapisywanie: jeśli nie ma jeszcze miejsca docelowego, możesz je od razu wybrać.
 • Błędy połączenia widać bezpośrednio pod polem adresu.
+• Zmiana profilu nie otwiera już ponownie szybkiej czynności, którą uruchomiono aplikację.
 • Te same określenia i kolory co w wersji internetowej.

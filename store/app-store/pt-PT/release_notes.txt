@@ -5,4 +5,5 @@ Novidades:
 • Depois de iniciar sessão, o dispositivo regista-se no servidor mesmo que nesse momento não seja possível configurar as notificações.
 • Captura rápida: se ainda não houver destino, pode escolhê-lo de imediato.
 • Os erros de ligação aparecem logo abaixo do campo do endereço.
+• Mudar de perfil já não volta a abrir a ação rápida com que iniciou a app.
 • Os mesmos termos e cores que na web.

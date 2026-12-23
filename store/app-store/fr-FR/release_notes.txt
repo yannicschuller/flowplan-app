@@ -5,4 +5,5 @@ Nouveautés :
 • Après la connexion, l’appareil s’enregistre auprès du serveur même si les notifications ne peuvent pas être configurées à ce moment-là.
 • Capture rapide : s’il n’y a pas encore de destination, vous pouvez la choisir aussitôt.
 • Les erreurs de connexion s’affichent juste sous le champ de l’adresse.
+• Changer de profil ne rouvre plus l’action rapide avec laquelle vous avez lancé l’app.
 • Les mêmes termes et couleurs que sur le web.

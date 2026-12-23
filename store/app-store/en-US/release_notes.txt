@@ -5,4 +5,5 @@ What's new:
 • After signing in, the device registers with the server even when notifications cannot be set up right then.
 • Quick capture: if there is no target yet, you can choose one right away.
 • Connection errors appear right below the address field.
+• Switching profiles no longer opens the quick action you started the app with again.
 • The same words and colours as on the web.

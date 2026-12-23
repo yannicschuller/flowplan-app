@@ -5,4 +5,5 @@ Neu in dieser Version:
 • Nach der Anmeldung meldet sich das Gerät auch dann beim Server an, wenn Mitteilungen gerade nicht eingerichtet werden können.
 • Schnellerfassung: Fehlt noch ein Ziel, kannst du es gleich auswählen.
 • Verbindungsfehler stehen direkt unter dem Adressfeld.
+• Ein Profilwechsel öffnet die zuletzt benutzte Schnellaktion nicht mehr noch einmal.
 • Einheitliche Begriffe und Farben wie im Web.
