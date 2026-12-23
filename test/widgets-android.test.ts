@@ -10,6 +10,7 @@ import config from "../app.config";
 import { DEFAULTS, extraRequests, kindOfWidget, needsSetup, normalizeConfig, OFFERED_KINDS, serverRequest, SUITE_WIDGETS } from "../src/widgets/suite";
 import { groupedRows, myDayRows, MYDAY_TALL, sampleConfig, sampleExtras, sampleResult, suiteView, taskRows, type SuiteView } from "../src/widgets/present";
 import { adminStatusLayout } from "../src/admin";
+import { calendarDetail } from "../src/widgets/widget-config";
 
 const { galleryStrings } = require("../plugins/widget-suite/strings") as { galleryStrings: (lang: string) => Record<string, string> };
 
@@ -250,6 +251,20 @@ test("My day's settings on Android: calendars and the habit database", () => {
   assert.match(screen, /case "calendar":\n\s+case "myday": \{/);
   assert.match(screen, /kind === "myday" \? "calendar"/);
   assert.match(screen, /widgetOptions\(target, "journal"\)\.then\(\(answer\) => \(answer\.ok \? setHabitOptions\(list\(answer\.value\.habits\)\) : failure\(answer\)\)\)/);
+});
+
+test("the settings name each calendar's database (flowplan#1642)", () => {
+  // As GET /api/mobile/widgets/options?kind=calendar answers.
+  assert.equal(calendarDetail({ pageId: PAGE, viewId: "v", name: "Calendar", database: "Projects", synced: null }), "Projects");
+  assert.equal(calendarDetail({ name: "Calendar", database: "Appointments", synced: "Work" }), "Appointments · Work");
+  assert.equal(calendarDetail({ name: "Calendar", database: "Work", synced: "Work" }), "Work");
+  assert.equal(calendarDetail({ name: "Calendar" }), "");
+  const screen = readFileSync(join(root, "src/screens/WidgetConfig.tsx"), "utf8");
+  // "Today" and "My day", the next call, the next appointment.
+  assert.equal(screen.match(/detail: calendarDetail\(c\)/g)?.length, 3);
+  // The list with several choices draws the line, not only the one with a single choice.
+  const many = screen.slice(screen.indexOf("function Many("), screen.indexOf("function Toggle("));
+  assert.match(many, /\{item\.detail \? \(/);
 });
 
 test("Admin status on Android: the traffic light and the four rows as far as they fit", () => {
