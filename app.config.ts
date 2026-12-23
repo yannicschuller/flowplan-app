@@ -525,8 +525,8 @@ const config: ExpoConfig = {
     // locales above); before react-native-android-widget so that its
     // untranslatable descriptions are replaced (mods run last-added first).
     "./plugins/with-widget-gallery",
-    // Android: how small each configurable widget can be made (its provider
-    // XML, written by react-native-android-widget – listed after this).
+    // Android: how small each configurable widget can be made, and the
+    // density of its picture in the picker (its provider XML and picture, written by react-native-android-widget – listed after this).
     ["./plugins/with-android-widget-sizes", Object.fromEntries(SUITE_ANDROID.map(([name, , [width, height]]) => [name, { minResizeWidth: `${width}dp`, minResizeHeight: `${height}dp` }]))],
     // Android: home screen widgets (RemoteViews, rendered from React). The
     // configurable ones have settings per widget ("Configure" on the home
@@ -554,6 +554,9 @@ const config: ExpoConfig = {
               maxResizeWidth: "500dp",
               maxResizeHeight: "500dp",
               resizeMode: "horizontal|vertical",
+              // The widget picker's picture (Android 8 to 14; later ones
+              // are drawn by the app): scripts/widget-previews.mts.
+              ...(HIDDEN_ANDROID.has(name) ? {} : { previewImage: `./assets/widget-previews/${name}.webp` }),
               widgetFeatures: HIDDEN_ANDROID.has(name) ? "reconfigurable|configuration_optional|hide_from_picker" : "reconfigurable|configuration_optional",
             }),
           ),

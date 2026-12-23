@@ -6,6 +6,11 @@
 // (Android 12+ also reads targetCellWidth/Height; before that minWidth and
 // minHeight are the default size).
 //
+// It also moves the widget picker's pictures (previewImage) from drawable/ to
+// drawable-xxhdpi/: they are drawn at 3× (scripts/widget-previews.mts), and
+// in drawable/ Android would enlarge them by the screen's density once more
+// in the launcher's memory.
+//
 // Listed before react-native-android-widget in app.config.ts: mods run
 // last-added first, so this runs after it has written the files.
 const { withDangerousMod } = require("expo/config-plugins");
@@ -25,18 +30,28 @@ function patch(xml, size) {
   return out.replace(/<appwidget-provider\b/, `<appwidget-provider\n    ${attributes.join("\n    ")}`);
 }
 
+function movePreview(res, name) {
+  const from = path.join(res, "drawable", `${name.toLowerCase()}_preview.webp`);
+  if (!fs.existsSync(from)) return;
+  const dir = path.join(res, "drawable-xxhdpi");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.renameSync(from, path.join(dir, path.basename(from)));
+}
+
 module.exports = (config, sizes = {}) =>
   withDangerousMod(config, [
     "android",
     (config) => {
-      const dir = path.join(config.modRequest.platformProjectRoot, "app", "src", "main", "res", "xml");
+      const res = path.join(config.modRequest.platformProjectRoot, "app", "src", "main", "res");
       for (const [name, size] of Object.entries(sizes)) {
-        const file = path.join(dir, `widgetprovider_${name.toLowerCase()}.xml`);
+        const file = path.join(res, "xml", `widgetprovider_${name.toLowerCase()}.xml`);
         if (!fs.existsSync(file)) throw new Error(`with-android-widget-sizes: ${path.basename(file)} is missing (list this plugin before react-native-android-widget)`);
         fs.writeFileSync(file, patch(fs.readFileSync(file, "utf8"), size));
+        movePreview(res, name);
       }
       return config;
     },
   ]);
 
 module.exports.patch = patch;
+module.exports.movePreview = movePreview;

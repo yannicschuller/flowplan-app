@@ -5,30 +5,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { join } from "node:path";
 import ts from "typescript";
 import { SUITE_KINDS } from "../src/widgets/suite";
 import { sampleConfig, sampleExtras, sampleResult, suiteView, type SuiteView } from "../src/widgets/present";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget } from "../src/admin";
 import { inboxWidget, tasksWidget } from "../src/summary";
+import { buildWidgetTree, legacy, renderSuite, type Tree } from "./android-widget-tree";
 
-// React Native and Expo without a phone: no native module, so the widgets
-// take their default colours and radii.
-const STUBS: Record<string, string> = {
-  "react-native": `export const Platform = { OS: "node" }; export const processColor = () => 0; export const StyleSheet = { flatten: (s) => s, create: (s) => s };
-    export const TurboModuleRegistry = { get: () => null, getEnforcing: () => ({}) }; export const NativeModules = {}; export const AppRegistry = {}; export const Image = {}; export const View = "View";`,
-  expo: `export const requireOptionalNativeModule = () => null;`,
-};
-registerHooks({
-  resolve: (specifier, context, next) => (specifier in STUBS ? { url: `stub:${specifier}`, format: "module", shortCircuit: true } : next(specifier, context)),
-  load: (url, context, next) => (url.startsWith("stub:") ? { format: "module", source: STUBS[url.slice(5)], shortCircuit: true } : next(url, context)),
-});
-const { buildWidgetTree } = require("react-native-android-widget/lib/commonjs/api/build-widget-tree") as { buildWidgetTree: (jsx: unknown) => Tree };
-const { renderSuite } = require("../src/widgets/android-suite") as typeof import("../src/widgets/android-suite");
-const legacy = require("../src/widgets/android") as typeof import("../src/widgets/android");
-
-type Tree = { type: string; props: Record<string, unknown>; children?: Tree[] };
 const root = join(__dirname, "..");
 const now = Date.parse("2026-11-20T10:00:00Z");
 const today = "2026-11-20";
