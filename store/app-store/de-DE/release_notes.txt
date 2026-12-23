@@ -1,9 +1,9 @@
 Neu in dieser Version:
-• Neu: Flowplan für die Apple Watch. Heutige Aufgaben abhaken, per Sprache erfassen, Timer und Fokus starten, Termine, Chat, Freigaben, Tagebuch und Gewohnheiten am Handgelenk, mit Komplikationen und Siri.
-• Chat-Nachrichten und Erwähnungen erscheinen als Unterhaltung mit Absender. Antworten, Erledigt und Morgen gehen direkt aus der Mitteilung.
-• Live-Untertitel, Sprachnotizen und Mitschriften von Meetings: Dein Gerät kann Sprache selbst erkennen, der Ton bleibt dabei auf dem Gerät.
-• Tagebücher mit PIN, geschützte Seiten und den Mail-Tresor mit Face ID oder Touch ID öffnen.
-• Gerätekalender: Lies Kalender deines iPhones oder iPads in einen Arbeitsbereich ein, auch iCloud und Exchange. Flowplan liest sie nur.
-• Uhrzeiten in Widgets und Live-Aktivitäten folgen jetzt dem Zeitformat aus deinem Profil.
-• Die App spricht jetzt auch traditionelles Chinesisch.
-• Einige Funktionen brauchen Flowplan 0.16.0 auf dem Server.
+• Seiten folgen der Schriftgröße deines Geräts, bis 150 %.
+• Anrufe: Auch bei langsamer Verbindung kommen Ton und Bild der anderen jetzt zuverlässig an.
+• Die App-Einstellungen stürzen nicht mehr ab, wenn Offline-Kopien gespeichert sind.
+• Nach der Anmeldung meldet sich das Gerät auch dann beim Server an, wenn Mitteilungen gerade nicht eingerichtet werden können.
+• Schnellerfassung: Fehlt noch ein Ziel, kannst du es gleich auswählen.
+• Verbindungsfehler stehen direkt unter dem Adressfeld.
+• Ein Profilwechsel öffnet die zuletzt benutzte Schnellaktion nicht mehr noch einmal.
+• Einheitliche Begriffe und Farben wie im Web.
