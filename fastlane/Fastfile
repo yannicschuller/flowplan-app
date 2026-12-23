@@ -455,7 +455,8 @@ platform :ios do
       now = found["attributes"]
       lines << "**#{state}**: " + now.map { |key, value| "#{key} #{value.nil? ? "unanswered" : value}" }.join(", ")
       todo = AGE_RATING_ANSWERS.reject { |key, value| now[key] == value }
-      next if todo.empty? || !options[:set] || state == "REPLACED_WITH_NEW_INFO"
+      # The version that is live cannot be changed; the next one takes over.
+      next if todo.empty? || !options[:set] || %w[READY_FOR_DISTRIBUTION REPLACED_WITH_NEW_INFO].include?(state)
       begin
         client.patch("v1/ageRatingDeclarations/#{found["id"]}", { data: { type: "ageRatingDeclarations", id: found["id"], attributes: todo } })
         lines << "**#{state}**: answered #{todo.map { |key, value| "#{key} #{value}" }.join(", ")}"
