@@ -1,0 +1,19 @@
+Datenschutz der Flowplan-App für Apple TV
+
+Die App zeigt auf dem Fernseher, was ein Flowplan-Server für diesen Bildschirm freigibt: Dashboards, Kalender, Seiten und Besprechungen. Du bestimmst beim Koppeln, mit welchem Server sie sich verbindet: app.flowplan.org oder ein selbst betriebener.
+
+Was die App an diesen Server sendet
+- eine zufällige Kennung dieser Installation, Gerätemodell, Version von App und tvOS und die Sprache
+- in regelmäßigen Abständen, welche Art von Inhalt gerade läuft, wie lange die App läuft und gegebenenfalls die letzte Fehlermeldung
+- wie bei jeder Verbindung die IP-Adresse
+- in einer Besprechung Bild und Ton des Raums, wenn Kamera und Mikrofon eines iPhones oder iPads verbunden und eingeschaltet sind
+
+Was auf dem Apple TV bleibt
+Der Schlüssel der Kopplung liegt im Schlüsselbund, die zuletzt gezeigten Inhalte und die Einstellungen liegen im Speicher der App. Beim Trennen des Bildschirms werden Schlüssel und Inhalte gelöscht.
+
+Was die App nicht tut
+Keine Werbung, keine Analyse, kein Tracking, keine Weitergabe an Datenhändler.
+
+Wer verantwortlich ist
+Für die Inhalte und Daten auf einem Server ist dessen Betreiber verantwortlich. Für app.flowplan.org gilt die vollständige Datenschutzerklärung mit Verantwortlichem, Kontakt, Speicherdauer und deinen Rechten:
+https://flowplan.org/datenschutz

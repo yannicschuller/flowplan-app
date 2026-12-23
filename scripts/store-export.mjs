@@ -15,7 +15,7 @@
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 const { values: args } = parseArgs({
@@ -68,8 +68,9 @@ const storePng = (buffer) =>
 
 const zip = await JSZip.loadAsync(await exportZip());
 for (const locale of Object.values(STORE)) {
-  rmSync(`${root}store/app-store/screenshots/${locale}`, { recursive: true, force: true });
+  // The watch's screenshots come from tools/watch-snapshots and stay.
   mkdirSync(`${root}store/app-store/screenshots/${locale}`, { recursive: true });
+  for (const file of readdirSync(`${root}store/app-store/screenshots/${locale}`)) if (!file.endsWith("-watch.png")) rmSync(`${root}store/app-store/screenshots/${locale}/${file}`, { recursive: true, force: true });
   rmSync(`${root}store/app-store/creative/${locale}`, { recursive: true, force: true });
   mkdirSync(`${root}store/app-store/creative/${locale}`, { recursive: true });
 }

@@ -81,6 +81,15 @@ test("App Store texts of every language stay within App Store Connect's limits",
   }
 });
 
+test("the privacy text App Store Connect asks for with an Apple TV version is there in every language", () => {
+  for (const locale of APP_STORE) {
+    const text = read("app-store", locale, "apple_tv_privacy_policy.txt");
+    assert.ok(chars(text) > 400 && chars(text) <= 4000, `${locale}: ${chars(text)} characters`);
+    assert.ok(text.endsWith(read("app-store", locale, "privacy_url.txt")), `${locale}: ends with the address of the full policy`);
+    assert.doesNotMatch(text, COMPETITORS);
+  }
+});
+
 test("Google Play texts of every language stay within Play Console's limits", () => {
   const changelogs = (locale: string) => readdirSync(join(STORE, "google-play", locale, "changelogs")).sort();
   for (const locale of PLAY) {
@@ -96,7 +105,7 @@ test("Google Play texts of every language stay within Play Console's limits", ()
 });
 
 test("App Store screenshots: every device and language, exact sizes, PNG without alpha, at most 10", () => {
-  const SIZES: Record<string, [number, number]> = { "iphone-69": [1320, 2868], "iphone-65": [1284, 2778], "ipad-13": [2064, 2752] };
+  const SIZES: Record<string, [number, number]> = { "iphone-69": [1320, 2868], "iphone-65": [1284, 2778], "ipad-13": [2064, 2752], watch: [416, 496] };
   const frames = (locale: string) => readdirSync(join(STORE, "app-store", "screenshots", locale)).filter((f) => !f.startsWith(".")).sort();
   const reference = frames(APP_STORE[0]);
   for (const locale of APP_STORE.filter((l) => TEXT_ONLY.has(l))) assert.ok(!existsSync(join(STORE, "app-store", "screenshots", locale)), `${locale} has screenshots now: take it out of TEXT_ONLY`);
