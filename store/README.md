@@ -45,13 +45,13 @@ The listing has a Simplified Chinese localization: `app-store/zh-Hans/` (App Sto
 
 ## Screenshots
 
-Eight per device and language, the same order everywhere, designed and exported with the **store editor** in `tools/store-editor` (the MIT-licensed [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) editor with Flowplan's theme: the paper and ultramarine of flowplan.org, headlines in Inter Tight with one *emphasised* word in Instrument Serif italic; its deck is `tools/store-editor/app-store-screenshots.json`). The 6.9″ iPhone deck is exported at 1320×2868 and 1284×2778 (6.5″), the iPad deck at 2064×2752.
+Eight per device and language, the same order everywhere, made by `npm run store:screenshots` ([`scripts/store-floating.mjs`](../scripts/store-floating.mjs)): a headline in Inter Tight with one *emphasised* word in Instrument Serif italic, the device with its real screen, and pieces cut out of that screen, lifted in front of it as cards. Labels and headlines come from the store editor's deck (`tools/store-editor/app-store-screenshots.json`), those of the second and third picture from the script (`NEW`). The iPhone pictures are drawn at 1320×2868 (the 6.5″ ones, 1284×2778, are the same at their width), the iPad ones at 2064×2752. The **store editor** (`tools/store-editor`, the MIT-licensed [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) editor with Flowplan's theme) makes the creative asset.
 
 | Screen | Shows |
 | --- | --- |
 | `01-home` | Start page – everything in one place, on your own server |
-| `02-tasks` | My tasks while a task is typed with "morgen 10:00 !1h": the date and reminder chips, magnified |
-| `03-together` | The kick-off document with Mara's and Jonas's live cursors (iPad: with Aylin's comment open); on iPhone behind it the channel with a running call (the people have names of the listing's language in es, hi, pl, pt-PT and ru) |
+| `02-tasks` | My tasks while a task is typed with "morgen 10:00 !1h": the field with its date and reminder chips, and the reminder it made |
+| `03-together` | The kick-off document with Mara's and Jonas's live cursors; iPhone: the running call, iPad: Aylin's comment (the people have names of the listing's language in es, hi, pl, pt-PT and ru) |
 | `04-glance` | German: the home screen with the widgets in two instances' colours (real renders, below); other languages: the inbox |
 | `05-board` | The projects database as board |
 | `06-whiteboard` | Whiteboard with notes, a flow and a mind map |
@@ -67,13 +67,13 @@ To make them again, with the Flowplan repository next to this one and its depend
 ```sh
 npm run screenshots            # starts a Flowplan dev server per language, writes store/.cache/raw/
 npm run store:captures         # whole device screens + widget home screen → tools/store-editor/public/screenshots/apple/
-npm run store:editor           # the editor on http://127.0.0.1:3300 – change copy and layout there (it saves the deck)
-npm run store:export           # in a second terminal: its "Export bundle → All devices", written to app-store/screenshots and app-store/creative
-npm run store:export -- --contact /tmp/review   # also one contact sheet per device and language
+npm run store:editor           # the editor on http://127.0.0.1:3300 – change copy there, and the layout of the creative asset (it saves the deck)
+npm run store:export           # in a second terminal: its "Export bundle → All devices", of which app-store/creative is kept
+npm run store:screenshots -- --contact /tmp/review   # app-store/screenshots, and one contact sheet per device and language
 npm test                       # sizes, alpha, counts
 ```
 
-`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan; for the creative asset also tasklist, cursors, calendar), then `store:captures -- --locales fr` and `store:export`. Copy changes need only the editor and `store:export`. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp).
+`npm run screenshots -- --locales fr --only iphone-69,ipad-13 --shots tasks` redoes a part (shots: home, tasks, together, chat, board, inbox, whiteboard, plan; for the creative asset also tasklist, cursors, calendar), then `store:captures -- --locales fr` and `store:screenshots`. Copy changes need only the editor and `store:screenshots`, and `store:export` for the creative asset. The cards are cut at fixed positions (`R` and `I` in the script): after new captures, look at every picture and correct them; `--only "iphone-fr-[23]"` redraws a part. Dates on the screens are relative to the day they are made. `CHROMIUM_PATH` (or `--chromium`) points Playwright to another Chromium. The PNGs are written with a 256-colour palette (sharp).
 
 Google Play's images come from `npm run store:images` (`scripts/store-images.mjs`), not from the editor: the same screens as the App Store set in its order, with the channel in place of the closer (home, tasks, together, inbox, board, whiteboard, plan, chat), each under a headline from `CAPTIONS` (`scripts/store-style.mjs`), plus the feature graphic. They need Play's captures, which the App Store run leaves out: `npm run screenshots -- --locales es --only iphone-69,ipad-13,android-phone,android-7,android-10`, then `npm run store:images -- --locales es`. Spanish, Hindi, Polish, Portuguese and Russian have this set; German, English, French and Chinese still have the earlier one (made from captures that no longer exist; running `store:images` for them replaces it with this set).
 
