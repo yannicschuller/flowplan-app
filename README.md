@@ -28,7 +28,7 @@ The app shows a Flowplan instance in the system web view and adds what only a na
 - captures **notes, tasks, voice memos and photos** in its own screen, from widgets, **Siri and Shortcuts** (German, English, French, Simplified Chinese), **Control Center and the Action button** (iOS 18), the icon's quick actions and Android **Quick Settings tiles** ("New note", "Quick capture", and "Timer", which starts and stops the timer);
 - turns **voice notes into text on the device**: Apple Speech on iPhone and iPad, Android's on-device recognizer from Android 13 where a model for the language is installed;
 - refreshes widgets, badge and timer in the background;
-- has **quick actions** on the app icon: inbox, my tasks, search, new note, switch profile – with flashcards also "Study" (#study); on Android **app shortcuts** with the pages opened last first, "New note" and "Quick capture" (static, there before the first start), inbox, my tasks, (with flashcards) study, search, voice memo and switch profile – each can be pinned to the home screen;
+- has **quick actions** on the app icon: inbox, my tasks, search, new note, switch profile – with flashcards also "Study" (#study); on Android **app shortcuts** with the pages opened last first, "New note" and "New task" (static, there before the first start), inbox, my tasks, (with flashcards) study, search, voice memo and switch profile – each can be pinned to the home screen;
 - can be locked with Face ID, Touch ID, a fingerprint or the device code;
 - hands exports and downloads to the share sheet;
 - prints pages with the system's print dialog – a printer or "Save as PDF" (the web views ignore `window.print()`);

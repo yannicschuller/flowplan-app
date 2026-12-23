@@ -322,7 +322,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const profile = profileOfLink(link);
       const switched = !!profile && profile !== store.profiles().active && store.profiles().profiles.some((p) => p.id === profile);
       if (switched) switchToRef.current(profile);
-      // Android's "Quick capture" tile and app shortcut: the capture sheet,
+      // Android's "Quick capture" tile: the capture sheet,
       // a note like the page's quick capture (flowplan#1042); sharing from
       // other apps stays on ShareCapture.
       if (link === "flowplan://quick-capture") return setCapture({ mode: "note" });

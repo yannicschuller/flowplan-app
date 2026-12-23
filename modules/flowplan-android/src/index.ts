@@ -12,7 +12,7 @@ export type SharedFile = { uri: string; name: string; type: string; size: number
 // What came with "Share": text and/or a link, files; `skipped` names what was
 // not taken (other types, too large, more than 10).
 export type SharedContent = { subject: string; text: string; files: SharedFile[]; skipped: string[] };
-export type ShortcutIcon = "page" | "database" | "inbox" | "tasks" | "search" | "voice" | "profile" | "note" | "capture";
+export type ShortcutIcon = "page" | "database" | "inbox" | "tasks" | "search" | "voice" | "profile" | "note";
 export type Shortcut = { id: string; label: string; longLabel: string; url: string; icon: ShortcutIcon };
 // The system palette's tones (Android 12+), e.g. "accent1_600": "#4A5BBF".
 export type MaterialPalette = Record<string, string>;

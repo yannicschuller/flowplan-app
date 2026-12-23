@@ -3,6 +3,6 @@
   <string name="flowplan_tile_capture">Schnell erfassen</string>
   <string name="flowplan_shortcut_note">Neue Notiz</string>
   <string name="flowplan_shortcut_note_long">Neue Notiz</string>
-  <string name="flowplan_shortcut_capture">Schnell erfassen</string>
-  <string name="flowplan_shortcut_capture_long">Schnell in Flowplan erfassen</string>
+  <string name="flowplan_shortcut_task">Neue Aufgabe</string>
+  <string name="flowplan_shortcut_task_long">Neue Aufgabe</string>
 </resources>

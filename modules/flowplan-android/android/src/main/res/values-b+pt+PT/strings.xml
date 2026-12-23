@@ -3,6 +3,6 @@
   <string name="flowplan_tile_capture">Captura rápida</string>
   <string name="flowplan_shortcut_note">Nova nota</string>
   <string name="flowplan_shortcut_note_long">Nova nota</string>
-  <string name="flowplan_shortcut_capture">Captura rápida</string>
-  <string name="flowplan_shortcut_capture_long">Captura rápida para o Flowplan</string>
+  <string name="flowplan_shortcut_task">Nova tarefa</string>
+  <string name="flowplan_shortcut_task_long">Nova tarefa</string>
 </resources>

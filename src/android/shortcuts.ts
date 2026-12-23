@@ -1,6 +1,6 @@
 // Android: the app shortcuts on the launcher icon (long press). Two are
 // static and there before the first start (plugins/with-android-extras.js):
-// "New note" and "Quick capture". The dynamic ones follow the person: the
+// "New note" and "New task". The dynamic ones follow the person: the
 // pages they opened last (the instance's page visits, pinned widget data in
 // mode "recent"), then inbox, my tasks, search, voice memo and "Switch
 // profile". Launchers show about four in all, the static ones first; the

@@ -50,13 +50,13 @@ export function recentPages(data: Record<string, unknown> | null | undefined): R
     .filter((page) => UUID.test(page.id));
 }
 
-// The shortcut a link belongs to (static ones: "note", "capture").
+// The shortcut a link belongs to (static ones: "note", "task").
 export function shortcutOfLink(link: string, profile: string | null): string | null {
   const page = /^flowplan:\/\/open\?path=%2F%23page%3D([0-9a-f-]{36})$/i.exec(link)?.[1];
   if (page) return profile ? pageShortcutId(profile, page.toLowerCase()) : null;
   const ids: Record<string, string> = {
     "flowplan://capture?mode=note": "note",
-    "flowplan://quick-capture": "capture",
+    "flowplan://capture?mode=task": "task",
     "flowplan://capture?mode=voice&record=1": "voice",
     [appLink("/#inbox")]: "inbox",
     [appLink("/#tasks")]: "tasks",

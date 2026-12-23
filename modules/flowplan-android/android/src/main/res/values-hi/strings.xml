@@ -3,6 +3,6 @@
   <string name="flowplan_tile_capture">क्विक कैप्चर</string>
   <string name="flowplan_shortcut_note">नया नोट</string>
   <string name="flowplan_shortcut_note_long">नया नोट</string>
-  <string name="flowplan_shortcut_capture">क्विक कैप्चर</string>
-  <string name="flowplan_shortcut_capture_long">Flowplan में क्विक कैप्चर</string>
+  <string name="flowplan_shortcut_task">नया टास्क</string>
+  <string name="flowplan_shortcut_task_long">नया टास्क</string>
 </resources>

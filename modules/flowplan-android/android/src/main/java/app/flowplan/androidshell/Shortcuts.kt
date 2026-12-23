@@ -12,7 +12,7 @@ data class ShortcutItem(val id: String, val label: String, val longLabel: String
 
 /**
  * The dynamic app shortcuts on the launcher icon (long press). The static ones ("New note",
- * "Quick capture") come from res/xml/flowplan_shortcuts.xml (plugins/with-android-extras.js).
+ * "New task") come from res/xml/flowplan_shortcuts.xml (plugins/with-android-extras.js).
  * Recently opened pages carry the profile in their id ("page:<profile>:<page>"): pinned ones
  * of another profile are disabled while it is not active, since their link would open in the
  * active one.
@@ -27,7 +27,6 @@ object Shortcuts {
     "voice" to R.drawable.flowplan_shortcut_voice,
     "profile" to R.drawable.flowplan_shortcut_profile,
     "note" to R.drawable.flowplan_shortcut_note,
-    "capture" to R.drawable.flowplan_shortcut_capture,
   )
 
   private fun manager(context: Context) = context.getSystemService(ShortcutManager::class.java)

@@ -3,6 +3,6 @@
   <string name="flowplan_tile_capture">快速捕获</string>
   <string name="flowplan_shortcut_note">新建笔记</string>
   <string name="flowplan_shortcut_note_long">新建笔记</string>
-  <string name="flowplan_shortcut_capture">快速捕获</string>
-  <string name="flowplan_shortcut_capture_long">快速捕获到 Flowplan</string>
+  <string name="flowplan_shortcut_task">新建任务</string>
+  <string name="flowplan_shortcut_task_long">新建任务</string>
 </resources>

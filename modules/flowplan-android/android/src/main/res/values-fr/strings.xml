@@ -3,6 +3,6 @@
   <string name="flowplan_tile_capture">Saisie rapide</string>
   <string name="flowplan_shortcut_note">Nouvelle note</string>
   <string name="flowplan_shortcut_note_long">Nouvelle note</string>
-  <string name="flowplan_shortcut_capture">Saisie rapide</string>
-  <string name="flowplan_shortcut_capture_long">Saisie rapide dans Flowplan</string>
+  <string name="flowplan_shortcut_task">Nouvelle tâche</string>
+  <string name="flowplan_shortcut_task_long">Nouvelle tâche</string>
 </resources>
