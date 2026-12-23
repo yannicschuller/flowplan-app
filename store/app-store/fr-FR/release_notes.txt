@@ -1,9 +1,8 @@
 Nouveautés :
-• Nouveau : Flowplan pour l’Apple Watch. Cochez les tâches du jour, saisissez à la voix, démarrez le chrono et la concentration, et consultez événements, discussions, approbations, journal et habitudes au poignet, avec des complications et Siri.
-• Les messages et les mentions s’affichent comme des conversations avec leur expéditeur. Répondre, Fait et Demain fonctionnent directement depuis la notification.
-• Sous-titres en direct, notes vocales et transcriptions de réunions : votre appareil peut reconnaître la parole lui-même, et le son reste sur l’appareil.
-• Ouvrez les journaux avec code PIN, les pages protégées et le coffre mail avec Face ID ou Touch ID.
-• Calendriers de l’appareil : ajoutez les calendriers de votre iPhone ou iPad à un espace de travail, y compris iCloud et Exchange. Flowplan les lit seulement.
-• Les heures des widgets et des activités en direct suivent désormais le format de l’heure de votre profil.
-• L’app parle maintenant aussi le chinois traditionnel.
-• Certaines fonctions nécessitent Flowplan 0.16.0 sur le serveur.
+• Les pages suivent la taille du texte de votre appareil, jusqu’à 150 %.
+• Appels : le son et l’image des autres arrivent désormais de façon fiable, même avec une connexion lente.
+• Les réglages de l’app ne plantent plus lorsque des copies hors ligne sont enregistrées.
+• Après la connexion, l’appareil s’enregistre auprès du serveur même si les notifications ne peuvent pas être configurées à ce moment-là.
+• Capture rapide : s’il n’y a pas encore de destination, vous pouvez la choisir aussitôt.
+• Les erreurs de connexion s’affichent juste sous le champ de l’adresse.
+• Les mêmes termes et couleurs que sur le web.
