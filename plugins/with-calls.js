@@ -12,7 +12,9 @@
 const { AndroidConfig, withAndroidManifest, withInfoPlist } = require("expo/config-plugins");
 
 const BACKGROUND_MODES = ["voip", "audio"];
-const CONFIG_CHANGES = ["keyboard", "keyboardHidden", "orientation", "screenSize", "smallestScreenSize", "screenLayout", "uiMode"];
+// fontScale: a new system text size does not restart it either, so the page
+// that is open stays (flowplan#1570; src/text-scale.ts hands the size on).
+const CONFIG_CHANGES = ["keyboard", "keyboardHidden", "orientation", "screenSize", "smallestScreenSize", "screenLayout", "uiMode", "fontScale"];
 
 function withBackgroundModes(infoPlist) {
   const modes = new Set(infoPlist.UIBackgroundModes || []);
