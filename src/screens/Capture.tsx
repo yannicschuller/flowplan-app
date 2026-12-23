@@ -522,12 +522,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               {parses ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
-                  <Switch value={asTask} onValueChange={setAsTask} accessibilityLabel={t("captureAsTask")} />
+                  <Switch value={asTask} onValueChange={setAsTask} trackColor={{ true: p.brand }} accessibilityLabel={t("captureAsTask")} />
                 </View>
               ) : mode === "task" ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
-                  <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} accessibilityLabel={t("captureDueToday")} />
+                  <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} trackColor={{ true: p.brand }} accessibilityLabel={t("captureDueToday")} />
                 </View>
               ) : null}
               <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim())} onPress={() => void save()} style={{ marginTop: 20 }} />
