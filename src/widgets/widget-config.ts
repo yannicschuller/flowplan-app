@@ -99,3 +99,11 @@ export function removeBinding(bindings: Bindings, widgetId: number): Bindings {
 export function forgetProfileBindings(bindings: Bindings, profile: string): Bindings {
   return Object.fromEntries(Object.entries(bindings).map(([id, b]) => [id, b.profile === profile ? { color: b.color } : b]));
 }
+
+// The line under a calendar in the settings: its database (most views are
+// called "Calendar", flowplan#1642) and, when the view is synced, the name of
+// the Google or Microsoft calendar.
+export function calendarDetail(calendar: Record<string, unknown>): string {
+  const names = [calendar.database, calendar.synced].filter((name): name is string => typeof name === "string" && !!name.trim());
+  return [...new Set(names)].join(" · ");
+}

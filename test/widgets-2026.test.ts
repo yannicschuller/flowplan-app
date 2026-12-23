@@ -3,7 +3,7 @@
 // previews. Pure parts here; the native ones are checked for their wiring.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import config from "../app.config";
 import {
@@ -26,7 +26,7 @@ import {
   parseTheme,
   serverConfig,
   IOS_KINDS,
-  SUITE_KINDS,
+  OFFERED_KINDS, SUITE_KINDS,
   SUITE_WIDGETS,
   widgetAccent,
   widgetProfileId,
@@ -372,6 +372,20 @@ test("Android: widgets can be made small, previews in the picker, added from the
   assert.ok(names.indexOf("./plugins/with-android-widget-sizes") < names.indexOf("react-native-android-widget"));
   const entry = (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === "./plugins/with-android-widget-sizes") as [string, Record<string, unknown>];
   for (const kind of SUITE_KINDS) assert.ok(entry[1][SUITE_WIDGETS[kind]], kind);
+  // Before Android 15 (flowplan#1647): a picture per widget in the picker,
+  // small, at 3× and as wide as its cells.
+  const android = (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === "react-native-android-widget") as [string, { widgets: { name: string; previewImage?: string; targetCellWidth: number }[] }];
+  for (const kind of OFFERED_KINDS) {
+    const widget = android[1].widgets.find((w) => w.name === SUITE_WIDGETS[kind]);
+    assert.equal(widget?.previewImage, `./assets/widget-previews/${SUITE_WIDGETS[kind]}.webp`, kind);
+    const picture = readFileSync(join(root, widget.previewImage));
+    assert.equal(picture.toString("latin1", 0, 4) + picture.toString("latin1", 8, 16), "RIFFWEBPVP8X", kind);
+    assert.ok(picture.length < 60_000, `${kind}: ${picture.length} bytes`);
+    assert.equal(picture.readUIntLE(24, 3) + 1, widget.targetCellWidth > 2 ? 1020 : 540, kind);
+  }
+  // No picture is left over, and none for the widgets out of the picker.
+  assert.deepEqual(readdirSync(join(root, "assets/widget-previews")).sort(), OFFERED_KINDS.map((kind) => `${SUITE_WIDGETS[kind]}.webp`).sort());
+  assert.equal(android[1].widgets.filter((w) => w.previewImage).length, OFFERED_KINDS.length);
   const kotlin = readFileSync(join(root, "modules/flowplan-android/android/src/main/java/app/flowplan/androidshell/WidgetPreviews.kt"), "utf8");
   assert.match(kotlin, /if \(Build\.VERSION\.SDK_INT < 35\) return false[\s\S]*?manager\.setWidgetPreview\(provider, AppWidgetProviderInfo\.WIDGET_CATEGORY_HOME_SCREEN, views\)/);
   const suite = readFileSync(join(root, "src/native/suite.ts"), "utf8");

@@ -343,9 +343,12 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
     // Fresh answers: what was tapped before is shown as the instance says.
     if (fresh) await writeActions(settled(readActions(), started));
   }
-  await Promise.allSettled(
+  // Each on its own: one that cannot be drawn does not keep the others, and
+  // is reported instead of silently keeping its last look (flowplan#1634).
+  await Promise.all(
     widgets.map((w) =>
-      requestWidgetUpdateById({ widgetName: w.name, widgetId: w.id, renderWidget: (info) => suiteRender(w.kind, w.id, { width: info.width, height: info.height }) }),
+      requestWidgetUpdateById({ widgetName: w.name, widgetId: w.id, renderWidget: (info) => suiteRender(w.kind, w.id, { width: info.width, height: info.height }) })
+        .catch((error: unknown) => console.warn(`Flowplan: ${w.name} not drawn`, error)),
     ),
   );
 }
@@ -456,7 +459,9 @@ export async function syncWidgetPreviews() {
       const preview = await AndroidWidget.createPreview(buildWidgetTree(drawn[scheme]), size.width, size.height);
       if (!preview.base64Image || !(await setWidgetPreview(name, preview.base64Image, kindTitle(kind, lang)))) continue;
       done[name] = key;
-    } catch {}
+    } catch (error) {
+      console.warn(`Flowplan: the preview of ${name} was not drawn`, error);
+    }
   }
   await writeText(previewsFile(), JSON.stringify(done));
 }

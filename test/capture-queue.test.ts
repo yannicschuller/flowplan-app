@@ -293,7 +293,7 @@ test("the sheet keeps a capture without an answer; the app sends the queue and r
   assert.equal(app.match(/forgetCaptureQueue\(/g)?.length, 2);
 });
 
-test("Android's Quick capture tile and shortcut open the capture sheet for a note", () => {
+test("Android's Quick capture tile opens the capture sheet for a note", () => {
   const app = readFileSync(join(import.meta.dirname, "..", "src/App.tsx"), "utf8");
   assert.match(app, /if \(link === "flowplan:\/\/quick-capture"\) return setCapture\(\{ mode: "note" \}\);/);
   // Sharing from other apps stays on ShareCapture.

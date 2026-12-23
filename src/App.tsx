@@ -83,6 +83,7 @@ import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
 import { openLinkTarget, type OpenLinkTarget } from "./open-links";
+import { startLink } from "./start-link";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 
@@ -321,7 +322,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const profile = profileOfLink(link);
       const switched = !!profile && profile !== store.profiles().active && store.profiles().profiles.some((p) => p.id === profile);
       if (switched) switchToRef.current(profile);
-      // Android's "Quick capture" tile and app shortcut: the capture sheet,
+      // Android's "Quick capture" tile: the capture sheet,
       // a note like the page's quick capture (flowplan#1042); sharing from
       // other apps stays on ShareCapture.
       if (link === "flowplan://quick-capture") return setCapture({ mode: "note" });
@@ -361,9 +362,17 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     [open],
   );
 
-  // Links into the app (widgets, Live Activity, notifications, quick actions).
+  // Links into the app (widgets, Live Activity, notifications, quick
+  // actions). This runs again when the instance changes: what started the app
+  // acts only once (start-link.ts).
+  const [takeStartLink] = useState(() => startLink(() => Linking.getInitialURL()));
   useEffect(() => {
-    void Linking.getInitialURL().then((url) => url && appLink(url));
+    void takeStartLink({
+      ready: !!server,
+      // Before the first setup only what asks for an instance itself.
+      needsInstance: (link) => !link.startsWith("flowplan://change-server") && link !== SWITCHER_LINK && !openLinkTarget(link, store.profiles(), LINK_HOSTS),
+      open: appLink,
+    });
     const links = Linking.addEventListener("url", ({ url }) => appLink(url));
     const opened = onNotificationOpened(open);
     const received = onNotificationReceived(() => void refresh());
@@ -404,7 +413,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       actions.remove();
       shares.remove();
     };
-  }, [appLink, open, share]);
+  }, [appLink, open, server, share, takeStartLink]);
 
   // Android: app shortcuts with the recently opened pages (android/shortcuts.ts).
   // "Lernen" with flashcards (summary.study); native/sync.ts updates it

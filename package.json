@@ -79,6 +79,7 @@
     "build:ios": "expo prebuild --clean --platform ios && xcodebuild -workspace ios/Flowplan.xcworkspace -scheme Flowplan -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build",
     "build:android": "expo prebuild --clean --platform android && cd android && ./gradlew assembleDebug",
     "icons": "node scripts/icons.mjs",
+    "widget-previews": "node --import tsx scripts/widget-previews.mts",
     "screenshots": "node scripts/screenshots.mjs",
     "store:images": "node scripts/store-images.mjs",
     "store:captures": "node scripts/store-captures.mjs",

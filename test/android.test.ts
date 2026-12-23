@@ -7,7 +7,7 @@ import { setLocale } from "../src/i18n";
 import { fileSize, hasContent, saveShare, shareable, shareDraft, shareFields, shareTargetPath } from "../src/android/share";
 import { pageShortcutId, recentPages, shortcutList, shortcutOfLink } from "../src/android/shortcut-list";
 import { materialThemes } from "../src/android/theme";
-import { pathOfAppLink } from "../src/navigation";
+import { captureRequest, pathOfAppLink } from "../src/navigation";
 import type { NativeUploader, NativeUploadRequest } from "../src/upload";
 
 const { shortcutsXml, STATIC_SHORTCUTS } = require("../plugins/with-android-extras") as {
@@ -108,7 +108,9 @@ test("app shortcuts: the recently opened pages first, per profile; signed out on
   const many = Array.from({ length: 5 }, (_, i) => ({ id: `${i}b6f1c1e-6a9e-4c8e-9a51-3f1d2b7c9e10`, title: i === 0 ? "" : `P${i}`, kind: "document" }));
   assert.deepEqual(shortcutList({ signedIn: true, profile: "p1", recent: many }).slice(0, 3).map((s) => s.label), ["P1", "P2", "P3"]);
   assert.equal(shortcutOfLink(list[0].url, "p1"), pageShortcutId("p1", PAGE));
-  assert.equal(shortcutOfLink("flowplan://quick-capture", "p1"), "capture");
+  assert.equal(shortcutOfLink("flowplan://capture?mode=task", "p1"), "task");
+  // The tile's link still works, but is no shortcut any more (flowplan#1645).
+  assert.equal(shortcutOfLink("flowplan://quick-capture", "p1"), null);
   assert.equal(shortcutOfLink("flowplan://open?path=%2F%23inbox", "p1"), "inbox");
   assert.equal(shortcutOfLink("flowplan://open?path=%2F%23settings", "p1"), null);
 });
@@ -116,7 +118,9 @@ test("app shortcuts: the recently opened pages first, per profile; signed out on
 test("static shortcuts: the app's links, texts and icons in every language", () => {
   const xml = shortcutsXml("app.flowplan.mobile");
   assert.match(xml, /android:targetClass="app\.flowplan\.mobile\.MainActivity"/);
-  assert.deepEqual(STATIC_SHORTCUTS.map((s) => s.link), ["flowplan://capture?mode=note", "flowplan://quick-capture"]);
+  assert.deepEqual(STATIC_SHORTCUTS.map((s) => s.link), ["flowplan://capture?mode=note", "flowplan://capture?mode=task"]);
+  // Two different sheets (flowplan#1645): the task one has "As a task" on.
+  assert.deepEqual(STATIC_SHORTCUTS.map((s) => captureRequest(s.link)?.mode), ["note", "task"]);
   for (const dir of ["values", "values-de", "values-es", "values-fr", "values-hi", "values-pl", "values-b+pt+PT", "values-ru", "values-b+zh+Hans", "values-b+zh+Hant"]) {
     const strings = readFileSync(join(res, dir, "strings.xml"), "utf8");
     for (const s of STATIC_SHORTCUTS) {

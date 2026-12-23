@@ -1,5 +1,5 @@
 // Android: the static app shortcuts on the launcher icon – "New note" and
-// "Quick capture", there before the app has ever run (the dynamic ones, with
+// "New task", there before the app has ever run (the dynamic ones, with
 // the recently opened pages, are set by src/android/shortcuts.ts) – and the
 // share sheet's name "Save to Flowplan" also for sharing several files
 // (SEND_MULTIPLE; plugins/with-managed-config.js names the SEND filters).
@@ -18,7 +18,7 @@ const path = require("node:path");
 
 const STATIC = [
   { id: "note", link: "flowplan://capture?mode=note", icon: "flowplan_shortcut_note", label: "flowplan_shortcut_note" },
-  { id: "capture", link: "flowplan://quick-capture", icon: "flowplan_shortcut_capture", label: "flowplan_shortcut_capture" },
+  { id: "task", link: "flowplan://capture?mode=task", icon: "flowplan_shortcut_task", label: "flowplan_shortcut_task" },
 ];
 
 // Built-in intent → the app link (RFC 6570 template) and its parameters.

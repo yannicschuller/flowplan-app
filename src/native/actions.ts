@@ -77,9 +77,13 @@ export function startAction(shortcut: { id?: unknown; path?: unknown; link?: unk
   return { id: shortcut.id, path: text(shortcut.path), link: text(shortcut.link) };
 }
 
+// The action that started the app acts once, also when the listener is set
+// again (another profile, flowplan#1637).
+let initialTaken = false;
 export function onQuickAction(listener: (action: QuickAction) => void) {
   const handle = (action: QuickActions.Action) =>
     listener({ id: action.id, path: String(action.params?.path ?? ""), link: String(action.params?.link ?? "") });
-  if (QuickActions.initial) handle(QuickActions.initial);
+  if (QuickActions.initial && !initialTaken) handle(QuickActions.initial);
+  initialTaken = true;
   return QuickActions.addListener(handle);
 }

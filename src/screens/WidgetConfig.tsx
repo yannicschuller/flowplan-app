@@ -18,7 +18,7 @@ import { store } from "../store";
 import { widgetOptions } from "../widgets/api";
 import { CAPTURE_BUTTONS, kindOfWidget, LIVE_METRICS, MAX_PROPERTIES, MAX_STUDY_DECKS, normalizeConfig, STATUS_SHOW, widgetProfileId, WIDGET_COLORS, type ServerKind, type WidgetColor } from "../widgets/suite";
 import { profileAccent } from "../native/suite";
-import { configFor } from "../widgets/widget-config";
+import { calendarDetail, configFor } from "../widgets/widget-config";
 import { Button, styles, usePalette } from "../ui";
 
 type Json = Record<string, unknown>;
@@ -89,9 +89,16 @@ function Many({ title, items, values, max, onChange }: { title: string; items: I
               onPress={() => onChange(on ? values.filter((v) => v !== item.value) : [...values, item.value].slice(-(max ?? 99)))}
               style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
             >
-              <Text style={[styles.text, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                {item.label}
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
+                  {item.label}
+                </Text>
+                {item.detail ? (
+                  <Text style={[styles.small, { color: p.muted }]} numberOfLines={1}>
+                    {item.detail}
+                  </Text>
+                ) : null}
+              </View>
               <Text style={{ color: on ? p.brand : p.muted, fontSize: 18 }}>{on ? "☑" : "☐"}</Text>
             </Pressable>
           );
@@ -263,7 +270,7 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
       break;
     case "calendar":
     case "myday": {
-      const calendars = list(o.calendars).map((c) => ({ value: `${str(c.pageId)}|${str(c.viewId)}`, label: str(c.name), detail: str(c.synced) || str(c.database) }));
+      const calendars = list(o.calendars).map((c) => ({ value: `${str(c.pageId)}|${str(c.viewId)}`, label: str(c.name), detail: calendarDetail(c) }));
       const chosen = list(config.sources).map((s) => `${str(s.pageId)}|${str(s.viewId)}`);
       fields = (
         <>
@@ -460,7 +467,7 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
       fields = <Count title={t("configCount")} value={Number(config.max) || 5} min={1} max={10} onChange={(max) => set({ max })} />;
       break;
     case "call": {
-      const calendars = list(o.calendars).map((c) => ({ value: `${str(c.pageId)}|${str(c.viewId)}`, label: str(c.name), detail: str(c.synced) || str(c.database) }));
+      const calendars = list(o.calendars).map((c) => ({ value: `${str(c.pageId)}|${str(c.viewId)}`, label: str(c.name), detail: calendarDetail(c) }));
       const chosen = list(config.sources).map((s) => `${str(s.pageId)}|${str(s.viewId)}`);
       fields = (
         <Many
@@ -507,7 +514,7 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
       );
       break;
     case "event": {
-      const calendars = list(o.calendars).map((c) => ({ value: str(c.id) || [str(c.pageId), str(c.viewId)].filter(Boolean).join(":"), label: str(c.name), detail: str(c.synced) || str(c.database) }));
+      const calendars = list(o.calendars).map((c) => ({ value: str(c.id) || [str(c.pageId), str(c.viewId)].filter(Boolean).join(":"), label: str(c.name), detail: calendarDetail(c) }));
       const chosen = (Array.isArray(config.calendars) ? config.calendars : []).filter((c): c is string => typeof c === "string");
       fields = (
         <>
