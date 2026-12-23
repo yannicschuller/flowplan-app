@@ -1,6 +1,6 @@
 // Shown when the instance cannot be reached (no network, a network that does
 // not reach it – #203 –, or an error page without Flowplan behind it, #69):
-// the address, what to check, "Try again" and "Switch server" – the app's
+// the address, what to check, "Try again" and "Switch profile" – the app's
 // profile switcher (another instance, or a new profile for an address that
 // changed, #539: a moved server never loads the page whose workspace menu
 // has "Switch instance …"). It keeps trying in the background – soon
@@ -120,7 +120,7 @@ export function Offline({
           </>
         )}
         <Button title={t("retry")} onPress={onRetry} style={{ marginTop: 22 }} />
-        <Button title={t("switchServer")} kind="secondary" onPress={onSwitchServer} style={{ marginTop: 10 }} />
+        <Button title={t("switchProfile")} kind="secondary" onPress={onSwitchServer} style={{ marginTop: 10 }} />
       </ScrollView>
     </View>
   );

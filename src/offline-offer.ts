@@ -15,7 +15,7 @@
 // iOS from the copy's marker the app keeps (src/offline/store.ts), on
 // Android from the page's last report.
 // Pure – App.tsx and Settings.tsx hand in the store, the page and the clock.
-import { intlLocale, t, type Locale } from "./i18n";
+import { intlLocale, pluralForm, t, type Locale } from "./i18n";
 
 export const ENABLE_EVENT = "flowplan:offline-enable";
 export const STATUS_EVENT = "flowplan:offline-status";
@@ -109,15 +109,19 @@ export function formatBytes(bytes: number, locale: Locale) {
   return `${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
 }
 
-// "vor 3 Stunden", "gestern": the age of the copy.
+// "vor 3 Stunden", "gestern": the age of the copy, in words of our own –
+// Hermes has no Intl.RelativeTimeFormat (flowplan#1560: the settings crashed
+// as soon as there was a copy; test/hermes.test.ts).
 export function formatAge(at: number, now: number, locale: Locale) {
-  const seconds = Math.round((at - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
-  const abs = Math.abs(seconds);
-  if (abs < 60) return format.format(0, "minute");
-  if (abs < 3600) return format.format(Math.round(seconds / 60), "minute");
-  if (abs < 86400) return format.format(Math.round(seconds / 3600), "hour");
-  return format.format(Math.round(seconds / 86400), "day");
+  // A copy from "the future" (the device's clock was set back) is new.
+  const seconds = Math.max(0, (now - at) / 1000);
+  if (seconds < 60) return t("ageNow", {}, locale);
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return t(`ageMinutes${pluralForm(minutes, locale)}`, { count: minutes }, locale);
+  const hours = Math.round(seconds / 3600);
+  if (hours < 24) return t(`ageHours${pluralForm(hours, locale)}`, { count: hours }, locale);
+  const days = Math.round(seconds / 86400);
+  return days === 1 ? t("ageYesterday", {}, locale) : t(`ageDays${pluralForm(days, locale)}`, { count: days }, locale);
 }
 
 // The line in the app's settings. info null: the app does not know (Android

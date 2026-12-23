@@ -203,6 +203,14 @@ export function targetChoices(targets: CaptureTargets) {
   const usable = targets.targets.filter((target) => !target.encrypted && !target.locked && target.name);
   return targets.inbox ? [{ ...targets.inbox, inbox: true }, ...usable.filter((target) => target.id !== targets.inbox!.id)] : usable;
 }
+// Quick capture without a target of its own (no widget's, none used before,
+// no default in Flowplan; flowplan#1566): "choose" among the choices, "none"
+// when the instance has nothing to capture to, "offline" when they could not
+// be loaded (choices null), null while they load (undefined).
+export function withoutTarget(choices: readonly unknown[] | null | undefined): "choose" | "none" | "offline" | null {
+  if (choices === undefined) return null;
+  return !choices ? "offline" : choices.length ? "choose" : "none";
+}
 export function matchesTarget(target: CaptureTarget, query: string) {
   const q = query.trim().toLowerCase();
   return !q || [target.name, target.space, target.workspace].some((value) => (value || "").toLowerCase().includes(q));

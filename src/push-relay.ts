@@ -695,6 +695,18 @@ function fieldsOf(record: PushRecord, live: LiveRecords, labels: LiveActivityLab
   };
 }
 
+// What the app remembers of a profile's push address, while the system does
+// not answer (registration.ts): the last registration with the relay, if it
+// is still good for this instance. undefined: nothing remembered.
+export function rememberedFields(
+  profile: { id: string; server: string },
+  deps: Pick<RegistrationDeps, "relay" | "now" | "record" | "live" | "liveLabels">,
+): PushFields | undefined {
+  const record = deps.record(profile.id);
+  if (!record || record.instance !== profile.server || record.relay !== deps.relay || !recordUsable(record, deps.now())) return undefined;
+  return { pushToken: null, ...fieldsOf(record, deps.live(profile.id), deps.liveLabels?.() ?? null) };
+}
+
 // What the registration with the instance gets for a profile. create:
 // whether a new registration with the relay may be made – only once the
 // instance has confirmed the sign-in (the app registers at every start, also

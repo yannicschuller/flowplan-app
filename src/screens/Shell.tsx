@@ -126,7 +126,7 @@ type Props = {
   // The app's profile switcher (profile-picker.ts): the page's
   // openProfileSwitcher from its top frame (also from the message of a page
   // that could not load, lib/stale-copy.ts in Flowplan), ⇧⌘P on a hardware
-  // keyboard and "Switch server" on the offline screen (#539).
+  // keyboard and "Switch profile" on the offline screen (#539).
   onProfileSwitcher: (from: "page" | "app" | "keyboard") => void;
   onPageLoaded: () => void;
   // Whether the instance's live page is there (not connecting, not the

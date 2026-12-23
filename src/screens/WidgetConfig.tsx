@@ -106,7 +106,7 @@ function Toggle({ title, value, onChange }: { title: string; value: boolean; onC
   return (
     <View style={{ flexDirection: "row", alignItems: "center", marginTop: 22 }}>
       <Text style={[styles.text, { color: p.text, flex: 1 }]}>{title}</Text>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: p.brand }} accessibilityLabel={title} />
     </View>
   );
 }

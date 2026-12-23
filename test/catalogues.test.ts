@@ -140,3 +140,23 @@ test("src/i18n.ts loads its catalogues without default imports (iOS widget layou
   assert.doesNotMatch(source, /^import\s+(?!type\b)[\w$]+\s*(,|from)/m);
   assert.doesNotMatch(source, /^import\s+\*\s+as/m);
 });
+
+test("French says clé d’accès, never passkey (flowplan#1592)", () => {
+  for (const folder of FOLDERS) for (const [key, text] of Object.entries(read(folder, "fr"))) assert.doesNotMatch(text, /passkey/i, `${folder}: ${key}`);
+  assert.doesNotMatch(readFileSync(join(root, "locales/fr.json"), "utf8"), /passkey/i);
+});
+
+// The words and colours of the web app (flowplan#1593). The texts of iOS'
+// own dialogs (plist.…, locales/de.json) keep Apple's "sichern".
+test("German says speichern, and every switch has the accent colour, like the web app", () => {
+  for (const folder of FOLDERS)
+    for (const [key, text] of Object.entries(read(folder, "de"))) if (!key.startsWith("plist.")) assert.doesNotMatch(text, /(?<!\p{L})(?:ge)?sicher(?:n|t|te)(?!\p{L})/iu, `${folder}: ${key}`);
+  const screens = join(root, "src/screens");
+  let switches = 0;
+  for (const name of readdirSync(screens))
+    for (const [tag] of readFileSync(join(screens, name), "utf8").matchAll(/<Switch\s[\s\S]*?\n?\s*\/>/g)) {
+      switches++;
+      assert.match(tag, /trackColor=\{\{ true: p\.brand \}\}/, name);
+    }
+  assert.ok(switches >= 10, String(switches));
+});

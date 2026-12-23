@@ -82,7 +82,7 @@ export function PageWindow({ url }: { url: string | null }) {
         // window; its link to the switcher opens this window's.
         onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher("page") : void Linking.openURL(link).catch(() => {}))}
         // The profile switcher opens here (the page's openProfileSwitcher,
-        // ⇧⌘P, the offline screen's "Switch server").
+        // ⇧⌘P, the offline screen's "Switch profile").
         onProfileSwitcher={(from) => openSwitcher(from)}
         onPageLoaded={() => {
           const path = pendingPath.current;
