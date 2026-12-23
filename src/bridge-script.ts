@@ -54,6 +54,9 @@
 //   "24-Hour Time"), which the page's "Time format: Automatic" follows;
 //   a change (back in the foreground) comes as the event "flowplan:clock"
 //   with the new value (clockScript) – an instance from before ignores both;
+//   and it carries the system's text size (textScale, flowplan#1570: 1 to
+//   1.5, src/text-scale.ts), which the text of pages follows; a change comes
+//   as the event "flowplan:text-scale";
 //   and it keeps the secrets of the page's locks behind Face ID, Touch ID
 //   or the fingerprint (biometricUnlock, src/biometric-unlock.ts), with a
 //   token only this top frame's bridge knows, answering with the event
@@ -75,6 +78,7 @@
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
 import { postFromApp } from "./bridge-token";
+import { textScaleOf } from "./text-scale";
 
 export type PageMessage =
   // insets: what the web view reports as env(safe-area-inset-*); safeAreas:
@@ -199,6 +203,8 @@ export function bridgeScript(options: {
   callToken?: string;
   // The device's clock (flowplan#986): true 24 hours, false 12, null unknown.
   hours24?: boolean | null;
+  // The system's text size (flowplan#1570, text-scale.ts): 1 to 1.5.
+  textScale?: number;
   // Unlocking with Face ID, Touch ID or the fingerprint (biometric-unlock.ts):
   // the token of window.FlowplanApp.biometricUnlock, made once per window;
   // none where the device has no biometrics.
@@ -219,6 +225,11 @@ export function bridgeScript(options: {
   let hours24 = ${typeof options.hours24 === "boolean" ? String(options.hours24) : "null"};
   try {
     addEventListener("flowplan:clock", (event) => { hours24 = typeof event.detail === "boolean" ? event.detail : null; }, true);
+  } catch (e) {}
+  // The system's text size (flowplan#1570); textScaleScript brings a change.
+  let textScale = ${textScaleOf(options.textScale)};
+  try {
+    addEventListener("flowplan:text-scale", (event) => { if (typeof event.detail === "number") textScale = event.detail; }, true);
   } catch (e) {}${
     options.callToken
       ? `\n  const callToken = ${JSON.stringify(String(options.callToken))};\n  ${proxyScript(options.callToken)}`
@@ -312,7 +323,8 @@ export function bridgeScript(options: {
     forwardState: (canGoForward) => post({ type: "forwardState", canGoForward: canGoForward === true }),${
       options.platform === "ios" ? `\n    edgeHold: (held) => post({ type: "edgeHold", held: held === true }),` : ""
     }
-    get hours24() { return hours24; },${
+    get hours24() { return hours24; },
+    get textScale() { return textScale; },${
       options.callToken
         ? `\n    calls: Object.freeze({ join: (context) => { if (!context || typeof context.kind !== "string" || typeof context.id !== "string") return false; post({ type: "callJoin", kind: context.kind, id: context.id, token: callToken, callToken: typeof context.token === "string" ? context.token.slice(0, 100) : undefined }); return true; } }),`
         : ""

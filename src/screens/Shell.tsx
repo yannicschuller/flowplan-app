@@ -16,7 +16,7 @@
 // that does not answer within seconds leads to the copy or the offline
 // screen instead of an empty window (src/connecting.ts, #203).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, Linking, Platform, StyleSheet, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, Linking, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import * as Network from "expo-network";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import { LinearGradient } from "expo-linear-gradient";
@@ -62,8 +62,9 @@ import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationStat
 import { checkServer, fetchRequest, instanceAnswers, originOf, shortServer } from "../server";
 import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, signInAnswerScript, SignInStarts, signInVia } from "../sign-in";
 import { openPasskeySheet, passkeyAnswerScript, passkeySheetUrl, passkeyState, PendingPasskey, type PasskeyStatus } from "../passkey";
-import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
-import { BACKGROUND, usePalette } from "../ui";
+import { keyboardSpace, parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
+import { textScaleOf, textScaleScript } from "../text-scale";
+import { BACKGROUND, useKeyboardRelease, usePalette } from "../ui";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
 import { fromBridge } from "../bridge-token";
@@ -370,6 +371,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     });
     return () => subscription.remove();
   }, [run]);
+  // The system's text size for the page (text-scale.ts, flowplan#1570).
+  const textScale = textScaleOf(useWindowDimensions().fontScale);
+  const textScaleRef = useRef(textScale);
+  textScaleRef.current = textScale;
+  useEffect(() => run(textScaleScript(textScale)), [textScale, run]);
   const windowsAvailable = useRef(features.windowsAvailable);
   windowsAvailable.current = features.windowsAvailable;
   useEffect(() => {
@@ -839,13 +845,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   useEffect(() => {
     if (Platform.OS !== "android") return;
     // Several windows: the keyboard is the focused one's (flowplan#1469).
-    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(event.endCoordinates.height));
+    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(Math.max(0, event.endCoordinates.height)));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
+  useKeyboardRelease(keyboard > 0, () => setKeyboard(0));
 
   const handleEdges = (message: Extract<PageMessage, { type: "edges" }>) => {
     // iOS hands the safe areas to pages that draw edge to edge, Android only
@@ -1102,6 +1109,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     setSource({ uri: server });
     setAttempt((value) => value + 1);
   }, [headersVersion, server]);
+  // Below the web view: the keyboard, else the app's own bar.
+  const bottomSpace = keyboard ? keyboardSpace(keyboard, insets.bottom) : bars.cover ? 0 : insets.bottom;
   const statusStyle = luminance(bars.top) < 0.5 ? "light" : "dark";
   const navigationStyle = luminance(bars.bottom) < 0.5 ? "light" : "dark";
 
@@ -1154,6 +1163,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             switcherToken,
             callToken: callToken || undefined,
             hours24,
+            textScale,
             biometricToken,
           })}
           injectedJavaScriptForMainFrameOnly
@@ -1212,6 +1222,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
             if (features.windows) run(windowsScript(windowsAvailable.current));
+            run(textScaleScript(textScaleRef.current));
             // A further window on Android starts without a focused view: the
             // keyboard reaches its page only once the web view has the focus.
             if (Platform.OS === "android" && !features.main && features.backFocus()) web.current?.requestFocus();
@@ -1309,6 +1320,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           pullToRefreshEnabled={false}
+          // The page scales its own text (text-scale.ts).
           textZoom={100}
           // The default, said out loud: HTTP caching as the instance asks for
           // it (its pages "no-store", its files immutable) – never
@@ -1334,10 +1346,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           started={started}
           // The splash's mark sits in the middle of the screen; the cover
           // lies between the bars above and below it.
-          shift={((bars.cover ? keyboard : Math.max(insets.bottom, keyboard)) - (bars.cover ? 0 : insets.top)) / 2}
+          shift={(bottomSpace - (bars.cover ? 0 : insets.top)) / 2}
         />
       </View>
-      <View style={{ height: bars.cover ? keyboard : Math.max(insets.bottom, keyboard), backgroundColor: keyboard ? fallback : bars.bottom }} />
+      <View style={{ height: bottomSpace, backgroundColor: keyboard ? fallback : bars.bottom }} />
     </View>
   );
 });
