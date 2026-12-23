@@ -13,7 +13,7 @@ import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, type CallNet
 import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
 import { alreadyInCallOptions, startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
 import { identityUser, liveKitAccess, livekitTransport, type LkParticipant, type LkPublication, type LkRoom } from "../src/calls/livekit";
-import { meshTransport } from "../src/calls/mesh";
+import { meshTransport, OFFER_RESEND_MS } from "../src/calls/mesh";
 import type { CallTransport, TransportPeer } from "../src/calls/transport";
 import { parseOutputs, routeAfterChange, routeMenu, startRoute } from "../src/calls/audio";
 
@@ -449,7 +449,7 @@ test("session: a failed join ends it with the reason", async () => {
 
 // ---- the mesh ----
 
-type FakePc = RTCPeerConnection & { sent: string[]; candidates: unknown[]; closed: boolean; transceivers: { kind: string; direction: string; track: unknown }[] };
+type FakePc = RTCPeerConnection & { sent: string[]; candidates: unknown[]; closed: boolean; gather(): void; transceivers: { kind: string; direction: string; track: unknown }[] };
 function fakePeerConnection(): FakePc {
   let local: RTCSessionDescriptionInit | null = null;
   let remote: RTCSessionDescriptionInit | null = null;
@@ -487,7 +487,13 @@ function fakePeerConnection(): FakePc {
       pc.transceivers.push(t);
       return t;
     },
-    restartIce() {},
+    restartIce() {
+      pc.onnegotiationneeded?.();
+    },
+    // As in WebRTC: the description's text grows with the candidates.
+    gather() {
+      if (local) local = { ...local, sdp: `${local.sdp} candidate` };
+    },
     close() {
       pc.closed = true;
     },
@@ -542,6 +548,42 @@ test("mesh: on a collision the impolite side ignores the other's offer", async (
   assert.equal(pcs[0].remoteDescription, null, "ignored: its own offer stands");
   mesh.close();
   assert.deepEqual(sent.at(-1), { kind: "bye", to: B });
+});
+
+// Who joins is announced before their event stream stands: an offer sent
+// until then is lost, and both sides would wait for each other (flowplan#1626).
+test("mesh: a lost offer is sent again, also once candidates were found, then made anew", async () => {
+  const pcs: FakePc[] = [];
+  const sent: { kind: string; sdp?: string }[] = [];
+  const timers: { fn: () => void; ms: number }[] = [];
+  const mesh = meshTransport({ selfId: A, iceServers: [], send: (s) => sent.push(s as { kind: string }), connection: () => (pcs.push(fakePeerConnection()), pcs.at(-1)!), stream: fakeStream, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout: () => {} });
+  const offers = () => sent.filter((s) => s.kind === "offer").map((s) => s.sdp);
+  const next = async () => {
+    const t = timers.shift()!;
+    assert.equal(t.ms, OFFER_RESEND_MS);
+    t.fn();
+    await tick();
+  };
+  mesh.setPeers([{ id: B, speaker: true }], true);
+  await pcs[0].onnegotiationneeded?.call(pcs[0], new Event("negotiationneeded"));
+  pcs[0].gather();
+  await next();
+  assert.deepEqual(offers(), ["offer-sdp", "offer-sdp candidate"], "the same offer again");
+  await next();
+  await next();
+  await next();
+  assert.equal(offers().at(-1), "offer-sdp", "taken back and made anew");
+  assert.equal(pcs[0].signalingState, "have-local-offer");
+  // Answered: nothing more is sent, and a second answer does no harm.
+  mesh.receive(B, { kind: "answer", sdp: "answer 1" });
+  mesh.receive(B, { kind: "answer", sdp: "answer 2" });
+  await tick();
+  assert.equal(pcs[0].remoteDescription?.sdp, "answer 1");
+  const count = offers().length;
+  await next();
+  assert.equal(offers().length, count);
+  assert.equal(timers.length, 0);
+  mesh.close();
 });
 
 // ---- audio routes ----
