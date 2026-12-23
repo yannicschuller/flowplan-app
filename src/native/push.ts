@@ -47,6 +47,7 @@ import {
   leaveRelay,
   registrationFields,
   relayOrigin,
+  rememberedFields,
   type DevicePush,
   type Http,
   type HttpAnswer,
@@ -180,6 +181,8 @@ const deps: RegistrationDeps = {
 // Flowplan) for the active profile.
 export const pushFields = (profile: Profile, options: { create: boolean }): Promise<PushFields & { pending: boolean }> =>
   registrationFields(profile, options, deps);
+// The same as remembered from the last time, without asking the system (registration.ts).
+export const knownPushFields = (profile: Profile): PushFields | undefined => rememberedFields(profile, deps);
 
 // Leaves the relay for a profile (signing out, another profile, removing it).
 export const leavePush = (profileId: string) => leaveRelay(profileId, deps);

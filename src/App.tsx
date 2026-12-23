@@ -53,12 +53,12 @@ import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type Qui
 import { scheduleBackgroundRefresh } from "./native/background";
 import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
-import { cleanUpPushKeys, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
+import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
 import { CallBar, CallScreen } from "./screens/Call";
 import { shouldAskFullScreen } from "./screens/CallSettings";
 import { openFullScreenSettings } from "../modules/flowplan-calls/src";
-import { relayMismatch, widgetPushField } from "./push-relay";
+import { relayMismatch, widgetPushField, type PushFields } from "./push-relay";
 import { onLiveTokensChanged } from "./native/live-push";
 import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryPushOff, updateWidgets } from "./native/sync";
 import { clearSuiteAnswers, connection, forgetSuiteProfile, redrawSuite, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
@@ -72,10 +72,11 @@ import { addFocusFilterListener } from "../modules/flowplan-intents/src";
 import { sendFocusRule, syncIntentProfiles, takeFocusStep } from "./native/intents";
 import { syncWatch } from "./native/watch";
 import { onNotificationButton, setUpNotificationButtons, syncButtonSession } from "./native/notification-actions";
-import { forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
+import { approvalVerifier, forgetApprovalKey, onApprovalKeyChanged, prepareApprovalKey } from "./native/approvals";
 import { forgetBiometricKeys } from "./native/biometric-unlock";
 import { setLocalRemindersWanted } from "./native/local-reminders";
 import { originOf } from "./server";
+import { canRegister, errorText, gatherRegistration, type Answers } from "./registration";
 import { voiceRequest, type VoiceRequest } from "./voice-bridge";
 import { pathOn } from "./ipad";
 import { useHandoff } from "./window-features";
@@ -214,6 +215,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const sent = useRef<string | null>(null);
   const relayPending = useRef(false);
   const sentRelay = useRef(false);
+  // The registrations asked for, and the last one with every answer: a late
+  // answer of an older one no longer counts (registration.ts).
+  const registerRun = useRef(0);
+  const answeredRun = useRef(0);
   const backgroundSince = useRef(0);
 
   useEffect(() => {
@@ -556,38 +561,82 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // widgets, and for notifications the push relay's token and this
   // profile's public key (native/push.ts) – or, for instances without the
   // relay, an Expo push token. Again when any of them or the session changes.
-  const register = useCallback(async () => {
+  // What does not answer in time or fails goes without holding the
+  // registration up, and follows when it arrives (registration.ts, flowplan#1559).
+  const register = useCallback(async (): Promise<void> => {
     const profile = activeProfile(store.profiles());
     if (!server || profile?.server !== server) return;
-    const { pending, ...push } = await pushFields(profile, { create: !!store.deviceToken() });
-    // "Approve" on workflow approvals: the verifier of this profile's
-    // confirmation key (native/approvals.ts), made here on iOS.
-    const approvalKey = await prepareApprovalKey(profile.id, t("approvePrompt"));
-    relayPending.current = pending;
-    sentRelay.current = !!push.relayToken;
-    // Live Activity tokens reach the instance on their own (live-push.ts):
-    // not a reason to register again.
-    const { liveActivityRelayTokens: _live, liveActivityLabels: _labels, ...lasting } = push;
-    const key = `${server}|${JSON.stringify(lasting)}|${approvalKey ?? ""}`;
-    if (registered.current === key) return;
-    sent.current = key;
-    shell.current?.register({
-      installationId: store.installationId(),
-      platform: Platform.OS === "ios" ? "ios" : "android",
-      name: deviceName([Device.deviceName, Device.modelName], Platform.OS === "ios" ? (Platform.isPad ? "iPad" : "iPhone") : "Android"),
-      appVersion: `${Application.nativeApplicationVersion ?? ""} (${Application.nativeBuildVersion ?? ""})`,
-      ...push,
-      ...(approvalKey ? { approvalKey } : {}),
-      // The active profile gets notifications (others keep their entry for
-      // the widgets, quietInstance); older instances ignore the field.
-      push: true,
-      // iOS 26: the widgets' push registration (widget-push.ts), when there is one.
-      ...widgetPushField(store.widgetPushRecord(profile.id), profile.server),
-      // A share token for sharing into a chat (flowplan#955, chat-share.ts);
-      // older instances ignore the field.
-      shareToken: true,
-    });
-  }, [server]);
+    const run = ++registerRun.current;
+    const log = (text: string) => console.warn(`Flowplan: registration: ${text}`);
+    // What this run sent last.
+    let last: string | null = null;
+    const send = ({ push: address, key: approval }: Answers<PushFields & { pending?: boolean }, string | null>, late: boolean) => {
+      // Another profile meanwhile, or a newer registration has it all.
+      const active = activeProfile(store.profiles());
+      if (active?.id !== profile.id || active.server !== server) return;
+      if (late && run < answeredRun.current) return;
+      if (address.sure && approval.sure) answeredRun.current = Math.max(answeredRun.current, run);
+      // (Registered by this run without an address: nothing to lose there.)
+      if (!canRegister({ push: address, key: approval }, last === null && !!store.deviceToken())) {
+        // The instance keeps what it has of this device; only whether the
+        // session still lives has to be known.
+        log("push address unknown, the device stays registered as it is");
+        void refresh().then((result) => {
+          if (!("signedOut" in result)) return;
+          signedOut();
+          void register();
+        });
+        return;
+      }
+      const { pending = false, ...push } = address.value ?? { pushToken: null };
+      // "Approve" on workflow approvals: the verifier of this profile's
+      // confirmation key (native/approvals.ts), made here on iOS.
+      const approvalKey = approval.value ?? null;
+      relayPending.current = pending;
+      sentRelay.current = !!push.relayToken;
+      // Live Activity tokens reach the instance on their own (live-push.ts):
+      // not a reason to register again.
+      const { liveActivityRelayTokens: _live, liveActivityLabels: _labels, ...lasting } = push;
+      const key = `${server}|${JSON.stringify(lasting)}|${approvalKey ?? ""}`;
+      if (registered.current === key) {
+        // The late answer only says that the relay waits for the sign-in,
+        // which the instance has confirmed meanwhile.
+        if (pending && store.deviceToken()) {
+          relayPending.current = false;
+          void register();
+        }
+        return;
+      }
+      // On its way already.
+      if (late && last === key) return;
+      last = key;
+      sent.current = key;
+      shell.current?.register({
+        installationId: store.installationId(),
+        platform: Platform.OS === "ios" ? "ios" : "android",
+        name: deviceName([Device.deviceName, Device.modelName], Platform.OS === "ios" ? (Platform.isPad ? "iPad" : "iPhone") : "Android"),
+        appVersion: `${Application.nativeApplicationVersion ?? ""} (${Application.nativeBuildVersion ?? ""})`,
+        ...push,
+        ...(approvalKey ? { approvalKey } : {}),
+        // The active profile gets notifications (others keep their entry for
+        // the widgets, quietInstance); older instances ignore the field.
+        push: true,
+        // iOS 26: the widgets' push registration (widget-push.ts), when there is one.
+        ...widgetPushField(store.widgetPushRecord(profile.id), profile.server),
+        // A share token for sharing into a chat (flowplan#955, chat-share.ts);
+        // older instances ignore the field.
+        shareToken: true,
+      });
+    };
+    await gatherRegistration<PushFields & { pending?: boolean }, string | null>(
+      {
+        push: { name: "push address", ask: () => pushFields(profile, { create: !!store.deviceToken() }), known: () => knownPushFields(profile) },
+        key: { name: "confirmation key", ask: () => prepareApprovalKey(profile.id, t("approvePrompt")), known: () => approvalVerifier(profile.id) },
+      },
+      send,
+      log,
+    ).catch((error) => log(errorText(error)));
+  }, [server, signedOut]);
 
   // A new APNs / FCM token, or new Live Activity tokens: registered again.
   useEffect(() => {
