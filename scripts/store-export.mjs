@@ -1,4 +1,4 @@
-// The App Store screenshots and the creative asset from the store editor
+// The App Store's creative asset from the store editor
 // (tools/store-editor, its deck in app-store-screenshots.json): drives the
 // editor's own "Export bundle → All devices" in Chromium (scale 1, the exact
 // pixel sizes) and writes the files fastlane deliver reads.
@@ -8,9 +8,10 @@
 //   npm run store:export -- --editor http://127.0.0.1:3000 --contact /tmp/review
 //
 // Writes
-//   store/app-store/screenshots/<de-DE|en-US|fr-FR|zh-Hans|es-ES|hi|pl|pt-PT|ru>/NN-name-<iphone-69|iphone-65|ipad-13>.png
 //   store/app-store/creative/<de-DE|…|ru>/universal.png   (5244×2950)
 // replacing what was there, as PNG without alpha, compressed to a palette.
+// The screenshots themselves come from scripts/store-floating.mjs; the
+// editor's decks of them stay the source of their labels and headlines.
 // --contact also writes one contact sheet per device and language.
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -33,9 +34,6 @@ const JSZip = createRequire(`${root}tools/store-editor/package.json`)("jszip");
 const STORE = { de: "de-DE", en: "en-US", fr: "fr-FR", "zh-Hans": "zh-Hans", es: "es-ES", hi: "hi", pl: "pl", "pt-PT": "pt-PT", ru: "ru" };
 // The editor's export sizes → the App Store device slots of the upload.
 const SLOTS = { "iphone/1320x2868": "iphone-69", "iphone/1284x2778": "iphone-65", "ipad/2064x2752": "ipad-13" };
-const project = JSON.parse(readFileSync(`${root}tools/store-editor/app-store-screenshots.json`, "utf8"));
-// Slide names from their ids (iphone-01-home → 01-home), by position.
-const names = (device) => project.slidesByDevice[device].map((slide) => slide.id.replace(`${device}-`, ""));
 
 async function exportZip() {
   if (args.zip) return readFileSync(args.zip);
@@ -78,15 +76,15 @@ const sheets = {};
 for (const [path, entry] of Object.entries(zip.files)) {
   const m = /^ios\/([\w-]+)\/(\d+x\d+)\/([\w-]+)\/(\d\d)-[\w-]+\.png$/.exec(path);
   if (!m || entry.dir) continue;
-  const [, device, size, locale, number] = m;
+  const [, device, size, locale] = m;
   if (!STORE[locale]) continue;
   const data = await entry.async("nodebuffer");
   let out;
   if (device === "creative-universal") out = `${root}store/app-store/creative/${STORE[locale]}/universal.png`;
-  else if (SLOTS[`${device}/${size}`]) out = `${root}store/app-store/screenshots/${STORE[locale]}/${names(device)[Number(number) - 1]}-${SLOTS[`${device}/${size}`]}.png`;
-  else continue;
-  writeFileSync(out, await storePng(data));
-  console.log(out.replace(root, ""));
+  if (out) {
+    writeFileSync(out, await storePng(data));
+    console.log(out.replace(root, ""));
+  }
   const slot = SLOTS[`${device}/${size}`];
   if (args.contact && (device === "creative-universal" || slot === "iphone-69" || slot === "ipad-13")) (sheets[`${device}-${STORE[locale]}`] ??= []).push([path, data]);
 }

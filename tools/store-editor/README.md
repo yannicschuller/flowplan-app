@@ -1,8 +1,8 @@
 # Flowplan's store editor
 
-The App Store screenshots and the creative asset of the Flowplan app are designed here: the [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) editor (MIT, `LICENSE`) with Flowplan's theme added – the `flowplan-paper` theme and the `flowplan` font in `src/lib/constants.ts`, the brand fonts in `public/fonts/brand` (SIL OFL) and *emphasised* words in headlines (`src/components/editor/editable-text.tsx`). The deck is `app-store-screenshots.json` (first made by `seed-project.py`; edit it in the editor from now on). The captures in `public/screenshots/apple/` come from `npm run screenshots` and `npm run store:captures` in the app repository, never from generated images.
+The creative asset of the Flowplan app is designed here, and the labels and headlines of its App Store screenshots (drawn by `scripts/store-floating.mjs`) are edited here: the [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) editor (MIT, `LICENSE`) with Flowplan's theme added – the `flowplan-paper` theme and the `flowplan` font in `src/lib/constants.ts`, the brand fonts in `public/fonts/brand` (SIL OFL) and *emphasised* words in headlines (`src/components/editor/editable-text.tsx`). The deck is `app-store-screenshots.json` (first made by `seed-project.py`; edit it in the editor from now on). The captures in `public/screenshots/apple/` come from `npm run screenshots` and `npm run store:captures` in the app repository, never from generated images.
 
-From the app repository: `npm run store:editor` (or `bun install && bun dev -- --port 3300` here), open http://127.0.0.1:3300, change copy or layout, then `npm run store:export` writes `store/app-store/screenshots` and `store/app-store/creative` (store/README.md → Screenshots).
+From the app repository: `npm run store:editor` (or `bun install && bun dev -- --port 3300` here), open http://127.0.0.1:3300, change copy or layout, then `npm run store:export` writes `store/app-store/creative` and `npm run store:screenshots` `store/app-store/screenshots` (store/README.md → Screenshots).
 
 ---
 

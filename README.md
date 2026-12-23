@@ -524,7 +524,8 @@ The screenshots and the video are made from the real Flowplan UI with Playwright
 npm run screenshots                    # all languages; starts a Flowplan dev server from ../flowplan
 npm run store:captures                 # whole device screens and the widget home screen for the store editor
 npm run store:editor                   # the store editor (tools/store-editor) on http://127.0.0.1:3300
-npm run store:export                   # App Store screenshots and creative asset, exported by the editor
+npm run store:screenshots              # App Store screenshots
+npm run store:export                   # App Store creative asset, exported by the editor
 npm run store:images                   # Google Play images (needs Play's captures: store/README.md → Screenshots)
 npm run preview                        # App Store preview videos and GIFs, all languages; needs ffmpeg
 ```
