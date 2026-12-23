@@ -106,5 +106,6 @@
   "wearReplyOk": "Quick reply on a Wear OS watch under “Reply” to a comment or mention; short.",
   "wearReplyThanks": "Quick reply on a Wear OS watch; short.",
   "wearReplyOnIt": "Quick reply on a Wear OS watch (“I'm working on it”); short.",
-  "wearReplyLater": "Quick reply on a Wear OS watch (“I'll do it later”); short."
+  "wearReplyLater": "Quick reply on a Wear OS watch (“I'll do it later”); short.",
+  "ageNow": "How old the offline copy is, put into {age} of offlineCopyAt (\"updated 3 hours ago\"), so in lower case. ageMinutes…, ageHours… and ageDays…: One is the singular, Few the form after 2 to 4 (Polish, Russian: also 22 to 24 …), Many every other number. Languages without a Few of their own repeat Many."
 }

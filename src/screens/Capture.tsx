@@ -46,7 +46,7 @@ import { Button, SheetBody, styles, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
-import { captureTargets, matchesTarget, targetChoices, type CaptureTarget } from "../capture";
+import { captureTargets, matchesTarget, targetChoices, withoutTarget, type CaptureTarget } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
@@ -77,6 +77,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
+  // No target known: the list opens by itself (flowplan#1566), and "Save to"
+  // stays there until one is chosen.
+  const [choosing, setChoosing] = useState(false);
+  const chose = useRef(false);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -118,6 +122,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setChoices(null);
     setPicking(false);
     setQuery("");
+    setChoosing(false);
+    chose.current = false;
     setMoving(null);
     queued.current = null;
     started.current = false;
@@ -130,6 +136,17 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     const cache = profile ? cachedTargets(profile) : { choices: [], fallback: null };
     if (cache.choices.length) setChoices(cache.choices);
     let current = true;
+    // No default: the person chooses, like in the share screen – as soon as
+    // both answers, the default and the choices, are there.
+    let list: Choice[] | null | undefined = cache.choices.length ? cache.choices : undefined;
+    let noDefault = false;
+    const askTarget = () => {
+      const next = noDefault && !chose.current ? withoutTarget(list) : null;
+      if (!next) return;
+      setMessage(next === "choose" ? t("shareChooseTarget") : next === "none" ? t("captureNoTarget") : t("widgetOffline"));
+      setChoosing(next === "choose");
+      setPicking(next === "choose");
+    };
     // Whether the instance reads the shorthand (flowplan#1120): asked once.
     if (request.mode === "note" || request.mode === "task")
       void captureParse(target, "-", localDay()).then((result) => {
@@ -149,19 +166,30 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         // Offline: the widget's target or the capture default as known from before.
         const known = result.ok ? null : request.target ? cache.choices.find((choice) => choice.id === request.target) : (cache.fallback ?? cache.choices[0]);
         if (known) setTarget((chosen) => chosen ?? { id: known.id, name: known.name, ...(known.kind ? { kind: known.kind } : {}) });
-        else setMessage(result.ok ? t("captureNoTarget") : t("widgetOffline"));
+        else if (result.ok) {
+          noDefault = true;
+          askTarget();
+        } else setMessage(t("widgetOffline"));
       });
     void captureTargets(target).then((result) => {
-      if (!current || !result.ok) return;
-      const list = targetChoices(result.value);
-      setChoices(list);
-      if (profile) cacheTargets(profile, { ...cachedTargets(profile), choices: list });
+      if (!current) return;
+      if (!result.ok) {
+        // Not loaded: the ones from last time, if any. An instance from
+        // before the list (404) has only the default.
+        list ??= "status" in result && result.status === 404 ? [] : null;
+        return askTarget();
+      }
+      const loaded = targetChoices(result.value);
+      list = loaded;
+      setChoices(loaded);
+      if (profile) cacheTargets(profile, { ...cachedTargets(profile), choices: loaded });
       // The remembered target, with its current name and kind – or, gone
       // since, the first choice.
       if (remembered) {
-        const found = list.find((choice) => choice.id === remembered.id);
-        setTarget((chosen) => (chosen && chosen.id !== remembered.id ? chosen : found ? { id: found.id, name: found.name, kind: found.kind } : list[0] ? { id: list[0].id, name: list[0].name, kind: list[0].kind } : null));
-      } else setTarget((chosen) => (chosen && !chosen.kind ? { ...chosen, kind: list.find((choice) => choice.id === chosen.id)?.kind } : chosen));
+        const found = loaded.find((choice) => choice.id === remembered.id);
+        setTarget((chosen) => (chosen && chosen.id !== remembered.id ? chosen : found ? { id: found.id, name: found.name, kind: found.kind } : loaded[0] ? { id: loaded[0].id, name: loaded[0].name, kind: loaded[0].kind } : null));
+      } else setTarget((chosen) => (chosen && !chosen.kind ? { ...chosen, kind: loaded.find((choice) => choice.id === chosen.id)?.kind } : chosen));
+      askTarget();
     });
     return () => {
       current = false;
@@ -238,10 +266,15 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       return;
     }
     const next = { id: choice.id, name: choice.name, kind: choice.kind };
+    chose.current = true;
     setTarget(next);
     store.setCaptureTarget({ id: next.id, name: next.name, kind: next.kind || "" });
     setPicking(false);
     setQuery("");
+    if (choosing) {
+      setChoosing(false);
+      setMessage("");
+    }
   };
 
   const finish = useCallback((url: string | undefined, name: string) => {
@@ -405,7 +438,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         style={[...input, { marginBottom: 10 }]}
         accessibilityLabel={t("scanSearch")}
         autoCorrect={false}
-        autoFocus
+        // Opened by itself: the title keeps the keyboard.
+        autoFocus={!choosing || !!moving}
         clearButtonMode="while-editing"
       />
       <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
@@ -446,7 +480,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
             </Text>
             <Button title={t("done")} kind="secondary" onPress={close} />
           </View>
-          {target ? (
+          {target || choosing ? (
             <Pressable
               onPress={() => {
                 if (!choices?.length) return;
@@ -459,7 +493,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               accessibilityHint={choices?.length ? t("captureChooseTarget") : undefined}
               hitSlop={8}
             >
-              <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target.name}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
+              <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target?.name ?? "–"}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
             </Pressable>
           ) : null}
           {picking && !moving && choices?.length ? targetList(target?.id) : null}
@@ -488,12 +522,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               {parses ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
-                  <Switch value={asTask} onValueChange={setAsTask} accessibilityLabel={t("captureAsTask")} />
+                  <Switch value={asTask} onValueChange={setAsTask} trackColor={{ true: p.brand }} accessibilityLabel={t("captureAsTask")} />
                 </View>
               ) : mode === "task" ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
-                  <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} accessibilityLabel={t("captureDueToday")} />
+                  <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} trackColor={{ true: p.brand }} accessibilityLabel={t("captureDueToday")} />
                 </View>
               ) : null}
               <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim())} onPress={() => void save()} style={{ marginTop: 20 }} />

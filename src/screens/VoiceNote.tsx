@@ -162,13 +162,13 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
                     <Text style={[styles.text, { color: p.text }]}>{t("voiceText")}</Text>
                     <Text style={[styles.small, { color: p.muted }]}>{!onDevice ? t("voiceOnServer") : t(Platform.OS === "android" ? "voiceOnDeviceAndroid" : "voiceOnDevice")}</Text>
                   </View>
-                  <Switch value={toText} onValueChange={setToText} disabled={phase === "working"} accessibilityLabel={t("voiceText")} />
+                  <Switch value={toText} onValueChange={setToText} disabled={phase === "working"} trackColor={{ true: p.brand }} accessibilityLabel={t("voiceText")} />
                 </View>
               ) : null}
               {canText && request?.summarize ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("voiceSummarize")}</Text>
-                  <Switch value={summarize && toText} onValueChange={setSummarize} disabled={!toText || phase === "working"} accessibilityLabel={t("voiceSummarize")} />
+                  <Switch value={summarize && toText} onValueChange={setSummarize} disabled={!toText || phase === "working"} trackColor={{ true: p.brand }} accessibilityLabel={t("voiceSummarize")} />
                 </View>
               ) : null}
               <Button title={t("voiceInsert")} busy={phase === "working"} onPress={() => void insert()} />

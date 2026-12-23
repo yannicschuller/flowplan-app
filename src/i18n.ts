@@ -58,7 +58,7 @@ export type TextKey = Key;
 // and Android pick zh-Hant.lproj and values-b+zh+Hant for the native texts.
 const TRADITIONAL = /^zh(?:[-_](?:hant\b|tw\b|hk\b|mo\b)|(?:[-_][a-z0-9]+)*[-_]hant\b)/i;
 
-// The tag for Intl (numbers, dates, relative times): Portuguese is
+// The tag for Intl (numbers and dates; Hermes has nothing else of it): Portuguese is
 // European Portuguese (pt-PT; "pt" alone formats as Brazilian Portuguese),
 // Chinese Simplified Chinese, zh-Hant Traditional Chinese as in Taiwan.
 export const intlLocale = (lang: Locale) => (lang === "pt" ? "pt-PT" : lang === "zh" ? "zh-CN" : lang === "zh-Hant" ? "zh-Hant-TW" : lang);
@@ -145,4 +145,17 @@ export const locale = () => current;
 export function t(key: Key, params: Record<string, string | number> = {}, lang: Locale = current) {
   const text = strings[lang]?.[key] || strings.en[key] || key;
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ""));
+}
+
+// Which of a text's plural forms a whole number takes ("…One", "…Few",
+// "…Many" in the catalogues) – Hermes has no Intl.PluralRules.
+export type PluralForm = "One" | "Few" | "Many";
+export function pluralForm(count: number, lang: Locale = current): PluralForm {
+  const tens = count % 100;
+  const ones = count % 10;
+  const few = ones >= 2 && ones <= 4 && !(tens >= 12 && tens <= 14);
+  if (lang === "ru") return ones === 1 && tens !== 11 ? "One" : few ? "Few" : "Many";
+  if (lang === "pl") return count === 1 ? "One" : few ? "Few" : "Many";
+  if (lang === "fr" || lang === "hi") return count <= 1 ? "One" : "Many";
+  return count === 1 ? "One" : "Many";
 }
