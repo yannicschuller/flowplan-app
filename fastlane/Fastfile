@@ -392,12 +392,39 @@ platform :ios do
     )
   end
 
+  # fastlane's submission in two steps (add the version to a review
+  # submission, send that) can stop in between: App Store Connect answers the
+  # first with a server error although it added the version, fastlane tries
+  # again and gets "was already added to this reviewSubmission". The draft is
+  # complete then, and fastlane refuses it on the next run ("items not managed
+  # by fastlane"). This sends such a draft – only one that holds nothing but
+  # this version of the platform. True when it was sent.
+  def send_review_draft(platform)
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    return false unless app
+    draft = app.get_ready_review_submission(platform: platform, includes: "items,appStoreVersionForReview")
+    return false unless draft && (draft.items || []).length == 1
+    version = app.get_app_store_versions(filter: { platform: platform, versionString: package_version }, limit: 1).first
+    return false unless version && draft.app_store_version_for_review&.id == version.id
+    draft.submit_for_review
+    UI.success("Successfully submitted the app for review! (#{platform} #{package_version}, the draft of an interrupted submission)")
+    true
+  end
+
   # Only the tvOS version: the iOS version, which may already wait for
   # review, is not touched. Needs a processed tvOS build in TestFlight.
   desc "Texts, review notes and screenshots of the tvOS version, then submitted for review"
   lane :tvos_submit do
     if tvos_platform?
-      upload_tvos_listing(submit: true)
+      tv = Spaceship::ConnectAPI::Platform::TV_OS
+      unless send_review_draft(tv)
+        begin
+          upload_tvos_listing(submit: true)
+        rescue Spaceship::UnexpectedResponse => error
+          raise unless error.message.include?("already added to this reviewSubmission") && send_review_draft(tv)
+        end
+      end
       step_summary("### Apple TV review\n\ntvOS version #{package_version} submitted for review.")
     end
     unless manual_steps.empty?
