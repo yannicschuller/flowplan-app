@@ -217,6 +217,12 @@ export function Setup({
             spellCheck={false}
             style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: error ? p.error : p.line }]}
           />
+          {/* Right below its field, above everything optional (flowplan#1613). */}
+          {error ? (
+            <Text accessibilityRole="alert" style={[styles.small, { color: p.error, marginTop: 8 }]}>
+              {error}
+            </Text>
+          ) : null}
           {plainHttp ? (
             <View accessible accessibilityLiveRegion="polite" style={{ marginTop: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: p.line, backgroundColor: p.card }}>
               <Text style={[styles.small, { color: p.text, fontWeight: "600" }]}>{t("httpWarningTitle")}</Text>
@@ -265,11 +271,6 @@ export function Setup({
               />
               <Text style={[styles.small, { color: p.muted, marginTop: 10 }]}>{t("customHeadersSignIn")}</Text>
             </View>
-          ) : null}
-          {error ? (
-            <Text accessibilityRole="alert" style={[styles.small, { color: p.error, marginTop: 8 }]}>
-              {error}
-            </Text>
           ) : null}
           {adding ? null : <Text style={[styles.small, styles.centered, { color: p.muted, marginTop: 18 }]}>{t("setupHint")}</Text>}
           <Button title={busy ? t("connecting") : editing ? t("save") : adding ? t("add") : t("connect")} busy={busy} onPress={connect} style={{ marginTop: 16 }} />

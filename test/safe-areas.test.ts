@@ -232,3 +232,16 @@ test("sheets: the full-screen sheets and the widget settings take the Android in
   assert.match(config, /<SafeAreaProvider>\s*<WidgetConfigContent/);
   assert.match(config, /paddingTop: pad\.top/);
 });
+
+test("the connect screen shows its error between the address and the name (flowplan#1613)", () => {
+  const source = readFileSync("src/screens/Setup.tsx", "utf8");
+  const at = (text: string) => {
+    const index = source.indexOf(text);
+    assert.ok(index > 0, text);
+    return index;
+  };
+  assert.equal(source.split('accessibilityRole="alert"').length, 2);
+  assert.ok(at('accessibilityLabelledBy="server-label"') < at('accessibilityRole="alert"'));
+  assert.ok(at('accessibilityRole="alert"') < at("{plainHttp ? ("));
+  assert.ok(at("{plainHttp ? (") < at('nativeID="name-label"'));
+});
