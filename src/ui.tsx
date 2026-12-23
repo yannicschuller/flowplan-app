@@ -1,11 +1,12 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
 import { sheetPadding } from "./safe-areas";
+import { keyboardStillOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const palettes = {
@@ -111,7 +112,32 @@ export function useAndroidKeyboard() {
       hide.remove();
     };
   }, []);
+  useKeyboardRelease(height > 0, () => setHeight(0));
   return height;
+}
+
+// Android: React Native notices a closed keyboard only when the window is
+// laid out again, which an edge-to-edge window does not do for the keyboard
+// alone. When a page reloads while one types (signing in), its room could
+// stay reserved: empty space below the page until something else moved
+// (flowplan#1572). So while the keyboard counts as open, Android is asked.
+const KEYBOARD_CHECK_MS = 700;
+export function useKeyboardRelease(open: boolean, closed: () => void) {
+  const latest = useRef(closed);
+  latest.current = closed;
+  useEffect(() => {
+    if (Platform.OS !== "android" || !open) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      void keyboardStillOpen().then((still) => {
+        if (!still && !stopped) latest.current();
+      });
+    }, KEYBOARD_CHECK_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [open]);
 }
 
 export const styles = StyleSheet.create({

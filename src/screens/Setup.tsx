@@ -16,7 +16,8 @@ import { t } from "../i18n";
 import { findByServer, MAX_PROFILES, ownName, profileLabel, ProfileError, type Profile, type ProfileState } from "../profiles";
 import { DEFAULT_SERVER, fetchRequest as request, isPlainHttp, normalizeServer, ServerError, shortServer } from "../server";
 import { CertificateRefused, checkServerTrusting } from "../certs/review";
-import { Button, Logo, Screen, styles, usePalette } from "../ui";
+import { keyboardSpace } from "../safe-areas";
+import { Button, Logo, Screen, styles, useAndroidKeyboard, usePalette } from "../ui";
 import { checkHeaders, type CustomHeader, type HeaderProblem } from "../custom-headers";
 import { store } from "../store";
 import { ProfileList } from "./Profiles";
@@ -51,6 +52,10 @@ export function Setup({
 }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  // Android's edge-to-edge window does not shrink for the keyboard: the list
+  // ends above it, and Android scrolls the field being typed in into what is
+  // left (flowplan#1568). 0 on iOS, where KeyboardAvoidingView does it.
+  const keyboard = keyboardSpace(useAndroidKeyboard(), insets.bottom);
   const adding = profiles.profiles.length > 0;
   const [value, setValue] = useState(prefill ? shortServer(prefill) : adding ? "" : shortServer(suggested || DEFAULT_SERVER));
   const [name, setName] = useState("");
@@ -149,9 +154,9 @@ export function Setup({
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboard }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
-          contentContainerStyle={[styles.center, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}
+          contentContainerStyle={[styles.center, { paddingTop: insets.top + 28, paddingBottom: (keyboard ? 0 : insets.bottom) + 28, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}
           keyboardShouldPersistTaps="handled"
         >
           <Logo />

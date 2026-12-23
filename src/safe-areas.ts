@@ -82,11 +82,21 @@ export function sheetEdges(platform: string): SheetEdge[] {
   return platform === "android" ? ["top", "right", "bottom", "left"] : ["right", "bottom", "left"];
 }
 
+// The room the open keyboard takes at the bottom of an edge-to-edge window
+// (Android). React Native reports the keyboard's height above the navigation
+// bar (ReactRootView: the IME's inset less the system bars'), while the
+// window reaches down behind that bar: the bar's height comes on top.
+// Without it the last lines above the keyboard – a field, the page's
+// formatting bar – lay behind it. 0 while it is closed (and for a floating
+// keyboard, which covers no edge and is reported as less than nothing).
+export function keyboardSpace(reported: number, navigationBar: number) {
+  return reported > 0 ? reported + Math.max(0, navigationBar) : 0;
+}
+
 export function sheetPadding(input: { platform: string; edges?: readonly SheetEdge[]; insets: Insets; keyboard: number }): Insets {
   const edges = input.edges ?? sheetEdges(input.platform);
   const side = (edge: SheetEdge) => (edges.includes(edge) ? input.insets[edge] : 0);
-  // As in the main window (Shell.tsx): the open keyboard takes the
-  // navigation bar's place.
-  const keyboard = input.platform === "android" && edges.includes("bottom") ? Math.max(0, input.keyboard) : 0;
+  // As in the main window (Shell.tsx): the keyboard down to the window's edge.
+  const keyboard = input.platform === "android" && edges.includes("bottom") ? keyboardSpace(input.keyboard, input.insets.bottom) : 0;
   return { top: side("top"), right: side("right"), bottom: Math.max(side("bottom"), keyboard), left: side("left") };
 }

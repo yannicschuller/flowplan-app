@@ -114,6 +114,7 @@ type NativeModule = {
   inspectCertificate?(origin: string): Promise<InspectedCertificate | null>;
   setCertificatePins?(pins: { host: string; sha256: string }[]): void;
   armWebViews?(): Promise<number>;
+  keyboardStillOpen?(): Promise<boolean>;
   forgetWebSession?(origin: string): Promise<boolean>;
   canInstallUpdates?(): boolean;
   openInstallSettings?(): Promise<boolean>;
@@ -383,6 +384,18 @@ export function setCertificatePins(pins: { host: string; sha256: string }[]) {
   try {
     native?.setCertificatePins?.(pins);
   } catch {}
+}
+
+// Android: whether the on-screen keyboard is still showing (flowplan#1572);
+// when it is not, React Native looks again too (keyboardDidHide). true where
+// it cannot be told.
+export async function keyboardStillOpen(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  try {
+    return (await native?.keyboardStillOpen?.()) ?? true;
+  } catch {
+    return true;
+  }
 }
 
 // Android: lets the web views of the window accept the pinned certificates

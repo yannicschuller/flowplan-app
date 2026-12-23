@@ -14,6 +14,8 @@ import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -33,7 +35,8 @@ import expo.modules.kotlin.records.Record
  * - "New note" as a Quick Settings tile (CaptureTileService), and "Timer", which starts and
  *   stops the timer (TimerTileService, flowplan#1467);
  * - certificates the person trusted for a self-hosted instance (CertificatePins, PinnedWebViewClient);
- * - installing an update of the APK build in the app (AppUpdates).
+ * - installing an update of the APK build in the app (AppUpdates);
+ * - whether the on-screen keyboard is still there (keyboardStillOpen, flowplan#1572).
  *
  * "Share" from other apps, the app shortcuts and "Quick capture" are modules/flowplan-android's.
  */
@@ -78,6 +81,17 @@ class FlowplanNativeModule : Module() {
     AsyncFunction("armWebViews") {
       val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction 0
       PinnedWebViewClient.arm(root)
+    }.runOnQueue(Queues.MAIN)
+
+    // Whether the on-screen keyboard is still showing (flowplan#1572). React Native looks at it only
+    // when the window is laid out, so it can miss that it closed: then it is told to look again –
+    // its own state follows too, or it would not report the next keyboard of the same height.
+    AsyncFunction("keyboardStillOpen") {
+      val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction true
+      val insets = ViewCompat.getRootWindowInsets(root) ?: return@AsyncFunction true
+      val open = insets.isVisible(WindowInsetsCompat.Type.ime())
+      if (!open) root.viewTreeObserver.dispatchOnGlobalLayout()
+      open
     }.runOnQueue(Queues.MAIN)
 
     // A profile removed while another one is active (#651): the web view's cookies of its

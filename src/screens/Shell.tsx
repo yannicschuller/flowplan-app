@@ -62,8 +62,8 @@ import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationStat
 import { checkServer, fetchRequest, instanceAnswers, originOf, shortServer } from "../server";
 import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, signInAnswerScript, SignInStarts, signInVia } from "../sign-in";
 import { openPasskeySheet, passkeyAnswerScript, passkeySheetUrl, passkeyState, PendingPasskey, type PasskeyStatus } from "../passkey";
-import { parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
-import { BACKGROUND, usePalette } from "../ui";
+import { keyboardSpace, parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
+import { BACKGROUND, useKeyboardRelease, usePalette } from "../ui";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
 import { fromBridge } from "../bridge-token";
@@ -839,13 +839,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   useEffect(() => {
     if (Platform.OS !== "android") return;
     // Several windows: the keyboard is the focused one's (flowplan#1469).
-    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(event.endCoordinates.height));
+    const show = Keyboard.addListener("keyboardDidShow", (event) => backFocusRef.current() && setKeyboard(Math.max(0, event.endCoordinates.height)));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
+  useKeyboardRelease(keyboard > 0, () => setKeyboard(0));
 
   const handleEdges = (message: Extract<PageMessage, { type: "edges" }>) => {
     // iOS hands the safe areas to pages that draw edge to edge, Android only
@@ -1102,6 +1103,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     setSource({ uri: server });
     setAttempt((value) => value + 1);
   }, [headersVersion, server]);
+  // Below the web view: the keyboard, else the app's own bar.
+  const bottomSpace = keyboard ? keyboardSpace(keyboard, insets.bottom) : bars.cover ? 0 : insets.bottom;
   const statusStyle = luminance(bars.top) < 0.5 ? "light" : "dark";
   const navigationStyle = luminance(bars.bottom) < 0.5 ? "light" : "dark";
 
@@ -1334,10 +1337,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           started={started}
           // The splash's mark sits in the middle of the screen; the cover
           // lies between the bars above and below it.
-          shift={((bars.cover ? keyboard : Math.max(insets.bottom, keyboard)) - (bars.cover ? 0 : insets.top)) / 2}
+          shift={(bottomSpace - (bars.cover ? 0 : insets.top)) / 2}
         />
       </View>
-      <View style={{ height: bars.cover ? keyboard : Math.max(insets.bottom, keyboard), backgroundColor: keyboard ? fallback : bars.bottom }} />
+      <View style={{ height: bottomSpace, backgroundColor: keyboard ? fallback : bars.bottom }} />
     </View>
   );
 });

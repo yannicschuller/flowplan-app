@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { bridgeScript, parsePageMessage, safeAreasScript } from "../src/bridge-script";
 import { readFileSync } from "node:fs";
-import { parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
+import { keyboardSpace, parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
 
 const server = "https://flowplan.example.com";
 const none: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -178,12 +178,35 @@ test("iOS bridge: unchanged – no measuring, no attribute", () => {
   assert.match(safeAreasScript("x" as "app"), /detail: "app"/);
 });
 
+// #1567, #1568 and #1572 in Flowplan.
+test("the keyboard's room reaches down to the window's edge", () => {
+  assert.equal(keyboardSpace(0, 24), 0);
+  // Reported above the navigation bar (gesture bar, three buttons).
+  assert.equal(keyboardSpace(300, 24), 324);
+  assert.equal(keyboardSpace(300, 48), 348);
+  assert.equal(keyboardSpace(300, 0), 300);
+  // A floating keyboard: no edge covered.
+  assert.equal(keyboardSpace(-24, 24), 0);
+});
+
+test("the window, the setup screen and the sheets make room for the keyboard and let go of it", () => {
+  const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const shell = read("src/screens/Shell.tsx");
+  assert.match(shell, /const bottomSpace = keyboard \? keyboardSpace\(keyboard, insets\.bottom\)/);
+  assert.match(shell, /useKeyboardRelease\(keyboard > 0, \(\) => setKeyboard\(0\)\)/);
+  assert.match(read("src/ui.tsx"), /useKeyboardRelease\(height > 0, \(\) => setHeight\(0\)\)/);
+  const setup = read("src/screens/Setup.tsx");
+  assert.match(setup, /keyboardSpace\(useAndroidKeyboard\(\), insets\.bottom\)/);
+  assert.match(setup, /<KeyboardAvoidingView style=\{\{ flex: 1, paddingBottom: keyboard \}\}/);
+  assert.match(read("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/FlowplanNativeModule.kt"), /if \(!open\) root\.viewTreeObserver\.dispatchOnGlobalLayout\(\)/);
+});
+
 // #1041 in Flowplan: Android shows the app's sheets full screen, edge to edge.
 test("sheets: Android keeps clear of the status bar, the cutout and the keyboard; iOS as before", () => {
   // The capture screen's title and "Done" sit below the status bar.
   assert.deepEqual(sheetPadding({ platform: "android", insets: phone, keyboard: 0 }), { top: 37, right: 0, bottom: 24, left: 0 });
-  // The keyboard takes the navigation bar's place.
-  assert.deepEqual(sheetPadding({ platform: "android", insets: phone, keyboard: 300 }), { top: 37, right: 0, bottom: 300, left: 0 });
+  // The keyboard is reported above the navigation bar, the window ends below it.
+  assert.deepEqual(sheetPadding({ platform: "android", insets: phone, keyboard: 300 }), { top: 37, right: 0, bottom: 324, left: 0 });
   // Landscape with the cutout at the side.
   const landscape = { top: 24, right: 0, bottom: 0, left: 48 };
   assert.deepEqual(sheetPadding({ platform: "android", insets: landscape, keyboard: 0 }), landscape);
