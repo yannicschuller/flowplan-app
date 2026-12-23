@@ -34,7 +34,7 @@
 # on the run's summary page; the next run continues from there.
 # store/README.md → One-click setup lists the secrets.
 name: iOS setup
-run-name: "iOS setup${{ inputs.tvos_submit && ' · submit the Apple TV version for review' || inputs.submit && ' · submit for review' || '' }}"
+run-name: "iOS setup${{ inputs.age_rating != 'off' && format(' · age rating ({0})', inputs.age_rating) || inputs.tvos_submit && ' · submit the Apple TV version for review' || inputs.submit && ' · submit for review' || '' }}"
 
 on:
   workflow_dispatch:
@@ -79,6 +79,11 @@ on:
         description: "Only the Apple TV version: its listing, then submit it for review (every other switch is ignored; needs a processed tvOS build in TestFlight)"
         type: boolean
         default: false
+      age_rating:
+        description: "Only the age rating (every other switch is ignored): show the answers, or answer Apple's questions on location sharing and dating"
+        type: choice
+        options: ["off", "show", "set"]
+        default: "off"
 
 permissions:
   contents: read
@@ -135,11 +140,14 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: fastlane ios age_rating
+        if: inputs.age_rating != 'off'
+        run: bundle exec fastlane ios age_rating${{ inputs.age_rating == 'set' && ' set:true' || '' }}
       - name: fastlane ios tvos_submit
-        if: inputs.tvos_submit
+        if: ${{ inputs.tvos_submit && inputs.age_rating == 'off' }}
         run: bundle exec fastlane ios tvos_submit
       - name: fastlane ios setup
-        if: ${{ !inputs.tvos_submit }}
+        if: ${{ !inputs.tvos_submit && inputs.age_rating == 'off' }}
         run: >-
           bundle exec fastlane ios setup
           identifiers:${{ inputs.identifiers }}

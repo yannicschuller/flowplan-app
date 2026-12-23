@@ -432,6 +432,43 @@ platform :ios do
     end
   end
 
+  # The two questions Apple added to the age rating in November 2026
+  # (required for every app from January 2027). Flowplan never shares where
+  # someone is with other people: the app has no location permission at all.
+  # And it has no dating features and no companion of that kind. fastlane
+  # 2.242 does not know the two yet, so they go straight to the API and not
+  # into app_rating_config.json.
+  AGE_RATING_ANSWERS = { "sharedLocation" => false, "datingAndRelationships" => false }.freeze
+
+  # Reads what App Store Connect holds; with set:true it answers the two
+  # questions where they differ. Nothing else changes, nothing is submitted.
+  desc "The age rating answers in App Store Connect; set:true answers Apple's questions on location sharing and dating"
+  lane :age_rating do |options|
+    client = asc
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("#{BUNDLE_ID} is not in App Store Connect") unless app
+    lines = []
+    failed = []
+    client.get("v1/apps/#{app.id}/appInfos").body["data"].each do |info|
+      state = info["attributes"]["state"] || info["attributes"]["appStoreState"]
+      found = client.get("v1/appInfos/#{info["id"]}/ageRatingDeclaration").body["data"]
+      now = found["attributes"]
+      lines << "**#{state}**: " + now.map { |key, value| "#{key} #{value.nil? ? "unanswered" : value}" }.join(", ")
+      todo = AGE_RATING_ANSWERS.reject { |key, value| now[key] == value }
+      next if todo.empty? || !options[:set] || state == "REPLACED_WITH_NEW_INFO"
+      begin
+        client.patch("v1/ageRatingDeclarations/#{found["id"]}", { data: { type: "ageRatingDeclarations", id: found["id"], attributes: todo } })
+        lines << "**#{state}**: answered #{todo.map { |key, value| "#{key} #{value}" }.join(", ")}"
+      rescue Spaceship::UnexpectedResponse => error
+        failed << state
+        lines << "**#{state}**: App Store Connect refused: #{asc_error(error)}"
+      end
+    end
+    lines.each { |line| UI.message(line) }
+    step_summary("### Age rating\n\n#{lines.join("\n\n")}")
+    UI.user_error!("Not answered for: #{failed.join(", ")}") unless failed.empty?
+  end
+
   desc "Texts, review notes and screenshots of the tvOS version (store/app-store-tvos), not submitted"
   lane :tvos_metadata do
     upload_tvos_listing if tvos_platform?

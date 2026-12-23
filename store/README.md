@@ -172,6 +172,7 @@ Actions → **iOS setup** → Run workflow, from `main`, with the default inputs
 | `identifiers` | on | App IDs and capabilities |
 | `signing` | on | Certificate and profiles (match) |
 | `force_profiles` | off | Renew the profiles anyway, e.g. after a capability changed |
+| `age_rating` | off | `show`: the age rating answers in App Store Connect, nothing changes. `set`: answers Apple's questions on location sharing and dating (both no). Every other switch is ignored |
 | `listing` | on | Texts, age rating, review information |
 | `screenshots` | on | … and the screenshots; replaces those in App Store Connect |
 | `creative` | off | Product page header and search results image onto the version (iOS 27): `universal.png` for both |
