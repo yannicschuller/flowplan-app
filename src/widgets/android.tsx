@@ -42,8 +42,9 @@ function Title({ icon, title, theme }: { icon: IconName; title: string; theme: T
 
 // The quiet footer: when the numbers came from the instance ("Updated
 // 14:05"; Android cannot count "12 min ago" on without drawing again),
-// older than an hour with a warning ("⚠ As of 01:10").
-function Fresh({ fresh, theme, small }: { fresh?: Freshness; theme: Theme; small?: boolean }) {
+// older than an hour with a warning ("⚠ As of 01:10"). A function, not a
+// component: it may be missing (see android-suite.tsx, flowplan#1634).
+function freshness(fresh: Freshness | undefined, theme: Theme, small = false) {
   if (!fresh) return null;
   const old = Date.now() - fresh.at > 3_600_000;
   // Small widgets: only the warning (as the configurable ones and iOS).
@@ -117,7 +118,7 @@ function TasksView({ props, theme, rows }: { props: TasksWidgetProps; theme: The
           </FlexWidget>
         </FlexWidget>
       ) : null}
-      {props.signedIn ? <Fresh fresh={props.fresh} theme={theme} /> : null}
+      {props.signedIn ? freshness(props.fresh, theme) : null}
     </FlexWidget>
   );
 }
@@ -205,7 +206,7 @@ function StatusView({ props, theme, rows, detail, small }: { props: AdminStatusP
       ) : null}
       <FlexWidget style={{ flex: 1 }} />
       {props.update ? <TextWidget text={props.update} maxLines={1} style={{ fontSize: 11, fontWeight: "600", color: hex(theme.brand) }} /> : null}
-      <Fresh fresh={props.fresh} theme={theme} small={small} />
+      {freshness(props.fresh, theme, small)}
     </FlexWidget>
   );
 }
@@ -237,7 +238,7 @@ function LiveView({ props, theme, chart }: { props: AdminLiveProps; theme: Theme
       {chart ? (
         <TextWidget text={others.map((tile) => `${tile.value} ${tile.label}`).join(" · ")} maxLines={1} truncate="END" style={{ fontSize: 10, color: hex(theme.muted), marginTop: 4 }} />
       ) : null}
-      {chart ? <Fresh fresh={props.fresh} theme={theme} /> : null}
+      {chart ? freshness(props.fresh, theme) : null}
     </FlexWidget>
   );
 }
@@ -255,7 +256,7 @@ function StorageView({ props, theme }: { props: AdminStorageProps; theme: Theme 
       <TextWidget text={disk ? props.diskShort : share >= 0 ? props.quotaShort : props.usedLabel} maxLines={1} style={{ fontSize: 12, color: hex(theme.muted) }} />
       {share >= 0 ? <Meter share={share} color={share >= 0.9 ? theme.late : theme.brand} theme={theme} /> : null}
       <TextWidget text={`${props.used} · ${props.usedLabel}`} maxLines={1} truncate="END" style={{ fontSize: 10, color: hex(theme.muted), marginTop: 6 }} />
-      <Fresh fresh={props.fresh} theme={theme} />
+      {freshness(props.fresh, theme)}
     </FlexWidget>
   );
 }

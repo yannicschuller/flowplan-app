@@ -126,8 +126,13 @@ function Checked({ theme }: { theme: Theme }) {
   );
 }
 
+// react-native-android-widget calls each component and builds what it returns:
+// one that returns null breaks the whole widget (flowplan#1634). A part that
+// may be missing is therefore no component but a function called in braces,
+// {notice(…)} – a null child is left out (test/widgets-android-tree.test.ts).
+
 // Why the last tap did not work (until the next refresh).
-function Notice({ text, theme }: { text?: string; theme: Theme }) {
+function notice(text: string | undefined, theme: Theme) {
   return text ? <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, fontWeight: "500", color: hex(theme.late) }} /> : null;
 }
 
@@ -135,7 +140,7 @@ function Notice({ text, theme }: { text?: string; theme: Theme }) {
 // hour the warning symbol and "As of 01:10" – the same words and look as iOS
 // (FPFooter). With more than one profile, the profile's name after it.
 // Small widgets: only the warning.
-function Footer({ view, theme, small }: { view: SuiteView; theme: Theme; small: boolean }) {
+function footer(view: SuiteView, theme: Theme, small: boolean) {
   if (!view.updated || (small && !view.old)) return null;
   const text = view.profile && !small ? `${view.updated} · ${view.profile.name}` : view.updated;
   return (
@@ -259,8 +264,9 @@ function Bar({ share, theme, color, height = 4 }: { share: number; theme: Theme;
 }
 
 // Columns from the lowest to the highest value (counter, key figure, live).
-function Spark({ values, theme, height = 30, light }: { values: number[]; theme: Theme; height?: number; light?: boolean[] }) {
+function spark(values: number[], theme: Theme, light?: boolean[]) {
   if (values.length < 2) return null;
+  const height = 30;
   const min = Math.min(...values),
     max = Math.max(...values);
   return (
@@ -324,7 +330,7 @@ function SuiteWidget(props: { view: SuiteView; size: Size; look: Look; widgetId:
   return (
     <FlexWidget style={frame(look)}>
       <FlexWidget style={{ flex: 1, width: "match_parent", flexDirection: "column" }}>{content}</FlexWidget>
-      <Footer view={view} theme={look.theme} small={size.width < 200} />
+      {footer(view, look.theme, size.width < 200)}
     </FlexWidget>
   );
 }
@@ -473,14 +479,8 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
           {header(small ? "" : view.delta)}
           <FlexWidget style={{ flex: 1 }} />
           <Big value={view.value} label={[view.label, view.group, small ? view.delta : ""].filter(Boolean).join(" · ")} theme={theme} size={small ? TYPE.bigSmall : TYPE.big} />
-          {!small ? (
-            <Spark
-              values={view.history.map((h) => h.value)}
-              // Estimated days lighter.
-              light={view.history.map((h) => h.estimated)}
-              theme={theme}
-            />
-          ) : null}
+          {/* Estimated days lighter. */}
+          {small ? null : spark(view.history.map((h) => h.value), theme, view.history.map((h) => h.estimated))}
           {!small && view.estimated ? <TextWidget text={view.estimated} style={{ fontSize: TYPE.caption, color: hex(theme.muted), marginTop: 2 }} /> : null}
         </FlexWidget>
       );
@@ -523,7 +523,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
                   <TextWidget text={habit.name} maxLines={1} style={{ fontSize: TYPE.body, color: hex(habit.done ? theme.muted : theme.text) }} />
                 </FlexWidget>
               ))}
-              <Notice text={view.notice} theme={theme} />
+              {notice(view.notice, theme)}
             </FlexWidget>
           ) : null}
         </FlexWidget>
@@ -556,7 +556,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
           ) : (
             <TextWidget text={view.hint} maxLines={2} style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} />
           )}
-          <Notice text={view.notice} theme={theme} />
+          {notice(view.notice, theme)}
         </FlexWidget>
       );
     case "mentions":
@@ -578,7 +578,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
               </FlexWidget>
             ) : null}
           </FlexWidget>
-          <Notice text={view.notice} theme={theme} />
+          {notice(view.notice, theme)}
           {items.length ? null : <Empty icon={inbox ? "tray" : "at"} text={view.empty} theme={theme} />}
           {items.slice(0, rows).map((item) => (
             <FlexWidget key={item.id} style={{ flexDirection: "row", width: "match_parent", alignItems: "center", height: GRID.tapRow }}>
@@ -702,7 +702,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
             theme={theme}
             size={small ? TYPE.bigSmall : TYPE.big}
           />
-          {!small ? <Spark values={view.series} theme={theme} /> : null}
+          {small ? null : spark(view.series, theme)}
         </FlexWidget>
       );
     case "myday": {
@@ -769,7 +769,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
               <HabitTaps habits={habits} max={small ? 2 : size.height >= MYDAY_TALL ? 4 : 3} today={view.today} widgetId={widgetId} theme={theme} />
             </FlexWidget>
           ) : null}
-          <Notice text={view.notice} theme={theme} />
+          {notice(view.notice, theme)}
         </FlexWidget>
       );
     }
@@ -782,7 +782,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
             <FlexWidget style={{ flex: 1 }} />
             <Big value={view.countdown} label={view.due} theme={theme} size={small ? 22 : 28} color={tone} />
             {view.share !== undefined && !view.done ? <Bar share={view.share} theme={theme} color={tone} height={6} /> : null}
-            {view.hint ? <Notice text={view.hint} theme={theme} /> : null}
+            {notice(view.hint, theme)}
           </FlexWidget>
           {view.complete && !small ? (
             <Filled label={view.doneLabel} icon="check" theme={theme} click={{ clickAction: SUITE_CLICKS.deadlineDone, clickActionData: { widgetId, ...view.complete } }} />
@@ -821,7 +821,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
           {tall ? <Tiles tiles={view.tiles.slice(4, 8)} theme={theme} radius={radii.inner} /> : null}
           {tall && view.series.length ? (
             <FlexWidget style={{ width: "match_parent", flexDirection: "column", marginTop: 4 }}>
-              <Spark values={view.series} theme={theme} />
+              {spark(view.series, theme)}
               <TextWidget text={view.seriesLabel} maxLines={1} style={{ fontSize: TYPE.caption, color: hex(theme.muted), marginTop: 2 }} />
             </FlexWidget>
           ) : null}
@@ -992,7 +992,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
           </FlexWidget>
           <TextWidget text={small && view.detail ? `${view.label} · ${view.detail}` : view.label} maxLines={2} style={{ fontSize: TYPE.detail, color: hex(theme.muted) }} />
           {view.share !== undefined ? <Bar share={view.share} theme={theme} color={view.tone === "late" || view.tone === "warn" ? toneColor(view.tone, theme) : theme.brand} height={6} /> : null}
-          {!small ? <Spark values={view.series} theme={theme} /> : null}
+          {small ? null : spark(view.series, theme)}
         </FlexWidget>
       );
     }
