@@ -69,6 +69,7 @@
   },
   "scripts": {
     "start": "expo start --dev-client",
+    "english-us": "node scripts/english-us.mjs",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "check": "tsc --noEmit && node --import tsx --test test/*.test.ts && node --check scripts/icons.mjs && node --check scripts/screenshots.mjs && node --check scripts/store-images.mjs && node --check scripts/devices.mjs && node --check scripts/frame.mjs && node --check scripts/preview-video.mjs && node --check scripts/store-style.mjs && node --check scripts/store-flowplan.mjs && node --check scripts/store-captures.mjs && node --check scripts/store-widgets.mjs && node --check scripts/store-export.mjs && node --check scripts/store-floating.mjs && node --check tools/display-mock.mjs && node --check tvos/scripts/project.mjs && node --check tvos/scripts/brand-assets.mjs && node --check tvos/scripts/fixtures.mjs && node --check tvos/scripts/store-screenshots.mjs && node --check tools/display-mock-store.mjs",
