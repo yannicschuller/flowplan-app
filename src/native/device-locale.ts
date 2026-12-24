@@ -7,12 +7,13 @@
 // format as the active profile's instance last said (native/clock.ts,
 // flowplan#1276): their "12"/"24" wins over the device.
 import { getCalendars, getLocales } from "expo-localization";
-import { pickLocale, setClock, setLocale, type Locale } from "../i18n";
+import { pickLocale, setClock, setLocale, speaksAmerican, type Locale } from "../i18n";
 import { applyPersonClock } from "./clock";
 
 export function applyDeviceLocale(): Locale {
-  const lang = pickLocale(getLocales().map((l) => l.languageTag));
-  setLocale(lang);
+  const languages = getLocales().map((l) => l.languageTag);
+  const lang = pickLocale(languages);
+  setLocale(lang, speaksAmerican(languages));
   applyDeviceClock();
   return lang;
 }

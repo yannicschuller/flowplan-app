@@ -35,6 +35,10 @@ const esText: typeof import("../locales/ui/es.json") = require("../locales/ui/es
 const hiText: typeof import("../locales/ui/hi.json") = require("../locales/ui/hi.json");
 const zhHantText: typeof import("../locales/ui/zh-Hant.json") = require("../locales/ui/zh-Hant.json");
 
+// The English above is British; what American English spells differently
+// (scripts/english-us.mjs, `npm run english-us`).
+const enUs: Partial<Record<string, string>> = require("../locales/generated/en-US.json");
+
 type Key = keyof typeof de;
 
 // Every language has every key of German (a missing one fails the type
@@ -133,9 +137,16 @@ export function pickLocale(languages: readonly (string | null | undefined)[]): L
   return "en";
 }
 
+// Whether the device speaks English (US), asked of the same list of
+// languages as pickLocale().
+export const speaksAmerican = (languages: readonly (string | null | undefined)[]) =>
+  /^en[-_]us\b/i.test(languages.find((l) => /^en\b/i.test(String(l || "").replace("_", "-"))) || "");
+
 let current: Locale = "en";
-export const setLocale = (locale: Locale) => {
+let american = false;
+export const setLocale = (locale: Locale, us = false) => {
   current = locale;
+  american = us;
 };
 export const locale = () => current;
 
@@ -143,7 +154,7 @@ export const locale = () => current;
 // missing or empty translation reads as English (and a missing English one
 // as the key).
 export function t(key: Key, params: Record<string, string | number> = {}, lang: Locale = current) {
-  const text = strings[lang]?.[key] || strings.en[key] || key;
+  const text = (lang === "en" && american && enUs[key]) || strings[lang]?.[key] || strings.en[key] || key;
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ""));
 }
 
