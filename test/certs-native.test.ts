@@ -113,7 +113,7 @@ test("the window and the setup go through the certificate handling", () => {
   assert.match(setup, /await checkServerTrusting\(origin, request, headers\);/);
   assert.match(setup, /e instanceof CertificateRefused/);
   assert.match(read("src/App.tsx"), /useEffect\(\(\) => syncCertificatePins\(profiles\.profiles\.map\(\(profile\) => profile\.server\)\), \[profiles\]\);/);
-  assert.match(read("src/screens/Settings.tsx"), /<CertificatePin server=\{current\?\.server\} \/>/);
+  assert.match(read("src/screens/SettingsPages.tsx"), /<CertificatePin server=\{profile\.server\} \/>/);
   // Only Android pins (review.ts): iOS gets the explanation.
   assert.match(read("src/certs/review.ts"), /if \(!pin \|\| platform !== "android"\) return "declined";/);
   // The reason for App Store review is written down where pinning happens.

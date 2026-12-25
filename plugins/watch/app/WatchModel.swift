@@ -11,7 +11,7 @@ enum FWLink: Equatable {
   case offline
   // The phone or the instance refused (signed out, token revoked).
   case signedOut
-  // No profile connected yet (Settings → Apple Watch on the iPhone).
+  // No profile connected yet (Settings → Widgets & Watch on the iPhone).
   case notPaired
 }
 

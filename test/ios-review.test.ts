@@ -90,5 +90,5 @@ test("review: iOS only – expo-store-review is not linked on Android and loaded
   for (const fn of ["reviewUse", "askForReview", "openWriteReview"]) assert.match(source, new RegExp(`export (async )?function ${fn}\\(.*\\) \\{\\n  if \\(Platform\\.OS !== "ios"`), fn);
   // Nothing else in the app imports it.
   assert.doesNotMatch(readFileSync(join(root, "src/App.tsx"), "utf8"), /expo-store-review/);
-  assert.doesNotMatch(readFileSync(join(root, "src/screens/Settings.tsx"), "utf8"), /expo-store-review/);
+  for (const file of ["Settings", "SettingsPages"]) assert.doesNotMatch(readFileSync(join(root, `src/screens/${file}.tsx`), "utf8"), /expo-store-review/);
 });

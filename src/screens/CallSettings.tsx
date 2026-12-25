@@ -1,4 +1,4 @@
-// Two parts of the app settings for flowplan#955:
+// Two parts of the app settings → Notifications for flowplan#955:
 // - Android: which push service delivers (src/unifiedpush.ts) – automatic,
 //   Google (FCM) or UnifiedPush through a distributor app such as ntfy;
 // - Android 14+: whether incoming calls may show full screen over the lock
@@ -9,12 +9,13 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../i18n";
 import { store } from "../store";
-import { Button, styles, usePalette } from "../ui";
+import { styles, usePalette } from "../ui";
 import { choosePushService, distributorName, PUSH_SERVICE_SETTINGS, type PushServiceSetting } from "../unifiedpush";
 import { googleServicesAvailable, savedDistributor, unifiedPushDistributors, unifiedPushEndpoint } from "../../modules/flowplan-push/src";
 import { openFullScreenSettings } from "../../modules/flowplan-calls/src";
 import { calls, callsPlatform } from "../native/calls";
 import { fullScreenHint } from "../calls/ring";
+import { ActionRow, Card, Foot, Heading, partStyles, Row } from "./SettingsParts";
 
 const LABELS: Record<PushServiceSetting, "pushServiceAuto" | "pushServiceFcm" | "pushServiceUnifiedPush"> = {
   auto: "pushServiceAuto",
@@ -41,17 +42,19 @@ export function PushServiceSection({ onChanged }: { onChanged: () => void }) {
     onChanged();
   };
   return (
-    <View style={[local.section, { backgroundColor: p.card, borderColor: p.line }]}>
-      <Text style={[styles.text, { color: p.text, fontWeight: "600" }]}>{t("pushService")}</Text>
-      <View accessibilityRole="radiogroup" style={{ marginTop: 8 }}>
-        {PUSH_SERVICE_SETTINGS.map((value) => (
-          <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: setting === value }} onPress={() => pick(value)} style={local.option}>
-            <View style={[local.radio, { borderColor: setting === value ? p.brand : p.line }]}>{setting === value ? <View style={[local.radioDot, { backgroundColor: p.brand }]} /> : null}</View>
-            <Text style={[styles.text, { color: p.text }]}>{t(LABELS[value])}</Text>
-          </Pressable>
-        ))}
+    <>
+      <Heading>{t("pushService")}</Heading>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t("pushService")}>
+        <Card>
+          {PUSH_SERVICE_SETTINGS.map((value) => (
+            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: setting === value }} onPress={() => pick(value)} style={partStyles.row}>
+              <View style={[local.radio, { borderColor: setting === value ? p.brand : p.muted }]}>{setting === value ? <View style={[local.radioDot, { backgroundColor: p.brand }]} /> : null}</View>
+              <Text style={[styles.text, partStyles.grow, { color: p.text }]}>{t(LABELS[value])}</Text>
+            </Pressable>
+          ))}
+        </Card>
       </View>
-      <Text style={[styles.small, { color: p.muted, marginTop: 8 }]}>
+      <Foot>
         {choice.use === "fcm"
           ? t("pushServiceUsing", { name: "Google (FCM)" })
           : choice.use === "unifiedpush"
@@ -59,14 +62,13 @@ export function PushServiceSection({ onChanged }: { onChanged: () => void }) {
             : choice.hint === "noGoogle"
               ? t("pushHintNoGoogle")
               : t("pushHintInstallDistributor")}
-      </Text>
-      <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{t("pushServiceText")}</Text>
-    </View>
+      </Foot>
+      <Foot>{t("pushServiceText")}</Foot>
+    </>
   );
 }
 
 export function CallsSection() {
-  const p = usePalette();
   const [info, setInfo] = useState(() => callsPlatform());
   const refresh = useCallback(() => setInfo(callsPlatform()), []);
   useEffect(() => {
@@ -75,11 +77,13 @@ export function CallsSection() {
   }, [refresh]);
   if (Platform.OS !== "android" || info.sdk < 34 || !calls.callsSeen) return null;
   return (
-    <View style={[local.section, { backgroundColor: p.card, borderColor: p.line }]}>
-      <Text style={[styles.text, { color: p.text, fontWeight: "600" }]}>{t("callFullScreen")}</Text>
-      <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{info.fullScreenAllowed ? t("callFullScreenOn") : t("callFullScreenText")}</Text>
-      {!info.fullScreenAllowed ? <Button title={t("callFullScreenOpen")} kind="secondary" onPress={() => openFullScreenSettings()} style={{ marginTop: 12 }} /> : null}
-    </View>
+    <>
+      <Heading>{t("callFullScreen")}</Heading>
+      <Card>
+        {info.fullScreenAllowed ? <Row title={t("callFullScreenOn")} /> : <ActionRow title={t("callFullScreenOpen")} onPress={() => openFullScreenSettings()} />}
+      </Card>
+      {info.fullScreenAllowed ? null : <Foot>{t("callFullScreenText")}</Foot>}
+    </>
   );
 }
 
@@ -91,8 +95,6 @@ export function shouldAskFullScreen() {
 }
 
 const local = StyleSheet.create({
-  section: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 14, marginTop: 12 },
-  option: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
 });

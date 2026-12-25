@@ -69,6 +69,6 @@ test("App Store check: only iOS App Store installs, a switch in the settings, st
   assert.match(swift, /Function\("installSource"\)[\s\S]*?case "sandboxReceipt": return "sandbox"/);
   const app = readFileSync(join(root, "src/App.tsx"), "utf8");
   assert.equal((app.match(/void checkStoreUpdate\(\);/g) ?? []).length, 2);
-  const settings = readFileSync(join(root, "src/screens/Settings.tsx"), "utf8");
+  const settings = readFileSync(join(root, "src/screens/SettingsPages.tsx"), "utf8");
   assert.match(settings, /Platform\.OS === "ios" \? \([\s\S]*?t\("appStoreUpdates"\)[\s\S]*?store\.setStoreUpdates\(on\)/);
 });

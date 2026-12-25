@@ -5,7 +5,7 @@ import WatchKit
 // Flowplan on the Apple Watch (flowplan#1471, README → Apple Watch): today's
 // tasks, capture, timer and focus, today's events, chat and mentions,
 // approvals, journal and habits, pinned quick actions – for each profile
-// the iPhone connected (Settings → Apple Watch). The data comes through the
+// the iPhone connected (Settings → Widgets & Watch). The data comes through the
 // iPhone while it is near, otherwise straight from the instance with the
 // watch's own token (WatchModel.swift).
 
@@ -91,7 +91,7 @@ struct FWPairView: View {
           .foregroundStyle(.tint)
         Text(L("Connect your watch"))
           .font(.headline)
-        Text(L("On your iPhone, open Flowplan → Settings → Apple Watch and tap Connect next to a profile."))
+        Text(L("On your iPhone, open Flowplan → Settings → Widgets & Watch and tap Connect next to a profile."))
           .font(.footnote)
           .foregroundStyle(.secondary)
       }

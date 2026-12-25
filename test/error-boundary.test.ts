@@ -56,7 +56,7 @@ test("componentDidCatch only logs (no network)", (t) => {
 
 test("the settings sheet and the app root are wrapped", () => {
   const settings = readFileSync(join(root, "src/screens/Settings.tsx"), "utf8");
-  assert.match(settings, /<Modal[^>]*>\s*<ErrorBoundary\s+name="settings"[\s\S]*?<SettingsContent \{\.\.\.props\} \/>\s*<\/ErrorBoundary>\s*<\/Modal>/);
+  assert.match(settings, /<Modal[^>]*>\s*<ErrorBoundary\s+name="settings"[\s\S]*?<SettingsContent \{\.\.\.props\}[^>]* \/>\s*<\/ErrorBoundary>\s*<\/Modal>/);
   const app = readFileSync(join(root, "src/App.tsx"), "utf8");
   assert.match(app, /<ErrorBoundary name="app"[\s\S]*?<Root [\s\S]*?<PageWindow [\s\S]*?<\/ErrorBoundary>/);
 });
