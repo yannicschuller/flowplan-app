@@ -1,10 +1,10 @@
-// Settings → Device calendars: the phone's own calendars (every account on
+// Settings → Calendars: the phone's own calendars (every account on
 // the device) with a switch each, the workspace their events go to, "Sync
 // now", the last sync and what went wrong. The permission is asked only
 // here, when the person taps "Allow"; a calendar switched off is unlinked
 // on the instance. src/native/device-calendars.ts does the work.
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, StyleSheet, Switch, Text, View } from "react-native";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { locale, t } from "../i18n";
 import { formatWhen } from "../admin";
 import { store } from "../store";
@@ -13,6 +13,7 @@ import { fetchWorkspaces, groupByAccount, normalColor, withCalendar, type Device
 import { askCalendarPermission, calendarPermission, deviceCalendars, moveToWorkspace, syncDeviceCalendars, type CalendarPermission } from "../native/device-calendars";
 import { connectionFor } from "../native/suite";
 import { instanceFetch } from "../custom-headers";
+import { Card, Foot, Heading, partStyles, SwitchRow } from "./SettingsParts";
 
 const fetcher = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) =>
   instanceFetch(url, init as RequestInit);
@@ -72,7 +73,11 @@ export function DeviceCalendarsSection({ profileId, visible }: { profileId: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
   useEffect(() => {
-    if (visible) void load();
+    if (!visible) return;
+    void load();
+    // Back from the system's settings: the access may be there now.
+    const subscription = AppState.addEventListener("change", (next) => next === "active" && void load());
+    return () => subscription.remove();
   }, [visible, load]);
 
   async function allow() {
@@ -116,17 +121,17 @@ export function DeviceCalendarsSection({ profileId, visible }: { profileId: stri
     ]);
   }
 
-  const section = [localStyles.section, { backgroundColor: p.card, borderColor: p.line }];
-  const small = [styles.small, { color: p.muted, marginTop: 8 }];
   const groups = calendars ? groupByAccount(calendars) : [];
   const chosen = Object.keys(state.calendars).length > 0;
 
   return (
-    <View style={section}>
-      <Text style={[styles.text, { color: p.text }]}>{t("deviceCalendarsText")}</Text>
+    <>
+      <View style={{ marginTop: 6 }}>
+        <Foot>{t("deviceCalendarsText")}</Foot>
+      </View>
       {permission && permission !== "granted" ? (
         <>
-          {permission === "denied" ? <Text style={small}>{t("deviceCalendarsDenied")}</Text> : null}
+          {permission === "denied" ? <Foot>{t("deviceCalendarsDenied")}</Foot> : null}
           <Button title={permission === "denied" ? t("systemSettings") : t("deviceCalendarsAllow")} onPress={() => void allow()} style={{ marginTop: 12 }} />
         </>
       ) : null}
@@ -134,74 +139,68 @@ export function DeviceCalendarsSection({ profileId, visible }: { profileId: stri
         <>
           {workspaces && workspaces.length > 1 ? (
             <>
-              <Text style={[styles.small, { color: p.text, fontWeight: "600", marginTop: 14 }]}>{t("deviceCalendarsWorkspace")}</Text>
-              {!state.workspaceId ? <Text style={small}>{t("deviceCalendarsChooseWorkspace")}</Text> : null}
-              <View style={localStyles.chips}>
-                {workspaces.map((workspace) => {
-                  const selected = state.workspaceId === workspace.id;
-                  return (
-                    <Text
-                      key={workspace.id}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      onPress={() => chooseWorkspace(workspace)}
-                      style={[localStyles.chip, { color: selected ? p.onBrand : p.text, backgroundColor: selected ? p.brand : "transparent", borderColor: selected ? p.brand : p.line }]}
-                    >
-                      {workspace.name}
-                    </Text>
-                  );
-                })}
+              <Heading>{t("deviceCalendarsWorkspace")}</Heading>
+              <View accessibilityRole="radiogroup" accessibilityLabel={t("deviceCalendarsWorkspace")}>
+                <Card>
+                  {workspaces.map((workspace) => {
+                    const selected = state.workspaceId === workspace.id;
+                    return (
+                      <Pressable
+                        key={workspace.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={workspace.name}
+                        accessibilityState={{ checked: selected }}
+                        onPress={() => chooseWorkspace(workspace)}
+                        style={({ pressed }) => [partStyles.row, { opacity: pressed ? 0.6 : 1 }]}
+                      >
+                        <Text style={[styles.text, partStyles.grow, { color: p.text }]}>{workspace.name}</Text>
+                        {selected ? <Text style={[localStyles.check, { color: p.brand }]}>✓</Text> : null}
+                      </Pressable>
+                    );
+                  })}
+                </Card>
               </View>
+              {!state.workspaceId ? <Foot>{t("deviceCalendarsChooseWorkspace")}</Foot> : null}
             </>
           ) : null}
-          {workspacesFailed ? <Text style={small}>{t("deviceCalendarsWorkspacesFailed")}</Text> : null}
-          {readError ? (
-            <Text style={small} selectable>
-              {readError}
-            </Text>
-          ) : null}
-          {calendars && !calendars.length && !readError ? <Text style={small}>{t("deviceCalendarsNone")}</Text> : null}
+          {workspacesFailed ? <Foot>{t("deviceCalendarsWorkspacesFailed")}</Foot> : null}
+          {readError ? <Foot selectable>{readError}</Foot> : null}
+          {calendars && !calendars.length && !readError ? <Foot>{t("deviceCalendarsNone")}</Foot> : null}
           {groups.map((group) => (
-            <View key={`${group.local ? "local" : "account"}:${group.account}`} style={{ marginTop: 14 }}>
-              <Text style={[styles.small, { color: p.muted, fontWeight: "600" }]}>{group.local || !group.account ? t("deviceCalendarsLocal") : group.account}</Text>
-              {group.calendars.map((calendar) => (
-                <View key={calendar.id} style={localStyles.row}>
-                  <View style={[localStyles.dot, { backgroundColor: normalColor(calendar.color) ?? p.muted }]} />
-                  <Text style={[styles.text, { color: p.text, flex: 1, marginRight: 12 }]} numberOfLines={2}>
-                    {calendar.title}
-                  </Text>
-                  <Switch
+            <Fragment key={`${group.local ? "local" : "account"}:${group.account}`}>
+              <Heading plain>{group.local || !group.account ? t("deviceCalendarsLocal") : group.account}</Heading>
+              <Card>
+                {group.calendars.map((calendar) => (
+                  <SwitchRow
+                    key={calendar.id}
+                    lead={<View style={[localStyles.dot, { backgroundColor: normalColor(calendar.color) ?? p.muted }]} />}
+                    title={calendar.title}
                     value={calendar.id in state.calendars}
                     disabled={!state.workspaceId}
-                    onValueChange={(on) => toggle(calendar, on)}
-                    trackColor={{ true: p.brand }}
-                    accessibilityLabel={calendar.title}
+                    onChange={(on) => toggle(calendar, on)}
                   />
-                </View>
-              ))}
-            </View>
+                ))}
+              </Card>
+            </Fragment>
           ))}
           {chosen || state.lastSync ? (
             <>
-              <Text style={small}>{state.lastSync ? t("deviceCalendarsLastSync", { when: formatWhen(state.lastSync, Date.now(), locale()) }) : t("deviceCalendarsNever")}</Text>
+              <Button title={t("deviceCalendarsSyncNow")} kind="secondary" busy={busy} disabled={!state.workspaceId} onPress={() => void syncNow()} style={{ marginTop: 16, backgroundColor: p.card }} />
+              <Foot>{state.lastSync ? t("deviceCalendarsLastSync", { when: formatWhen(state.lastSync, Date.now(), locale()) }) : t("deviceCalendarsNever")}</Foot>
               {state.error ? (
-                <Text accessibilityLiveRegion="polite" style={[styles.small, { color: p.error, marginTop: 6 }]} selectable>
+                <Foot live error selectable>
                   {errorText(state.error)}
-                </Text>
+                </Foot>
               ) : null}
-              <Button title={t("deviceCalendarsSyncNow")} kind="secondary" busy={busy} disabled={!state.workspaceId} onPress={() => void syncNow()} style={{ marginTop: 12 }} />
             </>
           ) : null}
         </>
       ) : null}
-    </View>
+    </>
   );
 }
 
 const localStyles = StyleSheet.create({
-  section: { borderRadius: 14, padding: 16, borderWidth: StyleSheet.hairlineWidth },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
-  chip: { fontSize: 14, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", marginTop: 10, minHeight: 32 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
+  check: { fontSize: 18, fontWeight: "700" },
+  dot: { width: 10, height: 10, borderRadius: 5 },
 });

@@ -1,4 +1,4 @@
-// Settings → Apple Watch (iOS, flowplan#1471): each signed-in profile can
+// Settings → Widgets & Watch → Apple Watch (iOS, flowplan#1471): each signed-in profile can
 // be connected to the watch – the watch gets a token of its own for that
 // profile's instance, with a narrow scope (tasks, capture, timer and
 // focus, today's calendar, chat, approvals, journal and habits, pinned
@@ -6,13 +6,14 @@
 // Flowplan's Settings → Devices & sessions, where removing it signs it out
 // too. src/native/watch.ts does the work.
 import { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { t } from "../i18n";
 import { store } from "../store";
 import { Button, styles, usePalette } from "../ui";
 import type { ProfileState } from "../profiles";
 import type { WatchStatus } from "../watch";
 import { connectProfileWatch, disconnectProfileWatch, onWatchState, profileWatchStatus, watchAvailable, watchInfo } from "../native/watch";
+import { Card, Foot, partStyles } from "./SettingsParts";
 
 const STATUS_TEXT = {
   paired: "watchConnected",
@@ -79,23 +80,17 @@ export function WatchSection({ profiles, visible }: { profiles: ProfileState; vi
     ]);
   }
 
-  const section = [localStyles.section, { backgroundColor: p.card, borderColor: p.line }];
-  const small = [styles.small, { color: p.muted, marginTop: 8 }];
   return (
-    <View style={section}>
-      <Text style={[styles.text, { color: p.text }]}>{t("watchText")}</Text>
-      {!available ? <Text style={small}>{t("watchNotFound")}</Text> : null}
-      {available && name ? <Text style={small}>{t("watchName", { name })}</Text> : null}
-      {available
-        ? signedIn.map((profile) => {
+    <>
+      {available && signedIn.length ? (
+        <Card>
+          {signedIn.map((profile) => {
             const state = status[profile.id] ?? "none";
             const connected = state === "paired" || state === "sending";
             return (
-              <View key={profile.id} style={localStyles.row}>
-                <View style={{ flex: 1, marginRight: 12 }}>
-                  <Text style={[styles.text, { color: p.text, fontWeight: "600" }]} numberOfLines={1}>
-                    {profile.name}
-                  </Text>
+              <View key={profile.id} style={partStyles.row}>
+                <View style={partStyles.grow}>
+                  <Text style={[styles.text, { color: p.text, fontWeight: "600" }]}>{profile.name}</Text>
                   <Text style={[styles.small, { color: p.muted }]}>{t(STATUS_TEXT[state])}</Text>
                 </View>
                 <Button
@@ -107,19 +102,18 @@ export function WatchSection({ profiles, visible }: { profiles: ProfileState; vi
                 />
               </View>
             );
-          })
-        : null}
-      {note ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.small, { color: p.error, marginTop: 10 }]} selectable>
-          {note}
-        </Text>
+          })}
+        </Card>
       ) : null}
-      <Text style={small}>{t("watchPrivacy")}</Text>
-    </View>
+      {note ? (
+        <Foot live error selectable>
+          {note}
+        </Foot>
+      ) : null}
+      {available ? null : <Foot>{t("watchNotFound")}</Foot>}
+      {available && name ? <Foot>{t("watchName", { name })}</Foot> : null}
+      <Foot>{t("watchText")}</Foot>
+      <Foot>{t("watchPrivacy")}</Foot>
+    </>
   );
 }
-
-const localStyles = StyleSheet.create({
-  section: { borderRadius: 14, padding: 16, borderWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: "row", alignItems: "center", marginTop: 14, minHeight: 44 },
-});

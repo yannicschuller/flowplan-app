@@ -158,5 +158,5 @@ test("German says speichern, and every switch has the accent colour, like the we
       switches++;
       assert.match(tag, /trackColor=\{\{ true: p\.brand \}\}/, name);
     }
-  assert.ok(switches >= 10, String(switches));
+  assert.ok(switches >= 6, String(switches));
 });

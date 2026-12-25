@@ -254,9 +254,9 @@ test("texts and copies name the headers, never their values", () => {
       assert.ok(text.includes("X-Token") && !text.includes(secret), `${lang}.${key}`);
     }
   // The settings show the names.
-  assert.match(src("src/screens/Settings.tsx"), /t\("customHeadersSet", \{ names: headerNames\(savedHeaders\) \}\)/);
+  assert.match(src("src/screens/SettingsPages.tsx"), /t\("customHeadersSet", \{ names: headerNames\(savedHeaders\) \}\)/);
   // Nothing logs them.
-  for (const file of ["src/custom-headers.ts", "src/store.ts", "src/screens/Headers.tsx", "src/screens/Settings.tsx", "src/screens/Setup.tsx"]) assert.doesNotMatch(src(file), /console\.(log|warn|error)\([^)]*[Hh]eader/, file);
+  for (const file of ["src/custom-headers.ts", "src/store.ts", "src/screens/Headers.tsx", "src/screens/Settings.tsx", "src/screens/SettingsPages.tsx", "src/screens/Setup.tsx"]) assert.doesNotMatch(src(file), /console\.(log|warn|error)\([^)]*[Hh]eader/, file);
 });
 
 const fake = (answers: Record<string, HttpResponse>) => {

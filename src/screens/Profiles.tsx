@@ -6,7 +6,8 @@
 // "Remove", and screen readers have it as an action of the row – each asks
 // first (confirmRemoval). The active profile is removed in the app settings.
 import { useRef, useState, type ReactNode } from "react";
-import { ActionSheetIOS, Alert, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { t } from "../i18n";
 import { PROFILE_COLOR_NAMES, PROFILE_COLORS, profileColor, profileLabel, type Profile, type ProfileColor } from "../profiles";
 import { shortServer } from "../server";
@@ -33,6 +34,7 @@ export function ProfileList({
   onRename,
   onColor,
   onRemove,
+  onAdd,
 }: {
   profiles: Profile[];
   active: string | null;
@@ -41,9 +43,14 @@ export function ProfileList({
   onColor?: (id: string, color: ProfileColor | null) => void;
   // A profile that is not active, confirmed (confirmRemoval).
   onRemove?: (id: string) => void;
+  // A last row "Add profile" (the app settings).
+  onAdd?: () => void;
 }) {
   const p = usePalette();
   const dark = useColorScheme() === "dark";
+  // The system's text is large: names and addresses wrap, "Rename" goes
+  // below them.
+  const large = useWindowDimensions().fontScale > 1.3;
   const [editing, setEditing] = useState<string | null>(null);
   const [coloring, setColoring] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -99,6 +106,20 @@ export function ProfileList({
             </View>
           );
         const removable = !!onRemove && !isActive;
+        const rename = onRename ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t("rename")}: ${profile.name}`}
+            hitSlop={10}
+            onPress={() => {
+              setName(profile.name);
+              setEditing(profile.id);
+            }}
+            style={large ? { alignSelf: "flex-start", marginTop: 6 } : null}
+          >
+            <Text style={[listStyles.action, { color: p.brand }, large ? { paddingHorizontal: 0 } : null]}>{t("rename")}</Text>
+          </Pressable>
+        ) : null;
         const row = (
           <View style={[listStyles.row, { backgroundColor: p.card }]}>
             {onColor ? (
@@ -117,45 +138,36 @@ export function ProfileList({
                 <View style={[listStyles.dot, { backgroundColor: tone(color) }]} />
               </View>
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: isActive }}
-              accessibilityHint={isActive ? undefined : t("switchProfile")}
-              accessibilityActions={removable ? [{ name: "activate" }, { name: "remove", label: t("removeProfile") }] : undefined}
-              onAccessibilityAction={
-                removable
-                  ? (event) => {
-                      if (event.nativeEvent.actionName === "activate") onSwitch(profile.id);
-                      else if (event.nativeEvent.actionName === "remove") remove(profile);
-                    }
-                  : undefined
-              }
-              onPress={() => onSwitch(profile.id)}
-              onLongPress={removable ? () => menu(profile) : undefined}
-              style={({ pressed }) => [listStyles.main, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text numberOfLines={1} style={[styles.text, { color: p.text, fontWeight: "600" }]}>
-                {profile.name}
-              </Text>
-              <Text numberOfLines={1} style={[styles.small, { color: p.muted }]}>
-                {shortServer(profile.server)}
-                {isActive ? ` · ${t("active")}` : ""}
-              </Text>
-            </Pressable>
-            {isActive ? <Text style={[listStyles.check, { color: p.brand }]}>✓</Text> : null}
-            {onRename ? (
-              <Text
+            <View style={listStyles.main}>
+              <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${t("rename")}: ${profile.name}`}
-                onPress={() => {
-                  setName(profile.name);
-                  setEditing(profile.id);
-                }}
-                style={[listStyles.action, { color: p.brand }]}
+                accessibilityState={{ selected: isActive }}
+                accessibilityHint={isActive ? undefined : t("switchProfile")}
+                accessibilityActions={removable ? [{ name: "activate" }, { name: "remove", label: t("removeProfile") }] : undefined}
+                onAccessibilityAction={
+                  removable
+                    ? (event) => {
+                        if (event.nativeEvent.actionName === "activate") onSwitch(profile.id);
+                        else if (event.nativeEvent.actionName === "remove") remove(profile);
+                      }
+                    : undefined
+                }
+                onPress={() => onSwitch(profile.id)}
+                onLongPress={removable ? () => menu(profile) : undefined}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
-                {t("rename")}
-              </Text>
-            ) : null}
+                <Text numberOfLines={large ? undefined : 1} style={[styles.text, { color: p.text, fontWeight: "600" }]}>
+                  {profile.name}
+                </Text>
+                <Text numberOfLines={large ? undefined : 1} style={[styles.small, { color: p.muted }]}>
+                  {shortServer(profile.server)}
+                  {isActive ? ` · ${t("active")}` : ""}
+                </Text>
+              </Pressable>
+              {large ? rename : null}
+            </View>
+            {isActive ? <Text style={[listStyles.check, { color: p.brand }]}>✓</Text> : null}
+            {large ? null : rename}
           </View>
         );
         return (
@@ -189,6 +201,20 @@ export function ProfileList({
           </View>
         );
       })}
+      {onAdd ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAdd}
+          style={({ pressed }) => [listStyles.row, listStyles.add, { borderColor: p.line, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View style={listStyles.dotTarget}>
+            <Svg width={20} height={20} viewBox="0 0 24 24">
+              <Path d="M12 5v14M5 12h14" stroke={p.brand} strokeWidth={2.2} strokeLinecap="round" />
+            </Svg>
+          </View>
+          <Text style={[styles.text, listStyles.main, { color: p.brand, fontWeight: "600" }]}>{t("addProfile")}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -260,6 +286,7 @@ const swipeStyles = StyleSheet.create({
 const listStyles = StyleSheet.create({
   list: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10, minHeight: 56, gap: 10 },
+  add: { minHeight: 48, borderTopWidth: StyleSheet.hairlineWidth },
   main: { flex: 1, minWidth: 0 },
   check: { fontSize: 18, fontWeight: "700" },
   action: { fontSize: 15, fontWeight: "600", padding: 4 },

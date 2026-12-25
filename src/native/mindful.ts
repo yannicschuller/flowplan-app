@@ -1,5 +1,5 @@
 // Focus sessions as mindful minutes (flowplan#1471): the person's switch
-// (Settings → Watch & health, off by default), what the app has seen of
+// (Settings → Widgets & watch, off by default), what the app has seen of
 // the focus (mindful.ts decides when a session is over) and the write to
 // Health Connect on Android – write only. iOS (Apple Health) is not here
 // yet: mindfulSupported() is false there.

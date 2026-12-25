@@ -1,5 +1,5 @@
 // The Apple Watch app (flowplan#1471, README → Apple Watch): Settings →
-// Apple Watch connects a profile to the watch (watch.ts → connectWatch:
+// Widgets & Watch connects a profile to the watch (watch.ts → connectWatch:
 // a watch token from the profile's instance, handed to the watch over
 // WatchConnectivity) and disconnects it again; the profiles' names follow
 // the phone's (syncWatch, after every summary and change of the profiles).
@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 import { getRandomBytes } from "expo-crypto";
 import { addWatchStateListener, pairWatch, setWatchProfiles, unpairWatch, watchState, type WatchState } from "../../modules/flowplan-native/src/watch";
 import { locale, t } from "../i18n";
+import type { ProfileState } from "../profiles";
 import { store } from "../store";
 import { sha256Base64, sha256Hex } from "../sha256";
 import { call } from "../widgets/api";
@@ -27,6 +28,15 @@ export function watchAvailable(state: WatchState = watchState()) {
 
 export function watchInfo(state: WatchState = watchState()): WatchInfo | null {
   return parseWatchInfo(state.watch);
+}
+
+// Whether the watch holds a signed-in profile, from what the phone knows (the
+// instance not asked: profileWatchStatus does).
+export function watchConnected(profiles: ProfileState): boolean {
+  if (!watchSupported()) return false;
+  const state = watchState();
+  const args = { available: watchAvailable(state), info: watchInfo(state), listed: null };
+  return profiles.profiles.some((p) => !!store.deviceTokenOf(p.id) && watchStatus({ ...args, record: store.watchRecord(p.id), profileId: p.id }) === "paired");
 }
 
 // The profiles' names and instances to the watch; a profile signed out on

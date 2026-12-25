@@ -94,7 +94,7 @@
   "progressNothing": "Widgets (flowplan#1158)",
   "progressBest": "Widgets (flowplan#1158)",
   "crashText": "Shown when a screen of the app (e.g. the settings) failed to render, above the error message that can be copied (flowplan#1241). crashTitle is its title; close closes the sheet, the whole app offers retry.",
-  "deviceCalendars": "Settings → the section that reads the phone's own calendars (iPhone, iPad, Android: every account on the device) and brings the chosen calendars' events into a Flowplan workspace, read only. Use the system's word for calendar (iOS Calendar / Android Calendar).",
+  "settingsCalendars": "App settings: the row on the start page and the title of its page, which reads the phone's own calendars (iPhone, iPad, Android: every account on the device) and brings the chosen calendars' events into a Flowplan workspace, read only. Use the system's word for calendar (iOS Calendar / Android Calendar).",
   "deviceCalendarsLocal": "Heading of the group of calendars that belong to no account (iOS \"On My iPhone\", Android local calendars).",
   "deviceCalendarsRefused": "{message} is the instance's own error text, possibly empty.",
   "deviceCalendarsMove": "{name} is the name of the newly chosen workspace.",
@@ -107,5 +107,10 @@
   "wearReplyThanks": "Quick reply on a Wear OS watch; short.",
   "wearReplyOnIt": "Quick reply on a Wear OS watch (“I'm working on it”); short.",
   "wearReplyLater": "Quick reply on a Wear OS watch (“I'll do it later”); short.",
-  "ageNow": "How old the offline copy is, put into {age} of offlineCopyAt (\"updated 3 hours ago\"), so in lower case. ageMinutes…, ageHours… and ageDays…: One is the singular, Few the form after 2 to 4 (Polish, Russian: also 22 to 24 …), Many every other number. Languages without a Few of their own repeat Many."
+  "ageNow": "How old the offline copy is, put into {age} of offlineCopyAt (\"updated 3 hours ago\"), so in lower case. ageMinutes…, ageHours… and ageDays…: One is the singular, Few the form after 2 to 4 (Polish, Russian: also 22 to 24 …), Many every other number. Languages without a Few of their own repeat Many.",
+  "settingsBack": "App settings: the button that leaves a page for the start page.",
+  "stateOn": "App settings: the state at the right of a row (e.g. Notifications … On), as in the system's settings. stateOff is the opposite.",
+  "calendarCountOne": "App settings: the state at the right of the row settingsCalendars, how many of the phone's calendars are synced (One/Few/Many: the plural forms).",
+  "widgetsWatchTitle": "App settings on an iPhone: widgets and Apple Watch on one page. \"Watch\" is Apple's product name and stays as it is; widgetsWearTitle is the same page on Android, there any watch.",
+  "updatesRatingTitle": "App settings on iPhone/iPad: the page with the App Store update check (appStoreUpdates) and the way to a rating (rateApp)."
 }
