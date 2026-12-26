@@ -1,0 +1,29 @@
+Flowplan to Twoje miejsce pracy na notatki, projekty i zespół – na Macu, we własnym oknie.
+
+STWORZONY DLA MACA
+Skrót klawiszowy zapisuje myśl z dowolnej aplikacji: notatkę, zadanie z datą, notatkę głosową lub plik. Pasek menu pokazuje dzisiejsze zadania i to, co nieprzeczytane. Przeszukuj wszystkie strony z każdego miejsca, miej otwartych kilka okien i kart i czytaj bez połączenia strony udostępnione offline. Powiadomienia trafiają do Centrum powiadomień, z przyciskami do odpowiedzi lub odhaczenia. Jeśli chcesz, kalendarze z tego Maca pojawią się w Flowplan – tylko do odczytu i tylko te, które wybierzesz.
+
+DOKUMENTY, KTÓRE ROSNĄ RAZEM Z TOBĄ
+Pisz notatki, briefy i wiki w szybkim edytorze: nagłówki, listy, zadania do wykonania, tabele, obrazy, kod, wzmianki i linki między stronami. Kilka osób może edytować stronę jednocześnie.
+
+BAZY DANYCH DO WSZYSTKIEGO
+Projekty, roadmapy, listy lektur czy kontakty: jedna baza danych, wiele widoków – tabela, tablica, kalendarz, oś czasu, galeria, lista i formularz. Filtruj, sortuj, grupuj i licz za pomocą formuł.
+
+TABLICE
+Zbieraj pomysły, szkicuj procesy i łącz karty na nieskończonym płótnie.
+
+DZIENNIK
+Jeden wpis dziennie, z podsumowaniem, seriami i „Tego dnia”. Na pamiętnik, dziennik pracy lub codzienny stand-up.
+
+DLA ZESPOŁÓW
+Przestrzenie zespołów, uprawnienia, komentarze, wzmianki, powiadomienia, szablony i wyszukiwanie we wszystkim.
+
+TWOJE DANE, TWÓJ SERWER
+Flowplan jest open source (AGPL) i można go hostować samodzielnie. Aplikacja łączy się z app.flowplan.org lub z instancją Flowplan Twojej firmy – wystarczy wpisać jej adres przy pierwszym uruchomieniu. Kilka instancji, np. służbową i prywatną, zapisujesz jako profile i przełączasz jednym kliknięciem. Twoje treści są na tym serwerze, nie w aplikacji. Sama aplikacja nie zbiera danych i nie zawiera śledzenia.
+
+LOGUJ SIĘ PO SWOJEMU
+E-mail i hasło, klucze dostępu lub jednokrotne logowanie (SSO) Twojej organizacji – klucze dostępu i SSO działają bezpiecznie w Twojej przeglądarce.
+
+Ten sam Flowplan wszędzie: w przeglądarce, na iPhonie, iPadzie i Macu. Nowe funkcje przychodzą z serwerem i nie wymagają aktualizacji aplikacji.
+
+Pytania i poradniki: docs.flowplan.org

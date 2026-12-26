@@ -1,0 +1,29 @@
+O Flowplan é o seu espaço de trabalho para notas, projetos e a sua equipa – no Mac, numa janela própria.
+
+FEITO PARA O MAC
+Um atalho de teclado regista uma ideia a partir de qualquer app: uma nota, uma tarefa com data, um memo de voz ou um ficheiro. A barra de menus mostra as tarefas de hoje e o que está por ler. Pesquise todas as suas páginas a partir de qualquer lugar, mantenha várias janelas e separadores abertos e leia sem ligação as páginas que disponibilizou offline. As notificações chegam à Central de notificações, com botões para responder ou concluir. Se quiser, os calendários deste Mac aparecem no Flowplan, só para leitura e apenas os que escolher.
+
+DOCUMENTOS QUE CRESCEM CONSIGO
+Escreva notas, briefings e wikis num editor rápido: títulos, listas, tarefas, tabelas, imagens, código, menções e ligações entre páginas. Várias pessoas podem editar uma página ao mesmo tempo.
+
+BASES DE DADOS PARA TUDO
+Projetos, roadmaps, listas de leitura ou contactos: uma base de dados, muitas vistas – tabela, quadro, calendário, cronologia, galeria, lista e formulário. Filtre, ordene, agrupe e calcule com fórmulas.
+
+QUADROS BRANCOS
+Reúna ideias, esboce fluxos e ligue cartões numa tela infinita.
+
+DIÁRIO
+Uma entrada por dia, com revisão, sequências e “Neste dia”. Para um diário pessoal, um registo de trabalho ou o stand-up diário.
+
+PARA EQUIPAS
+Espaços de equipa, permissões, comentários, menções, notificações, modelos e pesquisa em tudo.
+
+OS SEUS DADOS, O SEU SERVIDOR
+O Flowplan é open source (AGPL) e pode ser alojado por si. A app liga-se a app.flowplan.org ou à instância Flowplan da sua empresa – basta introduzir o endereço no primeiro arranque. Várias instâncias, por exemplo trabalho e pessoal, ficam guardadas como perfis e mudam com um clique. O seu conteúdo fica nesse servidor, não na app. A própria app não recolhe dados nem contém rastreio.
+
+INICIE SESSÃO À SUA MANEIRA
+E-mail e palavra-passe, chaves de acesso ou o início de sessão único (SSO) da sua organização – as chaves de acesso e o SSO funcionam de forma segura no seu navegador.
+
+O mesmo Flowplan em todo o lado: no navegador, no iPhone, no iPad e no Mac. As novas funcionalidades chegam com o servidor e não precisam de atualizar a app.
+
+Perguntas e guias: docs.flowplan.org

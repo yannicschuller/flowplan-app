@@ -265,3 +265,41 @@ test("Apple TV screenshots: 3840×2160, PNG without alpha, the same 1 to 10 in e
     }
   }
 });
+
+// The Mac App Store version of the desktop app (store/app-store-mac, fastlane
+// ios mac_metadata): version texts only, as for Apple TV. Screenshots
+// (16:10, 2880×1800) come before the first submission.
+const MAC = join(STORE, "app-store-mac");
+
+test("Mac texts of every language stay within App Store Connect's limits, version texts only", () => {
+  const folders = readdirSync(MAC).filter((f) => /^[a-z]{2}(-[A-Za-z]+)?$/.test(f)).sort();
+  assert.deepEqual(folders, [...APP_STORE].sort());
+  for (const locale of APP_STORE) {
+    const at = (file: string) => readFileSync(join(MAC, locale, `${file}.txt`), "utf8").trim();
+    for (const file of ["description", "keywords", "promotional_text", "support_url", "marketing_url"]) assert.ok(at(file), `${locale}/${file}.txt is empty`);
+    for (const file of ["name", "subtitle", "privacy_url"]) assert.ok(!existsSync(join(MAC, locale, `${file}.txt`)), `${locale}/${file}.txt belongs to the app record (store/app-store)`);
+    assert.ok(bytes(at("keywords")) <= 100, `${locale} keywords: ${bytes(at("keywords"))} bytes > 100`);
+    const keywords = at("keywords").split(",");
+    assert.ok(keywords.every((word) => word && word === word.trim()), `${locale} keywords: no empty entries, no spaces around commas`);
+    assert.equal(new Set(keywords).size, keywords.length, `${locale} keywords repeat`);
+    assert.ok(chars(at("promotional_text")) <= 170, `${locale} promotional text: ${chars(at("promotional_text"))} > 170`);
+    assert.ok(chars(at("description")) <= 4000, `${locale} description`);
+    // What only the phone has, and other systems, do not belong here.
+    assert.doesNotMatch(at("description"), /Apple Pencil|Windows|Linux|Android/, `${locale} description`);
+    for (const file of ["keywords", "promotional_text", "description"]) assert.doesNotMatch(at(file), COMPETITORS, `${locale}/${file}.txt names another app`);
+  }
+  assert.ok(readFileSync(join(MAC, "review_information", "notes.txt"), "utf8").trim().length <= 4000, "review notes > 4000");
+});
+
+test("Mac screenshots, once there are some: 2880×1800, PNG without alpha, 1 to 10", () => {
+  const folder = join(MAC, "screenshots");
+  if (!existsSync(folder)) return;
+  for (const locale of readdirSync(folder).filter((f) => !f.startsWith("."))) {
+    const files = readdirSync(join(folder, locale)).filter((f) => f.endsWith(".png"));
+    assert.ok(files.length >= 1 && files.length <= 10, `${locale}: ${files.length} screenshots`);
+    for (const file of files) {
+      const image = png(join(folder, locale, file));
+      assert.deepEqual([image.width, image.height, image.alpha], [2880, 1800, false], `${locale}/${file}`);
+    }
+  }
+});
