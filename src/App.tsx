@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, type AppStateStatus, Linking, Platform, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
@@ -33,7 +34,7 @@ import { ACTIVE_BEFORE_ASKING } from "./ios/review";
 import { store } from "./store";
 import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
-import { BACKGROUND, usePalette } from "./ui";
+import { usePalette } from "./ui";
 import { ErrorBoundary } from "./error-boundary";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { Cover, Lock } from "./screens/Lock";
@@ -222,10 +223,14 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const answeredRun = useRef(0);
   const backgroundSince = useRef(0);
 
+  // What shows behind the app's screens and above a sheet.
+  const { background } = usePalette();
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(background).catch(() => {});
+  }, [background]);
   useEffect(() => {
     void checkAndroidUpdate();
     void checkStoreUpdate();
-    void SystemUI.setBackgroundColorAsync(BACKGROUND.light).catch(() => {});
     setUpNotifications();
     // The buttons on notifications, and (iOS) the session they act with.
     void setUpNotificationButtons();
@@ -1073,6 +1078,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
 
   return (
     <>
+      {/* The app's own screens (setup, offline); the window on the instance
+          and the call screen set theirs after it. */}
+      <StatusBar style="auto" />
       {setup || !server ? (
         <Setup
           // From the profiles to the first start (the last one removed): a

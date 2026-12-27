@@ -28,7 +28,7 @@
   "offlineErrorPage": "{server} hat mit einer Fehlerseite statt mit Flowplan geantwortet (HTTP {status}) – meist vom Reverse Proxy davor.",
   "offlineErrorPageHint": "Versuch es noch einmal oder wechsle das Profil. Passiert das immer wieder, leitet der Proxy diese Adresse womöglich nicht an Flowplan weiter.",
   "offerTitle": "Seiten auf diesem Gerät speichern?",
-  "offerText": "Dann kannst du sie auch ohne Verbindung lesen und bearbeiten. Das braucht etwa 20 MB, dazu deine Seiten. Ändern kannst du das jederzeit in Flowplan unter Einstellungen → Offline & Geräte.",
+  "offerText": "Dann kannst du sie auch ohne Verbindung lesen und bearbeiten. Das braucht etwa 60 MB, dazu deine Seiten. Ändern kannst du das jederzeit in Flowplan unter Einstellungen → Offline & Geräte.",
   "offerSave": "Speichern",
   "offerLater": "Nicht jetzt",
   "offlineCopyTitle": "Offline-Kopie",

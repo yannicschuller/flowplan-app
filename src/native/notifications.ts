@@ -11,6 +11,8 @@ import { t } from "../i18n";
 import { safePath } from "../navigation";
 import { isButton } from "../notification-buttons";
 import { store } from "../store";
+import { withTimeLimit } from "../time-limit";
+import { nativePermission } from "../../modules/flowplan-notify/src";
 
 export function setUpNotifications() {
   // In the app, a new notification shows as banner without a sound: the
@@ -37,13 +39,14 @@ export function setUpNotifications() {
 
 export type PushState = "granted" | "denied" | "undetermined";
 
-export async function pushPermission(): Promise<PushState> {
-  try {
-    const { status } = await Notifications.getPermissionsAsync();
-    return status as PushState;
-  } catch {
-    return "denied";
-  }
+// Without an answer in time: "denied", like a failed question – the settings
+// then offer the way to the system's. iOS is asked by the app's own module:
+// expo-notifications would hold up every other module until iOS answers
+// (modules/flowplan-notify).
+const PERMISSION_LIMIT_MS = 5000;
+export function pushPermission(): Promise<PushState> {
+  const asked = nativePermission() ?? Notifications.getPermissionsAsync().then(({ status }) => status as PushState);
+  return withTimeLimit<PushState>(asked, PERMISSION_LIMIT_MS, "denied");
 }
 
 export async function askForPush(): Promise<PushState> {

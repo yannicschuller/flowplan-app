@@ -1,0 +1,29 @@
+Flowplan est votre espace de travail pour les notes, les projets et votre équipe – sur le Mac, dans sa propre fenêtre.
+
+CONÇU POUR LE MAC
+Un raccourci clavier capture une idée depuis n’importe quelle app : une note, une tâche avec sa date, un mémo vocal ou un fichier. La barre des menus affiche les tâches du jour et ce qui n’est pas lu. Cherchez dans toutes vos pages où que vous soyez, gardez plusieurs fenêtres et onglets ouverts, et lisez sans connexion les pages rendues disponibles hors ligne. Les notifications arrivent dans le centre de notifications, avec des boutons pour répondre ou cocher. Si vous le souhaitez, les calendriers de ce Mac apparaissent dans Flowplan, en lecture seule et uniquement ceux que vous choisissez.
+
+DES DOCUMENTS QUI ÉVOLUENT AVEC VOUS
+Rédigez notes, briefs et wikis dans un éditeur rapide : titres, listes, tâches, tableaux, images, code, mentions et liens entre les pages. Plusieurs personnes peuvent modifier une page en même temps.
+
+DES BASES DE DONNÉES POUR TOUT
+Projets, feuilles de route, listes de lecture ou contacts : une base, de nombreuses vues – tableau, kanban, calendrier, chronologie, galerie, liste et formulaire. Filtrez, triez, regroupez et calculez avec des formules.
+
+TABLEAUX BLANCS
+Rassemblez des idées, esquissez des processus et reliez des cartes sur une surface infinie.
+
+JOURNAL
+Une entrée par jour, avec bilan, séries et « À pareille date ». Pour un journal intime, un journal de bord ou le point quotidien.
+
+POUR LES ÉQUIPES
+Espaces d’équipe, droits d’accès, commentaires, mentions, notifications, modèles et une recherche dans tout l’espace.
+
+VOS DONNÉES, VOTRE SERVEUR
+Flowplan est open source (AGPL) et peut être auto-hébergé. L’app se connecte à app.flowplan.org ou à l’instance Flowplan de votre entreprise – il suffit d’en saisir l’adresse au premier lancement. Plusieurs instances, par exemple travail et perso, sont enregistrées comme profils et se changent d’un clic. Votre contenu reste sur ce serveur, pas dans l’app. L’app elle-même ne collecte aucune donnée et ne contient aucun pistage.
+
+CONNEXION À VOTRE FAÇON
+E-mail et mot de passe, clés d’accès ou authentification unique (SSO) de votre organisation – les clés d’accès et le SSO passent en toute sécurité par votre navigateur.
+
+Le même Flowplan partout : dans le navigateur, sur iPhone, sur iPad et sur Mac. Les nouvelles fonctions arrivent avec le serveur, sans mise à jour de l’app.
+
+Questions et guides : docs.flowplan.org

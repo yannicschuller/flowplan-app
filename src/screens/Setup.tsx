@@ -204,7 +204,11 @@ export function Setup({
             ref={input}
             accessibilityLabelledBy="server-label"
             value={value}
-            onChangeText={setValue}
+            onChangeText={(next) => {
+              setValue(next);
+              // The message was about the address before.
+              setError("");
+            }}
             onSubmitEditing={connect}
             placeholder={t("placeholder")}
             placeholderTextColor={p.muted}

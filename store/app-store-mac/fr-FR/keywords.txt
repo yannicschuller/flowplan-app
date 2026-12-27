@@ -1,0 +1,1 @@
+wiki,tâches,kanban,tableau blanc,journal,base de données,équipe,auto-hébergé,barre des menus

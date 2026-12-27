@@ -235,6 +235,23 @@ The app icon (layered, App Store icon 1280×768) and the Top Shelf images are in
 
 **Submit:** iOS setup with *tvos_submit* on (every other switch is ignored), or `fastlane ios tvos_submit`. It uploads the listing, takes the newest processed tvOS build of the version in `package.json` from TestFlight (Actions → Build with *tvos* and *upload* on) and submits only the tvOS version; the iOS version is not touched. Once Apple approves it, it is released automatically. Before that, on app.flowplan.org: displays are allowed, also for members, and the demo account can pair one as the review notes describe.
 
+## Mac
+
+The Mac App Store version is the desktop app ([flowplan-desktop](https://github.com/yannicschuller/flowplan-desktop), its `build/mas/`) in Apple's App Sandbox. **It is prepared, not published**: the download from flowplan.org stays the full version. It is signed here because the App Store's keys are here, and it joins the same app record as the iPhone app (bundle ID `app.flowplan.mobile`) with the **macOS platform added**. Once approved, that cannot be undone.
+
+What belongs to the macOS version is in [`app-store-mac/`](app-store-mac): description, keywords, promotional text, URLs, copyright and the notes for App Review (they explain each permission). Name, subtitle, privacy policy, categories and age rating come from the iOS listing.
+
+Everything runs from **Actions → Mac App Store** (owner only), each part a switch of its own:
+
+1. *signing*: the installer certificate and the Mac App Store profile (match, platform `macos`). Once, and when they expire.
+2. *build*: the signed `.pkg` of the flowplan-desktop *ref*, as an artifact of the run.
+3. *upload*: that package to TestFlight. The *build number* must be higher than the last uploaded one of the same version.
+4. *listing*: texts and review notes. Nothing is submitted.
+
+*upload* and *listing* need the platform: App Store Connect → Apps → Flowplan → *Add Platform* → **macOS**. Without it they end with that browser step.
+
+Before a submission: screenshots (2880×1800, PNG without transparency, 1 to 10 per language) in `app-store-mac/screenshots/<locale>/`, and a TestFlight test on a real Mac of what CI cannot show: calls and screen sharing, quick capture's shortcut and screenshot, notifications, opening at login, the device's calendars, `flowplan://` links with both apps installed.
+
 ## App Review: demo account and contact
 
 `review_information/` holds only what may be public: the notes (`notes.txt`) and the name. The demo account and the contact for App Review are **not files in the repository** – `fastlane ios metadata` takes them from the environment and sends them along with the metadata:

@@ -1,0 +1,1 @@
+wiki,tareas,kanban,pizarra,diario,base de datos,equipo,servidor propio,agenda,barra de menús

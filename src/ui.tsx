@@ -2,6 +2,7 @@
 // colours and type of the Flowplan web app.
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
@@ -85,6 +86,9 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 export function SheetBody({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
   return (
     <SafeAreaProvider>
+      {/* Above the sheet shows the app's own background, not the page; on an
+          iPad the sheet floats and the page stays behind the status bar. */}
+      {Platform.OS === "ios" && Platform.isPad ? null : <StatusBar style="auto" />}
       <SheetInsets style={style} edges={edges}>
         {children}
       </SheetInsets>

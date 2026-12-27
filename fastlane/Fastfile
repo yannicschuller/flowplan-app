@@ -19,6 +19,12 @@
 #   fastlane ios tvos_metadata texts and screenshots of the tvOS version
 #                             (store/app-store-tvos)
 #   fastlane ios tvos_submit  … and submit the tvOS version for review
+#   fastlane ios mac_signing  installer certificate and Mac App Store profile (match)
+#   fastlane ios mac_build    signed Mac App Store package of flowplan-desktop
+#                             (its checkout in FLOWPLAN_DESKTOP_DIR; store/README.md → Mac)
+#   fastlane ios mac_beta     … and upload it to TestFlight (Mac)
+#   fastlane ios mac_metadata texts and review notes of the macOS version
+#                             (store/app-store-mac), not submitted
 #   fastlane android build    signed bundle and APK (android/app/build/outputs)
 #   fastlane android internal … and upload it to Play's internal testing track
 #   fastlane android metadata texts and images from store/google-play
@@ -84,6 +90,13 @@ IOS_TARGETS = [
 TVOS_PROJECT = File.join(ROOT, "tvos/Flowplan TV.xcodeproj")
 TVOS_IPA = File.join(ROOT, "tvos/build/Flowplan-tvOS.ipa")
 TVOS_STORE = File.join(ROOT, "store/app-store-tvos")
+
+# The Mac App Store version of the desktop app: built from a checkout of
+# flowplan-desktop (its build/mas/), signed here because the App Store's
+# keys are here. Same App ID, so one App Store entry; its own profile from
+# match (platform macos) and the certificate that signs the installer.
+MAC_DIR = File.expand_path(ENV["FLOWPLAN_DESKTOP_DIR"].to_s.empty? ? "../flowplan-desktop" : ENV["FLOWPLAN_DESKTOP_DIR"], ROOT)
+MAC_STORE = File.join(ROOT, "store/app-store-mac")
 # Certificate and profiles of fastlane match: a private repository, encrypted
 # with MATCH_PASSWORD (store/README.md → One-click setup).
 MATCH_GIT_URL = ENV.fetch("MATCH_GIT_URL", "https://github.com/yannicschuller/flowplan-certificates.git")
@@ -156,7 +169,7 @@ platform :ios do
     match(
       type: "appstore",
       platform: platform,
-      app_identifier: platform == "tvos" ? [BUNDLE_ID] : IOS_TARGETS.map { |t| t[:bundle_id] },
+      app_identifier: platform != "ios" ? [BUNDLE_ID] : IOS_TARGETS.map { |t| t[:bundle_id] },
       api_key: api_key,
       team_id: env!("IOS_TEAM_ID"),
       storage_mode: "git",
@@ -165,6 +178,8 @@ platform :ios do
       readonly: readonly,
       force: force,
       generate_apple_certs: true,
+      # The Mac App Store takes an installer, signed with a certificate of its own.
+      additional_cert_types: platform == "macos" ? ["mac_installer_distribution"] : nil,
       keychain_name: KEYCHAIN,
       keychain_password: KEYCHAIN_PASSWORD,
       shallow_clone: true,
@@ -430,6 +445,124 @@ platform :ios do
     unless manual_steps.empty?
       UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
     end
+  end
+
+  # ---- Mac App Store (flowplan-desktop's build/mas/, store/README.md → Mac) ----
+
+  # Creates what is missing: the installer certificate and the Mac App Store
+  # profile. Nothing is uploaded to App Store Connect.
+  desc "Certificates and profile of the Mac App Store version (match, platform macos)"
+  lane :mac_signing do |options|
+    UI.user_error!("Set the secrets MATCH_PASSWORD and MATCH_GIT_BASIC_AUTHORIZATION") unless match?
+    build_keychain
+    match_signing(readonly: false, force: options[:force].to_s == "true", platform: "macos")
+    name = match_profile_name(BUNDLE_ID, platform: "macos")
+    UI.user_error!("match made no Mac App Store profile for #{BUNDLE_ID}") if name.empty?
+    step_summary(["### Signing, Mac App Store (match, platform macos)", "", "| App ID | Profile |", "| --- | --- |", "| `#{BUNDLE_ID}` | #{name} |"].join("\n"))
+  ensure
+    delete_build_keychain
+  end
+
+  # The version the store shows: the desktop app's, without a beta suffix.
+  def mac_version
+    JSON.parse(File.read(File.join(MAC_DIR, "package.json"))).fetch("version").sub(/-.*/, "")
+  end
+
+  def mac_package
+    Dir[File.join(MAC_DIR, "dist-mas/**/*.pkg")].first
+  end
+
+  desc "Signed Mac App Store package of flowplan-desktop (dist-mas/, after npm ci and build/mas/helpers.sh there)"
+  lane :mac_build do
+    UI.user_error!("No build/mas in #{MAC_DIR} (FLOWPLAN_DESKTOP_DIR)") unless File.directory?(File.join(MAC_DIR, "build/mas"))
+    number = env!("FLOWPLAN_STORE_BUILD_NUMBER")
+    build_keychain
+    match_signing(readonly: true, platform: "macos")
+    profile = match_profile_path(BUNDLE_ID, platform: "macos")
+    UI.user_error!("match installed no Mac App Store profile for #{BUNDLE_ID} – run Actions → Mac App Store with signing on") if profile.empty?
+    keychain = File.expand_path("~/Library/Keychains/#{KEYCHAIN}-db")
+    # The build needs the certificates and the profile, none of the secrets.
+    clean = %w[MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APP_STORE_CONNECT_API_KEY APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_ISSUER_ID DEMO_USER DEMO_PASSWORD REVIEW_EMAIL REVIEW_PHONE].flat_map { |key| ["-u", key] }
+    Dir.chdir(MAC_DIR) do
+      sh("env", *clean, "bash", "build/mas/sign-helpers.sh", "Apple Distribution", keychain)
+      sh("env", *clean, "CSC_KEYCHAIN=#{keychain}", "FLOWPLAN_MAS_PROFILE=#{profile}", "FLOWPLAN_STORE_BUILD_NUMBER=#{number}",
+         "npx", "electron-builder", "--mac", "--config", "build/mas/config.cjs", "--publish", "never")
+    end
+    UI.user_error!("electron-builder made no package in #{MAC_DIR}/dist-mas") unless mac_package
+    app = Dir[File.join(MAC_DIR, "dist-mas/*/Flowplan.app")].first
+    sh("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
+    sh("codesign", "--display", "--entitlements", "-", app)
+    sh("pkgutil", "--check-signature", mac_package)
+    step_summary("### Mac App Store package\n\nFlowplan #{mac_version} (#{number}): `#{File.basename(mac_package)}`")
+  ensure
+    delete_build_keychain
+  end
+
+  # The macOS version of the app record, added in the browser like tvOS.
+  def mac_platform?
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    return false unless app
+    return true unless app.get_app_store_versions(filter: { platform: Spaceship::ConnectAPI::Platform::MAC_OS }, limit: 1).empty?
+    manual_step("Add the macOS platform to the app in App Store Connect (the API cannot), then run Mac App Store again", [
+      "appstoreconnect.apple.com → Apps → Flowplan → in the sidebar \"Add Platform\" → macOS → Add",
+      "  The macOS version starts as 1.0: App Information → Version → #{mac_version}",
+    ])
+    false
+  end
+
+  def mac_steps_left
+    return if manual_steps.empty?
+    step_summary((["### Still to do", ""] + manual_steps.flat_map { |title, lines| ["**#{title}**", "", "```", *lines, "```", ""] }).join("\n"))
+    UI.user_error!("#{manual_steps.size} manual step(s) left: #{manual_steps.map(&:first).join(" · ")}")
+  end
+
+  desc "Signed Mac App Store package to TestFlight (internal testers)"
+  lane :mac_beta do
+    if mac_platform?
+      mac_build
+      upload_to_testflight(
+        api_key: api_key,
+        app_identifier: BUNDLE_ID,
+        pkg: mac_package,
+        app_platform: "osx",
+        skip_waiting_for_build_processing: true,
+      )
+    end
+    mac_steps_left
+  end
+
+  # Description, keywords, promotional text, URLs and review notes of the
+  # macOS version, from store/app-store-mac; screenshots as soon as there are
+  # some. The rest belongs to the app record (store/app-store). Never submits.
+  desc "Texts, review notes and screenshots of the macOS version (store/app-store-mac), not submitted"
+  lane :mac_metadata do
+    if mac_platform?
+      review = review_information
+      UI.user_error!("Set the secrets REVIEW_EMAIL and REVIEW_PHONE – App Store Connect needs a review contact before the listing can be uploaded.") unless review[:email_address] && review[:phone_number]
+      screenshots = File.join(MAC_STORE, "screenshots")
+      deliver(
+        api_key: api_key,
+        app_identifier: BUNDLE_ID,
+        platform: "osx",
+        app_version: mac_version,
+        metadata_path: MAC_STORE,
+        screenshots_path: screenshots,
+        ignore_language_directory_validation: true,
+        app_review_information: review,
+        skip_binary_upload: true,
+        skip_app_version_update: false,
+        skip_screenshots: !File.directory?(screenshots),
+        overwrite_screenshots: true,
+        submit_for_review: false,
+        # Not by itself: the first Mac version goes live by hand.
+        automatic_release: false,
+        precheck_include_in_app_purchases: false,
+        force: true,
+      )
+      step_summary("### Mac App Store listing\n\nTexts and review notes uploaded for the macOS version #{mac_version} (not submitted).")
+    end
+    mac_steps_left
   end
 
   # The two questions Apple added to the age rating in November 2026

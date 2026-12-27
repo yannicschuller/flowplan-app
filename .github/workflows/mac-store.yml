@@ -1,0 +1,110 @@
+# The Mac App Store version of the desktop app (store/README.md → Mac):
+# flowplan-desktop's build/mas/, signed with the App Store's certificates,
+# which are only here. Only by the repository owner, every part a switch of
+# its own; nothing is ever submitted for review from here.
+name: Mac App Store
+run-name: "Mac App Store · ${{ inputs.ref }}${{ inputs.upload && ' · TestFlight' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "flowplan-desktop: tag, branch or commit"
+        default: main
+      number:
+        description: "Build number, higher than the last uploaded one of this version"
+        default: "1"
+      signing:
+        description: "Create the installer certificate and the Mac App Store profile if they are missing"
+        type: boolean
+        default: false
+      build:
+        description: "Build the signed package (artifact of this run)"
+        type: boolean
+        default: true
+      upload:
+        description: "… and upload it to TestFlight (needs the macOS platform in App Store Connect)"
+        type: boolean
+        default: false
+      listing:
+        description: "Upload texts and review notes (store/app-store-mac), not submitted"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-store
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    # Only what the owner started.
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+      MATCH_GIT_URL: ${{ vars.MATCH_GIT_URL || 'https://github.com/yannicschuller/flowplan-certificates.git' }}
+      FLOWPLAN_DESKTOP_DIR: ${{ github.workspace }}/desktop
+      FLOWPLAN_STORE_BUILD_NUMBER: ${{ inputs.number }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: yannicschuller/flowplan-desktop
+          ref: ${{ inputs.ref }}
+          path: desktop
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Certificates and profile
+        if: inputs.signing
+        env: &signing
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: bundle exec fastlane ios mac_signing
+      - uses: actions/setup-node@v7
+        if: inputs.build || inputs.upload
+        with:
+          node-version: 22
+      - name: Dependencies and Swift helpers
+        if: inputs.build || inputs.upload
+        working-directory: desktop
+        run: |
+          npm ci
+          bash build/mas/helpers.sh
+      - name: Signed package${{ inputs.upload && ' and TestFlight' || '' }}
+        if: inputs.build || inputs.upload
+        env: *signing
+        run: bundle exec fastlane ios ${{ inputs.upload && 'mac_beta' || 'mac_build' }}
+      - uses: actions/upload-artifact@v7
+        if: inputs.build || inputs.upload
+        with:
+          name: flowplan-mac-app-store
+          path: desktop/dist-mas/**/*.pkg
+          if-no-files-found: error
+          retention-days: 14
+      - name: Listing
+        if: inputs.listing
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          DEMO_USER: ${{ secrets.DEMO_USER }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+          REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+        run: bundle exec fastlane ios mac_metadata

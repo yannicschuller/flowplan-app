@@ -1,0 +1,17 @@
+Flowplan for Mac is the desktop app of the open-source Flowplan workspace (notes, databases, whiteboards, journal, calls). It shows the workspace of the Flowplan server the person signs in to: app.flowplan.org or a server of their own.
+
+To see it:
+1. Start the app. It asks for the address of a Flowplan server: enter https://app.flowplan.org and press "Connect".
+2. Sign in with the demo account from this record's sign-in information.
+3. "Skip" the step about running on this computer, or switch on quick capture there.
+4. What the Mac app adds to the browser: quick capture with a keyboard shortcut (Settings → Quick capture), today's tasks in the menu bar, native notifications, several windows and tabs, pages available offline, screen sharing in calls.
+
+Why the app asks for these permissions, each only when the feature is used:
+- Network client: the connection to the Flowplan server. Network server: calls between participants (WebRTC receives audio and video on local UDP ports); the app offers no service of its own.
+- Microphone: voice memos and calls. Camera: video calls.
+- Calendars: off by default. If switched on in Settings → Device calendars, the calendars the person chooses are shown in Flowplan, read-only.
+- Files chosen by the user: uploading, dragging in and saving files.
+- Printing: printing a page.
+- Screen recording (asked by macOS): sharing the screen in a call.
+
+Open at login is off until the person switches it on. The app has no updater of its own, no tracking and no ads. It sells nothing: there are no in-app purchases and no links to a purchase in the app's own windows.
