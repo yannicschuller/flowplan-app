@@ -1,9 +1,5 @@
 Novidades:
-• As páginas seguem o tamanho do texto do dispositivo, até 150%.
-• Chamadas: o som e o vídeo dos outros chegam agora de forma fiável, mesmo com ligações lentas.
-• As definições da app já não falham quando há cópias offline guardadas.
-• Depois de iniciar sessão, o dispositivo regista-se no servidor mesmo que nesse momento não seja possível configurar as notificações.
-• Captura rápida: se ainda não houver destino, pode escolhê-lo de imediato.
-• Os erros de ligação aparecem logo abaixo do campo do endereço.
-• Mudar de perfil já não volta a abrir a ação rápida com que iniciou a app.
-• Os mesmos termos e cores que na web.
+• As definições da app estão mais arrumadas: uma página inicial curta com os seus perfis e o bloqueio da app, e uma página própria para notificações, calendários, widgets e Watch, cópia offline e mais.
+• A hora e a bateria leem-se sempre bem na app, no modo claro e no escuro.
+• As notificações e a cópia offline já não ficam bloqueadas quando o sistema não responde.
+• Ao ligar, a mensagem de erro desaparece assim que altera o endereço.

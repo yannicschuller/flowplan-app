@@ -1,9 +1,5 @@
 Neu in dieser Version:
-• Seiten folgen der Schriftgröße deines Geräts, bis 150 %.
-• Anrufe: Auch bei langsamer Verbindung kommen Ton und Bild der anderen jetzt zuverlässig an.
-• Die App-Einstellungen stürzen nicht mehr ab, wenn Offline-Kopien gespeichert sind.
-• Nach der Anmeldung meldet sich das Gerät auch dann beim Server an, wenn Mitteilungen gerade nicht eingerichtet werden können.
-• Schnellerfassung: Fehlt noch ein Ziel, kannst du es gleich auswählen.
-• Verbindungsfehler stehen direkt unter dem Adressfeld.
-• Ein Profilwechsel öffnet die zuletzt benutzte Schnellaktion nicht mehr noch einmal.
-• Einheitliche Begriffe und Farben wie im Web.
+• Die App-Einstellungen sind aufgeräumt: eine kurze Startseite mit deinen Profilen und der App-Sperre, dazu je eine eigene Seite für Mitteilungen, Kalender, Widgets & Watch, Offline-Kopie und mehr.
+• Uhrzeit und Akku sind in der App immer gut lesbar, hell wie dunkel.
+• Mitteilungen und Offline-Kopie bleiben nicht mehr hängen, wenn das System nicht antwortet.
+• Beim Verbinden verschwindet die Fehlermeldung, sobald du die Adresse änderst.

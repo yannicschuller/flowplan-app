@@ -1,9 +1,5 @@
 Novedades:
-• Las páginas siguen el tamaño de texto de tu dispositivo, hasta el 150 %.
-• Llamadas: el sonido y el vídeo de los demás llegan ahora de forma fiable también con conexiones lentas.
-• Los ajustes de la app ya no se cierran de forma inesperada cuando hay copias sin conexión guardadas.
-• Al iniciar sesión, el dispositivo se registra en el servidor aunque en ese momento no se puedan configurar las notificaciones.
-• Captura rápida: si aún no hay destino, puedes elegirlo al momento.
-• Los errores de conexión aparecen justo debajo del campo de la dirección.
-• Al cambiar de perfil ya no se vuelve a abrir la acción rápida con la que iniciaste la app.
-• Los mismos términos y colores que en la web.
+• Los ajustes de la app están más ordenados: una página de inicio breve con tus perfiles y el bloqueo de la app, y una página propia para notificaciones, calendarios, widgets y Watch, la copia sin conexión y más.
+• La hora y la batería se leen siempre bien en la app, en modo claro y oscuro.
+• Las notificaciones y la copia sin conexión ya no se quedan bloqueadas si el sistema no responde.
+• Al conectar, el mensaje de error desaparece en cuanto cambias la dirección.
