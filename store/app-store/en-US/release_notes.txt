@@ -1,9 +1,5 @@
 What's new:
-• Pages follow your device's text size, up to 150%.
-• Calls: the others' sound and video now come through reliably on slow connections too.
-• App settings no longer crash once offline copies are stored.
-• After signing in, the device registers with the server even when notifications cannot be set up right then.
-• Quick capture: if there is no target yet, you can choose one right away.
-• Connection errors appear right below the address field.
-• Switching profiles no longer opens the quick action you started the app with again.
-• The same words and colours as on the web.
+• App settings are tidied up: a short start page with your profiles and the app lock, and a page of its own for notifications, calendars, widgets & Watch, the offline copy and more.
+• The time and battery are always easy to read in the app, in light and dark mode.
+• Notifications and the offline copy no longer get stuck when the system does not answer.
+• When connecting, the error message disappears as soon as you change the address.

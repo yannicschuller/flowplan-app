@@ -1,9 +1,5 @@
 Nowości:
-• Strony dostosowują się do rozmiaru tekstu na urządzeniu, do 150%.
-• Połączenia: dźwięk i obraz innych osób docierają teraz niezawodnie także przy wolnym łączu.
-• Ustawienia aplikacji nie zamykają się już nieoczekiwanie, gdy zapisane są kopie offline.
-• Po zalogowaniu urządzenie rejestruje się na serwerze także wtedy, gdy nie można akurat skonfigurować powiadomień.
-• Szybkie zapisywanie: jeśli nie ma jeszcze miejsca docelowego, możesz je od razu wybrać.
-• Błędy połączenia widać bezpośrednio pod polem adresu.
-• Zmiana profilu nie otwiera już ponownie szybkiej czynności, którą uruchomiono aplikację.
-• Te same określenia i kolory co w wersji internetowej.
+• Ustawienia aplikacji są uporządkowane: krótka strona początkowa z profilami i blokadą aplikacji oraz osobne strony dla powiadomień, kalendarzy, widżetów i Watch, kopii offline i innych.
+• Godzina i bateria są w aplikacji zawsze czytelne, w trybie jasnym i ciemnym.
+• Powiadomienia i kopia offline nie zawieszają się już, gdy system nie odpowiada.
+• Podczas łączenia komunikat o błędzie znika, gdy tylko zmienisz adres.
