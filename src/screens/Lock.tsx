@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
+import { StatusBar } from "expo-status-bar";
 import { t } from "../i18n";
 import { Button, Logo, usePalette } from "../ui";
 
@@ -28,6 +29,7 @@ export function Lock({ onUnlocked }: { onUnlocked: () => void }) {
   }, [unlock]);
   return (
     <View style={[StyleSheet.absoluteFill, lockStyles.cover, { backgroundColor: p.background }]} accessibilityViewIsModal>
+      <StatusBar style="auto" />
       <Logo size={72} />
       <Text style={[lockStyles.text, { color: p.text }]}>{t("locked")}</Text>
       <Button title={t("unlock")} onPress={unlock} />
