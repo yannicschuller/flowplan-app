@@ -227,7 +227,9 @@ const config: ExpoConfig = {
       // domain names one domain and its subdomains, not a top-level domain
       // like "lan"), so the app refuses them with a clear message.
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true },
-      UIViewControllerBasedStatusBarAppearance: true,
+      // The app's <StatusBar> decides (App.tsx, ui.tsx SheetBody, Shell.tsx):
+      // with "true" iOS ignores it, and turns the clock white over a sheet.
+      UIViewControllerBasedStatusBarAppearance: false,
     },
     privacyManifests: {
       NSPrivacyTracking: false,

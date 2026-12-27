@@ -7,6 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import { t } from "../i18n";
 import { planReminders, planStudyReminder, REMINDER_PREFIX, STUDY_REMINDER_ID } from "../reminder-plan";
 import type { Summary } from "../summary";
+import { pushPermission } from "./notifications";
 
 const KEY = "flowplan.localReminders";
 const CHANNEL = "reminders";
@@ -34,7 +35,7 @@ export async function syncLocalReminders(summary: Summary | null) {
       scheduled.filter((n) => n.identifier.startsWith(REMINDER_PREFIX) || n.identifier === STUDY_REMINDER_ID).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
     );
     if (!summary || !wanted()) return;
-    if ((await Notifications.getPermissionsAsync()).status !== "granted") return;
+    if ((await pushPermission()) !== "granted") return;
     if (Platform.OS === "android")
       await Notifications.setNotificationChannelAsync(CHANNEL, {
         name: t("channelReminders"),

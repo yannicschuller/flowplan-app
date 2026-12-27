@@ -28,7 +28,7 @@
   "offlineErrorPage": "{server} a répondu par une page d’erreur au lieu de Flowplan (HTTP {status}) – généralement celle du proxy inverse placé devant.",
   "offlineErrorPageHint": "Réessayez ou changez de profil. Si cela se reproduit, le proxy ne transmet peut-être pas cette adresse à Flowplan.",
   "offerTitle": "Enregistrer les pages sur cet appareil ?",
-  "offerText": "Vous pourrez alors les lire et les modifier aussi sans connexion. Cela prend environ 20 Mo, plus vos pages. Vous pouvez changer cela à tout moment dans Flowplan sous Paramètres → Hors ligne et appareils.",
+  "offerText": "Vous pourrez alors les lire et les modifier aussi sans connexion. Cela prend environ 60 Mo, plus vos pages. Vous pouvez changer cela à tout moment dans Flowplan sous Paramètres → Hors ligne et appareils.",
   "offerSave": "Enregistrer",
   "offerLater": "Pas maintenant",
   "offlineCopyTitle": "Copie hors ligne",

@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import UserNotifications
 
 /// What the app hands to the notification buttons (NotificationActions.swift):
 /// the session they act with and the texts of the "did not work" notification.
@@ -23,6 +24,21 @@ public class FlowplanNotifyModule: Module {
         if let text = value as? String, !name.isEmpty, !text.isEmpty, headers.count < 10 { headers[name] = text }
       }
       return FPNotifyKeychain.save(FPNotifySession(server: server, token: token, lang: lang, headers: headers.isEmpty ? nil : headers))
+    }
+
+    // Whether notifications are allowed: "granted", "denied" or
+    // "undetermined". Asked without waiting on the thread – expo-notifications
+    // waits for the answer on the queue every Expo module shares, and a system
+    // that never answers (the simulators with iOS 27) stopped the offline
+    // copy's files with it.
+    AsyncFunction("permission") { (promise: Promise) in
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        switch settings.authorizationStatus {
+        case .authorized: promise.resolve("granted")
+        case .denied: promise.resolve("denied")
+        default: promise.resolve("undetermined")
+        }
+      }
     }
 
     Function("setTexts") { (texts: [String: String]) in

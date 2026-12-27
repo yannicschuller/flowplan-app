@@ -8,6 +8,7 @@
 // the window to come back.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { t } from "../i18n";
@@ -388,6 +389,7 @@ export function CallScreen() {
   }, [state.phase]);
   return (
     <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : undefined)} supportedOrientations={["portrait", "landscape"]}>
+      <StatusBar style="light" />
       {ringingHere ? (
         <Ringing snap={snap} />
       ) : failed ? (
