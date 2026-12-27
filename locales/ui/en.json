@@ -28,7 +28,7 @@
   "offlineErrorPage": "{server} answered with an error page instead of Flowplan (HTTP {status}) – usually from the reverse proxy in front of it.",
   "offlineErrorPageHint": "Try again, or switch profile. If it keeps happening, the proxy may not be passing this address on to Flowplan.",
   "offerTitle": "Save pages on this device?",
-  "offerText": "Then you can read and edit them without a connection too. This takes about 20 MB, plus your pages. You can change it any time in Flowplan under Settings → Offline & devices.",
+  "offerText": "Then you can read and edit them without a connection too. This takes about 60 MB, plus your pages. You can change it any time in Flowplan under Settings → Offline & devices.",
   "offerSave": "Save",
   "offerLater": "Not now",
   "offlineCopyTitle": "Offline copy",
