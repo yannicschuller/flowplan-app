@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "Wybierz obszar roboczy, do którego trafią wydarzenia.",
   "deviceCalendarsWorkspacesFailed": "Nie udało się wczytać obszarów roboczych.",
   "deviceCalendarsSpace": "Przestrzeń dla nowych kalendarzy",
-  "deviceCalendarsSpaceAuto": "Automatycznie (Twoja prywatna przestrzeń)",
+  "deviceCalendarsSpaceAuto": "Twoja prywatna przestrzeń",
   "deviceCalendarsSpaceHint": "Dotyczy kalendarzy, które włączysz od teraz. W udostępnionej przestrzeni wydarzenia widzą wszyscy, którzy mają dostęp.",
   "deviceCalendarsSyncNow": "Synchronizuj teraz",
   "deviceCalendarsLastSync": "Ostatnia synchronizacja: {when}",

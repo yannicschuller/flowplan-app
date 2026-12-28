@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "Choose the workspace the events go to.",
   "deviceCalendarsWorkspacesFailed": "The workspaces couldn’t be loaded.",
   "deviceCalendarsSpace": "Space for new calendars",
-  "deviceCalendarsSpaceAuto": "Automatic (your private space)",
+  "deviceCalendarsSpaceAuto": "Your private space",
   "deviceCalendarsSpaceHint": "Applies to calendars you switch on from now on. In a shared space, everyone with access sees the events.",
   "deviceCalendarsSyncNow": "Sync now",
   "deviceCalendarsLastSync": "Last synced: {when}",

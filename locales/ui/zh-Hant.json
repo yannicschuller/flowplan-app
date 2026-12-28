@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "選擇接收活動的工作區。",
   "deviceCalendarsWorkspacesFailed": "無法載入工作區。",
   "deviceCalendarsSpace": "新行事曆的空間",
-  "deviceCalendarsSpaceAuto": "自動（你的私人空間）",
+  "deviceCalendarsSpaceAuto": "你的私人空間",
   "deviceCalendarsSpaceHint": "適用於你從現在起開啟的行事曆。在共享空間中，所有有權限的人都能看到活動。",
   "deviceCalendarsSyncNow": "立即同步",
   "deviceCalendarsLastSync": "上次同步：{when}",

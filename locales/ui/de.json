@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "Wähle den Arbeitsbereich, in den die Termine kommen.",
   "deviceCalendarsWorkspacesFailed": "Die Arbeitsbereiche konnten nicht geladen werden.",
   "deviceCalendarsSpace": "Bereich für neue Kalender",
-  "deviceCalendarsSpaceAuto": "Automatisch (dein privater Bereich)",
+  "deviceCalendarsSpaceAuto": "Dein privater Bereich",
   "deviceCalendarsSpaceHint": "Gilt für Kalender, die du ab jetzt einschaltest. In einem geteilten Bereich sehen alle mit Zugriff die Termine.",
   "deviceCalendarsSyncNow": "Jetzt abgleichen",
   "deviceCalendarsLastSync": "Zuletzt abgeglichen: {when}",
