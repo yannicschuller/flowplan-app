@@ -105,7 +105,7 @@ async function syncProfile(profileId: string, now: number): Promise<SyncOutcome>
   const save = (next: Partial<DeviceCalendarState>) => {
     // The person may have switched calendars meanwhile: their choice wins.
     const current = store.deviceCalendars(profileId);
-    state = { ...state, ...next, calendars: current.calendars, unlink: next.unlink ?? current.unlink, workspaceId: current.workspaceId };
+    state = { ...state, ...next, calendars: current.calendars, unlink: next.unlink ?? current.unlink, workspaceId: current.workspaceId, spaceId: current.spaceId };
     for (const [id, value] of Object.entries(next.calendars ?? {}))
       if (state.calendars[id]) state.calendars = { ...state.calendars, [id]: { ...state.calendars[id], ...value } };
     store.setDeviceCalendars(profileId, state);
@@ -146,8 +146,10 @@ async function syncProfile(profileId: string, now: number): Promise<SyncOutcome>
     } catch (error) {
       return fail({ kind: "device", message: error instanceof Error ? error.message : String(error) });
     }
+    // Not synced since it was switched on (or moved to another workspace).
+    const connect = state.calendars[calendarId]?.databaseId ? undefined : { spaceId: state.spaceId };
     for (const part of splitRequests(range, events)) {
-      const body = syncBody({ workspaceId: state.workspaceId, deviceId, deviceName: thisDevice(), platform, calendar, range: part.range, events: part.events });
+      const body = syncBody({ workspaceId: state.workspaceId, deviceId, deviceName: thisDevice(), platform, calendar, range: part.range, events: part.events, connect });
       const answer = await postSync(connection, body, fetcher);
       if (answer.ok) {
         databases[calendarId] = { title: calendar.title, databaseId: answer.value.databaseId };
@@ -203,6 +205,6 @@ export async function moveToWorkspace(profileId: string, workspaceId: string): P
       if (result !== "done") return false;
     }
   const calendars = Object.fromEntries(Object.entries(state.calendars).map(([id, value]) => [id, { title: value.title }]));
-  store.setDeviceCalendars(profileId, { ...store.deviceCalendars(profileId), workspaceId, calendars, lastAttempt: null, error: null });
+  store.setDeviceCalendars(profileId, { ...store.deviceCalendars(profileId), workspaceId, spaceId: null, calendars, lastAttempt: null, error: null });
   return true;
 }

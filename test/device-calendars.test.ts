@@ -8,6 +8,7 @@ import {
   deleteLink,
   emptyState,
   eventUid,
+  fetchSpaces,
   fetchWorkspaces,
   groupByAccount,
   MAX_EVENTS,
@@ -207,6 +208,11 @@ test("the request body: workspace, source, range and events as the instance take
   const local = syncBody({ workspaceId: WS, deviceId: "d", deviceName: "", platform: "ios", calendar: { id: "X", title: "", color: "red", account: "", local: true }, range, events: [] });
   assert.deepEqual(local.source, { deviceId: "d", deviceName: "iPhone", platform: "ios", calendarId: "X", title: "X" });
   assert.equal(normalColor("#abc"), "#aabbcc");
+  // Switched on again after it was off: the instance connects it anew, in the chosen space.
+  const again = { workspaceId: WS, deviceId: "d", deviceName: "", platform: "ios" as const, calendar: { id: "X", title: "Home", color: null, account: "", local: true }, range, events: [] };
+  assert.equal("restart" in syncBody(again), false);
+  assert.deepEqual({ ...syncBody({ ...again, connect: { spaceId: null } }), source: null, range: null }, { workspaceId: WS, source: null, range: null, events: [], restart: true });
+  assert.equal(syncBody({ ...again, connect: { spaceId: "s1" } }).spaceId, "s1");
   assert.equal(normalColor("#1E88E5"), "#1e88e5");
   assert.equal(normalColor(null), undefined);
 });
@@ -246,6 +252,16 @@ test("sync, unlink and workspaces against the instance (device token, 404 = too 
   });
 });
 
+test("the spaces of a workspace; an older instance has none to offer", async () => {
+  const seen: Seen[] = [];
+  const spaces = await fetchSpaces(connection, WS, fake(200, { spaces: [{ id: WS.toUpperCase(), name: "Team / Events", private: false }, { id: "nope", name: "x" }] }, seen));
+  assert.deepEqual(spaces, { ok: true, value: [{ id: WS, name: "Team / Events" }] });
+  assert.match(seen[0].url, new RegExp(`/api/device-calendars/spaces\\?workspaceId=${WS}`));
+  assert.equal((await fetchSpaces(connection, WS, fake(404, null))).ok, false);
+  assert.equal(parseState(JSON.stringify({ workspaceId: WS, spaceId: WS })).spaceId, WS);
+  assert.equal(parseState(JSON.stringify({ workspaceId: WS, spaceId: "x" })).spaceId, null);
+});
+
 test("what the app keeps: chosen calendars, calendars to unlink, every 15 minutes", () => {
   assert.deepEqual(parseState(null), emptyState());
   assert.deepEqual(parseState("{not json"), emptyState());
@@ -261,7 +277,7 @@ test("what the app keeps: chosen calendars, calendars to unlink, every 15 minute
   // Off for one never chosen: nothing to unlink.
   assert.deepEqual(withCalendar(state, { id: "C", title: "" }, false).unlink, ["B"]);
   const stored = parseState(serializeState({ ...state, calendars: { A: { title: "Work", databaseId: "db1" } }, lastSync: 5, lastAttempt: 6, error: { kind: "unsupported", at: 6 } }));
-  assert.deepEqual(stored, { workspaceId: WS, calendars: { A: { title: "Work", databaseId: "db1" } }, unlink: ["B"], lastSync: 5, lastAttempt: 6, error: { kind: "unsupported", at: 6 } });
+  assert.deepEqual(stored, { workspaceId: WS, spaceId: null, calendars: { A: { title: "Work", databaseId: "db1" } }, unlink: ["B"], lastSync: 5, lastAttempt: 6, error: { kind: "unsupported", at: 6 } });
   // Unknown error kinds and a bad workspace are dropped.
   assert.equal(parseState(JSON.stringify({ workspaceId: "x", error: { kind: "weird", at: 1 } })).workspaceId, null);
   assert.equal(parseState(JSON.stringify({ error: { kind: "weird", at: 1 } })).error, null);

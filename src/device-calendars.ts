@@ -4,9 +4,10 @@
 // nothing is ever written to the device – to the instance, which keeps one
 // calendar database per device calendar up to date (Flowplan 0.15.1+):
 //
-//   POST   /api/device-calendars/sync  { workspaceId, source, range, events }
+//   POST   /api/device-calendars/sync  { workspaceId, source, range, events, restart?, spaceId? }
 //          → { databaseId, created, updated, removed }
 //   DELETE /api/device-calendars       { deviceId, calendarId }  (switched off)
+//   GET    /api/device-calendars/spaces?workspaceId=…  (Flowplan 0.17.1+, flowplan#1887)
 //
 // with the profile's device token, like the widgets. Only the chosen
 // calendars leave the device. This file is the part without native modules
@@ -16,6 +17,7 @@ import { call, type ApiResult, type Connection } from "./widgets/api";
 
 export const SYNC_PATH = "/api/device-calendars/sync";
 export const LINKS_PATH = "/api/device-calendars";
+export const SPACES_PATH = "/api/device-calendars/spaces";
 // From 30 days back to a year ahead.
 export const PAST_DAYS = 30;
 export const FUTURE_DAYS = 365;
@@ -69,7 +71,7 @@ export type SyncSource = {
   account?: string;
 };
 
-export type SyncBody = { workspaceId: string; source: SyncSource; range: Range; events: SyncEvent[] };
+export type SyncBody = { workspaceId: string; source: SyncSource; range: Range; events: SyncEvent[]; restart?: true; spaceId?: string };
 export type SyncAnswer = { databaseId: string; created: number; updated: number; removed: number };
 
 // The time window of a sync, from `now`.
@@ -213,6 +215,10 @@ export function syncBody(input: {
   calendar: DeviceCalendar;
   range: Range;
   events: SyncEvent[];
+  // Switched on here and not synced since: connects a calendar again that
+  // was disconnected before (the instance answers 410 without `restart`),
+  // its database in the chosen space.
+  connect?: { spaceId: string | null };
 }): SyncBody {
   const color = normalColor(input.calendar.color);
   const account = clip(input.calendar.account, 200);
@@ -229,6 +235,7 @@ export function syncBody(input: {
     },
     range: input.range,
     events: input.events,
+    ...(input.connect ? { restart: true as const, ...(input.connect.spaceId ? { spaceId: input.connect.spaceId } : {}) } : {}),
   };
 }
 
@@ -254,6 +261,8 @@ export function groupByAccount(calendars: readonly DeviceCalendar[]): { account:
 export type SyncError = { kind: "unsupported" | "unreachable" | "refused" | "permission" | "device"; status?: number; message?: string; at: number };
 export type DeviceCalendarState = {
   workspaceId: string | null;
+  // The space newly switched on calendars go into; null: the private one.
+  spaceId: string | null;
   calendars: Record<string, { title: string; databaseId?: string }>;
   unlink: string[];
   lastSync: number | null;
@@ -261,7 +270,7 @@ export type DeviceCalendarState = {
   error: SyncError | null;
 };
 
-export const emptyState = (): DeviceCalendarState => ({ workspaceId: null, calendars: {}, unlink: [], lastSync: null, lastAttempt: null, error: null });
+export const emptyState = (): DeviceCalendarState => ({ workspaceId: null, spaceId: null, calendars: {}, unlink: [], lastSync: null, lastAttempt: null, error: null });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
@@ -296,6 +305,7 @@ export function parseState(raw: string | null): DeviceCalendarState {
       : null;
   return {
     workspaceId: typeof data.workspaceId === "string" && UUID.test(data.workspaceId) ? data.workspaceId.toLowerCase() : null,
+    spaceId: typeof data.spaceId === "string" && UUID.test(data.spaceId) ? data.spaceId.toLowerCase() : null,
     calendars,
     unlink,
     lastSync: num(data.lastSync),
@@ -345,6 +355,16 @@ export function parseWorkspaces(value: unknown): { id: string; name: string }[] 
     .map((w) => ({ id: w.id.toLowerCase(), name: typeof w.name === "string" && w.name.trim() ? w.name.trim().slice(0, 80) : w.id }));
 }
 
+// The spaces to choose from; none from an instance before 0.17.1.
+export type CalendarSpace = { id: string; name: string };
+export function parseSpaces(value: unknown): CalendarSpace[] {
+  const list = (value as { spaces?: unknown } | null)?.spaces;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((s): s is { id: string; name: unknown } => !!s && typeof s === "object" && typeof (s as { id?: unknown }).id === "string" && UUID.test((s as { id: string }).id))
+    .map((s) => ({ id: s.id.toLowerCase(), name: typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 200) : s.id }));
+}
+
 type Fetch = Parameters<typeof call>[3];
 
 // One sync request. An instance without the endpoint (before 0.15.1)
@@ -369,4 +389,9 @@ export async function deleteLink(connection: Connection, deviceId: string, calen
 export async function fetchWorkspaces(connection: Connection, fetcher: Fetch): Promise<ApiResult<{ id: string; name: string }[]>> {
   const answer = await call<Record<string, unknown>>(connection, "/api/mobile/intents/workspaces", {}, fetcher);
   return answer.ok ? { ok: true, value: parseWorkspaces(answer.value) } : answer;
+}
+
+export async function fetchSpaces(connection: Connection, workspaceId: string, fetcher: Fetch): Promise<ApiResult<CalendarSpace[]>> {
+  const answer = await call<Record<string, unknown>>(connection, `${SPACES_PATH}?workspaceId=${encodeURIComponent(workspaceId)}`, {}, fetcher);
+  return answer.ok ? { ok: true, value: parseSpaces(answer.value) } : answer;
 }
