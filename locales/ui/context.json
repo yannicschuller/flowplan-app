@@ -98,6 +98,8 @@
   "deviceCalendarsLocal": "Heading of the group of calendars that belong to no account (iOS \"On My iPhone\", Android local calendars).",
   "deviceCalendarsRefused": "{message} is the instance's own error text, possibly empty.",
   "deviceCalendarsMove": "{name} is the name of the newly chosen workspace.",
+  "deviceCalendarsSpace": "App settings → Calendars: heading of the choice of the space (an area of the workspace holding pages) that newly switched on calendars go into.",
+  "deviceCalendarsSpaceAuto": "First choice under deviceCalendarsSpace: Flowplan picks the person's private space.",
   "watchHealthTitle": "Settings heading (Android): a Wear OS watch with the phone, and Health Connect (flowplan#1471).",
   "watchNotificationsText": "Settings (Android): what a paired Wear OS watch can do with Flowplan's notifications. Button names as in actionDone, actionTomorrow, actionReply, actionRead, actionReject, actionApprove.",
   "watchCopies": "Settings switch (Android): show the running timer and focus notification on a Wear OS watch too.",
