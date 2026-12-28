@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "वह वर्कस्पेस चुनें जिसमें इवेंट आएंगे।",
   "deviceCalendarsWorkspacesFailed": "वर्कस्पेस लोड नहीं हो सके।",
   "deviceCalendarsSpace": "नए कैलेंडर के लिए स्पेस",
-  "deviceCalendarsSpaceAuto": "स्वचालित (आपका निजी स्पेस)",
+  "deviceCalendarsSpaceAuto": "आपका निजी स्पेस",
   "deviceCalendarsSpaceHint": "यह उन कैलेंडर पर लागू होता है जिन्हें आप अब से चालू करेंगे। साझा स्पेस में पहुँच वाले सभी लोग इवेंट देखते हैं।",
   "deviceCalendarsSyncNow": "अभी सिंक करें",
   "deviceCalendarsLastSync": "पिछला सिंक: {when}",

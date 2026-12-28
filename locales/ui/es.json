@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "Elige el espacio de trabajo al que van los eventos.",
   "deviceCalendarsWorkspacesFailed": "No se pudieron cargar los espacios de trabajo.",
   "deviceCalendarsSpace": "Espacio para calendarios nuevos",
-  "deviceCalendarsSpaceAuto": "Automático (tu espacio privado)",
+  "deviceCalendarsSpaceAuto": "Tu espacio privado",
   "deviceCalendarsSpaceHint": "Se aplica a los calendarios que actives a partir de ahora. En un espacio compartido, todas las personas con acceso ven los eventos.",
   "deviceCalendarsSyncNow": "Sincronizar ahora",
   "deviceCalendarsLastSync": "Última sincronización: {when}",

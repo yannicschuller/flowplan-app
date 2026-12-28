@@ -688,7 +688,7 @@
   "deviceCalendarsChooseWorkspace": "Выберите рабочее пространство, в которое попадут события.",
   "deviceCalendarsWorkspacesFailed": "Не удалось загрузить рабочие пространства.",
   "deviceCalendarsSpace": "Раздел для новых календарей",
-  "deviceCalendarsSpaceAuto": "Автоматически (ваш личный раздел)",
+  "deviceCalendarsSpaceAuto": "Ваш личный раздел",
   "deviceCalendarsSpaceHint": "Действует для календарей, которые вы включите с этого момента. В общем разделе события видят все, у кого есть доступ.",
   "deviceCalendarsSyncNow": "Синхронизировать сейчас",
   "deviceCalendarsLastSync": "Последняя синхронизация: {when}",
