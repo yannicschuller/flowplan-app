@@ -1,0 +1,10 @@
+{
+  "name": "flowplan-mail",
+  "version": "1.0.0",
+  "description": "A TLS socket for the app's background mail check (IMAP, implicit TLS)",
+  "private": true,
+  "main": "src/index.ts",
+  "license": "AGPL-3.0-only",
+  "author": "Flowplan",
+  "homepage": "https://flowplan.org"
+}

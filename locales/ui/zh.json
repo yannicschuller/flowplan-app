@@ -718,5 +718,10 @@
   "watchTooMany": "每个账户最多 10 块手表。请在 Flowplan 设置的已登录设备中移除一块。",
   "watchRateLimited": "尝试次数过多。请一小时后再试。",
   "watchFailed": "未连接：{message}",
-  "watchPrivacy": "手表为每个账户获得一个权限受限的独立令牌。端到端加密的内容只能通过 iPhone 显示。"
+  "watchPrivacy": "手表为每个账户获得一个权限受限的独立令牌。端到端加密的内容只能通过 iPhone 显示。",
+  "channelMail": "邮件",
+  "channelMailText": "Flowplan 在此设备上于后台检查的帐户中的新邮件。",
+  "mailNoSubject": "（无主题）",
+  "mailMore": "另有 {count} 封新邮件",
+  "mailUnknownSender": "未知发件人"
 }

@@ -114,5 +114,10 @@
   "stateOn": "App settings: the state at the right of a row (e.g. Notifications … On), as in the system's settings. stateOff is the opposite.",
   "calendarCountOne": "App settings: the state at the right of the row settingsCalendars, how many of the phone's calendars are synced (One/Few/Many: the plural forms).",
   "widgetsWatchTitle": "App settings on an iPhone: widgets and Apple Watch on one page. \"Watch\" is Apple's product name and stays as it is; widgetsWearTitle is the same page on Android, there any watch.",
-  "updatesRatingTitle": "App settings on iPhone/iPad: the page with the App Store update check (appStoreUpdates) and the way to a rating (rateApp)."
+  "updatesRatingTitle": "App settings on iPhone/iPad: the page with the App Store update check (appStoreUpdates) and the way to a rating (rateApp).",
+  "channelMail": "Android notification channel name for new mail found by the app's background mail check.",
+  "channelMailText": "Android notification channel description: new mail of the mail accounts the app checks in the background on this device.",
+  "mailNoSubject": "Notification body for a new mail without a subject.",
+  "mailMore": "Notification for more new mails than shown one by one; {count} is the number.",
+  "mailUnknownSender": "Notification title for a new mail whose sender is not known."
 }

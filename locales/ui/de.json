@@ -718,5 +718,10 @@
   "watchTooMany": "Höchstens 10 Uhren pro Konto. Entferne eine in Flowplans Einstellungen bei den angemeldeten Geräten.",
   "watchRateLimited": "Zu viele Versuche. Versuch es in einer Stunde noch einmal.",
   "watchFailed": "Nicht verbunden: {message}",
-  "watchPrivacy": "Die Uhr bekommt pro Profil ein eigenes Token mit eingeschränkten Rechten. Ende-zu-Ende-verschlüsselte Inhalte zeigt sie nur über das iPhone."
+  "watchPrivacy": "Die Uhr bekommt pro Profil ein eigenes Token mit eingeschränkten Rechten. Ende-zu-Ende-verschlüsselte Inhalte zeigt sie nur über das iPhone.",
+  "channelMail": "Mail",
+  "channelMailText": "Neue Mails der Konten, die Flowplan auf diesem Gerät im Hintergrund prüft.",
+  "mailNoSubject": "(ohne Betreff)",
+  "mailMore": "{count} weitere neue Mails",
+  "mailUnknownSender": "Unbekannter Absender"
 }

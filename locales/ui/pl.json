@@ -718,5 +718,10 @@
   "watchTooMany": "Maksymalnie 10 zegarków na konto. Usuń jeden w ustawieniach Flowplan wśród zalogowanych urządzeń.",
   "watchRateLimited": "Zbyt wiele prób. Spróbuj ponownie za godzinę.",
   "watchFailed": "Nie połączono: {message}",
-  "watchPrivacy": "Zegarek dostaje dla każdego profilu własny token z ograniczonymi uprawnieniami. Treści szyfrowane end-to-end pokazuje tylko przez iPhone’a."
+  "watchPrivacy": "Zegarek dostaje dla każdego profilu własny token z ograniczonymi uprawnieniami. Treści szyfrowane end-to-end pokazuje tylko przez iPhone’a.",
+  "channelMail": "Poczta",
+  "channelMailText": "Nowe wiadomości z kont, które Flowplan sprawdza w tle na tym urządzeniu.",
+  "mailNoSubject": "(bez tematu)",
+  "mailMore": "{count} kolejnych nowych wiadomości",
+  "mailUnknownSender": "Nieznany nadawca"
 }

@@ -718,5 +718,10 @@
   "watchTooMany": "每個帳號最多 10 支手錶。請在 Flowplan 設定的已登入裝置中移除一支。",
   "watchRateLimited": "嘗試次數過多。請一小時後再試。",
   "watchFailed": "未連接：{message}",
-  "watchPrivacy": "手錶會為每個帳號取得一個權限受限的專屬權杖。端對端加密的內容只會透過 iPhone 顯示。"
+  "watchPrivacy": "手錶會為每個帳號取得一個權限受限的專屬權杖。端對端加密的內容只會透過 iPhone 顯示。",
+  "channelMail": "郵件",
+  "channelMailText": "Flowplan 在此裝置上於背景檢查的帳號中的新郵件。",
+  "mailNoSubject": "（無主旨）",
+  "mailMore": "另有 {count} 封新郵件",
+  "mailUnknownSender": "未知寄件者"
 }

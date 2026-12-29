@@ -718,5 +718,10 @@
   "watchTooMany": "No máximo 10 relógios por conta. Remova um nas definições do Flowplan, nos dispositivos com sessão iniciada.",
   "watchRateLimited": "Demasiadas tentativas. Tente novamente daqui a uma hora.",
   "watchFailed": "Não ligado: {message}",
-  "watchPrivacy": "O relógio recebe, para cada perfil, um token próprio com direitos limitados. Só mostra conteúdo encriptado ponto a ponto através do iPhone."
+  "watchPrivacy": "O relógio recebe, para cada perfil, um token próprio com direitos limitados. Só mostra conteúdo encriptado ponto a ponto através do iPhone.",
+  "channelMail": "Correio",
+  "channelMailText": "Novos e-mails das contas que o Flowplan verifica em segundo plano neste dispositivo.",
+  "mailNoSubject": "(sem assunto)",
+  "mailMore": "Mais {count} e-mails novos",
+  "mailUnknownSender": "Remetente desconhecido"
 }
