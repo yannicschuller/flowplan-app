@@ -13,8 +13,10 @@
 // discards it – nothing is dropped silently. Pure, so the tests run it in
 // Node; the files are src/native/capture-queue.ts's.
 import { captureRequest, type ActionName, type ApiResult } from "./widgets/api";
+import { storedRow } from "./capture-draft";
 
-export type QueueTarget = { id: string; name: string; kind: string };
+// `rowId`: an existing entry of the database `id` (flowplan#1930, kind "entry").
+export type QueueTarget = { id: string; name: string; kind: string; rowId?: string };
 export type QueuedFile = { uri: string; name: string; type: string };
 export type QueuedCapture = {
   // The Idempotency-Key, made once when the capture was saved; also its id here.
@@ -53,6 +55,8 @@ function parseItem(value: unknown): QueuedCapture | null {
   if (typeof item.key !== "string" || !KEY.test(item.key)) return null;
   if (!MODES.includes(item.mode as QueuedCapture["mode"])) return null;
   if (!target || typeof target.id !== "string" || !UUID.test(target.id)) return null;
+  const row = storedRow(target);
+  if (!row) return null;
   if (typeof item.today !== "string" || !DAY.test(item.today)) return null;
   const mode = item.mode as QueuedCapture["mode"];
   const withFile = mode === "photo" || mode === "voice";
@@ -64,7 +68,7 @@ function parseItem(value: unknown): QueuedCapture | null {
     key: item.key,
     at: typeof item.at === "number" && Number.isFinite(item.at) ? item.at : 0,
     mode,
-    target: { id: target.id.toLowerCase(), name: str(target.name, 200), kind: str(target.kind, 20) },
+    target: { id: target.id.toLowerCase(), name: str(target.name, 200), kind: str(target.kind, 20), ...row },
     title,
     text,
     dueToday: item.dueToday === true,
@@ -104,6 +108,12 @@ export function queueable(result: ApiResult<unknown>): boolean {
   return result.status === 0 || result.status === 502 || result.status === 503 || result.status === 504;
 }
 
+// Save into an existing entry (flowplan#1930) the instance refuses since the
+// entry is gone or no longer the person's to edit: kept too, so that it
+// shows as refused with "Save elsewhere" – a remembered entry cannot be
+// checked before, and a voice memo would be lost.
+export const entryRefused = (target: { rowId?: string }, result: ApiResult<unknown>) => !!target.rowId && !result.ok && "status" in result && (result.status === 403 || result.status === 404);
+
 // What an answer means for a capture in the queue: sent (gone from the
 // queue), refused (kept as failed), or wait (kept; the run stops so that
 // nothing overtakes it) – also when signed out, until signed in again.
@@ -124,6 +134,7 @@ export function queuedRequest(item: QueuedCapture): { action: ActionName; body: 
   const { action, body } = captureRequest({
     mode: item.mode === "task" ? "task" : "note",
     targetId: item.target.id,
+    rowId: item.target.rowId,
     title: item.title,
     text: item.text,
     dueToday: item.dueToday,
@@ -231,7 +242,7 @@ export class CaptureQueue {
     return this.change(profile, async (items) => {
       if (!items.some((each) => each.key === key)) return { items, value: undefined };
       return {
-        items: items.map((each) => (each.key === key ? (({ failed: _failed, ...rest }) => ({ ...rest, target: { id: target.id, name: target.name, kind: target.kind } }))(each) : each)),
+        items: items.map((each) => (each.key === key ? (({ failed: _failed, ...rest }) => ({ ...rest, target: { id: target.id, name: target.name, kind: target.kind, ...(target.rowId ? { rowId: target.rowId } : {}) } }))(each) : each)),
         value: undefined,
       };
     });

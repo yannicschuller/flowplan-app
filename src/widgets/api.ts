@@ -216,17 +216,20 @@ export function widgetAction<T = Record<string, unknown>>(
 export function captureRequest(input: {
   mode: "note" | "task";
   targetId: string;
+  // An existing entry of the database `targetId` (flowplan#1930): appended to its text.
+  rowId?: string;
   title: string;
   text: string;
   dueToday: boolean;
   today: string;
   shorthand?: { locale?: string; zone?: string };
 }) {
-  const { mode, targetId, title, text, shorthand } = input;
+  const { mode, targetId, rowId, title, text, shorthand } = input;
   const lines = (title.trim() || text.trim()).split("\n");
   const action: ActionName = mode === "task" ? "capture.task" : "capture.note";
   const body: Record<string, unknown> = {
     targetId,
+    ...(rowId ? { rowId } : {}),
     title: lines[0].slice(0, 300),
     ...(title.trim() && text.trim() ? { text } : lines.length > 1 ? { text: lines.slice(1).join("\n") } : {}),
     ...(mode === "task" && input.dueToday ? { due: input.today } : {}),
@@ -248,12 +251,13 @@ export function captureRequest(input: {
 // A photo or voice memo (multipart, capture.upload).
 export function uploadCapture(
   connection: Connection,
-  input: { targetId: string; type: "photo" | "voice"; title?: string; file: { uri: string; name: string; type: string } },
+  input: { targetId: string; rowId?: string; type: "photo" | "voice"; title?: string; file: { uri: string; name: string; type: string } },
   fetcher: Fetch = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
 ) {
   const fields: Record<string, string> = { action: "capture.upload", targetId: input.targetId, type: input.type, transcribe: input.type === "voice" ? "1" : "0" };
+  if (input.rowId) fields.rowId = input.rowId;
   if (input.title) fields.title = input.title;
   return postFile<{ url?: string; transcribed?: boolean | null; text?: string }>(connection, fields, input.file, fetcher, idempotencyKey, uploader);
 }

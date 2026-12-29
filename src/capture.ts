@@ -7,6 +7,7 @@
 // uploads), so the tests run it with fake ones.
 import { safePath } from "./navigation";
 import { dueLabel, localDay } from "./summary";
+import { ENTRY_KIND } from "./capture-draft";
 import { t, type Locale } from "./i18n";
 import type { SpotlightEntry } from "../modules/flowplan-capture/src";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "./idempotency";
@@ -33,7 +34,7 @@ const timeout = (ms: number) => {
 };
 
 const captureUrl = (connection: CaptureConnection, action: string) =>
-  `${connection.server}/api/mobile/capture/${action}?lang=${encodeURIComponent(connection.lang)}`;
+  `${connection.server}/api/mobile/capture/${action}${action.includes("?") ? "&" : "?"}lang=${encodeURIComponent(connection.lang)}`;
 
 // With an Idempotency-Key (saving), a request without an answer goes once
 // more with the same key: the instance saves it once.
@@ -214,6 +215,84 @@ export function withoutTarget(choices: readonly unknown[] | null | undefined): "
 export function matchesTarget(target: CaptureTarget, query: string) {
   const q = query.trim().toLowerCase();
   return !q || [target.name, target.space, target.workspace].some((value) => (value || "").toLowerCase().includes(q));
+}
+
+// ---- Existing entries in "Save to" (flowplan#1930) ----
+
+// The capture sheet's search also finds the entries of databases the person
+// may edit: a task or note goes to the end of the entry's text, as into a
+// document. `id` is the entry's database (the target), `rowId` the entry.
+// Only entries from here are ever sent with a rowId: an instance from
+// before ignores it and would make a new record.
+export type CaptureEntry = { id: string; rowId: string; name: string; kind: typeof ENTRY_KIND; database: string };
+export const ENTRY_DELAY = 250;
+export const MIN_ENTRY_QUERY = 2;
+const MAX_ENTRIES = 20;
+
+// The instance's answer, checked: what is not an entry is left out.
+export function parseEntries(value: unknown): CaptureEntry[] {
+  const list = (value as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const entries: CaptureEntry[] = [];
+  for (const item of list as (Record<string, unknown> | null)[]) {
+    if (!item || typeof item.pageId !== "string" || !UUID.test(item.pageId) || typeof item.rowId !== "string" || !UUID.test(item.rowId)) continue;
+    const name = typeof item.name === "string" ? item.name.trim().slice(0, 200) : "";
+    const rowId = item.rowId.toLowerCase();
+    if (!name || seen.has(rowId)) continue;
+    seen.add(rowId);
+    entries.push({ id: item.pageId.toLowerCase(), rowId, name, kind: ENTRY_KIND, database: typeof item.database === "string" ? item.database.trim().slice(0, 200) : "" });
+  }
+  return entries.slice(0, MAX_ENTRIES);
+}
+
+export async function captureEntries(connection: CaptureConnection, query: string, fetcher: Fetch = defaultFetch): Promise<CaptureResult<CaptureEntry[]>> {
+  const result = await call<unknown>(connection, `entries?q=${encodeURIComponent(query)}`, {}, fetcher);
+  return result.ok ? { ok: true, value: parseEntries(result.value) } : result;
+}
+
+export type FoundEntries = { query: string; entries: CaptureEntry[] };
+export const NO_ENTRIES: FoundEntries = { query: "", entries: [] };
+const entryQuery = (text: string) => {
+  const query = text.trim();
+  return [...query].length < MIN_ENTRY_QUERY ? "" : query;
+};
+
+// The search while typing, one per opened sheet: asks a moment after the
+// last keystroke, drops answers to an earlier text, and asks no more once
+// the instance does not know the search (404, an older one).
+export function entrySearch(ask: (query: string) => Promise<CaptureResult<CaptureEntry[]>>, show: (found: FoundEntries) => void, delay = ENTRY_DELAY) {
+  let run = 0;
+  let missing = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    run++;
+    clearTimeout(timer);
+  };
+  return {
+    stop,
+    search(text: string) {
+      stop();
+      const query = entryQuery(text);
+      if (!query || missing) return show(NO_ENTRIES);
+      const mine = run;
+      timer = setTimeout(() => {
+        if (missing) return;
+        void ask(query).then((result) => {
+          if (!result.ok && "status" in result && result.status === 404) missing = true;
+          if (mine === run) show(result.ok ? { query, entries: result.value } : NO_ENTRIES);
+        });
+      }, delay);
+    },
+  };
+}
+
+// The list of "Save to": the targets that match, then the entries. Until
+// the answer for the current text is there, the last one's that still fit.
+export function targetMatches<T extends CaptureTarget>(targets: readonly T[], found: FoundEntries, text: string): (T | CaptureEntry)[] {
+  const query = entryQuery(text);
+  const entries = !query ? [] : found.query === query ? found.entries : found.entries.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()));
+  return [...targets.filter((target) => matchesTarget(target, text)).slice(0, 60), ...entries];
 }
 
 // ---- The scanner ----

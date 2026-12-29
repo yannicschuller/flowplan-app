@@ -281,7 +281,7 @@ test("a full queue says no: Save then fails as before", async () => {
 test("the sheet keeps a capture without an answer; the app sends the queue and removes it with the profile", () => {
   const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
   const screen = read("src/screens/Capture.tsx");
-  assert.match(screen, /queueable\(result\) && \(await keep\(item, saveKey\.current\.key\)\)/);
+  assert.match(screen, /\(queueable\(result\) \|\| entryRefused\(target, result\)\) && \(await keep\(item, saveKey\.current\.key\)\)/);
   assert.equal(screen.match(/queueable\(result\)/g)?.length, 2);
   assert.match(screen, /cachedTargets\(profile\)/);
   const native = read("src/native/capture-queue.ts");
