@@ -69,7 +69,7 @@ export const captureQueue = new CaptureQueue(
     if (item.file)
       return uploadCapture(target, { targetId: item.target.id, rowId: item.target.rowId, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined, file: item.file }, undefined, item.key);
     const { action, body } = queuedRequest(item);
-    return widgetAction<{ url?: string }>(target, action, body, undefined, item.key);
+    return widgetAction<{ url?: string; skipped?: unknown }>(target, action, body, undefined, item.key);
   },
 );
 

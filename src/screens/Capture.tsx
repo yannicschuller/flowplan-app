@@ -25,6 +25,11 @@
 // "Save to" also finds existing database entries (flowplan#1930): a task or
 // note goes to the end of the entry's text, as into a document.
 //
+// A new record of a database takes a record template and properties
+// (flowplan#1936, #1937; src/screens/CaptureProperties.tsx) in the note and
+// task sheet; a photo or voice memo does not, so its sheet has neither.
+// Another target drops them: they belong to their database.
+//
 // Without a connection Save keeps the capture on the device (src/capture-
 // queue.ts) with its Idempotency-Key, day and time zone; it is sent, in
 // order, once the app is online (src/native/capture-queue.ts). The sheet
@@ -53,6 +58,8 @@ import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices,
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
+import { CaptureProperties } from "./CaptureProperties";
+import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
 import { cachedTargets, cacheTargets, captureQueue, knownOffline } from "../native/capture-queue";
 
@@ -61,6 +68,12 @@ type Target = { id: string; name: string; kind?: string; rowId?: string };
 type Choice = CaptureTarget & { inbox?: boolean };
 // As kept for the next time, and in the queue.
 const placeOf = ({ id, name, kind, rowId }: Target) => ({ id, name, kind: kind || "", ...(rowId ? { rowId } : {}) });
+
+// The new record's properties and template, and the target they are for.
+type Extras = { place: string; properties: CaptureProperty[]; template: TemplateChoice };
+const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
+// Under "Saved to …": the properties that were not taken.
+const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
 export function Capture({ request, onClose, onOpen }: { request: CaptureRequest | null; onClose: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
@@ -89,6 +102,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // stays there until one is chosen.
   const [choosing, setChoosing] = useState(false);
   const chose = useRef(false);
+  // Properties and template of the new record (flowplan#1936, #1937): only
+  // those of this target count, whichever way it changed.
+  const [extras, setExtras] = useState<Extras>(NO_EXTRAS);
+  const place = target ? `${target.id}/${target.rowId ?? ""}` : "";
+  const { properties, template } = extras.place === place ? extras : NO_EXTRAS;
+  const setProperties = (next: CaptureProperty[]) => setExtras({ place, properties: next, template });
+  const setTemplate = (next: TemplateChoice) => setExtras({ place, properties, template: next });
+  useEffect(() => setExtras(NO_EXTRAS), [place, request]);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -215,7 +236,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         queued.current = null;
         setDetail("");
         setSaved(arrived.url || null);
-        setMessage(t("captureSaved", { target: name }));
+        setMessage(withSkipped(t("captureSaved", { target: name }), arrived.skipped ?? []));
       }
       // Refused on the way (e.g. the target is gone): shown below with its choices.
       const refused = queued.current && items.find((each) => each.key === queued.current?.key && each.failed);
@@ -289,6 +310,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         setTarget(next);
         store.setCaptureTarget(next);
       }
+      // Properties and template of the old database do not go along: said here.
+      const item = queue.find((each) => each.key === key);
+      const dropped = item ? movedExtras(item, next).dropped : [];
+      if (dropped.length) setMessage(t("captureSkipped", { names: dropped.join(", ") }));
       if (profile) void captureQueue.retarget(profile, key, next).then(() => sendNow());
       return;
     }
@@ -303,9 +328,9 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     }
   };
 
-  const finish = useCallback((url: string | undefined, name: string) => {
+  const finish = useCallback((url: string | undefined, name: string, skipped: string[] = []) => {
     setSaved(url || null);
-    setMessage(t("captureSaved", { target: name }));
+    setMessage(withSkipped(t("captureSaved", { target: name }), skipped));
     void refreshSuite({ force: true });
   }, []);
 
@@ -345,11 +370,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
 
   const save = async () => {
     const target_ = connection();
-    if (!target_ || !target || !(title.trim() || text.trim())) return;
+    if (!target_ || !target || !(title.trim() || text.trim()) || properties.some(numberInvalid)) return;
     setBusy(true);
     setDetail("");
     // "Due today" only where the instance has no parser (flowplan#1120).
     const today = !parses && kind === "task" && dueToday;
+    const chosen = offersProperties(target) ? captureExtras(properties, template) : {};
     const capture = captureRequest({
       mode: kind === "task" ? "task" : "note",
       targetId: target.id,
@@ -360,11 +386,13 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       today: localDay(),
       // The instance reads the title's shorthand again (flowplan#1042).
       shorthand: { locale: locale(), zone: timeZone() },
+      fields: chosen.fields,
+      templateId: chosen.templateId,
     });
     saveKey.current = draftKey(saveKey.current, capture.fingerprint);
-    const item = { mode: kind === "task" ? ("task" as const) : ("note" as const), title, text, dueToday: today };
+    const item = { mode: kind === "task" ? ("task" as const) : ("note" as const), title, text, dueToday: today, ...chosen };
     if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
-    const result = await widgetAction<{ url?: string }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
+    const result = await widgetAction<{ url?: string; skipped?: unknown }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
     // No answer: kept on the device, sent when online. An entry that is gone:
     // kept as refused, with "Save elsewhere" (flowplan#1930).
     if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return setBusy(false);
@@ -373,7 +401,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       saveKey.current = null;
       donateShortcut("note");
       if (!request?.target) store.setCaptureTarget(placeOf(target));
-      finish(result.value.url, target.name);
+      finish(result.value.url, target.name, skippedOf(result.value));
     } else {
       setMessage(t("captureFailed", { error: "error" in result ? result.error || t("widgetOffline") : t("widgetSignIn") }));
       setDetail(detailOf(result));
@@ -504,7 +532,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
               {heading}
@@ -550,6 +578,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
                 </View>
               ) : null}
               <CaptureText value={text} onChangeText={setText} style={input} minHeight={120} reset={request} />
+              {target && offersProperties(target) ? <CaptureProperties targetId={target.id} properties={properties} onChange={setProperties} template={template} onTemplate={setTemplate} /> : null}
               {parses ? (
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
                   <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
@@ -561,7 +590,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
                   <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} trackColor={{ true: p.brand }} accessibilityLabel={t("captureDueToday")} />
                 </View>
               ) : null}
-              <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim())} onPress={() => void save()} style={{ marginTop: 20 }} />
+              <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim()) || properties.some(numberInvalid)} onPress={() => void save()} style={{ marginTop: 20 }} />
             </>
           ) : null}
           {mode === "voice" ? (
