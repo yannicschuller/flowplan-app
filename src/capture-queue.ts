@@ -14,11 +14,13 @@
 // Node; the files are src/native/capture-queue.ts's.
 import { captureRequest, type ActionName, type ApiResult } from "./widgets/api";
 import { storedRow } from "./capture-draft";
+import { movedExtras, parseExtras, skippedOf, type CaptureExtras } from "./capture-fields";
 
 // `rowId`: an existing entry of the database `id` (flowplan#1930, kind "entry").
 export type QueueTarget = { id: string; name: string; kind: string; rowId?: string };
 export type QueuedFile = { uri: string; name: string; type: string };
-export type QueuedCapture = {
+// With the new record's properties and template (flowplan#1936, #1937), if chosen.
+export type QueuedCapture = CaptureExtras & {
   // The Idempotency-Key, made once when the capture was saved; also its id here.
   key: string;
   at: number;
@@ -75,6 +77,7 @@ function parseItem(value: unknown): QueuedCapture | null {
     today: item.today,
     zone: str(item.zone, 100),
     locale: str(item.locale, 10),
+    ...(withFile || row.rowId ? {} : parseExtras(item)),
     ...(withFile && file ? { file: { uri: String(file.uri), name: str(file.name, 200) || "file", type: str(file.type, 100) || "application/octet-stream" } } : {}),
     ...(failed ? { failed: { status: typeof failed.status === "number" ? failed.status : 0, error: str(failed.error, 500), ...(failed.detail ? { detail: str(failed.detail, 500) } : {}) } } : {}),
   };
@@ -140,6 +143,8 @@ export function queuedRequest(item: QueuedCapture): { action: ActionName; body: 
     dueToday: item.dueToday,
     today: item.today,
     shorthand: { locale: item.locale, zone: item.zone },
+    fields: item.fields,
+    templateId: item.templateId,
   });
   return { action, body };
 }
@@ -152,9 +157,11 @@ export interface QueueFiles {
   keep(profile: string, key: string, file: QueuedFile): Promise<QueuedFile>;
   drop(profile: string, file: QueuedFile): Promise<void>;
 }
-export type Sender = (profile: string, item: QueuedCapture) => Promise<ApiResult<{ url?: string }>>;
-export type FlushResult = { sent: { key: string; url?: string }[]; refused: string[]; stopped: "wait" | "signedOut" | null };
-type Listener = (profile: string, items: QueuedCapture[], sent: { key: string; url?: string }[]) => void;
+export type Sender = (profile: string, item: QueuedCapture) => Promise<ApiResult<{ url?: string; skipped?: unknown }>>;
+// `skipped`: the properties the instance did not take.
+export type SentCapture = { key: string; url?: string; skipped?: string[] };
+export type FlushResult = { sent: SentCapture[]; refused: string[]; stopped: "wait" | "signedOut" | null };
+type Listener = (profile: string, items: QueuedCapture[], sent: SentCapture[]) => void;
 
 export class CaptureQueue {
   private loaded = new Map<string, Promise<QueuedCapture[]>>();
@@ -179,7 +186,7 @@ export class CaptureQueue {
   }
 
   // One change at a time: read, change, write, tell the listeners.
-  private change<T>(profile: string, update: (items: QueuedCapture[]) => Promise<{ items: QueuedCapture[]; value: T; sent?: { key: string; url?: string }[] }>): Promise<T> {
+  private change<T>(profile: string, update: (items: QueuedCapture[]) => Promise<{ items: QueuedCapture[]; value: T; sent?: SentCapture[] }>): Promise<T> {
     const previous = this.locks.get(profile) ?? Promise.resolve();
     const next = previous.then(async () => {
       const before = await this.load(profile);
@@ -237,12 +244,13 @@ export class CaptureQueue {
 
   // "Save elsewhere" for a refused capture: waits again, at its place in the
   // order, with the same key – the refusal created nothing (the instance
-  // keeps no answer but a success for a key).
+  // keeps no answer but a success for a key). What belongs to the old
+  // database (properties, template) does not go to another one.
   retarget(profile: string, key: string, target: QueueTarget): Promise<void> {
     return this.change(profile, async (items) => {
       if (!items.some((each) => each.key === key)) return { items, value: undefined };
       return {
-        items: items.map((each) => (each.key === key ? (({ failed: _failed, ...rest }) => ({ ...rest, target: { id: target.id, name: target.name, kind: target.kind, ...(target.rowId ? { rowId: target.rowId } : {}) } }))(each) : each)),
+        items: items.map((each) => (each.key === key ? (({ failed: _failed, fields: _fields, fieldNames: _names, templateId: _id, templateName: _name, ...rest }) => ({ ...rest, ...movedExtras(each, target).kept, target: { id: target.id, name: target.name, kind: target.kind, ...(target.rowId ? { rowId: target.rowId } : {}) } }))(each) : each)),
         value: undefined,
       };
     });
@@ -283,7 +291,7 @@ export class CaptureQueue {
       const next = waitingOf(await this.items(profile)).find((item) => !tried.has(item.key));
       if (!next) return result;
       tried.add(next.key);
-      let answer: ApiResult<{ url?: string }>;
+      let answer: ApiResult<{ url?: string; skipped?: unknown }>;
       try {
         answer = await this.send(profile, next);
       } catch {
@@ -296,7 +304,8 @@ export class CaptureQueue {
       }
       if (outcome === "sent") {
         const url = answer.ok && typeof answer.value.url === "string" ? answer.value.url : undefined;
-        const sent = { key: next.key, ...(url ? { url } : {}) };
+        const skipped = answer.ok ? skippedOf(answer.value) : [];
+        const sent = { key: next.key, ...(url ? { url } : {}), ...(skipped.length ? { skipped } : {}) };
         result.sent.push(sent);
         await this.change(profile, async (items) => {
           const item = items.find((each) => each.key === next.key);

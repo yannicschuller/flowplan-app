@@ -223,6 +223,10 @@ export function captureRequest(input: {
   dueToday: boolean;
   today: string;
   shorthand?: { locale?: string; zone?: string };
+  // Properties and template of a new record (flowplan#1936, #1937;
+  // src/capture-fields.ts): sent only when something was chosen.
+  fields?: Record<string, unknown>;
+  templateId?: string | null;
 }) {
   const { mode, targetId, rowId, title, text, shorthand } = input;
   const lines = (title.trim() || text.trim()).split("\n");
@@ -233,6 +237,8 @@ export function captureRequest(input: {
     title: lines[0].slice(0, 300),
     ...(title.trim() && text.trim() ? { text } : lines.length > 1 ? { text: lines.slice(1).join("\n") } : {}),
     ...(mode === "task" && input.dueToday ? { due: input.today } : {}),
+    ...(!rowId && input.fields && Object.keys(input.fields).length ? { fields: input.fields } : {}),
+    ...(!rowId && input.templateId !== undefined ? { templateId: input.templateId } : {}),
     ...(shorthand
       ? {
           parse: true,
