@@ -67,7 +67,7 @@ export const captureQueue = new CaptureQueue(
     const target = connectionFor(profile);
     if (!target) return { ok: false, signedOut: true };
     if (item.file)
-      return uploadCapture(target, { targetId: item.target.id, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined, file: item.file }, undefined, item.key);
+      return uploadCapture(target, { targetId: item.target.id, rowId: item.target.rowId, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined, file: item.file }, undefined, item.key);
     const { action, body } = queuedRequest(item);
     return widgetAction<{ url?: string }>(target, action, body, undefined, item.key);
   },

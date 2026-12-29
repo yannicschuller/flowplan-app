@@ -100,9 +100,10 @@ const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 
 // What the instance reads in the title; nothing is saved.
 // `targetId`: where the sheet saves (flowplan#1034) – its #tag, @person,
-// !priority and >record chips.
-export async function captureParse(connection: Connection, text: string, today: string, fetcher: Fetch = defaultFetch, targetId?: string | null): Promise<ApiResult<CaptureDraft>> {
-  const target = targetId && UUID_ID.test(targetId) ? { targetId } : {};
+// !priority and >record chips. `rowId`: an existing entry of that database
+// (flowplan#1930), read like a document.
+export async function captureParse(connection: Connection, text: string, today: string, fetcher: Fetch = defaultFetch, targetId?: string | null, rowId?: string | null): Promise<ApiResult<CaptureDraft>> {
+  const target = targetId && UUID_ID.test(targetId) ? { targetId, ...(rowId && UUID_ID.test(rowId) ? { rowId } : {}) } : {};
   // The device's time zone: "in 30 min" counts from now there (flowplan#1266);
   // older instances ignore it.
   const zone = deviceZone();
@@ -215,20 +216,46 @@ export function captureKind(mode: "note" | "task", asTask: boolean, parses: bool
 // ---- The last target ----
 
 // Where the sheet saved last (per profile, src/store.ts): it opens there
-// again – also offline, before the instance answers.
-export type RememberedTarget = { id: string; name: string; kind: string };
+// again – also offline, before the instance answers. An existing entry
+// (flowplan#1930) is kind "entry": `id` its database, `rowId` the entry.
+export type RememberedTarget = { id: string; name: string; kind: string; rowId?: string };
+export const ENTRY_KIND = "entry";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The entry of a stored target: none for a page or database. Null: an entry
+// without a proper rowId – never read as its database, where a capture
+// would become a new record.
+export function storedRow(value: { kind?: unknown; rowId?: unknown }): { rowId?: string } | null {
+  if (value.kind !== ENTRY_KIND) return {};
+  return typeof value.rowId === "string" && UUID.test(value.rowId) ? { rowId: value.rowId.toLowerCase() } : null;
+}
 export function parseRememberedTarget(raw: string | null | undefined): RememberedTarget | null {
   try {
     const value = JSON.parse(raw || "null") as Record<string, unknown> | null;
     if (!value || typeof value.id !== "string" || !UUID.test(value.id)) return null;
-    return { id: value.id.toLowerCase(), name: typeof value.name === "string" ? value.name.slice(0, 200) : "", kind: typeof value.kind === "string" ? value.kind.slice(0, 20) : "" };
+    const row = storedRow(value);
+    if (!row) return null;
+    return { id: value.id.toLowerCase(), name: typeof value.name === "string" ? value.name.slice(0, 200) : "", kind: typeof value.kind === "string" ? value.kind.slice(0, 20) : "", ...row };
   } catch {
     return null;
   }
 }
-export const serializeTarget = (target: RememberedTarget) => JSON.stringify({ id: target.id, name: target.name.slice(0, 200), kind: target.kind.slice(0, 20) });
+export const serializeTarget = (target: RememberedTarget) => JSON.stringify({ id: target.id, name: target.name.slice(0, 200), kind: target.kind.slice(0, 20), ...storedRow(target) });
+
+// The same place: an entry and its database share the id.
+type Place = { id: string; rowId?: string };
+export const sameTarget = (a: Place | null | undefined, b: Place | null | undefined) => !!a && !!b && a.id === b.id && (a.rowId ?? "") === (b.rowId ?? "");
+
+// The sheet's target once the instance's list is there: what the person
+// chose meanwhile stays; the remembered one gets its current name and kind
+// – or, gone since, the first choice. The list has no entries, so a
+// remembered entry stays as it is (gone, the instance refuses it on Save).
+export function settledTarget<T extends { id: string; name: string; kind?: string; rowId?: string }>(chosen: T | null, remembered: RememberedTarget, loaded: { id: string; name: string; kind: string }[]): T | { id: string; name: string; kind: string } | null {
+  if (chosen && (chosen.rowId || !sameTarget(chosen, remembered))) return chosen;
+  const next = loaded.find((choice) => choice.id === remembered.id) ?? loaded[0];
+  return next ? { id: next.id, name: next.name, kind: next.kind } : null;
+}
 
 // Whether the shorthand applies to this capture: a task anywhere, a note
-// into a database (a note into a document becomes a sub page as typed).
-export const shorthandApplies = (mode: "note" | "task", kind: string | undefined) => mode === "task" || kind !== "document";
+// into a database (a note into a document becomes a sub page as typed, one
+// into an entry goes to the end of its text).
+export const shorthandApplies = (mode: "note" | "task", kind: string | undefined) => mode === "task" || (kind !== "document" && kind !== ENTRY_KIND);
