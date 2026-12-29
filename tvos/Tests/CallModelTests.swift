@@ -175,6 +175,8 @@ struct CallModelTests {
         model.call.join()
         await until { model.call.phase == .ended(.ended) }
         #expect(model.call.phase == .ended(.ended))
+        // The connection goes down in a task of its own, right after the phase.
+        await until { engine.disconnects >= 1 }
         #expect(engine.disconnects >= 1)
         #expect(transport.count("/api/display/call/leave") == 0, "nothing to leave at 410")
         model.changeServer()

@@ -348,6 +348,7 @@ struct ContractTests {
         // `ended` goes to the display before: it leaves.
         model.handle(.call(try event("event-ended")))
         await until { model.call.phase == .ended(.ended) }
+        await until { engine.disconnects >= 1 }
         #expect(engine.disconnects >= 1)
         #expect(transport.count("/api/display/call/leave") == 0, "the other display stays in the call")
         model.changeServer()
