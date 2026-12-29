@@ -7,10 +7,10 @@ import { buildNumber } from "./src/version";
 import { appLinkHosts, APP_LINK_PATHS } from "./src/app-link-hosts";
 
 // The native texts of the widgets, controls and App Shortcuts (German,
-// English, Spanish, French, Hindi, Polish, European Portuguese, Russian,
+// English, Spanish, French, Hindi, Polish, European and Brazilian Portuguese, Russian,
 // Simplified and Traditional Chinese): Localizable.strings of the app and the
 // widget extension.
-type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "ru" | "zh" | "zh-Hant";
+type Lang = "de" | "en" | "es" | "fr" | "hi" | "pl" | "pt" | "pt-BR" | "ru" | "zh" | "zh-Hant";
 const nativeStrings = require("./plugins/widget-suite/strings") as {
   strings: Record<string, Record<Lang, string>>;
   gallery: Record<string, { label: string[]; description: string[] }>;
@@ -30,6 +30,7 @@ const PUSH_PLACEHOLDER = {
   hi: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "नई सूचना" },
   pl: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nowe powiadomienie" },
   pt: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nova notificação" },
+  "pt-BR": { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Nova notificação" },
   ru: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "Новое уведомление" },
   zh: { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
   "zh-Hant": { FP_PUSH_TITLE: "Flowplan", FP_PUSH_BODY: "新通知" },
@@ -163,8 +164,9 @@ const config: ExpoConfig = {
   // (Taiwan's usage) as zh-Hant: iOS zh-Hant.lproj, Android values-b+zh+Hant –
   // used for zh-TW, zh-HK, zh-MO and zh-Hant, like the app's own texts
   // (src/i18n.ts → pickLocale). European Portuguese as
-  // pt-PT: iOS pt-PT.lproj, Android values-b+pt+PT; Brazilian Portuguese
-  // devices get it as their nearest Portuguese, as the app's own texts do.
+  // pt-PT: iOS pt-PT.lproj, Android values-b+pt+PT; Brazilian Portuguese as
+  // pt-BR: pt-BR.lproj, values-b+pt+BR. Android gives the other regions
+  // (pt-AO, pt-MZ …) the European texts, their parent locale, as pickLocale does.
   // Spanish as plain es (es.lproj, values-es): one neutral Spanish for Spain
   // and Latin America (es-ES, es-419, es-MX, es-AR …). Hindi as plain hi
   // (hi.lproj, values-hi), so hi-IN gets it too.
@@ -176,6 +178,7 @@ const config: ExpoConfig = {
     hi: locale("hi"),
     pl: locale("pl"),
     "pt-PT": locale("pt"),
+    "pt-BR": locale("pt-BR"),
     ru: locale("ru"),
     "zh-Hans": locale("zh"),
     "zh-Hant": locale("zh-Hant"),
@@ -188,7 +191,7 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       CFBundleAllowMixedLocalizations: true,
-      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"],
+      CFBundleLocalizations: ["de", "en", "es", "fr", "hi", "pl", "pt-PT", "pt-BR", "ru", "zh-Hans", "zh-Hant"],
       // The web app records audio (voice notes: getUserMedia({ audio })) and
       // takes files with <input type=file accept="image/*"> (pages,
       // whiteboard), for which the web view offers "Take Photo or Video";

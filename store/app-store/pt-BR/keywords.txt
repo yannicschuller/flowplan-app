@@ -1,0 +1,1 @@
+wiki,tarefas,kanban,quadro branco,diário,banco de dados,equipe,self-hosted,agenda,widgets,hábitos

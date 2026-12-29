@@ -193,6 +193,11 @@ final class FPWatchBridge: NSObject, WCSessionDelegate {
     var request = URLRequest(url: url, timeoutInterval: timeout)
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    // An instance that does not know this variant ("pt-BR") answers in its
+    // base language, not in the system's (src/custom-headers.ts → languageHeader).
+    if session.lang.contains("-") {
+      request.setValue("\(session.lang), \(session.lang.prefix(2));q=0.9", forHTTPHeaderField: "Accept-Language")
+    }
     FPHeaders.apply(session.headers, to: &request)
     return request
   }

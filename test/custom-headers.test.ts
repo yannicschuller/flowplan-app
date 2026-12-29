@@ -13,6 +13,7 @@ import {
   headersForUrl,
   headersKey,
   instanceFetch,
+  languageHeader,
   instanceHeadersFor,
   MAX_HEADERS,
   parseHeaders,
@@ -158,6 +159,30 @@ test("instanceFetch adds them to the instance's requests only, and the app's own
   assert.deepEqual(withHeaders({ authorization: "Bearer a" }, { Authorization: "Bearer b", "X-A": "1" }), { authorization: "Bearer a", "X-A": "1" });
   assert.deepEqual(withHeaders([["Accept", "x"]], { "X-A": "1" }), { Accept: "x", "X-A": "1" });
   assert.deepEqual(withHeaders(new Headers({ Accept: "x" }), {}), { accept: "x" });
+});
+
+// An instance that does not know "pt-BR" goes by Accept-Language, which
+// Android does not send by itself: it must find "pt" there, not nothing.
+test("a language with a region is also sent as Accept-Language, with its base", async () => {
+  assert.deepEqual(languageHeader(`${instance}/api/mobile/summary?tz=UTC&lang=pt-BR`), { "Accept-Language": "pt-BR, pt;q=0.9" });
+  assert.deepEqual(languageHeader(`${instance}/api/mobile/summary?lang=zh-Hant&x=1`), { "Accept-Language": "zh-Hant, zh;q=0.9" });
+  for (const url of ["?lang=pt", "?lang=", "", "?slang=pt-BR", "?lang=pt-BR%0A"]) assert.deepEqual(languageHeader(`${instance}/api/x${url}`), {}, url);
+  const seen: unknown[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    seen.push(init?.headers);
+    return new Response("{}");
+  }) as typeof fetch;
+  try {
+    await instanceFetch(`${instance}/api/mobile/summary?lang=pt-BR`, { headers: { Accept: "application/json" } });
+    await instanceFetch(`${instance}/api/mobile/summary?lang=pt`, { headers: { Accept: "application/json" } });
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(seen, [{ Accept: "application/json", "Accept-Language": "pt-BR, pt;q=0.9" }, { Accept: "application/json" }]);
+  // The native code that asks by itself sends the same.
+  for (const file of ["modules/flowplan-native/ios/WidgetShared.swift", "modules/flowplan-native/ios/FlowplanWatchBridge.swift", "modules/flowplan-notify/ios/NotificationActions.swift", "plugins/capture/ShareModel.swift", "plugins/watch/app/WatchAPI.swift"])
+    assert.match(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), /\.prefix\(2\)\);q=0\.9", forHTTPHeaderField: "Accept-Language"/, file);
 });
 
 test("every request of the app to an instance goes through instanceFetch", () => {

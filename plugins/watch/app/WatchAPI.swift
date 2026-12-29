@@ -32,6 +32,11 @@ enum FWAPI {
     var request = URLRequest(url: url)
     request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    // An instance that does not know this variant ("pt-BR") answers in its
+    // base language, not in the system's (src/custom-headers.ts → languageHeader).
+    if credential.lang.contains("-") {
+      request.setValue("\(credential.lang), \(credential.lang.prefix(2));q=0.9", forHTTPHeaderField: "Accept-Language")
+    }
     // The profile's custom headers (a proxy in front of the instance); the app's own win.
     for (name, value) in credential.headers ?? [:] where request.value(forHTTPHeaderField: name) == nil {
       request.setValue(value, forHTTPHeaderField: name)

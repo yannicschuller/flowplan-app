@@ -71,6 +71,7 @@ test("scan titles and recognition languages follow the person's language", () =>
   assert.deepEqual(scanLanguages("ru"), ["ru-RU", "en-US"]);
   assert.deepEqual(scanLanguages("pt"), ["pt-BR", "de-DE", "en-US", "fr-FR"]);
   assert.deepEqual(scanLanguages("pl"), ["pl-PL", "de-DE", "en-US", "fr-FR"]);
+  assert.deepEqual(scanLanguages("pt-BR"), scanLanguages("pt"));
   assert.equal(scanTitle("pt", date), "Digitalização 2026-10-24 09.05");
 });
 
@@ -258,7 +259,10 @@ test("the share extension speaks every language of the app; every key it uses ex
   // European Portuguese: "pt-PT" on iOS, "pt" for the app and the instance.
   assert.match(table, /if lang == "pt" \{ return pt \}/);
   assert.match(table, /"heading": "Guardar no Flowplan",/);
-  assert.match(table, /from: \["de","en","es","fr","hi","pl","pt-PT","ru","zh-Hans","zh-Hant"\]/);
+  // Brazilian Portuguese is "pt-BR" everywhere.
+  assert.match(table, /if lang == "pt-BR" \{ return ptBR \}/);
+  assert.match(table, /"heading": "Salvar no Flowplan",/);
+  assert.match(table, /from: \["de","en","es","fr","hi","pl","pt-PT","pt-BR","ru","zh-Hans","zh-Hant"\]/);
   assert.match(table, /found == "zh-Hans" \? "zh" : found == "pt-PT" \? "pt" : found/);
 });
 

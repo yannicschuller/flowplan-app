@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { buildNumber } = require(`${root}src/version.js`);
 
 // Catalogue (tvos/locales, as the app's other catalogues) → Apple's language.
-export const LANGUAGES = { de: "de", en: "en", es: "es", fr: "fr", hi: "hi", pl: "pl", pt: "pt-PT", ru: "ru", zh: "zh-Hans", "zh-Hant": "zh-Hant" };
+export const LANGUAGES = { de: "de", en: "en", es: "es", fr: "fr", hi: "hi", pl: "pl", pt: "pt-PT", "pt-BR": "pt-BR", ru: "ru", zh: "zh-Hans", "zh-Hant": "zh-Hant" };
 
 const version = JSON.parse(readFileSync(`${root}package.json`, "utf8")).version;
 const build = buildNumber(version, process.env.FLOWPLAN_BUILD);

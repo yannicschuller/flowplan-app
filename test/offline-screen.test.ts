@@ -56,6 +56,7 @@ test("#1589: no text of the app offers to switch the server or the instance", ()
     hi: /(?:सर्वर|इंस्टेंस) बदलें/,
     pl: /przełącz (?:serwer|instancję)/i,
     pt: /mud\S* de (?:servidor|instância)/i,
+    "pt-BR": /mud\S* de (?:servidor|instância)/i,
     ru: /смени\S* (?:сервер|экземпляр)/i,
     zh: /切换(?:服务器|实例)|配置文件/,
     "zh-Hant": /切換(?:伺服器|實例)|設定檔/,

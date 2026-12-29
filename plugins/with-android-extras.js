@@ -3,7 +3,7 @@
 // the recently opened pages, are set by src/android/shortcuts.ts) – and the
 // share sheet's name "Save to Flowplan" also for sharing several files
 // (SEND_MULTIPLE; plugins/with-managed-config.js names the SEND filters).
-// Texts and icons are modules/flowplan-android's resources (de, en, es, fr, hi, pl, pt-PT, ru, zh-Hans, zh-Hant).
+// Texts and icons are modules/flowplan-android's resources (de, en, es, fr, hi, pl, pt-PT, pt-BR, ru, zh-Hans, zh-Hant).
 //
 // The same file carries the App Actions of Google Assistant (flowplan#1469;
 // built-in intents, read by Google from the app on Google Play): "create a

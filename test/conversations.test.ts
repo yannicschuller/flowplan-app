@@ -74,7 +74,7 @@ test("Android: MessagingStyle with the sender, a conversation shortcut and a bub
   // Whatever fails: the notification expo-notifications built.
   assert.match(kotlin, /catch \(e: Exception\) \{\s*Log\.e\("FlowplanPush", "Conversation not shown: \$\{e\.javaClass\.simpleName\}"\)\s*built/);
   assert.match(read(`${PUSH}/PushKeys.kt`), /fun profileOf\(context: Context, origin: String\): String\?/);
-  for (const dir of ["values", "values-de", "values-es", "values-fr", "values-hi", "values-pl", "values-b+pt+PT", "values-ru", "values-b+zh+Hans", "values-b+zh+Hant"])
+  for (const dir of ["values", "values-de", "values-es", "values-fr", "values-hi", "values-pl", "values-b+pt+PT", "values-b+pt+BR", "values-ru", "values-b+zh+Hans", "values-b+zh+Hant"])
     assert.match(read(`modules/flowplan-push/android/src/main/res/${dir}/strings.xml`), /<string name="flowplan_push_me">[^<]+<\/string>/, dir);
 });
 

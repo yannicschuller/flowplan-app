@@ -575,10 +575,10 @@ test("the speech recognition permission names voice notes, calls and meeting rec
   const english = JSON.parse(read("locales/en.json")).ios.NSSpeechRecognitionUsageDescription;
   assert.equal(plist, english);
   const texts = new Set<string>();
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"]) {
     const text = JSON.parse(read(`locales/${lang}.json`)).ios.NSSpeechRecognitionUsageDescription as string;
     assert.ok(text && text.includes("Flowplan"), lang);
     texts.add(text);
   }
-  assert.equal(texts.size, 10);
+  assert.equal(texts.size, 11);
 });

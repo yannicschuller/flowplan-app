@@ -170,6 +170,11 @@ final class FPNotificationActions: NotificationDelegate {
     request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    // An instance that does not know this variant ("pt-BR") answers in its
+    // base language, not in the system's (src/custom-headers.ts → languageHeader).
+    if session.lang.contains("-") {
+      request.setValue("\(session.lang), \(session.lang.prefix(2));q=0.9", forHTTPHeaderField: "Accept-Language")
+    }
     // One key per tap, the same on the retry: the instance acts once even
     // when the first attempt arrived and only its answer got lost.
     request.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")

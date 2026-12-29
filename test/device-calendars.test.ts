@@ -336,7 +336,7 @@ test("read only: READ_CALENDAR, no WRITE_CALENDAR, no reminders; the permission 
     }),
     { NSCalendarsFullAccessUsageDescription: "a", NSCalendarsUsageDescription: "a" },
   );
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"]) {
     const native = JSON.parse(readFileSync(join(root, `locales/${lang}.json`), "utf8")) as { ios: Record<string, string> };
     const ui = JSON.parse(readFileSync(join(root, `locales/ui/${lang}.json`), "utf8")) as Record<string, string>;
     assert.ok(native.ios.NSCalendarsFullAccessUsageDescription, lang);

@@ -31,10 +31,10 @@ function spoken(value: string | null, max: number) {
 // Lower case, without accents, for matching the feature's words.
 const plain = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-// Words per feature in the app's languages (de, en, es, fr, hi, pl, pt, ru,
+// Words per feature in the app's languages (de, en, es, fr, hi, pl, pt and pt-BR, ru,
 // zh); a part of a word is enough ("aufgaben", "задачи").
 const WORDS = {
-  fresh: ["new", "neu", "nuev", "nouve", "nouvel", "nowa", "nowe", "nowy", "nova", "novo", "нов", "新", "नया", "नई", "create", "add", "erstell", "anleg", "crea", "ajout", "dodaj", "adicion", "созда", "добав", "创建", "建立", "添加", "बनाएं", "जोड़"],
+  fresh: ["new", "neu", "nuev", "nouve", "nouvel", "nowa", "nowe", "nowy", "nova", "novo", "нов", "新", "नया", "नई", "create", "add", "erstell", "anleg", "crea", "ajout", "dodaj", "adicion", "criar", "созда", "добав", "创建", "建立", "添加", "बनाएं", "जोड़"],
   task: ["task", "to-do", "to do", "aufgabe", "tarea", "tache", "zadani", "zadań", "tarefa", "задач", "任务", "任務", "待办", "待辦", "कार्य", "टास्क"],
   note: ["note", "notiz", "nota", "notatk", "заметк", "笔记", "筆記", "नोट"],
   inbox: ["inbox", "eingang", "bandeja", "boite de reception", "skrzynk", "caixa de entrada", "входящ", "收件箱", "收件匣", "इनबॉक्स"],

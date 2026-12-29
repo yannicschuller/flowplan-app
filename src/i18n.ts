@@ -1,11 +1,12 @@
 // The app's own screens, notifications and widgets speak the languages of
 // Flowplan: German, English, Spanish, French, Hindi, Polish, European
-// Portuguese (pt-PT), Russian, Simplified Chinese and Traditional Chinese
+// Portuguese (pt-PT), Brazilian Portuguese (pt-BR), Russian, Simplified Chinese and Traditional Chinese
 // (zh-Hant), after the system language (English otherwise). The texts live in locales/ui/<lang>.json
 // (German is the source, English what translations start from; Simplified
 // Chinese, zh-Hans, uses the terms of Flowplan's own zh catalogue and Apple's
 // and Google's names: 小组件, 实时活动, 灵动岛, 控制中心; Portuguese is pt-PT
-// with the terms of Flowplan's pt catalogue, Russian says "вы", Polish "ty"
+// with the terms of Flowplan's pt catalogue, pt-BR has its own texts with
+// those of its pt-BR catalogue ("você", arquivo, salvar, tela), Russian says "вы", Polish "ty"
 // like Flowplan's own catalogues; Spanish is one neutral Spanish for Spain
 // and Latin America with "tú" and Apple's and Google's names: widget,
 // Actividades en vivo, Centro de control, Atajos, Concentración; Hindi is
@@ -30,6 +31,7 @@ const frText: typeof import("../locales/ui/fr.json") = require("../locales/ui/fr
 const zhText: typeof import("../locales/ui/zh.json") = require("../locales/ui/zh.json");
 const plText: typeof import("../locales/ui/pl.json") = require("../locales/ui/pl.json");
 const ptText: typeof import("../locales/ui/pt.json") = require("../locales/ui/pt.json");
+const ptBrText: typeof import("../locales/ui/pt-BR.json") = require("../locales/ui/pt-BR.json");
 const ruText: typeof import("../locales/ui/ru.json") = require("../locales/ui/ru.json");
 const esText: typeof import("../locales/ui/es.json") = require("../locales/ui/es.json");
 const hiText: typeof import("../locales/ui/hi.json") = require("../locales/ui/hi.json");
@@ -48,12 +50,13 @@ const fr: Record<Key, string> = frText;
 const zh: Record<Key, string> = zhText;
 const pl: Record<Key, string> = plText;
 const pt: Record<Key, string> = ptText;
+const ptBr: Record<Key, string> = ptBrText;
 const ru: Record<Key, string> = ruText;
 const es: Record<Key, string> = esText;
 const hi: Record<Key, string> = hiText;
 const zhHant: Record<Key, string> = zhHantText;
 
-export const strings = { de, en, es, fr, hi, pl, pt, ru, zh, "zh-Hant": zhHant } as const;
+export const strings = { de, en, es, fr, hi, pl, pt, "pt-BR": ptBr, ru, zh, "zh-Hant": zhHant } as const;
 export type Locale = keyof typeof strings;
 export type TextKey = Key;
 
@@ -61,6 +64,10 @@ export type TextKey = Key;
 // Macao without a script): "zh-Hant", not "zh", which is Simplified – as iOS
 // and Android pick zh-Hant.lproj and values-b+zh+Hant for the native texts.
 const TRADITIONAL = /^zh(?:[-_](?:hant\b|tw\b|hk\b|mo\b)|(?:[-_][a-z0-9]+)*[-_]hant\b)/i;
+
+// Brazilian Portuguese: only when Brazil is named ("pt-BR", "pt_BR",
+// "pt-Latn-BR"); every other Portuguese is the European "pt".
+const BRAZILIAN = /^pt(?:[-_]latn)?[-_]br\b/i;
 
 // The tag for Intl (numbers and dates; Hermes has nothing else of it): Portuguese is
 // European Portuguese (pt-PT; "pt" alone formats as Brazilian Portuguese),
@@ -122,8 +129,8 @@ export const clockOptions = (): Intl.DateTimeFormatOptions => {
 export const clockTime = (at: number | Date, lang: Locale, extra: Intl.DateTimeFormatOptions = {}) =>
   new Intl.DateTimeFormat(intlLocale(lang), { ...extra, ...clockOptions() }).format(typeof at === "number" ? new Date(at) : at);
 
-// Every Portuguese (pt-PT, pt-BR, pt) gets the European Portuguese texts –
-// the only Portuguese Flowplan has; every Spanish (es-ES, es-419, es-MX,
+// pt-BR gets the Brazilian texts, every other Portuguese (pt-PT, pt-AO,
+// pt-MZ …, plain pt) the European ones; every Spanish (es-ES, es-419, es-MX,
 // es-AR …) the one neutral Spanish; hi-IN and hi the Hindi; zh-Hant, zh-TW,
 // zh-HK and zh-MO the Traditional Chinese, zh-Hans, zh-CN and zh-SG the
 // Simplified.
@@ -132,6 +139,7 @@ export function pickLocale(languages: readonly (string | null | undefined)[]): L
     const tag = String(language || "").toLowerCase();
     const base = tag.split(/[-_]/)[0];
     if (base === "zh" && TRADITIONAL.test(tag)) return "zh-Hant";
+    if (BRAZILIAN.test(tag)) return "pt-BR";
     if (Object.hasOwn(strings, base)) return base as Locale;
   }
   return "en";

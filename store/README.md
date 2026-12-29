@@ -1,6 +1,6 @@
 # Store material
 
-Everything for the App Store and Google Play listings, in German (`de-DE`), English (`en-US`), Spanish (`es-ES` in both, one neutral Spanish for Spain and Latin America), French (`fr-FR`), Hindi (App Store `hi`, Google Play `hi-IN`), Polish (App Store `pl`, Google Play `pl-PL`), European Portuguese (`pt-PT` in both), Russian (App Store `ru`, Google Play `ru-RU`), Simplified Chinese (App Store `zh-Hans`, Google Play `zh-CN`) and Traditional Chinese (App Store `zh-Hant`, Google Play `zh-TW` – the names `deliver` and `supply` use for them). The folders follow the layout fastlane reads:
+Everything for the App Store and Google Play listings, in German (`de-DE`), English (`en-US`), Spanish (`es-ES` in both, one neutral Spanish for Spain and Latin America), French (`fr-FR`), Hindi (App Store `hi`, Google Play `hi-IN`), Polish (App Store `pl`, Google Play `pl-PL`), European Portuguese (`pt-PT` in both), Brazilian Portuguese (`pt-BR` in both), Russian (App Store `ru`, Google Play `ru-RU`), Simplified Chinese (App Store `zh-Hans`, Google Play `zh-CN`) and Traditional Chinese (App Store `zh-Hant`, Google Play `zh-TW` – the names `deliver` and `supply` use for them). The folders follow the layout fastlane reads:
 
 - `app-store/` for `deliver` (`fastlane ios metadata`);
 - `google-play/` for `supply` (`fastlane android metadata`).
@@ -33,6 +33,8 @@ Spanish, Hindi, Polish, European Portuguese and Russian have their texts (name, 
 
 - **App Store Connect** names them *Spanish (Spain)* (*Spanisch (Spanien)*), *Hindi* (*Hindi*), *Polish* (*Polnisch*), *Portuguese (Portugal)* (*Portugiesisch (Portugal)*) and *Russian* (*Russisch*). `fastlane ios metadata` creates the localizations of the version; check afterwards under the version that all five are there. Latin America (*Spanish (Mexico)*, `es-MX`) has no folder of its own: without a localization there, App Store users in Latin America see the es-ES listing or the primary language, depending on their storefront; add it in App Store Connect by hand (copying es-ES) if wanted.
 - **Play Console** names them *Spanish (Spain) – es-ES*, *Hindi – hi-IN*, *Polish – pl-PL*, *Portuguese (Portugal) – pt-PT* and *Russian – ru-RU* (*Manage translations*).
+
+Brazilian Portuguese has its own listing in both stores (`pt-BR`; App Store Connect: *Portuguese (Brazil)*, *Portugiesisch (Brasilien)*, Play Console: *Portuguese (Brazil) – pt-BR*), texts only so far: no screenshots, creative or preview video of its own yet (`TEXT_ONLY` in `test/store.test.ts`), so both stores show the en-US screenshots there.
 
 ## Simplified Chinese
 

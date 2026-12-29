@@ -8,7 +8,7 @@ import Observation
 @MainActor
 enum Strings {
     /// Server language → folder of the app's texts.
-    private static let folders = ["de": "de", "en": "en", "es": "es", "fr": "fr", "hi": "hi", "pl": "pl", "pt": "pt-PT", "ru": "ru", "zh": "zh-Hans", "zh-hans": "zh-Hans", "zh-hant": "zh-Hant", "zh-tw": "zh-Hant"]
+    private static let folders = ["de": "de", "en": "en", "es": "es", "fr": "fr", "hi": "hi", "pl": "pl", "pt": "pt-PT", "pt-br": "pt-BR", "ru": "ru", "zh": "zh-Hans", "zh-hans": "zh-Hans", "zh-hant": "zh-Hant", "zh-tw": "zh-Hant"]
 
     /// Observed, so every view with a text is drawn again when the language
     /// changes, also one whose own values stay the same.
