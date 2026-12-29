@@ -50,12 +50,12 @@ test("start: the most recent timer of the Time widget's answer; one that runs al
 });
 
 test("the tile's texts in every language", () => {
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const)
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"] as const)
     for (const key of ["timerStart", "timerStarting", "timerStopping", "timerStartFailed", "timerStopFailed", "noRecentTimer"] as const) {
       const text = t(key, {}, lang);
       assert.ok(text && text !== key, `${lang} ${key}`);
     }
-  for (const folder of ["values", "values-de", "values-fr", "values-b+zh+Hans", "values-b+zh+Hant", "values-es", "values-hi", "values-pl", "values-b+pt+PT", "values-ru"])
+  for (const folder of ["values", "values-de", "values-fr", "values-b+zh+Hans", "values-b+zh+Hant", "values-es", "values-hi", "values-pl", "values-b+pt+PT", "values-b+pt+BR", "values-ru"])
     assert.match(read(`modules/flowplan-native/android/src/main/res/${folder}/strings.xml`), /<string name="flowplan_tile_timer">[^<]+<\/string>/, folder);
 });
 

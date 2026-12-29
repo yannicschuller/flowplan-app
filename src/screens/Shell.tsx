@@ -65,6 +65,9 @@ import { openPasskeySheet, passkeyAnswerScript, passkeySheetUrl, passkeyState, P
 import { keyboardSpace, parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
 import { textScaleOf, textScaleScript } from "../text-scale";
 import { BACKGROUND, useKeyboardRelease, usePalette } from "../ui";
+import { mailWatchScript, parseMailWatchCall } from "../mail-watch";
+import { answerMailWatch, mailWatchAvailable } from "../native/mail-watch";
+import { scheduleBackgroundRefresh } from "../native/background";
 import { useWindowFeatures } from "../window-features";
 import { switcherRequest } from "../profile-picker";
 import { fromBridge } from "../bridge-token";
@@ -146,6 +149,7 @@ const version = Application.nativeApplicationVersion || "1.0.0";
 // (Android) do not come and go.
 const inkRecognition = inkRecognitionAvailable();
 const deviceAi = deviceAiLinked();
+const mailWatch = mailWatchAvailable();
 const FADE = 14;
 
 function luminance(color: string) {
@@ -988,6 +992,20 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       if (callToken && message.token === callToken) calls.joinFromPage({ kind: message.kind, id: message.id, token: message.callToken });
       return;
     }
+    // The mail client's background check: only from the live page of this
+    // profile's instance (never the stored copy), checked again in
+    // mail-watch.ts.
+    if (message.type === "mailWatch") {
+      if (showingCopyRef.current || !onServer()) return;
+      const call = parseMailWatchCall(message);
+      const answer = (detail: Record<string, unknown>) => {
+        if (serverRef.current === server && onServer()) run(mailWatchScript(detail));
+      };
+      if (call) void answerMailWatch(call, profile, () => void scheduleBackgroundRefresh(!!store.deviceToken())).then(answer);
+      // What does not check out is refused at once, not after a minute.
+      else if (typeof message.id === "string") answer({ id: message.id.slice(0, 40), ok: false, error: "invalid" });
+      return;
+    }
     if (message.type === "edges") handleEdges(message);
     else if (message.type === "signedOut") signedOut.current?.();
     else if (message.type === "backState") {
@@ -1163,6 +1181,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             switcherToken,
             callToken: callToken || undefined,
             hours24,
+            mailWatch,
             textScale,
             biometricToken,
           })}

@@ -1,0 +1,19 @@
+Privacidade do app Flowplan para Apple TV
+
+O app mostra na TV o que um servidor do Flowplan compartilha com esta tela: painéis, calendários, páginas e reuniões. O servidor é escolhido ao emparelhar a tela: app.flowplan.org ou um servidor próprio.
+
+O que o app envia a esse servidor
+- um identificador aleatório desta instalação, o modelo do dispositivo, as versões do app e do tvOS e o idioma
+- em intervalos regulares, que tipo de conteúdo está sendo mostrado, há quanto tempo o app está aberto e, se houver, a última mensagem de erro
+- o endereço IP, como em qualquer conexão
+- em uma reunião, a imagem e o som da sala, se a câmera e o microfone de um iPhone ou iPad estiverem conectados e ativados
+
+O que fica na Apple TV
+A chave de emparelhamento fica salva nas Chaves do sistema; os últimos conteúdos mostrados e os ajustes, no armazenamento do app. Desconectar a tela apaga a chave e os conteúdos.
+
+O que o app não faz
+Sem publicidade, sem análise, sem rastreamento, sem repasse de dados a intermediários.
+
+Quem é responsável
+O operador de um servidor é responsável por seus conteúdos e dados. Para app.flowplan.org, a política de privacidade completa informa o responsável pelo tratamento, o contato, os prazos de retenção e os seus direitos:
+https://flowplan.org/datenschutz

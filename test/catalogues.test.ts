@@ -11,7 +11,7 @@ import { sampleResult } from "../src/widgets/present";
 // format the translation tool writes.
 const root = join(import.meta.dirname, "..");
 const FOLDERS = ["locales/ui", "plugins/capture/locales", "plugins/intents/locales", "plugins/widget-suite/locales", "plugins/watch/locales", "tvos/locales"];
-const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const;
+const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"] as const;
 
 const read = (folder: string, name: string) => {
   const raw = readFileSync(join(root, folder, `${name}.json`), "utf8");
@@ -106,6 +106,29 @@ test("Russian says вы, Portuguese never tu, Polish never Pan/Pani, Spanish nev
     for (const file of stores.flatMap((dir) => listings(join(root, dir)))) assert.doesNotMatch(readFileSync(file, "utf8"), informal, file);
     for (const kind of SUITE_KINDS)
       for (const text of strings(sampleResult(kind, lang as "ru", "2026-10-22", Date.parse("2026-10-22T10:00:00Z")))) assert.doesNotMatch(text, informal, `sample ${kind} ${lang}: ${text}`);
+  }
+});
+
+// Brazilian Portuguese says "você" and has its own words: none of the
+// European ones, neither in the texts nor in the listings – and the
+// European catalogue none of Brazil's.
+test("Brazilian and European Portuguese keep their own words", () => {
+  const european = /(?<!\p{L})(?:tu|te|ti|contigo|teus?|tuas?|consigo|ecrãs?|telemóve(?:l|is)|palavras?-passe|equipas?|registos?|contactos?|controlo|receção|separador(?:es)?|ligaç(?:ão|ões))(?!\p{L})|ficheiro|utilizador|definiç|(?<!com)partilh|(?<!a)guardar|hiperligaç|transferência|(?:está|estão|continua) a \p{L}+r(?!\p{L})/iu;
+  const brazilian = /(?<!\p{L})(?:você(?!$)|vocês|telas? (?:de|inicial|cheia)|celular|senhas?|equipes?|registros?|contatos?|controle|arquivos?|usuários?|salvar|excluir)(?!\p{L})/iu;
+  const strings = (value: unknown): string[] =>
+    typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+  const listings = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? listings(join(dir, entry.name)) : entry.name.endsWith(".txt") ? [join(dir, entry.name)] : [],
+    );
+  for (const [lang, store, foreign] of [["pt-BR", "pt-BR", european], ["pt", "pt-PT", brazilian]] as const) {
+    const texts: [string, string][] = [
+      ...FOLDERS.flatMap((folder) => Object.entries(read(folder, lang)).map(([key, text]): [string, string] => [`${folder}: ${key}`, text])),
+      ...strings(JSON.parse(readFileSync(join(root, `locales/${lang}.json`), "utf8"))).map((text): [string, string] => [`locales/${lang}.json`, text]),
+      ...["app-store", "app-store-mac", "app-store-tvos", "google-play"].flatMap((name) => listings(join(root, "store", name, store))).map((file): [string, string] => [file, readFileSync(file, "utf8")]),
+      ...SUITE_KINDS.flatMap((kind) => strings(sampleResult(kind, lang, "2026-10-22", Date.parse("2026-10-22T10:00:00Z"))).map((text): [string, string] => [`sample ${kind}`, text])),
+    ];
+    for (const [where, text] of texts) assert.doesNotMatch(text, foreign, `${lang} ${where}: ${text}`);
   }
 });
 

@@ -1,0 +1,29 @@
+O Flowplan é seu espaço de trabalho para notas, projetos e sua equipe – agora como app para Android.
+
+DOCUMENTOS QUE CRESCEM COM VOCÊ
+Escreva notas, briefings e wikis em um editor rápido: títulos, listas, tarefas, tabelas, imagens, código, menções e links entre páginas. Várias pessoas podem editar uma página ao mesmo tempo.
+
+BANCOS DE DADOS PARA TUDO
+Projetos, roadmaps, listas de leitura ou contatos: um banco de dados, muitas visualizações – tabela, quadro, calendário, linha do tempo, galeria, lista e formulário. Filtre, ordene, agrupe e calcule com fórmulas.
+
+QUADROS BRANCOS
+Reúna ideias, esboce fluxos e conecte cartões em uma tela infinita – com o dedo ou uma caneta.
+
+DIÁRIO
+Uma entrada por dia, com retrospectiva, sequências e “Neste dia”. Para um diário pessoal, um registro de trabalho ou o stand-up diário.
+
+PARA EQUIPES
+Espaços de equipe, permissões, comentários, menções, notificações, modelos e pesquisa em tudo.
+
+WIDGETS E CAPTURA RÁPIDA
+Conclua tarefas diretamente na tela inicial e veja os compromissos de hoje, favoritos, números dos seus bancos de dados, diário e hábitos, o tempo desta semana e “Meu dia” com tudo para hoje – cada widget mostra uma coisa e tem suas próprias configurações. Capture notas, memorandos de voz e fotos com um toque, também pelas Configurações rápidas. O foco, a reunião em andamento, as importações e o temporizador ficam visíveis como notificações.
+
+SEUS DADOS, SEU SERVIDOR
+O Flowplan é open source (AGPL) e você pode hospedá-lo por conta própria. O app se conecta ao app.flowplan.org ou à instância do Flowplan da sua empresa – basta digitar o endereço na primeira abertura. Várias instâncias, por exemplo trabalho e pessoal, ficam salvas como perfis e são trocadas com um toque. Seu conteúdo fica nesse servidor, não no app. O próprio app não coleta dados nem contém rastreamento.
+
+FAÇA LOGIN DO SEU JEITO
+E-mail e senha, chaves de acesso ou o login único (SSO) da sua organização – as chaves de acesso e o SSO passam com segurança pela janela de login do sistema.
+
+O mesmo Flowplan em qualquer lugar: no navegador, como app para computador no macOS, Windows e Linux e agora no Android. Os novos recursos chegam com o servidor e não exigem atualização do app.
+
+Perguntas e guias: docs.flowplan.org

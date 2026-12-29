@@ -1,5 +1,5 @@
 // The texts of the Apple Watch app and its complications (plugins/watch/**/*.swift)
-// in German, English, Spanish, French, Hindi, Polish, European Portuguese,
+// in German, English, Spanish, French, Hindi, Polish, European and Brazilian Portuguese,
 // Russian, Simplified and Traditional Chinese: plugins/watch/locales/<lang>.json
 // (German written by hand, translations from translate.flowplan.org; an
 // empty text reads as English). Keys as in the widget suite (catalogue.js):

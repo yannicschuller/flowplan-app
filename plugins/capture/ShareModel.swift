@@ -258,6 +258,11 @@ enum FPSAPI {
     var request = URLRequest(url: url, timeoutInterval: timeout)
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    // An instance that does not know this variant ("pt-BR") answers in its
+    // base language, not in the system's (src/custom-headers.ts → languageHeader).
+    if FPSStrings.lang.contains("-") {
+      request.setValue("\(FPSStrings.lang), \(FPSStrings.lang.prefix(2));q=0.9", forHTTPHeaderField: "Accept-Language")
+    }
     // The profile's custom headers (a proxy's token, flowplan#860), to its
     // own instance only; the app's own headers win.
     for (name, content) in session.headers ?? [:] where request.value(forHTTPHeaderField: name) == nil {

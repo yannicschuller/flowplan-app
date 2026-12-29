@@ -227,12 +227,22 @@ export function withHeaders(own: HeaderList, custom: Record<string, string>): Re
   return out;
 }
 
+// The app's language is in the address (`?lang=pt-BR`). An instance from
+// before it had that variant does not know the name and goes by
+// Accept-Language instead – which Android's fetch does not send, so it
+// answered in English. With the variant and its base language there, it
+// picks the base ("pt" for "pt-BR").
+export function languageHeader(url: string): Record<string, string> {
+  const lang = /[?&]lang=([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})+)(?=&|$)/.exec(url)?.[1];
+  return lang ? { "Accept-Language": `${lang}, ${lang.split("-")[0]};q=0.9` } : {};
+}
+
 // fetch for requests to an instance: with the saved headers of exactly that
 // instance (instanceHeadersFor). Every request of the app to an instance goes
 // through here (src/server.ts, native/sync.ts, widgets, capture, push …);
 // requests to anything else – the push relay, update checks – get nothing.
 export function instanceFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const custom = instanceHeadersFor(url);
+  const custom = withHeaders(instanceHeadersFor(url), languageHeader(url));
   if (!Object.keys(custom).length) return fetch(url, init);
   return fetch(url, { ...init, headers: withHeaders(init.headers as HeaderList, custom) });
 }

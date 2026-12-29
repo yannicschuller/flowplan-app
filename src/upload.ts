@@ -14,6 +14,7 @@
 // server's address, queries, tokens and file paths – which the screens show
 // under "Details". Pure apart from the uploader, so the tests run it with a
 // fake one.
+import { languageHeader } from "./custom-headers";
 import { IDEMPOTENCY_HEADER, retryable } from "./idempotency";
 
 export type UploadFile = { uri: string; name: string; type: string };
@@ -96,7 +97,7 @@ export async function uploadFile<T>(
   uploader: NativeUploader,
   pause = 500,
 ): Promise<UploadResult<T>> {
-  const headers: Record<string, string> = { Authorization: `Bearer ${input.token}`, Accept: "application/json" };
+  const headers: Record<string, string> = { Authorization: `Bearer ${input.token}`, Accept: "application/json", ...languageHeader(input.url) };
   if (input.idempotencyKey) headers[IDEMPOTENCY_HEADER] = input.idempotencyKey;
   let result: UploadResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (input.idempotencyKey ? 2 : 1); attempt++) {

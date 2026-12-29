@@ -718,5 +718,10 @@
   "watchTooMany": "10 montres au plus par compte. Retirez-en une dans les réglages de Flowplan, sous les appareils connectés.",
   "watchRateLimited": "Trop de tentatives. Réessayez dans une heure.",
   "watchFailed": "Non connectée : {message}",
-  "watchPrivacy": "La montre reçoit pour chaque profil son propre jeton aux droits limités. Elle n’affiche le contenu chiffré de bout en bout que via l’iPhone."
+  "watchPrivacy": "La montre reçoit pour chaque profil son propre jeton aux droits limités. Elle n’affiche le contenu chiffré de bout en bout que via l’iPhone.",
+  "channelMail": "E-mail",
+  "channelMailText": "Nouveaux e-mails des comptes que Flowplan vérifie en arrière-plan sur cet appareil.",
+  "mailNoSubject": "(sans objet)",
+  "mailMore": "{count} autres nouveaux e-mails",
+  "mailUnknownSender": "Expéditeur inconnu"
 }

@@ -1,10 +1,10 @@
 // The texts of the share extension (plugins/capture/*.swift) in German,
-// English, Spanish, French, Hindi, Polish, European Portuguese, Russian,
+// English, Spanish, French, Hindi, Polish, European and Brazilian Portuguese, Russian,
 // Simplified and Traditional Chinese: plugins/capture/locales/<lang>.json
 // (German is the source; translations come in as pull requests from
 // translate.flowplan.org). plugins/with-capture.js writes them into the
 // extension as Swift (ShareStrings.swift). {name} marks a value.
-const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"];
+const LANGS = ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"];
 // The Swift name of a language's table ("zh-Hant" → zhHant).
 const ident = (lang) => lang.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 const catalogues = Object.fromEntries(LANGS.map((lang) => [lang, require(`./locales/${lang}.json`)]));
@@ -38,8 +38,8 @@ ${LANGS.filter((lang) => lang !== "en")
 
   /// The profile's language when the app handed one over, else the phone's
   /// (Simplified Chinese is "zh-Hans" on iOS and "zh" for the app and the
-  /// instance, European Portuguese "pt-PT" and "pt"; Traditional Chinese
-  /// is "zh-Hant" for both).
+  /// instance, European Portuguese "pt-PT" and "pt"; Brazilian
+  /// Portuguese is "pt-BR" and Traditional Chinese "zh-Hant" for both).
   static var lang: String = {
     let found: String = Bundle.preferredLocalizations(from: ${JSON.stringify(LANGS.map((lang) => (lang === "zh" ? "zh-Hans" : lang === "pt" ? "pt-PT" : lang)))}, forPreferences: Locale.preferredLanguages).first ?? "en"
     return found == "zh-Hans" ? "zh" : found == "pt-PT" ? "pt" : found

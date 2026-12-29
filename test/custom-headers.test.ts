@@ -13,6 +13,7 @@ import {
   headersForUrl,
   headersKey,
   instanceFetch,
+  languageHeader,
   instanceHeadersFor,
   MAX_HEADERS,
   parseHeaders,
@@ -160,6 +161,30 @@ test("instanceFetch adds them to the instance's requests only, and the app's own
   assert.deepEqual(withHeaders(new Headers({ Accept: "x" }), {}), { accept: "x" });
 });
 
+// An instance that does not know "pt-BR" goes by Accept-Language, which
+// Android does not send by itself: it must find "pt" there, not nothing.
+test("a language with a region is also sent as Accept-Language, with its base", async () => {
+  assert.deepEqual(languageHeader(`${instance}/api/mobile/summary?tz=UTC&lang=pt-BR`), { "Accept-Language": "pt-BR, pt;q=0.9" });
+  assert.deepEqual(languageHeader(`${instance}/api/mobile/summary?lang=zh-Hant&x=1`), { "Accept-Language": "zh-Hant, zh;q=0.9" });
+  for (const url of ["?lang=pt", "?lang=", "", "?slang=pt-BR", "?lang=pt-BR%0A"]) assert.deepEqual(languageHeader(`${instance}/api/x${url}`), {}, url);
+  const seen: unknown[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    seen.push(init?.headers);
+    return new Response("{}");
+  }) as typeof fetch;
+  try {
+    await instanceFetch(`${instance}/api/mobile/summary?lang=pt-BR`, { headers: { Accept: "application/json" } });
+    await instanceFetch(`${instance}/api/mobile/summary?lang=pt`, { headers: { Accept: "application/json" } });
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(seen, [{ Accept: "application/json", "Accept-Language": "pt-BR, pt;q=0.9" }, { Accept: "application/json" }]);
+  // The native code that asks by itself sends the same.
+  for (const file of ["modules/flowplan-native/ios/WidgetShared.swift", "modules/flowplan-native/ios/FlowplanWatchBridge.swift", "modules/flowplan-notify/ios/NotificationActions.swift", "plugins/capture/ShareModel.swift", "plugins/watch/app/WatchAPI.swift"])
+    assert.match(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), /\.prefix\(2\)\);q=0\.9", forHTTPHeaderField: "Accept-Language"/, file);
+});
+
 test("every request of the app to an instance goes through instanceFetch", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -174,8 +199,10 @@ test("every request of the app to an instance goes through instanceFetch", () =>
   // Store), in scripts that run inside the instance's page (its own cookies),
   // in server.ts's health check (custom headers added there) and in
   // instanceFetch itself. The call layer's page proxy is such a script too
-  // (src/calls/page-proxy.ts, flowplan#955).
-  const allowed = new Set(["src/custom-headers.ts", "src/android-update.ts", "src/ios-update.ts", "src/bridge-script.ts", "src/sign-in.ts", "src/server.ts", "src/calls/page-proxy.ts"]);
+  // (src/calls/page-proxy.ts, flowplan#955). The background mail check
+  // refreshes OAuth tokens at the mail provider only (src/native/mail-watch.ts,
+  // token endpoints checked by mail-watch.ts tokenEndpointAllowed).
+  const allowed = new Set(["src/custom-headers.ts", "src/android-update.ts", "src/ios-update.ts", "src/bridge-script.ts", "src/sign-in.ts", "src/server.ts", "src/calls/page-proxy.ts", "src/native/mail-watch.ts"]);
   for (const file of files) {
     if (allowed.has(file)) continue;
     const text = src(file).replace(/instanceFetch\(/g, "");

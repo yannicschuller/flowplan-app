@@ -718,5 +718,10 @@
   "watchTooMany": "At most 10 watches per account. Remove one in Flowplan's settings under signed-in devices.",
   "watchRateLimited": "Too many attempts. Try again in an hour.",
   "watchFailed": "Not connected: {message}",
-  "watchPrivacy": "The watch gets its own token with limited rights for each profile. It shows end-to-end encrypted content only through the iPhone."
+  "watchPrivacy": "The watch gets its own token with limited rights for each profile. It shows end-to-end encrypted content only through the iPhone.",
+  "channelMail": "Mail",
+  "channelMailText": "New mail of the accounts Flowplan checks in the background on this device.",
+  "mailNoSubject": "(no subject)",
+  "mailMore": "{count} more new mails",
+  "mailUnknownSender": "Unknown sender"
 }

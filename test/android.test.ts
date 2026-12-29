@@ -121,7 +121,7 @@ test("static shortcuts: the app's links, texts and icons in every language", () 
   assert.deepEqual(STATIC_SHORTCUTS.map((s) => s.link), ["flowplan://capture?mode=note", "flowplan://capture?mode=task"]);
   // Two different sheets (flowplan#1645): the task one has "As a task" on.
   assert.deepEqual(STATIC_SHORTCUTS.map((s) => captureRequest(s.link)?.mode), ["note", "task"]);
-  for (const dir of ["values", "values-de", "values-es", "values-fr", "values-hi", "values-pl", "values-b+pt+PT", "values-ru", "values-b+zh+Hans", "values-b+zh+Hant"]) {
+  for (const dir of ["values", "values-de", "values-es", "values-fr", "values-hi", "values-pl", "values-b+pt+PT", "values-b+pt+BR", "values-ru", "values-b+zh+Hans", "values-b+zh+Hant"]) {
     const strings = readFileSync(join(res, dir, "strings.xml"), "utf8");
     for (const s of STATIC_SHORTCUTS) {
       assert.match(strings, new RegExp(`name="${s.label}"`), `${dir}: ${s.label}`);

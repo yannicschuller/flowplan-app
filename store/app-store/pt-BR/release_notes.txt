@@ -1,0 +1,5 @@
+Novidades:
+• Os ajustes do app estão mais organizados: uma página inicial curta com seus perfis e o bloqueio do app, e uma página própria para notificações, calendários, widgets e Watch, cópia offline e mais.
+• A hora e a bateria ficam sempre legíveis no app, no modo claro e no escuro.
+• As notificações e a cópia offline não travam mais quando o sistema não responde.
+• Ao conectar, a mensagem de erro desaparece assim que você altera o endereço.

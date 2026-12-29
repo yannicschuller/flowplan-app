@@ -52,5 +52,5 @@ test("the Android module: same name and contract as Apple's, on-device only, fro
   assert.doesNotMatch(screen, /Platform\.OS === "ios"/);
   // Whose recognizer it is: the text never names Apple on Android.
   assert.match(screen, /Platform\.OS === "android" \? "voiceOnDeviceAndroid" : "voiceOnDevice"/);
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const) assert.match(t("voiceOnDeviceAndroid", {}, lang), /Android/, lang);
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"] as const) assert.match(t("voiceOnDeviceAndroid", {}, lang), /Android/, lang);
 });
