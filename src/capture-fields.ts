@@ -121,12 +121,17 @@ export const parseRecords = (value: unknown): Named[] => named((value as { recor
 // is asked too: the instance answers without properties for a document.
 export const offersProperties = (target: { kind?: string; rowId?: string } | null | undefined) => !!target && !target.rowId && (!target.kind || target.kind === "database");
 
+// Whether the properties are missing only since the instance cannot be
+// reached (not one from before 0.17.1, which has none).
+const NO_ANSWER = "no properties in the answer";
+export const offerUnreachable = (result: ApiResult<unknown>) => !result.ok && "status" in result && [0, 502, 503, 504].includes(result.status) && result.detail !== NO_ANSWER;
+
 const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
 export async function captureOffer(connection: Connection, targetId: string, fetcher: Fetch = defaultFetch): Promise<ApiResult<CaptureOffer>> {
   const result = await call<unknown>(connection, `/api/mobile/capture/fields?target=${encodeURIComponent(targetId)}`, {}, fetcher);
   if (!result.ok) return result;
   const offer = parseOffer(result.value);
-  return offer ? { ok: true, value: offer } : { ok: false, status: 0, error: "", detail: "no properties in the answer" };
+  return offer ? { ok: true, value: offer } : { ok: false, status: 0, error: "", detail: NO_ANSWER };
 }
 // A relation's records by title; without words the most recently changed.
 export async function captureRecords(connection: Connection, targetId: string, fieldId: string, query: string, fetcher: Fetch = defaultFetch): Promise<ApiResult<Named[]>> {
@@ -155,7 +160,8 @@ export function pick(property: CaptureProperty, item: Named): CaptureProperty {
   return {
     ...property,
     value: takesList(field) ? next : (next[0] ?? ""),
-    ...(field.type === "relation" ? { titles: { ...property.titles, [item.id]: item.title } } : {}),
+    // Its name, for showing it without the instance's answer.
+    ...(field.type === "relation" || field.type === "person" ? { titles: { ...property.titles, [item.id]: item.title } } : {}),
   };
 }
 
@@ -239,7 +245,34 @@ export function movedExtras(item: CaptureExtras & { target: Place; failed?: { st
   };
 }
 
+// The properties of a kept draft (capture-kept.ts), read carefully.
+export function parseProperties(value: unknown): CaptureProperty[] {
+  const out: CaptureProperty[] = [];
+  for (const item of objects(value)) {
+    if (!item.field || typeof item.field !== "object") continue;
+    // A person's names come with the instance's answer: any will do here.
+    const field = parseField(item.field as Record<string, unknown>, [{ id: "?", title: "?" }]);
+    if (!field || out.some((each) => each.field.id === field.id)) continue;
+    const raw = item.value;
+    let property: PropertyValue;
+    if (field.type === "checkbox") property = raw === true;
+    else if (takesList(field)) property = Array.isArray(raw) ? (raw as unknown[]).filter((each): each is string => typeof each === "string" && !!each && each.length <= 500).slice(0, MAX_PICKED) : [];
+    else if (typeof raw !== "string" || (field.type === "date" && !DATE_VALUE.test(raw))) continue;
+    else property = raw.slice(0, MAX_TEXT_VALUE);
+    const titles = item.titles && typeof item.titles === "object" ? Object.entries(item.titles as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string") : [];
+    out.push({ field, value: property, ...(titles.length ? { titles: Object.fromEntries(titles.slice(0, MAX_PICKED)) } : {}) });
+    if (out.length >= MAX_PROPERTIES) break;
+  }
+  return out;
+}
+
 // ---- The template ----
+
+export function parseTemplateChoice(value: unknown): TemplateChoice {
+  if (value === null) return null;
+  const item = value as { id?: unknown; name?: unknown } | undefined;
+  return item && typeof item.id === "string" && UUID.test(item.id) ? { id: item.id, name: label(item.name) } : undefined;
+}
 
 // The template shown as chosen: the database's default until another is; null: none.
 export const shownTemplate = (templates: RecordTemplate[], choice: TemplateChoice): { id: string; name: string } | null => (choice === undefined ? (templates.find((each) => each.default) ?? null) : choice);
