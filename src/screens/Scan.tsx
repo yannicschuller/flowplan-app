@@ -223,6 +223,8 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
                   style={[...input, { marginBottom: 10 }]}
                   accessibilityLabel={t("scanSearch")}
                   autoCorrect={false}
+                  // Android, landscape: no full-screen keyboard over the hits.
+                  disableFullscreenUI
                   clearButtonMode="while-editing"
                 />
               ) : null}

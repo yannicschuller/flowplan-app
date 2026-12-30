@@ -366,6 +366,8 @@ function SearchField({ value, onChangeText, label, autoFocus, inset, hits }: { v
         style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
         accessibilityLabel={label}
         autoCorrect={false}
+        // Android, landscape: no full-screen keyboard over the hits.
+        disableFullscreenUI
         autoFocus={autoFocus}
         clearButtonMode="while-editing"
       />
