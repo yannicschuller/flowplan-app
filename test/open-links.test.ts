@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import config from "../app.config";
-import { linkedAddress, openLinkTarget } from "../src/open-links";
+import { linkedAddress, linkedProfile, openLinkTarget } from "../src/open-links";
 import { pathOfAppLink } from "../src/navigation";
 import type { ProfileState } from "../src/profiles";
 
@@ -114,4 +114,36 @@ test("the app hands links to open-links.ts before its other link forms", () => {
   // An unknown instance: the browser fallback is the in-app browser, so a
   // Universal Link does not come straight back to the app.
   assert.match(app, /WebBrowser\.openBrowserAsync\(target\.url\)/);
+});
+
+test("a link to another instance in a page: its profile, only on exactly its origin (round 4, N-05)", () => {
+  const state: ProfileState = { profiles: [...profiles.profiles, { id: "lan", name: "LAN", server: "http://192.168.1.10:3000" }], active: "own" };
+  assert.deepEqual(linkedProfile(`${HOSTED}/#page=${PAGE}`, state), { profileId: "hosted", path: `/#page=${PAGE}` });
+  assert.deepEqual(linkedProfile(`http://192.168.1.10:3000/#page=${PAGE}&row=${ROW}`, state), { profileId: "lan", path: `/#page=${PAGE}&row=${ROW}` });
+  assert.deepEqual(linkedProfile(HOSTED, state), { profileId: "hosted", path: "/" });
+  for (const other of [
+    `http://app.flowplan.org/#page=${PAGE}`,
+    `https://192.168.1.10:3000/#page=${PAGE}`,
+    `http://192.168.1.10/#page=${PAGE}`,
+    `https://app.flowplan.org.evil.example/#page=${PAGE}`,
+    `https://app.flowplan.org@evil.example/#page=${PAGE}`,
+    `https://u:p@app.flowplan.org/#page=${PAGE}`,
+    `https://other.example.org/#page=${PAGE}`,
+    `${HOSTED}/api/files/x`,
+    `${HOSTED}/share/x`,
+    "mailto:a@example.com",
+    "javascript:alert(1)",
+    `${HOSTED}/#${"a".repeat(5000)}`,
+  ])
+    assert.equal(linkedProfile(other, state), null, other);
+});
+
+test("every way out of the window asks for the profile first", () => {
+  const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "src", file), "utf8");
+  const shell = read("screens/Shell.tsx");
+  assert.match(shell, /const leaveTo = \(url: string\) => \{\s*if \(!onProfileLink\(url\)\) void Linking\.openURL\(url\)/);
+  assert.match(shell, /case "external":\s*leaveTo\(decision\.url\);/);
+  assert.match(shell, /else setSource\(\{ uri: server \}\);\s*leaveTo\(url\);/);
+  assert.match(read("App.tsx"), /linkedProfile\(url, store\.profiles\(\)\)/);
+  assert.match(read("screens/PageWindow.tsx"), /linkedProfile\(url, profiles\)/);
 });

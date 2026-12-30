@@ -13,6 +13,8 @@ import type { PageMessage } from "../bridge-script";
 import { pathOn } from "../ipad";
 import { haptic, saveFile } from "../native/actions";
 import { refresh } from "../native/sync";
+import { linkedProfile } from "../open-links";
+import { afterLoad, pathFor, pendingFor } from "../pending-path";
 import { mayOpenSwitcher, SWITCHER_LINK } from "../profile-picker";
 import { activeProfile, type ProfileState } from "../profiles";
 import { store } from "../store";
@@ -34,7 +36,7 @@ export function PageWindow({ url }: { url: string | null }) {
   // started yet (flowplan#1469) – and asked for again once the instance has
   // loaded (after a sign-in or from the offline copy).
   const [start] = useState(() => pathOn(url, server));
-  const pendingPath = useRef(start);
+  const pendingPath = useRef(pendingFor(profile?.id ?? null, start));
   const [appState, setAppState] = useState<AppStateStatus>((AppState.currentState as AppStateStatus | null) || "active");
   useEffect(() => {
     // expo-splash-screen covers every new window until it is told.
@@ -76,18 +78,29 @@ export function PageWindow({ url }: { url: string | null }) {
         ref={shell}
         server={server}
         start={start}
+        entry={(id) => pathFor(pendingPath.current, id)}
         profile={profile.id}
         onMessage={onMessage}
         // flowplan:// links of the page go through the system to the main
         // window; its link to the switcher opens this window's.
         onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher("page") : void Linking.openURL(link).catch(() => {}))}
+        // A page of another profile opens in this window; the switch to that
+        // profile is the main window's.
+        onProfileLink={(url) => {
+          const target = linkedProfile(url, profiles);
+          if (!target) return false;
+          pendingPath.current = pendingFor(target.profileId, target.path);
+          if (mainRequests.send({ type: "switchProfile", id: target.profileId })) return true;
+          pendingPath.current = null;
+          return false;
+        }}
         // The profile switcher opens here (the page's openProfileSwitcher,
         // ⇧⌘P, the offline screen's "Switch profile").
         onProfileSwitcher={(from) => openSwitcher(from)}
-        onPageLoaded={() => {
-          const path = pendingPath.current;
-          pendingPath.current = null;
-          if (path) shell.current?.navigate(path);
+        onPageLoaded={(page) => {
+          const next = afterLoad(pendingPath.current, page, server);
+          pendingPath.current = next.pending;
+          if (next.open) shell.current?.navigate(next.open);
         }}
         active={!locked && !covered && !switcher}
       />

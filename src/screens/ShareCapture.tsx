@@ -264,6 +264,8 @@ export function ShareCapture({
                 style={input}
                 accessibilityLabel={t("shareSearch")}
                 autoCorrect={false}
+                // Android, landscape: no full-screen keyboard over the hits.
+                disableFullscreenUI
               />
               <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden", marginTop: 8 }}>
                 {(inbox && !query.trim() ? [{ ...inbox, name: `${t("shareInbox")} · ${inbox.name}` }, ...shown.filter((item) => item.id !== inbox.id)] : shown).map((item, index) => (
