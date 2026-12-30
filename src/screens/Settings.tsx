@@ -222,7 +222,8 @@ function SettingsContent({
   async function allowPush() {
     const status = push === "undetermined" ? await askForPush() : push;
     if (status === "granted") onPushChanged();
-    else await Linking.openSettings();
+    // Refused just now: Android would ask again, so no way round it.
+    else if (status === "denied") await Linking.openSettings();
     setPush(await pushPermission());
   }
 

@@ -13,6 +13,7 @@ import { runMailCheck } from "../mail-watch-run";
 import { appLink, PROFILE_ID, withProfile } from "../navigation";
 import { t } from "../i18n";
 import { store } from "../store";
+import { reportedPushState } from "../push-permission";
 import { askForPush, pushPermission } from "./notifications";
 
 const CHANNEL = "mail";
@@ -160,11 +161,14 @@ async function answer(call: MailWatchCall, profile: string, afterChange: () => v
   if (!PROFILE_ID.test(profile)) return { id: call.id, ok: false, error: "profile" };
   switch (call.op) {
     case "status":
-      return { id: call.id, ok: true, available: mailSocketAvailable(), permission: await pushPermission(), accounts: statusFor(mailWatches.entries(), profile) };
+      return { id: call.id, ok: true, available: mailSocketAvailable(), permission: reportedPushState(await pushPermission(), store.pushAsked()), accounts: statusFor(mailWatches.entries(), profile) };
     case "watch": {
       if (!mailSocketAvailable()) return { id: call.id, ok: false, error: "unavailable" };
       let status = await pushPermission();
-      if (status === "undetermined") status = await askForPush();
+      if (status === "undetermined") {
+        store.setPushAsked();
+        status = reportedPushState(await askForPush(), true);
+      }
       const result = mailWatches.watch(profile, call.account);
       if (result !== "ok") return { id: call.id, ok: false, error: result };
       afterChange();
