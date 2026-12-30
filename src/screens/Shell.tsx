@@ -1275,7 +1275,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             pageUrl.current = url;
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
-            leftServer.current = null;
+            // iOS names the next address while the old page still runs.
+            const loading = Platform.OS === "ios" && event.nativeEvent.loading;
+            if (!loading) leftServer.current = null;
             if (features.windows) run(windowsScript(windowsAvailable.current));
             run(textScaleScript(textScaleRef.current));
             // A further window on Android starts without a focused view: the
@@ -1285,7 +1287,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
               run(redeemWhenLoaded.current);
               redeemWhenLoaded.current = null;
             }
-            onPageLoaded({ profile, url, loading: Platform.OS === "ios" && event.nativeEvent.loading });
+            onPageLoaded({ profile, url, loading });
           }}
           // Without a connection: the offline page. Cancelled loads (a newer
           // navigation, a link the app handled) are no failures.
