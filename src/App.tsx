@@ -85,7 +85,7 @@ import { afterLoad, pathFor, pendingFor, type LoadedPage, type PendingPath } fro
 import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
-import { openLinkTarget, type OpenLinkTarget } from "./open-links";
+import { linkedProfile, openLinkTarget, type OpenLinkTarget } from "./open-links";
 import { startLink } from "./start-link";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
@@ -1118,6 +1118,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onMessage={(message) => void onMessage(message)}
           // The page's own link to the switcher counts as the page's request.
           onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
+          onProfileLink={(url) => {
+            const target = linkedProfile(url, store.profiles());
+            if (target) openLinked.current({ kind: "profile", ...target });
+            return !!target;
+          }}
           onProfileSwitcher={(from) => openSwitcher.current(from)}
           onPageLoaded={onPageLoaded}
           onLiveChange={setLive}

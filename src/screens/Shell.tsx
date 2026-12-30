@@ -130,6 +130,9 @@ type Props = {
   profileName?: string;
   onMessage: (message: PageMessage) => void;
   onAppLink: (link: string) => void;
+  // A link that leaves the instance: true when it is a page of another
+  // profile, which opens there (open-links.ts linkedProfile).
+  onProfileLink: (url: string) => boolean;
   // The app's profile switcher (profile-picker.ts): the page's
   // openProfileSwitcher from its top frame (also from the message of a page
   // that could not load, lib/stale-copy.ts in Flowplan), ⇧⌘P on a hardware
@@ -185,7 +188,7 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, entry, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, entry, profile, profileName = "", onMessage, onAppLink, onProfileLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
@@ -615,6 +618,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     pendingPasskey.current.clear();
     pageUrl.current = "";
     askedMeanwhile.current = null;
+    bounced.current = "";
     if (windowServer.current !== server) leftServer.current = windowServer.current;
     windowServer.current = server;
     const { id, name } = profileRef.current;
@@ -1076,6 +1080,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     else if (action.next === "offline") setOffline("copyFailed");
   };
 
+  // Another site: the profile of that instance, else the system (its browser).
+  const leaveTo = (url: string) => {
+    if (!onProfileLink(url)) void Linking.openURL(url).catch(() => {});
+  };
+
   // Where a navigation goes (navigation.ts); true lets the web view load it.
   const route = (url: string, mainFrame: boolean, newWindow = false) => {
     if (left(url)) return false;
@@ -1091,7 +1100,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
         else onAppLink(decision.url);
         return false;
       case "external":
-        void Linking.openURL(decision.url).catch(() => {});
+        leaveTo(decision.url);
         return false;
       // A file or another answer of the instance's API: never the window's
       // document; the page fetches it and hands it to the share sheet.
@@ -1109,7 +1118,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // Android's web view does not ask onShouldStartLoadWithRequest about form
   // POSTs (an identity provider's form_post, a form on a foreign page), so a
   // foreign page can arrive here without route() having seen it. Then it is
-  // stopped, the window goes back to the instance and the system opens it.
+  // stopped, the window goes back to the instance and it opens where links do.
   const bounceForeign = (url: string) => {
     if (left(url)) return false;
     if (bounced.current === url || mayStay(url, server, navigation.current)) return false;
@@ -1117,7 +1126,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     web.current?.stopLoading();
     if (canGoBack.current) web.current?.goBack();
     else setSource({ uri: server });
-    void Linking.openURL(url).catch(() => {});
+    leaveTo(url);
     return true;
   };
 
