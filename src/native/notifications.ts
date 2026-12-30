@@ -13,6 +13,7 @@ import { isButton } from "../notification-buttons";
 import { store } from "../store";
 import { withTimeLimit } from "../time-limit";
 import { nativePermission } from "../../modules/flowplan-notify/src";
+import { pushStateOf, type PushState } from "../push-permission";
 
 export function setUpNotifications() {
   // In the app, a new notification shows as banner without a sound: the
@@ -37,7 +38,7 @@ export function setUpNotifications() {
     }).catch(() => {});
 }
 
-export type PushState = "granted" | "denied" | "undetermined";
+export type { PushState } from "../push-permission";
 
 // Without an answer in time: "denied", like a failed question – the settings
 // then offer the way to the system's. iOS is asked by the app's own module:
@@ -45,16 +46,19 @@ export type PushState = "granted" | "denied" | "undetermined";
 // (modules/flowplan-notify).
 const PERMISSION_LIMIT_MS = 5000;
 export function pushPermission(): Promise<PushState> {
-  const asked = nativePermission() ?? Notifications.getPermissionsAsync().then(({ status }) => status as PushState);
+  const asked = nativePermission() ?? Notifications.getPermissionsAsync().then(pushStateOf);
   return withTimeLimit<PushState>(asked, PERMISSION_LIMIT_MS, "denied");
 }
 
+// "undetermined" afterwards: refused, but the system would ask once more
+// (Android) – only when the person taps something that needs it.
 export async function askForPush(): Promise<PushState> {
   try {
-    const { status } = await Notifications.requestPermissionsAsync({
-      ios: { allowAlert: true, allowBadge: true, allowSound: true },
-    });
-    return status as PushState;
+    return pushStateOf(
+      await Notifications.requestPermissionsAsync({
+        ios: { allowAlert: true, allowBadge: true, allowSound: true },
+      }),
+    );
   } catch {
     return "denied";
   }

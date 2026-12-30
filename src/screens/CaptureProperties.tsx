@@ -3,12 +3,14 @@
 // database's record templates with its default preselected, and any property
 // the person may set, one line each with ✕. Lists open in place, like "Save
 // to", one at a time; dates use the system's picker (Expo UI, already in
-// the app). An instance from before 0.17.1, or none reachable: neither.
-import { useEffect, useState, type ReactNode } from "react";
-import { Platform, Pressable, Switch, Text, TextInput, View } from "react-native";
+// the app). An instance from before 0.17.1: neither. None reachable: a line
+// says that both are back with the connection, and they load then.
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Keyboard, Platform, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { clockHours24, clockTime, intlLocale, locale, t } from "../i18n";
 import { localDay } from "../summary";
 import { connection } from "../native/suite";
+import { networkConnected, onNetworkChange } from "../network-changes";
 import {
   captureOffer,
   captureRecords,
@@ -19,6 +21,7 @@ import {
   MAX_TEXT_VALUE,
   newProperty,
   numberInvalid,
+  offerUnreachable,
   pick,
   pickedOf,
   pickerDate,
@@ -40,8 +43,13 @@ const MAX_SHOWN = 60;
 const RECORD_DELAY = 250;
 const TARGET = 44;
 
+// Scrolls something of the sheet to its top (Capture.tsx): the hits of a
+// search would stay behind the keyboard.
+export const Reveal = createContext<(view: ComponentRef<typeof View>) => void>(() => {});
+
 export function CaptureProperties({
   targetId,
+  database,
   properties,
   onChange,
   template,
@@ -49,6 +57,8 @@ export function CaptureProperties({
 }: {
   // The database the new record goes to.
   targetId: string;
+  // Known to be a database (not a widget's target still unknown).
+  database: boolean;
   properties: CaptureProperty[];
   onChange: (next: CaptureProperty[]) => void;
   template: TemplateChoice;
@@ -59,27 +69,47 @@ export function CaptureProperties({
   const [found, setFound] = useState<{ targetId: string; offer: CaptureOffer } | null>(null);
   // The one open list: the templates, the properties to add, or a property's own.
   const [open, setOpen] = useState<string | null>(null);
+  // The property added last gets the keyboard, one of a kept draft does not.
+  const [added, setAdded] = useState<string | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => setOpen(null), [targetId]);
+  // Connected again: asked again.
   useEffect(() => {
-    setOpen(null);
+    if (!unreachable) return;
+    return onNetworkChange((state) => networkConnected(state) && setRetry((value) => value + 1));
+  }, [unreachable]);
+  useEffect(() => {
     const server = connection();
     if (!server) return;
     let current = true;
     void captureOffer(server, targetId).then((result) => {
-      if (current) setFound(result.ok ? { targetId, offer: result.value } : null);
+      if (!current) return;
+      setUnreachable(offerUnreachable(result));
+      setFound(result.ok ? { targetId, offer: result.value } : null);
     });
     return () => {
       current = false;
     };
-  }, [targetId]);
+  }, [targetId, retry]);
 
-  const offer = found?.targetId === targetId ? found.offer : null;
-  if (!offer) return null;
+  const answer = found?.targetId === targetId ? found.offer : null;
+  const hint =
+    !answer && unreachable && database ? (
+      <Text style={[styles.small, { color: p.muted, marginTop: 12 }]} accessibilityLiveRegion="polite">
+        {t("capturePropertiesOffline")}
+      </Text>
+    ) : null;
+  // Without an answer only what a kept draft already has.
+  if (!answer && !properties.length) return hint;
+  const offer = answer ?? NO_OFFER;
   const free = properties.length < MAX_PROPERTIES ? offer.fields.filter((field) => !properties.some((each) => each.field.id === field.id)) : [];
   const toggle = (id: string) => setOpen((now) => (now === id ? null : id));
   const change = (next: CaptureProperty) => onChange(properties.map((each) => (each.field.id === next.field.id ? next : each)));
   const chosen = shownTemplate(offer.templates, template);
   const add = (field: CaptureField) => {
     onChange([...properties, newProperty(field, localDay())]);
+    setAdded(field.id);
     // What is picked from a list opens it at once.
     setOpen(listed(field) ? `field:${field.id}` : null);
   };
@@ -112,7 +142,7 @@ export function CaptureProperties({
                     {field.name}
                   </Text>
                   <View style={{ flex: 1 }}>
-                    <Value property={property} members={offer.members} open={open === id} onToggle={() => toggle(id)} onChange={change} />
+                    <Value property={property} members={offer.members} added={added === field.id} open={open === id} onToggle={() => toggle(id)} onChange={change} />
                   </View>
                   <Pressable
                     accessibilityRole="button"
@@ -170,10 +200,12 @@ export function CaptureProperties({
           ) : null}
         </>
       ) : null}
+      {hint}
     </View>
   );
 }
 
+const NO_OFFER: CaptureOffer = { fields: [], members: [], templates: [] };
 const listed = (field: CaptureField) => field.type === "select" || field.type === "multiselect" || field.type === "person" || field.type === "relation";
 const itemsOf = (field: CaptureField, members: Named[]): Named[] => (field.type === "person" ? members : (field.options ?? []).map((option) => ({ id: option, title: option })));
 
@@ -195,7 +227,7 @@ function Toggle({ label, spoken, expanded, onPress }: { label: string; spoken: s
 
 // ---- One property's value ----
 
-function Value({ property, members, open, onToggle, onChange }: { property: CaptureProperty; members: Named[]; open: boolean; onToggle: () => void; onChange: (next: CaptureProperty) => void }) {
+function Value({ property, members, added, open, onToggle, onChange }: { property: CaptureProperty; members: Named[]; added: boolean; open: boolean; onToggle: () => void; onChange: (next: CaptureProperty) => void }) {
   const p = usePalette();
   const { field, value, titles } = property;
   if (field.type === "checkbox")
@@ -230,7 +262,7 @@ function Value({ property, members, open, onToggle, onChange }: { property: Capt
           value={typeof value === "string" ? value : ""}
           onChangeText={(text) => onChange({ ...property, value: text })}
           // Just added: one types next.
-          autoFocus
+          autoFocus={added}
           // With a minus and a comma, which the plain number pad lacks.
           keyboardType={number ? (Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric") : field.type === "email" ? "email-address" : field.type === "phone" ? "phone-pad" : field.type === "url" ? "url" : "default"}
           autoCapitalize={field.type === "text" ? "sentences" : "none"}
@@ -301,20 +333,43 @@ function DateField({ property, onChange }: { property: CaptureProperty; onChange
 
 // ---- Lists ----
 
-function SearchField({ value, onChangeText, label, autoFocus, inset }: { value: string; onChangeText: (text: string) => void; label: string; autoFocus?: boolean; inset?: boolean }) {
+function SearchField({ value, onChangeText, label, autoFocus, inset, hits }: { value: string; onChangeText: (text: string) => void; label: string; autoFocus?: boolean; inset?: boolean; hits: unknown }) {
   const p = usePalette();
+  const reveal = useContext(Reveal);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [focused, setFocused] = useState(false);
+  // The field to the top once the keyboard is there and when hits arrive,
+  // a moment later, when they have their place.
+  useEffect(() => {
+    if (!focused) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => box.current && reveal(box.current), 60);
+    };
+    show();
+    const keyboard = Keyboard.addListener("keyboardDidShow", show);
+    return () => {
+      clearTimeout(timer);
+      keyboard.remove();
+    };
+  }, [focused, hits, reveal]);
   return (
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={t("captureSearch")}
-      placeholderTextColor={p.muted}
-      style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
-      accessibilityLabel={label}
-      autoCorrect={false}
-      autoFocus={autoFocus}
-      clearButtonMode="while-editing"
-    />
+    <View ref={box} collapsable={false}>
+      <TextInput
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={t("captureSearch")}
+        placeholderTextColor={p.muted}
+        style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
+        accessibilityLabel={label}
+        autoCorrect={false}
+        autoFocus={autoFocus}
+        clearButtonMode="while-editing"
+      />
+    </View>
   );
 }
 
@@ -326,7 +381,7 @@ function Choices({ items, chosen, several = false, inset = false, onPick }: { it
   const shown = words ? items.filter((item) => item.title.toLowerCase().includes(words)) : items;
   return (
     <View style={{ marginBottom: 4 }}>
-      {items.length >= SEARCH_FROM ? <SearchField value={query} onChangeText={setQuery} label={t("captureSearch")} inset={inset} /> : null}
+      {items.length >= SEARCH_FROM ? <SearchField value={query} onChangeText={setQuery} label={t("captureSearch")} inset={inset} hits={shown.length} /> : null}
       <Rows items={shown} chosen={chosen} several={several} inset={inset} onPick={onPick} empty={t("captureNothingFound")} />
     </View>
   );
@@ -394,7 +449,7 @@ function Records({ targetId, property, onPick }: { targetId: string; property: C
   const settled = found?.query === asked;
   return (
     <View>
-      <SearchField value={query} onChangeText={setQuery} label={field.relation?.title ? `${t("captureSearch")} ${field.relation.title}` : t("captureSearch")} autoFocus inset />
+      <SearchField value={query} onChangeText={setQuery} label={field.relation?.title ? `${t("captureSearch")} ${field.relation.title}` : t("captureSearch")} autoFocus inset hits={found} />
       {items.length || settled ? <Rows items={items} chosen={picked.map((item) => item.id)} several={picksSeveral(field)} inset onPick={onPick} empty={found?.error || t("captureNothingFound")} /> : null}
     </View>
   );
