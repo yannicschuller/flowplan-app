@@ -54,7 +54,7 @@ import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type Qui
 import { scheduleBackgroundRefresh } from "./native/background";
 import { checkMailInFront, checkMailOnLeaving, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
-import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
+import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
 import { CallBar, CallScreen } from "./screens/Call";
@@ -737,19 +737,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             }
             // Asked once, right after the first sign-in (the offer of
             // offline use waits for it).
-            if (body.pushAvailable !== false && !store.pushAsked()) {
-              setPushAsking(true);
-              try {
-                if ((await pushPermission()) === "undetermined") {
-                  store.setPushAsked();
-                  if ((await askForPush()) === "granted") {
-                    registered.current = null;
-                    void register();
-                  }
-                }
-              } finally {
-                setPushAsking(false);
-              }
+            if (body.pushAvailable !== false && (await askForPushOnce(setPushAsking)) === "granted") {
+              registered.current = null;
+              void register();
             }
           } else if (message.status === 401) {
             // Signed out: nothing of the account stays in widgets and badge.

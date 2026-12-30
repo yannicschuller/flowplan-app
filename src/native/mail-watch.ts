@@ -165,7 +165,11 @@ async function answer(call: MailWatchCall, profile: string, afterChange: () => v
     case "watch": {
       if (!mailSocketAvailable()) return { id: call.id, ok: false, error: "unavailable" };
       let status = await pushPermission();
-      if (status === "undetermined") {
+      // An inbox watched already is only handed over again by the page (a new
+      // sign-in, mail-watch.ts): nobody tapped anything, no question.
+      const renewed = mailWatches.entries().some((e) => e.profile === profile && e.accountId === call.account.accountId);
+      if (status === "undetermined" && renewed) status = reportedPushState(status, store.pushAsked());
+      else if (status === "undetermined") {
         store.setPushAsked();
         status = reportedPushState(await askForPush(), true);
       }

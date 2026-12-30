@@ -13,7 +13,7 @@ import { isButton } from "../notification-buttons";
 import { store } from "../store";
 import { withTimeLimit } from "../time-limit";
 import { nativePermission } from "../../modules/flowplan-notify/src";
-import { pushStateOf, type PushState } from "../push-permission";
+import { pushQuestion, pushStateOf, sharedAnswer, type PushState } from "../push-permission";
 
 export function setUpNotifications() {
   // In the app, a new notification shows as banner without a sound: the
@@ -52,7 +52,7 @@ export function pushPermission(): Promise<PushState> {
 
 // "undetermined" afterwards: refused, but the system would ask once more
 // (Android) – only when the person taps something that needs it.
-export async function askForPush(): Promise<PushState> {
+export const askForPush = sharedAnswer(async (): Promise<PushState> => {
   try {
     return pushStateOf(
       await Notifications.requestPermissionsAsync({
@@ -62,7 +62,10 @@ export async function askForPush(): Promise<PushState> {
   } catch {
     return "denied";
   }
-}
+});
+
+// The app's own question after the first sign-in (App.tsx).
+export const askForPushOnce = pushQuestion({ asked: store.pushAsked, setAsked: store.setPushAsked, permission: pushPermission, ask: askForPush });
 
 // The Expo push token – only for instances without the push relay – when
 // push is allowed and the build knows its Expo project (EXPO_PROJECT_ID,
