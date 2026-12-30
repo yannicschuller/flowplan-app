@@ -60,6 +60,7 @@ import { biometricAllowed, biometricCall, biometricFailure, BiometricGate, biome
 import { biometricStore } from "../native/biometric-unlock";
 import { decide, isMainFrame, loadStarted, mayStay, missedSignIn, navigationState, pageRendered } from "../navigation";
 import { checkServer, fetchRequest, instanceAnswers, originOf, shortServer } from "../server";
+import { ofLeftInstance, type LoadedPage } from "../pending-path";
 import { acceptSignIn, base64Url, beginSignIn, PendingSignIns, redeemScript, signInAnswerScript, SignInStarts, signInVia } from "../sign-in";
 import { openPasskeySheet, passkeyAnswerScript, passkeySheetUrl, passkeyState, PendingPasskey, type PasskeyStatus } from "../passkey";
 import { keyboardSpace, parseInsets, safeAreaMode, type SafeAreaMode } from "../safe-areas";
@@ -120,6 +121,9 @@ type Props = {
   // The path the web view loads first (a further window's page,
   // screens/PageWindow.tsx); the instance's start without one.
   start?: string | null;
+  // The path that waits for a profile (App.tsx, src/pending-path.ts): its
+  // instance is loaded there at once, also after a switch.
+  entry?: (profile: string) => string | null;
   // The active profile: its offline copy (iOS); its name for the switch
   // to it (#428).
   profile: string;
@@ -131,7 +135,7 @@ type Props = {
   // that could not load, lib/stale-copy.ts in Flowplan), ⇧⌘P on a hardware
   // keyboard and "Switch profile" on the offline screen (#539).
   onProfileSwitcher: (from: "page" | "app" | "keyboard") => void;
-  onPageLoaded: () => void;
+  onPageLoaded: (page: LoadedPage) => void;
   // Whether the instance's live page is there (not connecting, not the
   // stored copy, not the offline or error screen): Apple's rating prompt
   // waits for it (src/ios-review.ts).
@@ -181,13 +185,16 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
 // files (/_next/static, immutable) stay cacheable.
 const FRESH_DOCUMENT = { "Cache-Control": "no-cache" };
 
-export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
+export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, start, entry, profile, profileName = "", onMessage, onAppLink, onProfileSwitcher, onPageLoaded, onLiveChange, active, headersVersion = 0 }, ref) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
   // WebView<object>: its typings make the props `never` without a type argument.
   const web = useRef<WebView<object>>(null);
-  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>(() => ({ uri: start ? new URL(start, server).href : server }));
+  const [source, setSource] = useState<{ uri: string } | { html: string; baseUrl: string }>(() => {
+    const path = entry?.(profile) ?? start;
+    return { uri: path ? new URL(path, server).href : server };
+  });
   // The profile's offline copy (iOS; null elsewhere and in older builds).
   const copy = useMemo(() => (Platform.OS === "ios" ? offlineCopy(profile) : null), [profile]);
   // This device's key for the profile's instance (app-device.ts): the
@@ -261,6 +268,22 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // The profile's instance now (answers that arrive after a switch are old).
   const serverRef = useRef(server);
   serverRef.current = server;
+  // A switch: the instance of the window, the one before it until the new
+  // page is there, and whether the new one still waits for the cover
+  // (src/pending-path.ts).
+  const windowServer = useRef(server);
+  const leftServer = useRef<string | null>(null);
+  const fading = useRef(false);
+  const left = (url: string) => ofLeftInstance(url, server, [leftServer.current, windowServer.current], fading.current);
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
+  // Asked for while the new instance still waits: it loads there.
+  const askedMeanwhile = useRef<string | null>(null);
+  const firstAddress = useCallback(() => {
+    const path = askedMeanwhile.current ?? entryRef.current?.(profileRef.current.id);
+    askedMeanwhile.current = null;
+    return path ? new URL(path, server).href : server;
+  }, [server]);
   // A message of the instance's page – the live one, or the stored one the
   // app loaded itself (whose address some WebKit versions may report as
   // about:blank).
@@ -396,7 +419,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
         return;
       }
       setOffline(false);
-      if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
+      if (fading.current) askedMeanwhile.current = path;
+      else if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
       else setSource({ uri: target });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -590,6 +614,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     redeemWhenLoaded.current = null;
     pendingPasskey.current.clear();
     pageUrl.current = "";
+    askedMeanwhile.current = null;
+    if (windowServer.current !== server) leftServer.current = windowServer.current;
+    windowServer.current = server;
     const { id, name } = profileRef.current;
     const transition = switchTransition(loadedProfile.current, id, currentMotion());
     loadedProfile.current = id;
@@ -599,7 +626,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     let stale = false;
     const load = () => {
       if (stale) return;
-      setSource({ uri: server });
+      fading.current = false;
+      setSource({ uri: firstAddress() });
       // No network at all: straight to the copy, without waiting for the
       // web view to fail.
       void Network.getNetworkStateAsync()
@@ -610,12 +638,13 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     };
     // The leaving page stays under the cover until it covers the window.
     const timer = transition.fadeIn ? setTimeout(load, transition.fadeIn) : null;
+    fading.current = !!timer;
     if (!timer) load();
     return () => {
       stale = true;
       if (timer) clearTimeout(timer);
     };
-  }, [server, showCopy]);
+  }, [server, showCopy, firstAddress]);
   // A fresh load of the same instance (a new key, a crashed web view) is no
   // switch: "Connecting" as before.
   const firstRun = useRef(true);
@@ -1049,6 +1078,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
 
   // Where a navigation goes (navigation.ts); true lets the web view load it.
   const route = (url: string, mainFrame: boolean, newWindow = false) => {
+    if (left(url)) return false;
     const decision = decide(url, { server, mainFrame, newWindow, state: navigation.current });
     switch (decision.kind) {
       case "allow":
@@ -1081,6 +1111,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // foreign page can arrive here without route() having seen it. Then it is
   // stopped, the window goes back to the instance and the system opens it.
   const bounceForeign = (url: string) => {
+    if (left(url)) return false;
     if (bounced.current === url || mayStay(url, server, navigation.current)) return false;
     bounced.current = url;
     web.current?.stopLoading();
@@ -1091,6 +1122,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   };
 
   const onNavigationStateChange = (state: WebViewNavigation) => {
+    if (left(state.url)) return;
     canGoBack.current = state.canGoBack;
     features.page(state.url, state.title);
     if (state.url !== pageUrl.current) {
@@ -1135,9 +1167,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const retry = useCallback(() => {
     setOffline(false);
     setShowingCopy(false);
-    setSource({ uri: server });
+    setSource({ uri: firstAddress() });
     setAttempt((value) => value + 1);
-  }, [server]);
+  }, [firstAddress]);
   if (offline) return <Offline server={server} reason={offline} status={errorStatus} onRetry={retry} onSwitchServer={() => onProfileSwitcher("app")} />;
 
   return (
@@ -1199,6 +1231,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           onNavigationStateChange={onNavigationStateChange}
           onLoadStart={(event) => {
             const url = event.nativeEvent.url;
+            if (left(url)) return;
             // Another document (not just another #route): it reports anew
             // whether back does something; until then the history counts.
             if (url.split("#")[0] !== pageUrl.current.split("#")[0]) {
@@ -1226,10 +1259,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           // A page is there (also a foreign one, an error page): no longer
           // "Connecting". Failed loads end in onError, which decides.
           onLoad={(event) => {
+            if (left(event.nativeEvent.url)) return;
             if (showingCopyRef.current || !/^about:blank/.test(event.nativeEvent.url || "")) settle();
           }}
           onLoadEnd={(event) => {
             const url = event.nativeEvent.url;
+            if (left(url)) return;
             // A hand-off stopped too late (onLoadStart): back to the page
             // that linked it, not the instance's "Invalid link".
             if (missedSignIn(url, server)) {
@@ -1240,6 +1275,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             pageUrl.current = url;
             pageRendered(navigation.current);
             if (!fromInstance(url)) return;
+            leftServer.current = null;
             if (features.windows) run(windowsScript(windowsAvailable.current));
             run(textScaleScript(textScaleRef.current));
             // A further window on Android starts without a focused view: the
@@ -1249,12 +1285,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
               run(redeemWhenLoaded.current);
               redeemWhenLoaded.current = null;
             }
-            onPageLoaded();
+            onPageLoaded({ profile, url, loading: Platform.OS === "ios" && event.nativeEvent.loading });
           }}
           // Without a connection: the offline page. Cancelled loads (a newer
           // navigation, a link the app handled) are no failures.
           onError={(event) => {
             const { code, url } = event.nativeEvent;
+            // The page being left: its failure says nothing about the next.
+            if (url && left(url)) return event.preventDefault();
             // iOS: cancelled (-999), interrupted by the app's own decision (102);
             // Android: a scheme the web view does not load (-10).
             if (code === -999 || code === 102 || code === -10) return;

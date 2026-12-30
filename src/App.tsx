@@ -81,6 +81,7 @@ import { originOf } from "./server";
 import { canRegister, errorText, gatherRegistration, type Answers } from "./registration";
 import { voiceRequest, type VoiceRequest } from "./voice-bridge";
 import { pathOn } from "./ipad";
+import { afterLoad, pathFor, pendingFor, type LoadedPage, type PendingPath } from "./pending-path";
 import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
@@ -211,7 +212,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // first one, its link (capture) once the app is there.
   const started = useRef<QuickAction | null>(startAction(shortcut));
   const [startPath] = useState(() => pathOn(initialUrl, server));
-  const pendingPath = useRef<string | null>(startPath ?? ((server && started.current?.path) || null));
+  const pendingPath = useRef<PendingPath | null>(pendingFor(store.profiles().active, startPath ?? (server && started.current?.path)));
+  // For the profile that is active now (after a switch: the new one).
+  const openLater = (path: string | null) => {
+    pendingPath.current = pendingFor(store.profiles().active, path);
+  };
   const registered = useRef<string | null>(null);
   // The registration last sent to the page, and whether the push relay
   // waits for its answer (push.ts → pushFields: pending).
@@ -264,8 +269,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const open = useCallback(
     (path: string) => {
       if (!server) return;
-      if (shell.current) shell.current.navigate(path);
-      else pendingPath.current = path;
+      if (!shell.current) return openLater(path);
+      // The newest wins over one that still waits.
+      pendingPath.current = null;
+      shell.current.navigate(path);
     },
     [server],
   );
@@ -290,7 +297,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (target.kind === "profile") {
       if (target.profileId === store.profiles().active) return open(target.path);
       switchTo(target.profileId);
-      pendingPath.current = target.path;
+      openLater(target.path);
       return;
     }
     const host = new URL(target.origin).host;
@@ -341,7 +348,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const assistant = assistantRequest(link);
       if (assistant?.kind === "capture") return setCapture(assistant.request);
       if (assistant?.kind === "open") {
-        if (switched) pendingPath.current = assistant.path;
+        if (switched) openLater(assistant.path);
         else open(assistant.path);
         return;
       }
@@ -362,7 +369,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const path = pathOfAppLink(link);
       // After a switch the page of the other instance is still loading: the
       // path waits for it (onPageLoaded).
-      if (path && switched) pendingPath.current = path;
+      if (path && switched) openLater(path);
       else if (path) open(path);
     },
     [open],
@@ -440,7 +447,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     (target) => {
       if (target.profileId === store.profiles().active) return open(target.path);
       switchTo(target.profileId);
-      pendingPath.current = target.path;
+      openLater(target.path);
     },
   );
   useEffect(() => void scheduleBackgroundRefresh(signedIn), [signedIn]);
@@ -770,7 +777,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         case "openProfiles": {
           const request = profilesRequest(message);
           if (!request) return;
-          pendingPath.current = request.path;
+          openLater(request.path);
           setSettings(false);
           setSetup(true);
           return;
@@ -816,11 +823,13 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     [server, register, signedOut],
   );
 
-  const onPageLoaded = useCallback(() => {
-    if (pendingPath.current) {
-      const path = pendingPath.current;
-      pendingPath.current = null;
-      shell.current?.navigate(path);
+  const onPageLoaded = useCallback((page: LoadedPage) => {
+    // The path that waited, unless the window opened there already – only on
+    // its own profile's page.
+    if (server) {
+      const next = afterLoad(pendingPath.current, page, server);
+      pendingPath.current = next.pending;
+      if (next.open) shell.current?.navigate(next.open);
     }
     // A full page load after signing out (the web app reloads): is the
     // device token still valid?
@@ -832,7 +841,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         }
       });
     else void register();
-  }, [register, signedOut]);
+  }, [server, register, signedOut]);
 
   const saveProfiles = (next: ProfileState) => {
     store.setProfiles(next);
@@ -968,7 +977,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     deactivate();
     saveProfiles(state);
     // Added for a link (flowplan#972): its page once the instance is there.
-    if (linkedPage.current?.origin === origin) pendingPath.current = linkedPage.current.path;
+    if (linkedPage.current?.origin === origin) openLater(linkedPage.current.path);
     linkedPage.current = null;
     setSignedIn(false);
     setSetup(false);
@@ -1066,7 +1075,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     const step = takeFocusStep(store.profiles());
     if (step?.switchTo) {
       switchTo(step.switchTo);
-      if (step.path) pendingPath.current = step.path;
+      if (step.path) openLater(step.path);
     } else if (step?.path) open(step.path);
     void sendFocusRule(connection(), store.profiles().active);
   };
@@ -1112,8 +1121,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         <Shell
           ref={shell}
           server={server}
-          // A window that took over as the main one: its page at once.
-          start={startPath}
+          // The page that waits for this profile: loaded at once.
+          entry={(id) => pathFor(pendingPath.current, id)}
           profile={activeProfile(profiles)?.id ?? ""}
           profileName={activeProfile(profiles)?.name ?? ""}
           onMessage={(message) => void onMessage(message)}
