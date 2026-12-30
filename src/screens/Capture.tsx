@@ -36,17 +36,22 @@
 // shows how many wait, and the refused ones with "Save elsewhere" and
 // "Discard". "Save to" opens offline with the targets loaded last.
 //
+// What is typed and not saved is kept as a draft per profile (src/capture-
+// kept.ts) and there again when the sheet opens next – not in a capture that
+// brings its own text or target. After Save the form is empty again, the
+// confirmation stands at the top, above the keyboard.
+//
 // flowplan#1119: the text field is folded into "+ Text" under the title
 // until opened (src/screens/CaptureText.tsx); the device remembers it open.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Alert, AppState, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
 import { locale, t } from "../i18n";
 import { localDay } from "../summary";
 import { captureRequest, uploadCapture, widgetAction, widgetData } from "../widgets/api";
-import { draftKey, type DraftKey } from "../idempotency";
+import { draftKey, newIdempotencyKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
@@ -58,10 +63,11 @@ import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices,
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
-import { CaptureProperties } from "./CaptureProperties";
+import { CaptureProperties, Reveal } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
-import { cachedTargets, cacheTargets, captureQueue, knownOffline } from "../native/capture-queue";
+import { keptEmpty, type KeptCapture } from "../capture-kept";
+import { cachedTargets, cacheTargets, captureQueue, dropKept, keepCapture, keptCaptures, knownOffline } from "../native/capture-queue";
 
 // `rowId`: an existing entry (flowplan#1930, kind "entry") of the database `id`.
 type Target = { id: string; name: string; kind?: string; rowId?: string };
@@ -71,6 +77,12 @@ const placeOf = ({ id, name, kind, rowId }: Target) => ({ id, name, kind: kind |
 
 // The new record's properties and template, and the target they are for.
 type Extras = { place: string; properties: CaptureProperty[]; template: TemplateChoice };
+const placeKey = (target: { id: string; rowId?: string } | null) => (target ? `${target.id}/${target.rowId ?? ""}` : "");
+// Typed, not a photo or voice memo.
+const typedMode = (request: CaptureRequest | null) => request?.mode === "note" || request?.mode === "task";
+// One filling of the form: its draft's id, and whether it was emptied (saved
+// or discarded) since the sheet opened.
+type Session = { request: CaptureRequest; profile: string | null; id: string; emptied: boolean };
 const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
@@ -105,17 +117,36 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // Properties and template of the new record (flowplan#1936, #1937): only
   // those of this target count, whichever way it changed.
   const [extras, setExtras] = useState<Extras>(NO_EXTRAS);
-  const place = target ? `${target.id}/${target.rowId ?? ""}` : "";
+  const place = placeKey(target);
   const { properties, template } = extras.place === place ? extras : NO_EXTRAS;
   const setProperties = (next: CaptureProperty[]) => setExtras({ place, properties: next, template });
   const setTemplate = (next: TemplateChoice) => setExtras({ place, properties, template: next });
-  useEffect(() => setExtras(NO_EXTRAS), [place, request]);
+  useEffect(() => setExtras((now) => (now.place === place ? now : NO_EXTRAS)), [place]);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // What actually went wrong, under a failure (src/upload.ts).
   const [detail, setDetail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
+  // The message says that it worked.
+  const [good, setGood] = useState(false);
+  // One save at a time, released once the emptied form is on the screen: a
+  // second tap would make a second record.
+  const saving = useRef(false);
+  const [attempts, setAttempts] = useState(0);
+  useEffect(() => {
+    saving.current = false;
+  }, [attempts]);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  const titleField = useRef<ComponentRef<typeof TextInput>>(null);
+  const focusTitle = () => setTimeout(() => titleField.current?.focus(), 50);
+  const reveal = useCallback((view: ComponentRef<typeof View>) => {
+    if (content.current) view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 8) }));
+  }, []);
+  // The title has the keyboard at once only when the target is known: else
+  // the sheet would jump past the list of targets that opens by itself.
+  const knowsTarget = useMemo(() => !!request && (!!request.target || !!store.captureTarget()), [request]);
   const started = useRef(false);
   // The Idempotency-Key of what Save (or an upload) sends: the same again
   // after a failure while the content is unchanged (the first attempt may
@@ -134,18 +165,46 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const [sending, setSending] = useState(false);
   const profile = request ? store.profiles().active : null;
 
+  // The draft of what is typed now.
+  const session = useRef<Session | null>(null);
+  const form = useRef<Omit<KeptCapture, "id">>({ title: "", text: "", asTask: false, target: null, properties: [], template: undefined });
+  form.current = { title, text, asTask, target: target ? placeOf(target) : null, properties, template };
+  const keepDraft = useCallback(() => {
+    const now = session.current;
+    if (now?.profile && typedMode(now.request)) keepCapture(now.profile, { ...form.current, id: now.id });
+  }, []);
+  // A moment after the last change (the app may be killed), and on leaving it.
+  useEffect(() => {
+    if (!request) return;
+    const timer = setTimeout(keepDraft, 500);
+    return () => clearTimeout(timer);
+  }, [request, title, text, asTask, target, extras, keepDraft]);
+  useEffect(() => {
+    const leaving = AppState.addEventListener("change", (state) => state !== "active" && keepDraft());
+    return () => leaving.remove();
+  }, [keepDraft]);
+
   // The target: the widget's; else where the sheet saved last (at once, also
   // offline), else the person's capture default. The choices load alongside.
   useEffect(() => {
     if (!request) return;
-    setTitle(request.text ?? "");
-    setText("");
+    const active = store.profiles().active;
+    // Back from the app lock: the same form. Else the last draft, unless the
+    // capture brings a text or target of its own.
+    const before = session.current?.request === request && session.current.profile === active ? session.current : null;
+    const drafts = active && typedMode(request) ? keptCaptures(active) : [];
+    const kept = (before ? drafts.find((each) => each.id === before.id) : request.text || request.target ? null : drafts[0]) ?? null;
+    session.current = before ?? { request, profile: active, id: kept?.id ?? newIdempotencyKey(), emptied: false };
+    setTitle(kept ? kept.title : before?.emptied ? "" : (request.text ?? ""));
+    setText(kept?.text ?? "");
+    setExtras(kept ? { place: placeKey(kept.target), properties: kept.properties, template: kept.template } : NO_EXTRAS);
+    setGood(false);
     setMessage("");
     setDetail("");
     setSaved(null);
     saveKey.current = null;
     setDue({ on: request.mode === "task", auto: false });
-    setAsTask(request.mode === "task");
+    setAsTask(kept ? kept.asTask : request.mode === "task");
     setParses(true);
     setDraft(null);
     setChoices(null);
@@ -157,10 +216,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setMoving(null);
     queued.current = null;
     started.current = false;
-    const remembered = request.target ? null : store.captureTarget();
+    const remembered = kept?.target ?? (request.target ? null : store.captureTarget());
     setTarget(remembered);
+    if (kept && !before) setMessage(t("captureDraft"));
     const target = connection();
-    if (!target) return setMessage(t("widgetSignIn"));
+    if (!target) {
+      setMessage(t("widgetSignIn"));
+      return keepDraft;
+    }
     const profile = store.profiles().active;
     // "Save to" as loaded last: the list opens offline too.
     const cache = profile ? cachedTargets(profile) : { choices: [], fallback: null };
@@ -190,6 +253,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         if (data?.id) {
           const found = { id: data.id, name: data.name || "", kind: data.kind || "" };
           setTarget((chosen) => chosen ?? { id: found.id, name: found.name, ...(found.kind ? { kind: found.kind } : {}) });
+          if (!knowsTarget && !chose.current) focusTitle();
           if (profile && !request.target) cacheTargets(profile, { ...cachedTargets(profile), fallback: found });
           return;
         }
@@ -219,6 +283,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     });
     return () => {
       current = false;
+      // Closed (Close, Android's back, the app lock): what was typed stays.
+      keepDraft();
     };
   }, [request]);
 
@@ -236,12 +302,14 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         queued.current = null;
         setDetail("");
         setSaved(arrived.url || null);
+        setGood(true);
         setMessage(withSkipped(t("captureSaved", { target: name }), arrived.skipped ?? []));
       }
       // Refused on the way (e.g. the target is gone): shown below with its choices.
       const refused = queued.current && items.find((each) => each.key === queued.current?.key && each.failed);
       if (refused) {
         queued.current = null;
+        setGood(false);
         setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
       }
     });
@@ -313,6 +381,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       // Properties and template of the old database do not go along: said here.
       const item = queue.find((each) => each.key === key);
       const dropped = item ? movedExtras(item, next).dropped : [];
+      if (dropped.length) setGood(false);
       if (dropped.length) setMessage(t("captureSkipped", { names: dropped.join(", ") }));
       if (profile) void captureQueue.retarget(profile, key, next).then(() => sendNow());
       return;
@@ -325,11 +394,59 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (choosing) {
       setChoosing(false);
       setMessage("");
+      focusTitle();
     }
   };
 
+  // Typed again: the confirmation is about the one before.
+  const edit = (change: () => void) => {
+    change();
+    if (!good) return;
+    setGood(false);
+    setMessage("");
+    setSaved(null);
+  };
+  // An empty form for the next one; the target stays.
+  const emptyForm = () => {
+    if (session.current) session.current = { ...session.current, id: newIdempotencyKey(), emptied: true };
+    setTitle("");
+    setText("");
+    setExtras(NO_EXTRAS);
+    setDraft(null);
+    setDue({ on: mode === "task", auto: false });
+    setAsTask(mode === "task");
+    scroll.current?.scrollTo({ y: 0 });
+  };
+  // Saved, or waiting in the queue: its draft goes. What was typed meanwhile
+  // stays in the form, as the next one.
+  const settled = (sent: Session | null, was: Omit<KeptCapture, "id">) => {
+    saveKey.current = null;
+    if (sent?.profile) dropKept(sent.profile, sent.id);
+    if (!sent || session.current?.id !== sent.id) return;
+    if (form.current.title === was.title && form.current.text === was.text) emptyForm();
+    else session.current = { ...session.current, id: newIdempotencyKey(), emptied: true };
+  };
+  const discardDraft = () =>
+    Alert.alert(t("captureDraftDiscardAsk"), undefined, [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("captureDiscard"),
+        style: "destructive",
+        onPress: () => {
+          const now = session.current;
+          if (now?.profile) dropKept(now.profile, now.id);
+          saveKey.current = null;
+          setMessage("");
+          setDetail("");
+          setSaved(null);
+          emptyForm();
+        },
+      },
+    ]);
+
   const finish = useCallback((url: string | undefined, name: string, skipped: string[] = []) => {
     setSaved(url || null);
+    setGood(true);
     setMessage(withSkipped(t("captureSaved", { target: name }), skipped));
     void refreshSuite({ force: true });
   }, []);
@@ -347,6 +464,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (!request?.target) store.setCaptureTarget(placeOf(target));
     setSaved(null);
     setDetail("");
+    setGood(true);
     setMessage(t("captureQueued"));
     // Older captures still wait: this one goes after them, now if it can.
     if (!knownOffline()) void captureQueue.flush(profile);
@@ -370,9 +488,23 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
 
   const save = async () => {
     const target_ = connection();
-    if (!target_ || !target || !(title.trim() || text.trim()) || properties.some(numberInvalid)) return;
+    if (saving.current || !target_ || !target || !(title.trim() || text.trim()) || properties.some(numberInvalid)) return;
+    saving.current = true;
+    try {
+      await saveTo(target_, target);
+    } finally {
+      setBusy(false);
+      setAttempts((value) => value + 1);
+    }
+  };
+  const saveTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target) => {
+    const sent = session.current;
+    const was = form.current;
     setBusy(true);
+    setGood(false);
+    setMessage("");
     setDetail("");
+    setSaved(null);
     // "Due today" only where the instance has no parser (flowplan#1120).
     const today = !parses && kind === "task" && dueToday;
     const chosen = offersProperties(target) ? captureExtras(properties, template) : {};
@@ -391,14 +523,13 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     });
     saveKey.current = draftKey(saveKey.current, capture.fingerprint);
     const item = { mode: kind === "task" ? ("task" as const) : ("note" as const), title, text, dueToday: today, ...chosen };
-    if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
+    if (keepFirst() && (await keep(item, saveKey.current.key))) return settled(sent, was);
     const result = await widgetAction<{ url?: string; skipped?: unknown }>(target_, capture.action, capture.body, undefined, saveKey.current.key);
     // No answer: kept on the device, sent when online. An entry that is gone:
     // kept as refused, with "Save elsewhere" (flowplan#1930).
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return setBusy(false);
-    setBusy(false);
+    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return settled(sent, was);
     if (result.ok) {
-      saveKey.current = null;
+      settled(sent, was);
       donateShortcut("note");
       if (!request?.target) store.setCaptureTarget(placeOf(target));
       finish(result.value.url, target.name, skippedOf(result.value));
@@ -410,17 +541,27 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
 
   const upload = async (type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
     const target_ = connection();
-    if (!target_ || !target) return;
+    if (saving.current || !target_ || !target) return;
+    saving.current = true;
+    try {
+      await uploadTo(target_, target, type, file);
+    } finally {
+      setBusy(false);
+      setAttempts((value) => value + 1);
+    }
+  };
+  const uploadTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target, type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
     setBusy(true);
+    setGood(false);
+    setSaved(null);
     setMessage(t("uploading"));
     setDetail("");
     const input = { targetId: target.id, ...(target.rowId ? { rowId: target.rowId } : {}), type, title: title.trim() || undefined, file };
     saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input]));
     const item = { mode: type, title: title.trim(), text: "", dueToday: false, file };
-    if (keepFirst() && (await keep(item, saveKey.current.key))) return setBusy(false);
+    if (keepFirst() && (await keep(item, saveKey.current.key))) return;
     const result = await uploadCapture(target_, input, undefined, saveKey.current.key);
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return setBusy(false);
-    setBusy(false);
+    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return;
     if (result.ok) {
       saveKey.current = null;
       finish(result.value.url, target.name);
@@ -497,7 +638,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         style={[...input, { marginBottom: 10 }]}
         accessibilityLabel={t("scanSearch")}
         autoCorrect={false}
-        // Opened by itself: the title keeps the keyboard.
+        // Opened by itself: first the list, without the keyboard over it.
         autoFocus={!choosing || !!moving}
         clearButtonMode="while-editing"
       />
@@ -532,139 +673,150 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
+            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4, marginBottom: 0 }]} accessibilityRole="header">
               {heading}
             </Text>
-            <Button title={t("done")} kind="secondary" onPress={close} />
+            <Button title={t("close")} kind="secondary" onPress={close} />
           </View>
-          {target || choosing ? (
-            <Pressable
-              onPress={() => {
-                if (!choices?.length) return;
-                setMoving(null);
-                setPicking((open) => !open);
-              }}
-              disabled={!choices?.length}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: picking, disabled: !choices?.length }}
-              accessibilityHint={choices?.length ? t("captureChooseTarget") : undefined}
-              hitSlop={8}
-            >
-              <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target?.name ?? "–"}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
-            </Pressable>
-          ) : null}
-          {picking && !moving && choices?.length ? targetList(target) : null}
-          {mode === "note" || mode === "task" ? (
-            <>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder={t("captureTitleField")}
-                placeholderTextColor={p.muted}
-                autoFocus={!picking}
-                style={[...input, { marginTop: 18 }]}
-                accessibilityLabel={t("captureTitleField")}
-                returnKeyType="next"
-              />
-              {chips.length ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}`} accessibilityLiveRegion="polite">
-                  {chips.map((chip, index) => (
-                    <View key={`${chip.kind}-${index}`} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
-                      <Text style={[styles.small, { color: p.text }]}>{chip.label}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-              <CaptureText value={text} onChangeText={setText} style={input} minHeight={120} reset={request} />
-              {target && offersProperties(target) ? <CaptureProperties targetId={target.id} properties={properties} onChange={setProperties} template={template} onTemplate={setTemplate} /> : null}
-              {parses ? (
-                <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
-                  <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
-                  <Switch value={asTask} onValueChange={setAsTask} trackColor={{ true: p.brand }} accessibilityLabel={t("captureAsTask")} />
-                </View>
-              ) : mode === "task" ? (
-                <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
-                  <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
-                  <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} trackColor={{ true: p.brand }} accessibilityLabel={t("captureDueToday")} />
-                </View>
-              ) : null}
-              <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim()) || properties.some(numberInvalid)} onPress={() => void save()} style={{ marginTop: 20 }} />
-            </>
-          ) : null}
-          {mode === "voice" ? (
-            <View style={{ alignItems: "center", marginTop: 32 }}>
-              <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
-                {recordingSince ? <Elapsed since={recordingSince} /> : "0:00"}
-              </Text>
-              <Button
-                title={recordingSince ? t("recordStop") : t("recordStart")}
-                busy={busy}
-                disabled={!target}
-                onPress={() => void (recordingSince ? stop() : record())}
-                style={{ marginTop: 24, minWidth: 220 }}
-              />
-            </View>
-          ) : null}
-          {mode === "photo" ? (
-            <View style={{ marginTop: 24, gap: 12 }}>
-              <Button title={t("takePhoto")} busy={busy} disabled={!target} onPress={() => void photo(true)} />
-              <Button title={t("choosePhoto")} kind="secondary" disabled={!target || busy} onPress={() => void photo(false)} />
-            </View>
-          ) : null}
+          {/* Above the keyboard, whatever is scrolled. */}
           {message ? (
-            <Text style={[styles.text, { color: p.muted, marginTop: 20 }]} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
-          {message && detail && !busy ? (
-            <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
-              {t("errorDetails", { detail })}
-            </Text>
-          ) : null}
-          {saved ? (
-            <Button
-              title={t("openPage")}
-              kind="secondary"
-              onPress={() => {
-                onOpen(saved);
-                onClose();
-              }}
-              style={{ marginTop: 12 }}
-            />
-          ) : null}
-          {waiting.length ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
-              <Text style={[styles.small, { color: p.muted, flex: 1 }]} accessibilityLiveRegion="polite">
-                {t("captureWaiting", { n: waiting.length })}
+            <View style={{ marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: good ? p.brand : p.line, backgroundColor: p.card }}>
+              <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLiveRegion="polite">
+                {good ? `✓ ${message}` : message}
               </Text>
-              <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
-            </View>
-          ) : null}
-          {failed.map((item) => (
-            <View key={item.key} style={{ marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: p.card }}>
-              <Text style={[styles.text, { color: p.text }]} numberOfLines={2}>
-                {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
-              </Text>
-              <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
-                {t("captureNotSent", { target: item.target.name, error: item.failed?.error || t("widgetServerError", { status: item.failed?.status ?? 0 }) })}
-              </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+              {detail && !busy ? (
+                <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
+                  {t("errorDetails", { detail })}
+                </Text>
+              ) : null}
+              {saved ? (
                 <Button
-                  title={t("captureElsewhere")}
+                  title={t("openPage")}
                   kind="secondary"
-                  disabled={!choices?.length}
                   onPress={() => {
-                    setQuery("");
-                    setMoving((key) => (key === item.key ? null : item.key));
+                    onOpen(saved);
+                    onClose();
                   }}
+                  style={{ marginTop: 10 }}
                 />
-                <Button title={t("captureDiscard")} kind="danger" onPress={() => discard(item)} />
-              </View>
-              {moving === item.key && choices?.length ? targetList(item.target) : null}
+              ) : null}
             </View>
-          ))}
+          ) : null}
+        </View>
+        <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <Reveal.Provider value={reveal}>
+            <View ref={content} collapsable={false}>
+              {target || choosing ? (
+                <Pressable
+                  onPress={() => {
+                    if (!choices?.length) return;
+                    setMoving(null);
+                    setPicking((open) => !open);
+                  }}
+                  disabled={!choices?.length}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: picking, disabled: !choices?.length }}
+                  accessibilityHint={choices?.length ? t("captureChooseTarget") : undefined}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target?.name ?? "–"}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
+                </Pressable>
+              ) : null}
+              {picking && !moving && choices?.length ? targetList(target) : null}
+              {mode === "note" || mode === "task" ? (
+                <>
+                  <TextInput
+                    ref={titleField}
+                    value={title}
+                    onChangeText={(next) => edit(() => setTitle(next))}
+                    placeholder={t("captureTitleField")}
+                    placeholderTextColor={p.muted}
+                    autoFocus={knowsTarget}
+                    style={[...input, { marginTop: 18 }]}
+                    accessibilityLabel={t("captureTitleField")}
+                    returnKeyType="next"
+                  />
+                  {chips.length ? (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}`} accessibilityLiveRegion="polite">
+                      {chips.map((chip, index) => (
+                        <View key={`${chip.kind}-${index}`} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
+                          <Text style={[styles.small, { color: p.text }]}>{chip.label}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  <CaptureText value={text} onChangeText={(next) => edit(() => setText(next))} style={input} minHeight={120} reset={request} />
+                  {target && offersProperties(target) ? <CaptureProperties targetId={target.id} database={target.kind === "database"} properties={properties} onChange={setProperties} template={template} onTemplate={setTemplate} /> : null}
+                  {parses ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
+                      <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureAsTask")}</Text>
+                      <Switch value={asTask} onValueChange={setAsTask} trackColor={{ true: p.brand }} accessibilityLabel={t("captureAsTask")} />
+                    </View>
+                  ) : mode === "task" ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 16 }}>
+                      <Text style={[styles.text, { color: p.text, flex: 1 }]}>{t("captureDueToday")}</Text>
+                      <Switch value={dueToday} onValueChange={(on) => setDue({ on, auto: false })} trackColor={{ true: p.brand }} accessibilityLabel={t("captureDueToday")} />
+                    </View>
+                  ) : null}
+                  <Button title={t("save")} busy={busy} disabled={!target || !(title.trim() || text.trim()) || properties.some(numberInvalid)} onPress={() => void save()} style={{ marginTop: 20 }} />
+                  {keptEmpty({ title, text, properties, template }) ? null : <Button title={t("captureDraftDiscard")} kind="danger" disabled={busy} onPress={discardDraft} style={{ marginTop: 10 }} />}
+                </>
+              ) : null}
+              {mode === "voice" ? (
+                <View style={{ alignItems: "center", marginTop: 32 }}>
+                  <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
+                    {recordingSince ? <Elapsed since={recordingSince} /> : "0:00"}
+                  </Text>
+                  <Button
+                    title={recordingSince ? t("recordStop") : t("recordStart")}
+                    busy={busy}
+                    disabled={!target}
+                    onPress={() => void (recordingSince ? stop() : record())}
+                    style={{ marginTop: 24, minWidth: 220 }}
+                  />
+                </View>
+              ) : null}
+              {mode === "photo" ? (
+                <View style={{ marginTop: 24, gap: 12 }}>
+                  <Button title={t("takePhoto")} busy={busy} disabled={!target} onPress={() => void photo(true)} />
+                  <Button title={t("choosePhoto")} kind="secondary" disabled={!target || busy} onPress={() => void photo(false)} />
+                </View>
+              ) : null}
+              {waiting.length ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
+                  <Text style={[styles.small, { color: p.muted, flex: 1 }]} accessibilityLiveRegion="polite">
+                    {t("captureWaiting", { n: waiting.length })}
+                  </Text>
+                  <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+                </View>
+              ) : null}
+              {failed.map((item) => (
+                <View key={item.key} style={{ marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: p.card }}>
+                  <Text style={[styles.text, { color: p.text }]} numberOfLines={2}>
+                    {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
+                  </Text>
+                  <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
+                    {t("captureNotSent", { target: item.target.name, error: item.failed?.error || t("widgetServerError", { status: item.failed?.status ?? 0 }) })}
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+                    <Button
+                      title={t("captureElsewhere")}
+                      kind="secondary"
+                      disabled={!choices?.length}
+                      onPress={() => {
+                        setQuery("");
+                        setMoving((key) => (key === item.key ? null : item.key));
+                      }}
+                    />
+                    <Button title={t("captureDiscard")} kind="danger" onPress={() => discard(item)} />
+                  </View>
+                  {moving === item.key && choices?.length ? targetList(item.target) : null}
+                </View>
+              ))}
+            </View>
+          </Reveal.Provider>
         </ScrollView>
       </SheetBody>
     </Modal>

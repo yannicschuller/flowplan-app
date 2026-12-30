@@ -111,12 +111,12 @@ test("quick capture: Save again after a lost answer sends the first key until th
   assert.notEqual(captureRequest(task).fingerprint, captureRequest({ ...task, dueToday: true }).fingerprint);
   // One field only: its first line is the title, the rest the text.
   assert.deepEqual(captureRequest({ ...draft, title: "", text: "Line 1\nLine 2" }).body, { targetId: "page-1", title: "Line 1", text: "Line 2" });
-  // The screen keeps the key across Saves, drops it after a success and for a new capture.
+  // The screen keeps the key across Saves, drops it after a success, a discard and for a new capture.
   const screen = readFileSync(join(__dirname, "..", "src/screens/Capture.tsx"), "utf8");
   assert.match(screen, /saveKey\.current = draftKey\(saveKey\.current, capture\.fingerprint\)/);
   assert.match(screen, /widgetAction<[^>]*>\(target_, capture\.action, capture\.body, undefined, saveKey\.current\.key\)/);
   assert.match(screen, /uploadCapture\(target_, input, undefined, saveKey\.current\.key\)/);
-  assert.equal(screen.match(/saveKey\.current = null;/g)?.length, 3);
+  assert.equal(screen.match(/saveKey\.current = null;/g)?.length, 4);
 });
 
 test("native callers send the header: widgets, shortcuts, the share extension and notification buttons", () => {

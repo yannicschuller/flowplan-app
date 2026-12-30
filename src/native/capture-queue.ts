@@ -4,6 +4,7 @@
 //   capture-queue/<profile>/queue.json     the captures, in order
 //   capture-queue/<profile>/<key>-<name>   a photo's or voice memo's copy
 //   capture-queue/<profile>/targets.json   "Save to" as last loaded
+//   capture-queue/<profile>/drafts.json    typed and not saved yet
 //
 // sent with the profile's own device token when the app starts, comes to
 // the foreground or the network comes back (network-changes.ts, the app's
@@ -12,6 +13,7 @@
 import { AppState } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { CaptureQueue, parseTargetCache, queuedRequest, serializeTargetCache, type QueuedFile, type TargetCache } from "../capture-queue";
+import { parseKept, serializeKept, withKept, withoutKept, type KeptCapture } from "../capture-kept";
 import { networkConnected, onNetworkChange } from "../network-changes";
 import { uploadCapture, widgetAction } from "../widgets/api";
 import { store } from "../store";
@@ -77,7 +79,20 @@ export const captureQueue = new CaptureQueue(
 export const cachedTargets = (profile: string): TargetCache => parseTargetCache(readText(new File(folder(profile), "targets.json")));
 export const cacheTargets = (profile: string, cache: TargetCache) => writeText(profile, "targets.json", serializeTargetCache(cache));
 
-// The profile is gone: its captures, their files and the targets.
+// What was typed and not saved (src/capture-kept.ts).
+const DRAFTS = "drafts.json";
+export const keptCaptures = (profile: string): KeptCapture[] => parseKept(readText(new File(folder(profile), DRAFTS)));
+function writeKept(profile: string, change: (items: KeptCapture[]) => KeptCapture[]) {
+  try {
+    const before = keptCaptures(profile);
+    const next = serializeKept(change(before));
+    if (next !== serializeKept(before)) writeText(profile, DRAFTS, next);
+  } catch {}
+}
+export const keepCapture = (profile: string, item: KeptCapture) => writeKept(profile, (items) => withKept(items, item));
+export const dropKept = (profile: string, id: string) => writeKept(profile, (items) => withoutKept(items, id));
+
+// The profile is gone: its captures, its drafts, their files and the targets.
 export async function forgetCaptureQueue(profile: string) {
   await captureQueue.forget(profile).catch(() => {});
   try {
