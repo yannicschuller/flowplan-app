@@ -9,6 +9,8 @@
 // Pure apart from fetch, so the tests run it with a fake one.
 import { call, type ApiResult, type Connection, type Fetch } from "./widgets/api";
 import { instanceFetch } from "./custom-headers";
+import { intlLocale, locale, type Locale } from "./i18n";
+import { decimalSeparator, parseNumberInput } from "./number-input";
 import { localDay } from "./summary";
 
 const FIELD_TYPES = ["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "person", "relation"] as const;
@@ -157,13 +159,8 @@ export function pick(property: CaptureProperty, item: Named): CaptureProperty {
   };
 }
 
-// "1234,5" and "1234.5"; null: not a number.
-export function numberOf(text: string): number | null {
-  const value = text.trim().replace(",", ".");
-  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value)) return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
+// A number as the web takes it (number-input.ts); null: not a number.
+export const numberOf = (text: string, lang: Locale = locale()): number | null => parseNumberInput(text, decimalSeparator(intlLocale(lang)));
 // Something typed that is no number: Save waits instead of leaving it out.
 export const numberInvalid = ({ field, value }: CaptureProperty) => field.type === "number" && typeof value === "string" && !!value.trim() && numberOf(value) === null;
 

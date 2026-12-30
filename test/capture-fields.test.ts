@@ -190,9 +190,40 @@ test("the values as the instance takes them; what was left empty is not sent", (
   assert.equal(Object.keys(captureExtras(many, undefined).fields!).length, 30);
 });
 
-test("numbers with comma or point; anything else is said, not left out", () => {
-  for (const [text, number] of [["1234,5", 1234.5], ["-3", -3], ["1.", 1], [".5", 0.5], ["0", 0]] as const) assert.equal(numberOf(text), number, text);
-  for (const text of ["", "1.234,5", "0x10", "1e5", "abc", "-", "1 2"]) assert.equal(numberOf(text), null, text);
+test("numbers as on the web; anything else is said, not left out", () => {
+  const same: [string, number | null][] = [
+    ["1234,5", 1234.5],
+    ["1.234,5", 1234.5],
+    ["1,234.5", 1234.5],
+    ["1.234.567,89", 1234567.89],
+    ["1.234.567", 1234567],
+    ["1\u00a0234,5", 1234.5],
+    ["\u22123", -3],
+    ["-3", -3],
+    [".5", 0.5],
+    ["0", 0],
+    ["12,50 \u20ac", 12.5],
+    ["$1,234.50", 1234.5],
+    ["1e5", 100000],
+    ["", null],
+    ["viel", null],
+    ["1,2,3", null],
+    ["1.23,456.7", null],
+    ["12abc", null],
+    ["0x10", null],
+    ["-", null],
+    ["1 2", null],
+    ["1.", null],
+  ];
+  for (const lang of ["de", "en", "fr", "pt-BR", "zh"] as const) for (const [text, number] of same) assert.equal(numberOf(text, lang), number, `${lang}: ${text}`);
+  // One separator before exactly three digits: by the language.
+  assert.equal(numberOf("1.234", "de"), 1234);
+  assert.equal(numberOf("1.234", "en"), 1.234);
+  assert.equal(numberOf("1,234", "de"), 1.234);
+  assert.equal(numberOf("1,234", "en"), 1234);
+  // Hermes lacks what the web's file uses.
+  const source = readFileSync(join(import.meta.dirname, "../src/number-input.ts"), "utf8").replace(/^\/\/.*$/gm, "");
+  assert.doesNotMatch(source, /\\p\{|formatToParts/);
   assert.equal(numberInvalid({ field: field("n"), value: "abc" }), true);
   assert.equal(numberInvalid({ field: field("n"), value: " " }), false);
   assert.equal(numberInvalid({ field: field("s"), value: "abc" }), false);
