@@ -14,7 +14,7 @@
 // /api/, no /.well-known/, nothing on a host the build does not claim for
 // the second form.
 import { safePath } from "./navigation";
-import type { ProfileState } from "./profiles";
+import { findByServer, type ProfileState } from "./profiles";
 
 const MAX_LENGTH = 4000;
 
@@ -56,4 +56,24 @@ export function openLinkTarget(link: string, profiles: ProfileState, hosts: read
   const profile = active ?? profiles.profiles.find((p) => p.server === url.origin);
   if (profile) return { kind: "profile", profileId: profile.id, path };
   return { kind: "unknown", origin: url.origin, url: url.href, path };
+}
+
+// A link in a page of one instance to another one (a chat message, a
+// document): the profile of exactly that origin – scheme, host and port,
+// also plain http, which the profile was set up with – and the page there.
+// Only the app itself ("/", as APP_LINK_PATHS); shared pages, files and
+// anything without a profile (null) stay the browser's. Nothing but the path
+// goes along: the profile has its own session.
+export function linkedProfile(link: string, profiles: ProfileState): { profileId: string; path: string } | null {
+  if (typeof link !== "string" || link.length > MAX_LENGTH) return null;
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.pathname !== "/") return null;
+  const profile = findByServer(profiles, url.origin);
+  const path = safePath(`${url.pathname}${url.search}${url.hash}`);
+  return profile && path ? { profileId: profile.id, path } : null;
 }

@@ -638,6 +638,8 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         style={[...input, { marginBottom: 10 }]}
         accessibilityLabel={t("scanSearch")}
         autoCorrect={false}
+        // Android, landscape: no full-screen keyboard over the hits.
+        disableFullscreenUI
         // Opened by itself: first the list, without the keyboard over it.
         autoFocus={!choosing || !!moving}
         clearButtonMode="while-editing"

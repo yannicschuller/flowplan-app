@@ -54,7 +54,7 @@ import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type Qui
 import { scheduleBackgroundRefresh } from "./native/background";
 import { checkMailInFront, checkMailOnLeaving, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
-import { askForPush, onNotificationOpened, onNotificationReceived, pushPermission, setUpNotifications } from "./native/notifications";
+import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
 import { CallBar, CallScreen } from "./screens/Call";
@@ -85,7 +85,7 @@ import { afterLoad, pathFor, pendingFor, type LoadedPage, type PendingPath } fro
 import { useHandoff } from "./window-features";
 import { mainRequests, useAppWindow, useSharedState, WindowContext, type MainRequest, type WindowProps } from "./windows";
 import { syncCertificatePins } from "./certs/review";
-import { openLinkTarget, type OpenLinkTarget } from "./open-links";
+import { linkedProfile, openLinkTarget, type OpenLinkTarget } from "./open-links";
 import { startLink } from "./start-link";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
@@ -737,19 +737,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             }
             // Asked once, right after the first sign-in (the offer of
             // offline use waits for it).
-            if (body.pushAvailable !== false && !store.pushAsked()) {
-              setPushAsking(true);
-              try {
-                if ((await pushPermission()) === "undetermined") {
-                  store.setPushAsked();
-                  if ((await askForPush()) === "granted") {
-                    registered.current = null;
-                    void register();
-                  }
-                }
-              } finally {
-                setPushAsking(false);
-              }
+            if (body.pushAvailable !== false && (await askForPushOnce(setPushAsking)) === "granted") {
+              registered.current = null;
+              void register();
             }
           } else if (message.status === 401) {
             // Signed out: nothing of the account stays in widgets and badge.
@@ -1128,6 +1118,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onMessage={(message) => void onMessage(message)}
           // The page's own link to the switcher counts as the page's request.
           onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
+          onProfileLink={(url) => {
+            const target = linkedProfile(url, store.profiles());
+            if (target) openLinked.current({ kind: "profile", ...target });
+            return !!target;
+          }}
           onProfileSwitcher={(from) => openSwitcher.current(from)}
           onPageLoaded={onPageLoaded}
           onLiveChange={setLive}
