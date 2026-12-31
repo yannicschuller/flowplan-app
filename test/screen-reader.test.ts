@@ -87,6 +87,29 @@ test("setup: opened to add a profile it is called that, opened to switch as befo
   assert.match(app, /add=\{adding\}/);
 });
 
+test("setup: Add profile in the settings or the switcher shows only the form, Cancel at the top left; any other way the profiles too", async () => {
+  let left = 0;
+  const onCancel = () => void left++;
+  const listed = (screen: Screen) => named(screen, "ProfileList").length === 1 && screen.texts().includes("Your profiles");
+  const cancelBelow = (screen: Screen) => screen.elements().some((each) => each.props.title === "Cancel");
+  const form = setup({ profiles: PROFILES, add: true, onCancel });
+  assert.ok(!listed(form) && !cancelBelow(form));
+  const [out, title] = form.header().filter((each) => each.type === "Pressable" || each.props.accessibilityRole === "header");
+  assert.deepEqual([out.props.accessibilityLabel, title.props.children], ["Cancel", "Add profile"]);
+  assert.deepEqual(titles(form), []);
+  assert.deepEqual(form.elements().filter((each) => each.type === "TextInput").map((each) => each.props.accessibilityLabel), ["Instance address", "Profile name (optional)"]);
+  assert.ok(form.button("Add"));
+  await form.press("Cancel");
+  assert.equal(left, 1);
+  // To switch, and a link that asks for an instance (its address is there).
+  for (const props of [{}, { add: true, prefill: "https://club.example" }]) {
+    const screen = setup({ profiles: PROFILES, onCancel, ...props });
+    assert.ok(listed(screen) && cancelBelow(screen));
+    assert.deepEqual(screen.header(), []);
+  }
+  assert.match(read("src/App.tsx"), /setPrefill\(target\.origin\);\s*setSettings\(false\);\s*addingProfile\(\);/);
+});
+
 test("setup: a header that is refused is said, its button and Advanced are named without their signs", async () => {
   const screen = setup();
   const advanced = () => screen.elements().find((each) => each.props.accessibilityLabel === "Advanced")!.props;

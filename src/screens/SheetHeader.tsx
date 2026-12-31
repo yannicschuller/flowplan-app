@@ -1,11 +1,11 @@
 // The bar at the top of the app's sheets (settings, profile switcher, quick
-// capture, share, scan, voice note), above what scrolls: the one way out at
-// the top left, the title in the middle – on Android beside it, as in its
-// app bars. The word says what leaving does: "Cancel" while something would
-// be lost, "Done" where changes apply at once or everything is saved,
-// "Close" where what was typed is kept, "Back" to the page before. Word and
-// title grow with the system's text only as far as a phone's line holds them,
-// as in the system's own bars.
+// capture, share, scan, voice note) and of "Add profile" (Setup.tsx), above
+// what scrolls: the one way out at the top left, the title in the middle – on
+// Android beside it, as in its app bars. The word says what leaving does:
+// "Cancel" while something would be lost, "Done" where changes apply at once
+// or everything is saved, "Close" where what was typed is kept, "Back" to the
+// page before. Word and title grow with the system's text only as far as a
+// phone's line holds them, as in the system's own bars.
 import type { Ref } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 import { t } from "../i18n";

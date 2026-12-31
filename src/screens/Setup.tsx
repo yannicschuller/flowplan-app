@@ -2,8 +2,10 @@
 // an optional name, suggesting app.flowplan.org (or the address a managed
 // installation configured), and only accepts a real Flowplan instance. With
 // profiles saved, they are listed on top to switch with one tap (the title
-// says which of the two one came for); an address that already has a profile
-// switches to it. A plain-http address of the
+// says which of the two one came for) – but not after "Add profile" in the
+// app settings or the profile switcher, which had them: only the form, with
+// Cancel at the top left. An address that already has a profile switches to
+// it. A plain-http address of the
 // local network (#62) gets a warning before connecting. The active profile,
 // when it was never signed in, can get another address or go (#69: the
 // sign-in pages' "Other server?" leads here); Cancel – and Android's back –
@@ -23,6 +25,7 @@ import { checkHeaders, type CustomHeader, type HeaderProblem } from "../custom-h
 import { store } from "../store";
 import { ProfileList } from "./Profiles";
 import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
+import { SheetHeader } from "./SheetHeader";
 
 // iOS lets fewer local names through without HTTPS (src/server.ts).
 const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
@@ -41,7 +44,7 @@ export function Setup({
 }: {
   profiles: ProfileState;
   suggested: string | null;
-  // Came to add a profile, not to switch.
+  // Came to add a profile, not to switch: only the form, unless a link did it.
   add?: boolean;
   // An instance a link asked for (flowplan#972, App.tsx): its address in
   // the field, to add with one tap.
@@ -61,6 +64,7 @@ export function Setup({
   // left (flowplan#1568). 0 on iOS, where KeyboardAvoidingView does it.
   const keyboard = keyboardSpace(useAndroidKeyboard(), insets.bottom);
   const adding = profiles.profiles.length > 0;
+  const formOnly = add && adding && !prefill && !!onCancel;
   const [value, setValue] = useState(prefill ? shortServer(prefill) : adding ? "" : shortServer(suggested || DEFAULT_SERVER));
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -167,13 +171,25 @@ export function Setup({
 
   return (
     <Screen>
+      {formOnly ? (
+        <View style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+          <SheetHeader title={t("addProfile")} out="cancel" onOut={onCancel} />
+        </View>
+      ) : null}
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboard }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
-          contentContainerStyle={[styles.center, { paddingTop: insets.top + 28, paddingBottom: (keyboard ? 0 : insets.bottom) + 28, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}
+          contentContainerStyle={[
+            styles.center,
+            { paddingTop: insets.top + 28, paddingBottom: (keyboard ? 0 : insets.bottom) + 28, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 },
+            // Below the header, in line with its word, as in the sheets.
+            formOnly ? { justifyContent: "flex-start", paddingTop: 20, paddingLeft: insets.left + 20, paddingRight: insets.right + 20 } : null,
+          ]}
           keyboardShouldPersistTaps="handled"
         >
-          <Logo />
-          {editing ? (
+          {formOnly ? null : <Logo />}
+          {formOnly ? (
+            <Text style={[styles.small, { color: p.muted }]}>{t("addProfileText")}</Text>
+          ) : editing ? (
             <>
               <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
                 {t("changeAddress")}
@@ -286,7 +302,7 @@ export function Setup({
           <Button title={busy ? t("connecting") : editing ? t("save") : adding ? t("add") : t("connect")} busy={busy} onPress={connect} style={{ marginTop: 16 }} />
           {editing ? (
             <Button title={t("cancel")} kind="secondary" onPress={stopEditing} style={{ marginTop: 10 }} />
-          ) : onCancel ? (
+          ) : onCancel && !formOnly ? (
             <Button title={t("cancel")} kind="secondary" onPress={onCancel} style={{ marginTop: 10 }} />
           ) : null}
         </ScrollView>
