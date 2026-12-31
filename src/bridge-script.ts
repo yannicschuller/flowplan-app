@@ -437,34 +437,56 @@ ${options.platform === "android" ? androidSafeAreas : ""}
     } catch (e) {}
   };
   // Reported once per animation frame at most, and only when something
-  // changed: elementFromPoint ×14 is the most expensive thing the app does.
-  let frame = 0, last = "";
+  // changed. What lies at the edges is the expensive part (elementFromPoint
+  // ×14, the styles of every parent): while something scrolls it is looked at
+  // every LOOK_MS at most, when the page reaches or leaves an end, and once
+  // when it has come to rest.
+  const LOOK_MS = 150;
+  let frame = 0, last = "", edges = null, lookedAt = 0, rest = 0, look = true;${options.platform === "android" ? "\n  let insets = null, measure = true;" : ""}
   const report = () => {${options.platform === "android" ? "\n    showSafeAreas();" : ""}
     reportMotion();
     const page = document.scrollingElement || document.documentElement;
-    const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
-    const data = {
-      type: "edges",
-      top: row(1) || base,
-      bottom: row(innerHeight - 2) || base,
-      scrolls: page.scrollHeight > innerHeight + 2,
-      atTop: page.scrollTop <= 1,
-      atBottom: page.scrollTop + innerHeight >= page.scrollHeight - 2,
-      background: base,
-      // The page keeps clear of the system bars itself (viewport-fit=cover):
-      // the app shows it full screen.
-      cover: /viewport-fit\s*=\s*cover/.test(document.querySelector('meta[name="viewport"]')?.content || ""),${
-        options.platform === "android" ? `
-      insets: safeInsets(),
-      safeAreas,` : ""
-      }
-    };
+    const scrolls = page.scrollHeight > innerHeight + 2;
+    const atTop = page.scrollTop <= 1;
+    const atBottom = page.scrollTop + innerHeight >= page.scrollHeight - 2;
+    if (look || Date.now() - lookedAt >= LOOK_MS || scrolls !== edges.scrolls || atTop !== edges.atTop || atBottom !== edges.atBottom) {
+      const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
+      edges = {
+        top: row(1) || base,
+        bottom: row(innerHeight - 2) || base,
+        scrolls,
+        atTop,
+        atBottom,
+        background: base,
+        // The page keeps clear of the system bars itself (viewport-fit=cover):
+        // the app shows it full screen.
+        cover: /viewport-fit\s*=\s*cover/.test(document.querySelector('meta[name="viewport"]')?.content || ""),
+      };
+      lookedAt = Date.now();
+      look = false;
+    }${
+      options.platform === "android" ? `
+    if (measure || !insets) insets = safeInsets();
+    measure = false;` : ""
+    }
+    const data = { type: "edges", ...edges${options.platform === "android" ? ", insets, safeAreas" : ""} };
     const message = JSON.stringify(data);
     if (message === last) return;
     last = message;
     post(data);
   };
-  const changed = () => {
+  const changed = (event) => {
+    const type = event && event.type;
+    if (type === "scroll") {
+      clearTimeout(rest);
+      rest = setTimeout(changed, LOOK_MS);
+      // A pane inside the page: the page itself stays where it is.
+      if (event.target !== document && !look && Date.now() - lookedAt < LOOK_MS) return;
+    } else {
+      look = true;${options.platform === "android" ? `
+      // The probe makes the page compute its styles again: not with every key.
+      if (type !== "keyup") measure = true;` : ""}
+    }
     if (frame) return;
     frame = requestAnimationFrame(() => { frame = 0; report(); });
   };
