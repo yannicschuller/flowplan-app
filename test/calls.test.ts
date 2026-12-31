@@ -947,6 +947,29 @@ test("session: an answered call goes on, muted, when the microphone may not be u
   assert.deepEqual(ends, []);
 });
 
+test("session: a microphone or camera allowed only after the call, or after the right to speak is gone, goes off again", async () => {
+  for (const over of [{ type: "ended" }, state([{ id: A, speaker: false }, { id: B }])]) {
+    const { network, posts, streams } = fakeNetwork();
+    const asked: ((track: MediaStreamTrack) => void)[] = [];
+    const ask = () => new Promise<MediaStreamTrack>((resolve) => void asked.push(resolve));
+    const { session } = joinWith(network, { media: { microphone: ask, camera: ask, screen: ask } });
+    await tick();
+    streams[0].handlers.message({ type: "ready" });
+    await tick();
+    const camera = session.setCam(true);
+    assert.equal(asked.length, 2, "both questions are open");
+    streams[0].handlers.message(over);
+    await tick();
+    const before = posts.length;
+    const tracks = [fakeTrack("audio"), fakeTrack("video")];
+    tracks.forEach((track, i) => asked[i](track));
+    await camera;
+    await tick();
+    assert.deepEqual(tracks.map((track) => track.stopped), [true, true]);
+    assert.deepEqual([session.snapshot().mic, session.snapshot().cam, posts.length], [false, false, before]);
+  }
+});
+
 test("session: staying on the other device is no failure", async () => {
   const { network } = fakeNetwork();
   const busy = Object.assign(new CallHttpError(409, "Already in this call."), { body: { code: "already_in_call", options: ["add", "transfer"] } });
@@ -978,7 +1001,7 @@ const part = (screen: { elements: () => { type: unknown; props: Record<string, u
   return show(found.type, found.props);
 };
 
-test("a call that failed says why until it is closed, by its button or Android's back", () => {
+test("a call that failed says why until it is closed, by its button or Android's back", async () => {
   const { CallScreen, useCallScreen } = load("../src/screens/Call.tsx") as { CallScreen: unknown; useCallScreen: () => boolean };
   const failed = (error: string) => {
     Object.assign(snap, { state: { phase: "ended", reason: "failed", error, context: null, key: "k", at: 1 }, view: null });
@@ -996,6 +1019,12 @@ test("a call that failed says why until it is closed, by its button or Android's
   assert.deepEqual(part(technical, "Failure").texts(), ["The call could not be joined."]);
   (technical.find("Modal").onRequestClose as () => void)();
   assert.equal(closedFailures, 2);
+  // Closed: until it has slid away it is not the call, with the error once more.
+  const leaving = failed("callError");
+  Object.assign(snap, { state: idle, view: { error: "callError" } });
+  await leaving.give({ open: false });
+  part(leaving, "Failure");
+  assert.equal(leaving.elements().some((each) => (each.type as { name?: string }).name === "InCall"), false);
   // Nothing takes it away by itself.
   assert.match(readFileSync(join(import.meta.dirname, "..", "src/native/calls.ts"), "utf8"), /if \(nextState\.reason !== "failed"\) setTimeout\(/);
 });

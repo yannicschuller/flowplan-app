@@ -216,6 +216,14 @@ export function startCallSession(context: CallContext, given: { id: string; name
     }
     tracks = { audio: null, camera: null, screen: null };
   };
+  // The system's question may outlast the call, or the right to speak: what
+  // it opens then goes off again.
+  const opened = async (asked: Promise<MediaStreamTrack>, picture = false) => {
+    const track = await asked;
+    if (!ended && view.speaker && (!picture || videoAllowed(view.mode))) return track;
+    track.stop();
+    return null;
+  };
 
   // The picture follows whoever speaks, once they did for a moment.
   let louder: string | null = null;
@@ -425,11 +433,13 @@ export function startCallSession(context: CallContext, given: { id: string; name
       if (!stateSeen) await applyState(joined.call);
       if (deps.micOnJoin && view.speaker && !tracks.audio) {
         // Refused, or in use elsewhere: in the call all the same, muted.
-        tracks.audio = await deps.media.microphone().catch((e) => {
+        const track = await opened(deps.media.microphone()).catch((e) => {
           set({ error: told(e) });
           return null;
         });
-        if (tracks.audio) await publish();
+        if (!track) return;
+        tracks.audio = track;
+        await publish();
       }
     } catch (e) {
       finish("failed", told(e));
@@ -462,8 +472,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     },
     setMic: guarded(async (on: boolean) => {
       if (on === !!tracks.audio || (on && !view.speaker)) return;
-      if (on) tracks.audio = await deps.media.microphone();
-      else {
+      if (on) {
+        const track = await opened(deps.media.microphone());
+        if (!track) return;
+        tracks.audio = track;
+      } else {
         tracks.audio?.stop();
         tracks.audio = null;
       }
@@ -471,8 +484,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     }),
     setCam: guarded(async (on: boolean) => {
       if (on === !!tracks.camera || (on && (!view.speaker || !videoAllowed(view.mode)))) return;
-      if (on) tracks.camera = await deps.media.camera(view.facing, view.mode);
-      else {
+      if (on) {
+        const track = await opened(deps.media.camera(view.facing, view.mode), true);
+        if (!track) return;
+        tracks.camera = track;
+      } else {
         tracks.camera?.stop();
         tracks.camera = null;
       }
@@ -484,8 +500,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
       if (!tracks.camera) return;
       if (deps.media.switchCamera) await deps.media.switchCamera(tracks.camera);
       else {
-        const next = await deps.media.camera(facing, view.mode);
-        tracks.camera.stop();
+        const next = await opened(deps.media.camera(facing, view.mode), true);
+        if (!next) return;
+        tracks.camera?.stop();
         tracks.camera = next;
         await publish();
       }
@@ -493,7 +510,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
     setScreen: guarded(async (on: boolean) => {
       if (on === !!tracks.screen || (on && (!view.speaker || !videoAllowed(view.mode)))) return;
       if (on) {
-        const track = await deps.media.screen(view.mode);
+        const track = await opened(deps.media.screen(view.mode), true);
+        if (!track) return;
         // Ended from the system (the notification's stop, the broadcast's).
         track.addEventListener?.("ended", () => {
           if (tracks.screen !== track) return;

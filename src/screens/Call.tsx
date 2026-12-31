@@ -496,7 +496,11 @@ export const useCallScreen = () => useSyncExternalStore(calls.subscribe, () => w
 export function CallScreen({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
   const snap = useCalls();
   const motion = useMotion();
-  const state = snap.state;
+  // On its way out it stays what it was: a failure just closed does not
+  // become the call, and is not said once more.
+  const last = useRef(snap.state);
+  if (open) last.current = snap.state;
+  const state = last.current;
   const view = snap.view;
   const ringingHere = Platform.OS === "android" && state.phase === "ringing";
   const inCall = showsCallScreen(state) && !snap.minimized && state.phase !== "ended";
@@ -505,8 +509,8 @@ export function CallScreen({ open, onDismiss }: { open: boolean; onDismiss: () =
   // In Android's small window the call is drawn by CallPip instead.
   const visible = !pip && open;
   useEffect(() => {
-    if (state.phase === "active") calls.callsSeen = true;
-  }, [state.phase]);
+    if (snap.state.phase === "active") calls.callsSeen = true;
+  }, [snap.state.phase]);
   return (
     <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : failed ? calls.closeFailure() : undefined)} onDismiss={onDismiss} supportedOrientations={["portrait", "landscape"]}>
       <StatusBar style="light" />
