@@ -48,7 +48,7 @@ const alerts: { title: string; buttons: { text: string; onPress?: () => unknown 
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
 // Its state is read anew each time: a stub that is replaced after the first
 // screen was loaded reaches no screen.
-export const phone = { os: "ios" as "ios" | "android", scheme: "light" as "light" | "dark", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+export const phone = { os: "ios" as "ios" | "android", scheme: "light" as "light" | "dark", height: 844, keyboard: 0, settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
   react: { ...react, default: react },
@@ -68,7 +68,14 @@ export const stubs: Record<string, Record<string, unknown>> = {
     NativeModules: {},
     findNodeHandle: () => null,
     useColorScheme: () => phone.scheme,
-    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    useWindowDimensions: () => ({ width: 390, height: phone.height }),
+    // The keyboard opens as a screen starts to listen, if it has a height.
+    Keyboard: {
+      addListener: (event: string, listener: (event: object) => void) => {
+        if (event === "keyboardDidShow" && phone.keyboard) listener({ endCoordinates: { height: phone.keyboard } });
+        return { remove: () => {} };
+      },
+    },
   },
   "expo-status-bar": { StatusBar: "StatusBar" },
   "react-native-safe-area-context": {},
@@ -82,7 +89,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     },
   },
   "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
-  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: () => false },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => phone.keyboard > 0 },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
 registerHooks({
@@ -164,6 +171,8 @@ export function show<P extends object>(component: unknown, first: P) {
       render();
       await screen.settle();
     },
+    // Off the screen: its effects end.
+    leave: () => own.forEach((each) => typeof each.cleanup === "function" && each.cleanup()),
     elements: all,
     find: (type: string) => all().find((each) => each.type === type)!.props,
     // The way out in the sheet's header (SheetHeader.tsx) is found by its word.

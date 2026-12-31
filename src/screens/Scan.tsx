@@ -36,7 +36,7 @@ import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalett
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
-import { SheetHeader } from "./SheetHeader";
+import { Heading, SheetHeader } from "./SheetHeader";
 
 type Choice = CaptureTarget & { inbox?: boolean };
 type Saved = CaptureResult<{ url: string }>;
@@ -213,7 +213,10 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
   return (
     <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <SheetHeader title={t("scanHeading")} out={saved === null ? "cancel" : "done"} onOut={onClose} disabled={busy === "saving"} />
+        {/* The one field here is the search. */}
+        <Heading searching>
+          <SheetHeader title={t("scanHeading")} out={saved === null ? "cancel" : "done"} onOut={onClose} disabled={busy === "saving"} />
+        </Heading>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           <Text style={[styles.small, { color: p.muted }]}>{explain ? t("scanNeedsPlayServices") : t("scanText")}</Text>
           {choices && choices.length ? (

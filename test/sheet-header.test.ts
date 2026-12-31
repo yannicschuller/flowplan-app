@@ -144,6 +144,27 @@ test("shared content: Cancel until it is saved, then Done", async () => {
   alone(screen, "share, saved");
 });
 
+test("a search on a phone in landscape gets the header's room, and gives it back", async () => {
+  const shows = (screen: Screen) => {
+    const { type, props } = screen.elements().find((each) => (each.type as { name?: string }).name === "Heading")!;
+    const heading = show(type, props);
+    heading.leave();
+    return heading.elements().length > 0;
+  };
+  for (const [height, keyboard, room] of [[411, 240, false], [411, 0, true], [844, 300, true]] as const) {
+    Object.assign(phone, { height, keyboard });
+    const at = `${height}, keyboard ${keyboard}`;
+    assert.equal(shows(await open("Scan", { request: {} }, "android")), room, `scan ${at}`);
+    const share = await open("ShareCapture", { request: { kind: "share", content: { subject: "Page", text: "", files: [], skipped: [] } } }, "android");
+    // Not while one types the title.
+    assert.ok(shows(share), `share ${at}`);
+    (share.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: Inbox"))!.props.onPress as () => void)();
+    await share.settle();
+    assert.equal(shows(share), room, `share's search ${at}`);
+  }
+  Object.assign(phone, { height: 844, keyboard: 0 });
+});
+
 test("the settings and the profiles apply at once: Done; a page of the settings has only Back", async () => {
   const closed: string[] = [];
   const shared = { profiles: PROFILES, visible: true, onSwitch: () => {}, onRename: () => {}, onColor: () => {}, onRemove: () => {}, onClose: () => void closed.push("sheet") };

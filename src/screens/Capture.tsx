@@ -56,16 +56,16 @@ import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
 import { systemScreen } from "../native/sheets";
-import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, useOpened, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
 import { captureEntries, captureTargets, entrySearch, matchingTargets, MAX_TARGETS, NO_ENTRIES, searchSettled, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
-import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
+import { LOW_WINDOW } from "../safe-areas";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
-import { SheetHeader } from "./SheetHeader";
+import { Heading, SheetHeader } from "./SheetHeader";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
@@ -889,15 +889,6 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       </SheetBody>
     </Modal>
   );
-}
-
-// The sheet's header and message; away while a search on a phone in landscape
-// needs their room (back with the keyboard gone).
-function Heading({ searching, children }: { searching: boolean; children: React.ReactNode }) {
-  const { height } = useWindowDimensions();
-  const keyboard = useAndroidKeyboard();
-  if (searchNeedsHeading({ platform: Platform.OS, height, keyboard, searching })) return null;
-  return children;
 }
 
 // The running time of a recording ("1:05"), ticking every second.

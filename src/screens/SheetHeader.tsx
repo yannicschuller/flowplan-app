@@ -7,9 +7,10 @@
 // page before. Word and title grow with the system's text only as far as a
 // phone's line holds them, as in the system's own bars.
 import type { Ref } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance } from "react-native";
 import { t } from "../i18n";
-import { usePalette } from "../ui";
+import { searchNeedsHeading } from "../safe-areas";
+import { useAndroidKeyboard, usePalette } from "../ui";
 import { BackIcon } from "./SettingsParts";
 
 // "Abbrechen" beside "Sprachnotiz" on 320 points: from 1.34 on the title breaks
@@ -69,6 +70,16 @@ export function SheetHeader({
       )}
     </View>
   );
+}
+
+// What stays above the list: the header, and quick capture's message. Away
+// while a search on a phone in landscape needs their room (back with the
+// keyboard gone).
+export function Heading({ searching, children }: { searching: boolean; children: React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const keyboard = useAndroidKeyboard();
+  if (searchNeedsHeading({ platform: Platform.OS, height, keyboard, searching })) return null;
+  return children;
 }
 
 const headerStyles = StyleSheet.create({

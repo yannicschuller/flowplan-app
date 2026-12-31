@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CaptureText } from "./CaptureText";
-import { SheetHeader } from "./SheetHeader";
+import { Heading, SheetHeader } from "./SheetHeader";
 import * as ImagePicker from "expo-image-picker";
 import { clearShare, leaveApp, type SharedContent, type SharedFile } from "../../modules/flowplan-android/src";
 import { t } from "../i18n";
@@ -236,7 +236,9 @@ export function ShareCapture({
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <SheetHeader title={fromShare ? t("shareTitle") : t("quickCaptureTitle")} out={done ? "done" : "cancel"} onOut={close} />
+        <Heading searching={picking && !done}>
+          <SheetHeader title={fromShare ? t("shareTitle") : t("quickCaptureTitle")} out={done ? "done" : "cancel"} onOut={close} />
+        </Heading>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           {/* Where it goes */}
           <Pressable
