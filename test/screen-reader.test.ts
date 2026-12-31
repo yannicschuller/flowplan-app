@@ -23,7 +23,9 @@ Object.assign(stubs["react-native"], {
 });
 stubs["react-native-safe-area-context"] = { SafeAreaProvider: "SafeAreaProvider", useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
 stubs["/store"] = { store: { profiles: () => PROFILES, customHeaders: () => [], instanceAccent: () => null, deviceTokenOf: () => "fpd_1" } };
-stubs["/certs/review"] = { CertificateRefused: class extends Error {}, checkServerTrusting: async () => {} };
+// The instance's answer to the address typed.
+const check = { run: async () => {} };
+stubs["/certs/review"] = { CertificateRefused: class extends Error {}, checkServerTrusting: () => check.run() };
 stubs["/native/watch"] = {
   connectProfileWatch: async () => ({ ok: false, reason: "signedOut" }),
   onWatchState: () => ({ remove: () => {} }),
@@ -119,6 +121,23 @@ test("setup: an address that is being changed keeps its form when one is to be a
   assert.ok(screen.button("Save"));
   await screen.press("Cancel");
   assert.equal(screen.header().find((each) => each.props.accessibilityRole === "header")?.props.children, "Add profile");
+});
+
+test("setup: Cancel while the address is checked adds nothing, and says nothing afterwards", async () => {
+  for (const answer of ["fine", "wrong"] as const) {
+    let checked = () => {};
+    check.run = () => new Promise<void>((resolve, reject) => (checked = () => (answer === "fine" ? resolve() : reject(new Error("offline")))));
+    const added: unknown[] = [];
+    const screen = setup({ profiles: PROFILES, add: true, onCancel: () => {}, onConnect: (server: string) => void added.push(server) });
+    await screen.type("Instance address", "https://club.example");
+    await screen.press("Add");
+    await screen.press("Cancel");
+    screen.leave();
+    checked();
+    await screen.settle();
+    assert.deepEqual([added, phone.said], [[], []], answer);
+  }
+  check.run = async () => {};
 });
 
 test("setup: a header that is refused is said, its button and Advanced are named without their signs", async () => {

@@ -125,6 +125,15 @@ export function Setup({
     return () => subscription.remove();
   }, []);
 
+  // Left while the address was still being checked: nothing is added then.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
   // Said with every try: the same error once more is no change on the screen.
   // After the focus, which would talk over it.
   const fail = (text: string) => {
@@ -153,9 +162,11 @@ export function Setup({
       // A certificate the device does not trust is asked about (certs/review.ts).
       const headers = Object.fromEntries(checked.headers.map((header) => [header.name, header.value]));
       await checkServerTrusting(origin, request, headers);
+      if (left.current) return;
       if (editing) onReplace?.(editing.id, origin, name, checked.headers);
       else onConnect(origin, name, checked.headers);
     } catch (e) {
+      if (left.current) return;
       if (e instanceof ProfileError) fail(t("tooManyProfiles", { count: MAX_PROFILES }));
       else if (e instanceof CertificateRefused) fail(t("certRefused", { server: shortServer(origin) }));
       else {
