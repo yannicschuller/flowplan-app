@@ -1007,6 +1007,40 @@ test("session: a microphone or camera allowed only after the call, or after the 
   }
 });
 
+test("session: hung up while the instance still answers the join, or failed after it: the instance hears that this device left", async () => {
+  const left = (posts: { path: string; body: Record<string, unknown> }[]) => posts.filter((p) => p.path === "/api/calls/leave").map((p) => p.body);
+  {
+    const { network, posts, streams } = fakeNetwork();
+    let answer = () => {};
+    const slow = { ...network, post: async (path: string, body: Record<string, unknown>) => (path === "/api/calls/join" && (await new Promise<void>((resolve) => void (answer = resolve))), network.post(path, body)) };
+    const { session, ends } = joinWith(slow);
+    await tick();
+    await session.leave();
+    assert.deepEqual([ends, left(posts)], [[["left", null]], []], "no call to leave yet");
+    answer();
+    await tick();
+    assert.deepEqual([left(posts), streams.length], [[{ call: CALL, client: C }], 0]);
+  }
+  {
+    // Joined, but the connections cannot be made (no WebRTC, no room).
+    const { network, posts } = fakeNetwork();
+    const { ends } = joinWith(network, { transport: () => Promise.reject(new Error("no room")) });
+    await tick();
+    assert.deepEqual([ends, left(posts)], [[["failed", "callError"]], [{ call: CALL, client: C }]]);
+  }
+  {
+    // The microphone runs, only its announcement failed: no reason to throw anybody out.
+    const { network, streams } = fakeNetwork();
+    const { session, ends } = joinWith({ ...network, post: (path, body) => (path === "/api/calls/media" ? Promise.reject(new CallHttpError(502, "HTTP 502")) : network.post(path, body)) });
+    await tick();
+    streams[0].handlers.message({ type: "ready" });
+    await tick();
+    await tick();
+    assert.deepEqual([ends, session.snapshot().status, session.snapshot().mic, session.snapshot().error], [[], "joined", true, "callError"]);
+    await session.leave();
+  }
+});
+
 test("session: staying on the other device is no failure", async () => {
   const { network } = fakeNetwork();
   const busy = Object.assign(new CallHttpError(409, "Already in this call."), { body: { code: "already_in_call", options: ["add", "transfer"] } });
@@ -1328,6 +1362,31 @@ test("a second ring in a call: accepted it takes over, also after the first was 
   await phone.event("onEnd", { key: C });
   assert.equal(phone.phase(), "active");
   assert.deepEqual(phone.since("asked"), ["decline"]);
+});
+
+test("hung up while a ring's ticket is still being answered: the call is not joined behind the person's back", async (t) => {
+  for (const [how, phaseAfter] of [["app", "ended"], ["system", "ended"], ["next call", "active"]] as const) {
+    t.mock.timers.reset();
+    const phone = startManager(t);
+    let answered = () => {};
+    const answer = native.answers.answer;
+    native.answers.answer = () => new Promise((resolve) => void (answered = () => resolve(answer() as { body: unknown })));
+    await phone.event("onRing", nativeRing(CALL, DM, "b"));
+    await phone.event("onAnswer", { key: CALL });
+    assert.equal(phone.phase(), "joining");
+    if (how === "app") await phone.calls.leave();
+    else if (how === "system") await phone.event("onEnd", { key: CALL });
+    else {
+      phone.calls.joinFromPage({ kind: "direct", id: B, token: `fpc_${"c".repeat(40)}` });
+      await settle();
+      await phone.hear('data: {"type":"ready"}\n\n');
+    }
+    const before = [phone.phase(), phone.since("asked").filter((line) => line === "join").length, native.microphones.length];
+    assert.deepEqual(before, how === "next call" ? [phaseAfter, 1, 1] : [phaseAfter, 0, 0]);
+    answered();
+    await settle();
+    assert.deepEqual([phone.phase(), phone.since("asked"), native.microphones.length], [phaseAfter, [], before[2]]);
+  }
 });
 
 test("Android: a ring nobody answers is missed, one declined is declined; only the no reaches the instance", async (t) => {

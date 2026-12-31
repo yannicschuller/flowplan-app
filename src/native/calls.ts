@@ -483,14 +483,18 @@ class CallManager {
   private async joinRing(ring: Ring | null) {
     if (!ring || !this.origin) return this.dispatch({ type: "ended", reason: "failed", error: "signedOut", now: Date.now() });
     const origin = this.origin;
+    // Hung up, or another call meanwhile: this one is not joined any more.
+    const joining = this.state;
+    const over = () => this.state !== joining;
     let context = ring.context;
     try {
       // The ring's ticket for a call token of this installation (no web view).
       const device = store.deviceToken();
       const answered = ring.ticket && device ? await redeemTicket(origin, ring.ticket) : null;
-      if (answered && device) return this.startSession(answered.context, "ring", await callNetwork(origin, { token: answered.token, device }));
-      // An older instance: through the page.
-      const network = await callNetwork(origin, null);
+      // Without an answer: an older instance, through the page.
+      const network = await callNetwork(origin, answered && device ? { token: answered.token, device } : null);
+      if (over()) return;
+      if (answered) return this.startSession(answered.context, "ring", network);
       // An older instance names only the conversation: which call runs there.
       if (!context)
         for (const candidate of ring.candidates) {
@@ -500,10 +504,11 @@ class CallManager {
             break;
           }
         }
+      if (over()) return;
       if (!context) return this.dispatch({ type: "ended", reason: "remote", now: Date.now() });
       this.startSession(context, "ring", network);
     } catch (e) {
-      this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() });
+      if (!over()) this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() });
     }
   }
 
@@ -527,9 +532,10 @@ class CallManager {
     if (this.session) void this.leave();
     this.dispatch({ type: "join", context, from, now: Date.now() });
     const origin = this.origin;
+    const joining = this.state;
     void callNetwork(origin, credentials).then(
-      (network) => this.startSession(context, from, network),
-      (e) => this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() }),
+      (network) => this.state === joining && this.startSession(context, from, network),
+      (e) => this.state === joining && this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() }),
     );
     return true;
   }

@@ -238,6 +238,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
     speakerTimer = id && id !== view.speaking ? setTimer(() => set({ speaking: id }), SPEAKER_HOLD_MS) : null;
   }
 
+  // The others no longer see this device in the call (else for up to 70 s).
+  const sayLeft = (id: string) => deps.network.post("/api/calls/leave", { call: id, client }).catch(() => {});
+
   function finish(reason: SessionEnd, error: string | null = null) {
     if (ended) return;
     ended = true;
@@ -385,8 +388,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
   async function join() {
     try {
       const rawJoined = await joinAnswer();
-      if (ended) return;
       const joined = parseJoined(rawJoined);
+      // Hung up while the instance answered: for it, this device joined.
+      if (ended) return void (joined && (await sayLeft(joined.call.id)));
       if (!joined) throw new Error("answer");
       callId = joined.call.id;
       // Who this is: the join's answer, else what the caller knew, else asked.
@@ -439,9 +443,10 @@ export function startCallSession(context: CallContext, given: { id: string; name
         });
         if (!track) return;
         tracks.audio = track;
-        await publish();
+        await publish().catch((e) => set({ error: told(e) }));
       }
     } catch (e) {
+      if (callId && !ended) void sayLeft(callId);
       finish("failed", told(e));
     }
   }
@@ -468,7 +473,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
     async leave() {
       const id = callId;
       finish("left");
-      if (id) await deps.network.post("/api/calls/leave", { call: id, client }).catch(() => {});
+      if (id) await sayLeft(id);
     },
     setMic: guarded(async (on: boolean) => {
       if (on === !!tracks.audio || (on && !view.speaker)) return;
