@@ -70,6 +70,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
   },
   "expo-status-bar": { StatusBar: "StatusBar" },
   "react-native-safe-area-context": {},
+  "react-native-svg": { default: "Svg", Circle: "Circle", Line: "Line", Path: "Path", Rect: "Rect" },
   "expo-localization": { getLocales: () => [{ languageTag: "en-GB", languageCode: "en" }], getCalendars: () => [] },
   "expo-file-system": {
     File: class {
@@ -141,6 +142,13 @@ export function show<P extends object>(component: unknown, first: P) {
     walk(tree, (each) => found.push(each));
     return found;
   };
+  // The header is drawn without hooks: only its elements.
+  const inHeader = () => {
+    const own = all().find((each) => (each.type as { name?: string }).name === "SheetHeader");
+    const found: Element[] = [];
+    if (own) walk((own.type as (props: unknown) => unknown)(own.props), (each) => found.push(each));
+    return found;
+  };
   const screen = {
     // The promises that are through, and what they changed.
     async settle() {
@@ -156,7 +164,10 @@ export function show<P extends object>(component: unknown, first: P) {
     },
     elements: all,
     find: (type: string) => all().find((each) => each.type === type)!.props,
-    button: (title: string) => all().find((each) => each.props.title === title)?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    // The way out in the sheet's header (SheetHeader.tsx) is found by its word.
+    button: (title: string) =>
+      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    header: inHeader,
     async press(title: string) {
       const button = screen.button(title);
       if (!button || button.disabled) throw new Error(`no button "${title}"`);

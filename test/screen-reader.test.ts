@@ -22,7 +22,6 @@ Object.assign(stubs["react-native"], {
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
 });
 stubs["react-native-safe-area-context"] = { SafeAreaProvider: "SafeAreaProvider", useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
-stubs["react-native-svg"] = { default: "Svg", Circle: "Circle", Line: "Line", Path: "Path", Rect: "Rect" };
 stubs["/store"] = { store: { profiles: () => PROFILES, customHeaders: () => [], instanceAccent: () => null, deviceTokenOf: () => "fpd_1" } };
 stubs["/certs/review"] = { CertificateRefused: class extends Error {}, checkServerTrusting: async () => {} };
 stubs["/native/watch"] = {
@@ -47,7 +46,8 @@ const titles = (screen: Screen) =>
     .elements()
     .filter((each) => each.props.accessibilityRole === "header")
     .map((each) => each.props.children);
-const style = (props: Props) => Object.assign({}, ...[props.style].flat(3).filter(Boolean)) as { minHeight?: number; minWidth?: number };
+const style = (props: Props) =>
+  Object.assign({}, ...[typeof props.style === "function" ? props.style({ pressed: false }) : props.style].flat(3).filter(Boolean)) as { minHeight?: number; minWidth?: number };
 // The button around this text.
 const around = (screen: Screen, text: string) => {
   const found = screen.elements().find((each) => each.type === "Pressable" && (each.props.children as { props?: Props } | null)?.props?.children === text);
@@ -113,7 +113,7 @@ test("setup: a header that is refused is said, its button and Advanced are named
 test("profiles: Done and Save are as large as a finger needs", async () => {
   const { ProfileSwitcher } = load("../src/screens/ProfileSwitcher.tsx");
   const switcher = show(ProfileSwitcher, { visible: true, profiles: PROFILES, onSwitch: () => {}, onRemove: () => {}, onAdd: () => {}, onManage: () => {}, onClose: () => {}, onDismiss: () => {} } as Props);
-  finger(around(switcher, "Done"));
+  finger(switcher.button("Done") as Props);
   const { ProfileList } = load("../src/screens/Profiles.tsx");
   const profiles = show(ProfileList, { ...PROFILES, onSwitch: () => {}, onRename: () => {} } as Props);
   (profiles.elements().find((each) => each.props.accessibilityLabel === "Rename: Work")!.props.onPress as () => void)();

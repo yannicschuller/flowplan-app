@@ -36,6 +36,7 @@ import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalett
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
+import { SheetHeader } from "./SheetHeader";
 
 type Choice = CaptureTarget & { inbox?: boolean };
 type Saved = CaptureResult<{ url: string }>;
@@ -212,13 +213,8 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
   return (
     <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
+        <SheetHeader title={t("scanHeading")} out={saved === null ? "cancel" : "done"} onOut={onClose} disabled={busy === "saving"} />
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
-              {t("scanHeading")}
-            </Text>
-            <Button title={saved === null ? t("cancel") : t("done")} kind="secondary" onPress={onClose} disabled={busy === "saving"} />
-          </View>
           <Text style={[styles.small, { color: p.muted }]}>{explain ? t("scanNeedsPlayServices") : t("scanText")}</Text>
           {choices && choices.length ? (
             <>

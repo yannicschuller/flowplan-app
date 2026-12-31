@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CaptureText } from "./CaptureText";
+import { SheetHeader } from "./SheetHeader";
 import * as ImagePicker from "expo-image-picker";
 import { clearShare, leaveApp, type SharedContent, type SharedFile } from "../../modules/flowplan-android/src";
 import { t } from "../i18n";
@@ -235,14 +236,8 @@ export function ShareCapture({
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
+        <SheetHeader title={fromShare ? t("shareTitle") : t("quickCaptureTitle")} out={done ? "done" : "cancel"} onOut={close} />
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
-              {fromShare ? t("shareTitle") : t("quickCaptureTitle")}
-            </Text>
-            <Button title={done ? t("done") : t("cancel")} kind="secondary" onPress={close} />
-          </View>
-
           {/* Where it goes */}
           <Pressable
             accessibilityRole="button"
@@ -250,7 +245,7 @@ export function ShareCapture({
             accessibilityState={{ expanded: picking && !done }}
             disabled={done || !choices.length}
             onPress={() => setPicking((value) => !value)}
-            style={{ flexDirection: "row", alignItems: "center", backgroundColor: p.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, marginTop: 4 }}
+            style={{ flexDirection: "row", alignItems: "center", backgroundColor: p.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}
           >
             <View style={{ flex: 1 }}>
               <Text style={[styles.small, { color: p.muted }]}>{t("configTarget")}</Text>

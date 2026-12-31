@@ -65,6 +65,7 @@ import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMi
 import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
+import { SheetHeader } from "./SheetHeader";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
@@ -744,15 +745,10 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <Heading searching={searching}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4, marginBottom: 0 }]} accessibilityRole="header">
-              {heading}
-            </Text>
-            <Button title={t("close")} kind="secondary" onPress={close} />
-          </View>
+          <SheetHeader title={heading} out="close" onOut={close} />
           {/* Above the keyboard, whatever is scrolled. */}
           {message ? (
-            <View style={{ marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: good ? p.brand : p.line, backgroundColor: p.card }}>
+            <View style={{ marginTop: 12, marginHorizontal: 20, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: good ? p.brand : p.line, backgroundColor: p.card }}>
               <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLabel={message}>
                 {good ? `✓ ${message}` : message}
               </Text>
@@ -778,7 +774,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
             </View>
           ) : null}
         </Heading>
-        <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Reveal.Provider value={inSheet}>
             <View ref={content} collapsable={false}>
               {target || choosing ? (
@@ -895,13 +891,13 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   );
 }
 
-// The sheet's title, Close and message; away while a search on a phone in
-// landscape needs their room (back with the keyboard gone).
+// The sheet's header and message; away while a search on a phone in landscape
+// needs their room (back with the keyboard gone).
 function Heading({ searching, children }: { searching: boolean; children: React.ReactNode }) {
   const { height } = useWindowDimensions();
   const keyboard = useAndroidKeyboard();
   if (searchNeedsHeading({ platform: Platform.OS, height, keyboard, searching })) return null;
-  return <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>{children}</View>;
+  return children;
 }
 
 // The running time of a recording ("1:05"), ticking every second.
