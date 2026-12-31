@@ -1,5 +1,7 @@
 Novedades:
-• Los ajustes de la app están más ordenados: una página de inicio breve con tus perfiles y el bloqueo de la app, y una página propia para notificaciones, calendarios, widgets y Watch, la copia sin conexión y más.
-• La hora y la batería se leen siempre bien en la app, en modo claro y oscuro.
-• Las notificaciones y la copia sin conexión ya no se quedan bloqueadas si el sistema no responde.
-• Al conectar, el mensaje de error desaparece en cuanto cambias la dirección.
+• Captura rápida: guarda directamente en un registro existente de una base de datos, elige una plantilla y rellena las propiedades al momento (servidor 0.17.1 o posterior).
+• La captura rápida conserva tu texto, incluso si la cierras.
+• Bloqueo de la app: la app pide Face ID o la huella una sola vez.
+• Los enlaces a otra instancia de Flowplan se abren en el perfil correspondiente.
+• El correo nuevo también se comprueba en segundo plano, y puedes elegir el espacio de los calendarios del dispositivo (servidor 0.17.1 o posterior).
+• El portugués de Brasil ya es un idioma propio.

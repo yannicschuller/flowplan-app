@@ -1,5 +1,7 @@
 What's new:
-• App settings are tidied up: a short start page with your profiles and the app lock, and a page of its own for notifications, calendars, widgets & Watch, the offline copy and more.
-• The time and battery are always easy to read in the app, in light and dark mode.
-• Notifications and the offline copy no longer get stuck when the system does not answer.
-• When connecting, the error message disappears as soon as you change the address.
+• Quick capture: save straight into an existing database record, choose a template and fill in properties right away (server 0.17.1 or later).
+• Quick capture keeps your text, even when you close it.
+• App lock: the app asks for Face ID or your fingerprint only once.
+• Links to another Flowplan instance open in the matching profile.
+• New mail is checked in the background too, and you can choose the space for device calendars (server 0.17.1 or later).
+• Brazilian Portuguese is now a language of its own.

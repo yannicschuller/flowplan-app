@@ -1,5 +1,7 @@
 Nouveautés :
-• Les réglages de l’app sont mieux rangés : une courte page d’accueil avec vos profils et le verrouillage de l’app, puis une page pour les notifications, les calendriers, les widgets et la Watch, la copie hors ligne, etc.
-• L’heure et la batterie restent toujours lisibles dans l’app, en mode clair comme en mode sombre.
-• Les notifications et la copie hors ligne ne restent plus bloquées lorsque le système ne répond pas.
-• Lors de la connexion, le message d’erreur disparaît dès que vous modifiez l’adresse.
+• Capture rapide : enregistrez directement dans une entrée existante d’une base de données, choisissez un modèle et remplissez aussitôt les propriétés (serveur 0.17.1 ou ultérieur).
+• La capture rapide conserve votre texte, même si vous la fermez.
+• Verrouillage de l’app : l’app ne demande Face ID ou votre empreinte qu’une seule fois.
+• Les liens vers une autre instance Flowplan s’ouvrent dans le profil correspondant.
+• Les nouveaux e-mails sont aussi vérifiés en arrière-plan, et vous pouvez choisir l’espace des calendriers de l’appareil (serveur 0.17.1 ou ultérieur).
+• Le portugais du Brésil est désormais une langue à part entière.
