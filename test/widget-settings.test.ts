@@ -92,6 +92,7 @@ test("a widget with all it takes: the count beside the title, the other boxes of
   await properties.tap("Property 3");
   assert.equal(properties.heading(), "Properties (3 of 3)");
   assert.deepEqual(properties.rows().map((row) => Boolean(row.disabled)), [false, false, false, true, true]);
+  assert.deepEqual(properties.rows().map((row) => (row.style as { opacity: number }).opacity < 1), [false, false, false, true, true], "and looks it");
   for (const row of properties.rows().slice(3)) {
     assert.deepEqual(row.accessibilityState, { checked: false, disabled: true });
     assert.equal(row.accessibilityHint, "At most 3. Untick one first.");
@@ -186,6 +187,13 @@ test("Cancel and Save stay in a bar below the lists, above the keyboard and the 
   phone.keyboard(0);
   await screen.settle();
   assert.deepEqual(room(), [insets.top, insets.bottom]);
+  // The search one types in goes to the top of what is left above them.
+  const scrolled: unknown[] = [];
+  const { ref, children: lists } = screen.find("ScrollView") as { ref: { current: unknown }; children: { props: { value: { reveal: (field: unknown) => void }; children: { props: { ref: { current: unknown } } } } } };
+  ref.current = { scrollTo: (to: unknown) => void scrolled.push(to) };
+  lists.props.children.props.ref.current = "lists";
+  lists.props.value.reveal({ measureLayout: (within: unknown, done: (x: number, y: number) => void) => void (within === "lists" && done(0, 300)) });
+  assert.deepEqual(scrolled, [{ y: 292 }]);
   // A box or the bar works at the first touch while one searches.
   assert.equal(screen.find("ScrollView").keyboardShouldPersistTaps, "handled");
   await screen.press("Cancel");
