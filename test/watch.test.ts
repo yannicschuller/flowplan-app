@@ -344,7 +344,8 @@ test("the watch says saved or sent only once the instance took it, else what it 
 test("the watch: a recording that cannot start says so; what goes on on the iPhone says how", () => {
   const capture = read("plugins/watch/app/WatchCaptureView.swift");
   const begin = capture.slice(capture.indexOf("private func begin()"), capture.indexOf("nonisolated", capture.indexOf("private func begin()")));
-  assert.equal(begin.match(/failed = true/g)?.length, 2, "refused by the recorder, and an error");
+  // Refused by the recorder, and an error: other apps get their sound back.
+  assert.equal(begin.match(/failed = true\s*try\? session\.setActive\(false\)/g)?.length, 2);
   assert.match(begin, /^private func begin\(\) \{\s*failed = false/);
   assert.match(capture, /if recorder\.failed \{\s*Text\(L\("The recording could not start\./);
   const app = read("plugins/watch/app/FlowplanWatchApp.swift");

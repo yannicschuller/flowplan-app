@@ -113,6 +113,7 @@ final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
       recorder.delegate = self
       guard recorder.record(forDuration: 300) else {
         failed = true
+        try? session.setActive(false)
         return
       }
       self.recorder = recorder
@@ -122,6 +123,7 @@ final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
     } catch {
       recording = false
       failed = true
+      try? session.setActive(false)
     }
   }
 
