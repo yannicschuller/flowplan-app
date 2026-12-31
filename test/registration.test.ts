@@ -125,3 +125,19 @@ test("App.tsx registers through it, with what is remembered", () => {
   assert.match(app, /known: \(\) => approvalVerifier\(profile\.id\)/);
   assert.doesNotMatch(app, /await (?:pushFields|prepareApprovalKey)\(/);
 });
+
+// Round 5, P-07: with its token refused (cleared by refresh) but the same
+// fields sent before, the device never registered again: "open and sign in"
+// until the app's next start. App.tsx has no test of its own.
+test("a device without a token registers again although nothing it sends changed", () => {
+  const app = readFileSync(join(import.meta.dirname, "..", "src", "App.tsx"), "utf8");
+  assert.match(app, /if \(registered\.current === key && store\.deviceToken\(\)\) \{/);
+});
+
+test("an open capture sheet asks again once a registration brought a new token", () => {
+  const read = (path: string) => readFileSync(join(import.meta.dirname, "..", "src", path), "utf8");
+  assert.match(read("App.tsx"), /<Capture [^>]*registrations=\{registrations\}/);
+  const sheet = read("screens/Capture.tsx");
+  assert.match(sheet, /useEffect\(askAgain, \[registrations, askAgain\]\)/);
+  assert.match(sheet, /\[request, retry\]\)/);
+});

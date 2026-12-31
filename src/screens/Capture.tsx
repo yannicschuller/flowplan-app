@@ -88,7 +88,7 @@ const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
-export function Capture({ request, onClose, onOpen }: { request: CaptureRequest | null; onClose: () => void; onOpen: (path: string) => void }) {
+export function Capture({ request, registrations, onClose, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -192,6 +192,18 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     return () => leaving.remove();
   }, [keepDraft]);
 
+  // Refused with the device token of before, or none there yet: the page is
+  // just registering this device (every start of the app, a profile switch).
+  // Asked again with the new token, unless something is under way (P-07).
+  const refused = useRef(false);
+  const [retry, setRetry] = useState(0);
+  const underWay = useRef(false);
+  underWay.current = busy || !!recordingSince;
+  const askAgain = useCallback(() => {
+    if (refused.current && !chose.current && !underWay.current && connection()) setRetry((value) => value + 1);
+  }, []);
+  useEffect(askAgain, [registrations, askAgain]);
+
   // The target: the widget's; else where the sheet saved last (at once, also
   // offline), else the person's capture default. The choices load alongside.
   useEffect(() => {
@@ -228,6 +240,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setTarget(remembered);
     if (kept && !before) setMessage(t("captureDraft"));
     const target = connection();
+    refused.current = !target;
     if (!target) {
       setMessage(t("widgetSignIn"));
       return keepDraft;
@@ -248,6 +261,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       setChoosing(next === "choose");
       setPicking(next === "choose");
     };
+    // The session ended, or only this token: is there a newer one already?
+    const signedOut = () => {
+      refused.current = true;
+      if (connection()?.token !== target.token) askAgain();
+    };
     // Whether the instance reads the shorthand (flowplan#1120): asked once.
     if (request.mode === "note" || request.mode === "task")
       void captureParse(target, "-", localDay()).then((result) => {
@@ -256,6 +274,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (!remembered)
       void widgetData(target, [{ id: "capture", kind: "capture", config: request.target ? { targetId: request.target } : {} }], { today: localDay(), zone: timeZone() }).then((result) => {
         if (!current) return;
+        if (!result.ok && "signedOut" in result) signedOut();
         const answer = result.ok ? result.value.get("capture") : null;
         const data = answer?.ok ? (answer.data.target as { id?: string; name?: string; kind?: string } | null) : null;
         if (data?.id) {
@@ -271,11 +290,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         else if (result.ok) {
           noDefault = true;
           askTarget();
-        } else setMessage(t("widgetOffline"));
+        } else setMessage(t("signedOut" in result ? "widgetSignIn" : "widgetOffline"));
       });
     void captureTargets(target).then((result) => {
       if (!current) return;
       if (!result.ok) {
+        if ("signedOut" in result) signedOut();
         // Not loaded: the ones from last time, if any. An instance from
         // before the list (404) has only the default.
         list ??= "status" in result && result.status === 404 ? [] : null;
@@ -294,7 +314,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       // Closed (Close, Android's back, the app lock): what was typed stays.
       keepDraft();
     };
-  }, [request]);
+  }, [request, retry]);
 
   // The captures waiting on this device; the one kept here arrived: "Saved to".
   useEffect(() => {

@@ -189,6 +189,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const [lockOn, setLockOn] = useState(store.appLock());
   const [appState, setAppState] = useState<AppStateStatus>((AppState.currentState as AppStateStatus | null) || "active");
   const [signedIn, setSignedIn] = useState(!!store.deviceToken());
+  // Counts the registrations: each brings a new device token and ends the old
+  // one, which an open capture sheet may just have asked with (P-07).
+  const [registrations, setRegistrations] = useState(0);
   const [pushAvailable, setPushAvailable] = useState(true);
   // The capture screen (widgets, controls, Siri, quick actions).
   const [capture, setCapture] = useState<CaptureRequest | null>(null);
@@ -315,6 +318,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
 
   // switchTo (below) for the links into the app, always the current one.
   const switchToRef = useRef((_id: string) => {});
+  const registerRef = useRef(async () => {});
   const appLink = useCallback(
     (link: string) => {
       if (link.startsWith("flowplan://sign-in")) return shell.current?.signInLink(link);
@@ -490,7 +494,13 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         // The person's time format, asked again after a few minutes; the
         // device's clock when it changed.
         followPersonClocks();
-        if (store.deviceToken()) void refresh().then((result) => "signedOut" in result && setSignedIn(false));
+        if (store.deviceToken())
+          void refresh().then((result) => {
+            if (!("signedOut" in result)) return;
+            setSignedIn(false);
+            // The page may still be signed in: a new token, or its "signed out".
+            void registerRef.current();
+          });
         void retryPushOff();
         void syncWidgetPush();
         void syncDeviceCalendars();
@@ -633,10 +643,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       // not a reason to register again.
       const { liveActivityRelayTokens: _live, liveActivityLabels: _labels, ...lasting } = push;
       const key = `${server}|${JSON.stringify(lasting)}|${approvalKey ?? ""}`;
-      if (registered.current === key) {
+      // Without a token this device has to register again, whatever it sent
+      // last: skipped, it stayed signed out until the app's next start (P-07).
+      if (registered.current === key && store.deviceToken()) {
         // The late answer only says that the relay waits for the sign-in,
         // which the instance has confirmed meanwhile.
-        if (pending && store.deviceToken()) {
+        if (pending) {
           relayPending.current = false;
           void register();
         }
@@ -672,6 +684,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       log,
     ).catch((error) => log(errorText(error)));
   }, [server, signedOut]);
+  registerRef.current = register;
 
   // A new APNs / FCM token, or new Live Activity tokens: registered again.
   useEffect(() => {
@@ -717,6 +730,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             // the phone itself (local-reminders.ts).
             setLocalRemindersWanted(body.push !== true);
             setSignedIn(true);
+            setRegistrations((value) => value + 1);
             setPushAvailable(body.pushAvailable !== false);
             // A new sign-in: that person's time format (flowplan#1276).
             followPersonClocks();
@@ -1179,7 +1193,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onDismiss={switcherGone}
         />
       ) : null}
-      {server ? <Capture request={locked ? null : capture} onClose={() => setCapture(null)} onOpen={open} /> : null}
+      {server ? <Capture request={locked ? null : capture} registrations={registrations} onClose={() => setCapture(null)} onOpen={open} /> : null}
       {server ? <ShareCapture request={locked ? null : shareRequest} onClose={() => setShareRequest(null)} onOpen={open} /> : null}
       {server ? <Scan request={locked ? null : scan} onClose={() => setScan(null)} onOpen={open} /> : null}
       {server ? (
