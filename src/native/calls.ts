@@ -343,6 +343,8 @@ class CallManager {
     if (origin === this.origin) return;
     // Another profile: a running call ends (its session belongs to the old instance).
     if (this.origin && this.session) void this.leave();
+    // So does a ring of the old one: its ticket is not for the new instance.
+    if (this.origin && this.state.phase === "ringing") this.dispatch({ type: "ringTimeout", key: this.state.key, now: Date.now() });
     this.origin = origin;
   }
 
@@ -366,6 +368,11 @@ class CallManager {
         case "reportOutgoing":
           reportOutgoing(effect.key, effect.title, false);
           break;
+        case "reportAnswered":
+          // Android: answered on the app's own screen, the phone rings no
+          // longer. CallKit is where an iPhone answers, it knows.
+          if (Platform.OS === "android") reportConnected(effect.key);
+          break;
         case "reportConnected":
           reportConnected(effect.key);
           break;
@@ -388,6 +395,8 @@ class CallManager {
     // Android: over the lock screen only while a call rings or runs.
     if (Platform.OS === "android" && (prev.phase === "idle" || prev.phase === "ended") !== (nextState.phase === "idle" || nextState.phase === "ended"))
       setOverLockScreen(nextState.phase !== "idle" && nextState.phase !== "ended");
+    // A ring that waited for this call's end gets the whole screen.
+    if (nextState.phase === "ringing") this.minimized = false;
     if (nextState.phase === "ended") {
       this.minimized = false;
       // Why it failed stays until the person closes it.
@@ -424,20 +433,24 @@ class CallManager {
   accept(key?: string, extra?: NativeRing) {
     // Answered before the ring reached JavaScript (a cold start from CallKit).
     if (this.state.phase !== "ringing" && extra && parseRing({ ...extra, type: "call" })) this.ring({ ...extra });
+    const before = this.state;
     this.dispatch({ type: "accept", key, now: Date.now() });
     const s = this.state;
-    if (s.phase !== "joining" || s.from !== "ring") {
+    if (s === before || s.phase !== "joining") {
       // Nothing rings here any more (over, or another instance's): the system's call ends.
-      if (key && s.phase !== "active" && s.phase !== "reconnecting") reportEnded(key, "failed");
+      if (key && !this.runs(key)) reportEnded(key, "failed");
       return;
     }
     if (this.ringTimer) clearTimeout(this.ringTimer);
+    // Answered while in another call: that one is left.
+    void this.endSession();
     void this.joinRing(s.ring);
   }
 
   decline(key?: string) {
     const s = this.state;
-    const ring = s.phase === "ringing" && (!key || key === s.key) ? s.ring : null;
+    const rings = s.phase === "ringing" ? s.ring : s.phase === "active" || s.phase === "reconnecting" ? s.waiting : null;
+    const ring = rings && (!key || key === ringKey(rings)) ? rings : null;
     this.dispatch({ type: "decline", key, now: Date.now() });
     // The instance hears it (its ticket): the person's other devices stop
     // ringing, the caller sees the "no".
@@ -453,10 +466,15 @@ class CallManager {
     this.dispatch({ type: "ringEnded", key: end.call, reason: end.reason, now: Date.now() });
   }
 
-  private systemEnded(key: string) {
+  // Whether the system's `key` is the call this phone is in (or joining).
+  private runs(key: string) {
     const s = this.state;
-    if (s.phase === "ringing" && s.key === key) return this.decline(key);
-    if ((s.phase === "active" || s.phase === "reconnecting" || s.phase === "joining") && s.key === key) void this.leave();
+    return (s.phase === "active" || s.phase === "reconnecting" || s.phase === "joining") && s.systemKey === key;
+  }
+
+  private systemEnded(key: string) {
+    if (this.runs(key)) void this.leave();
+    else this.decline(key);
   }
 
   private async joinRing(ring: Ring | null) {
@@ -514,8 +532,9 @@ class CallManager {
   }
 
   private startSession(context: CallContext, from: JoinedFrom, network: CallNetwork) {
-    this.session?.leave().catch(() => {});
-    const key = contextKey(context);
+    void this.endSession();
+    // The system's key of this call, for as long as the session lives.
+    const key = this.state.phase === "joining" ? this.state.systemKey : contextKey(context);
     const session = startCallSession(context, null, {
       network,
       media,
@@ -573,7 +592,7 @@ class CallManager {
     const kinds: ("microphone" | "camera")[] = [];
     if (view?.mic) kinds.push("microphone");
     if (view?.cam) kinds.push("camera");
-    startCallService(s.key, view?.call?.people.filter((p) => p.id !== view.self.id).map((p) => p.name).join(", ") ?? "", kinds);
+    startCallService(s.systemKey, view?.call?.people.filter((p) => p.id !== view.self.id).map((p) => p.name).join(", ") ?? "", kinds);
     setAutoPictureInPicture(this.pictured(view));
   }
 
@@ -582,9 +601,16 @@ class CallManager {
   private pictured = (view: SessionView | null) => !!view?.video && videoAllowed(view.mode);
 
   async leave() {
+    const left = this.endSession();
+    this.dispatch({ type: "leave", now: Date.now() });
+    await left;
+  }
+
+  // The session ends on its own: what it still says no longer moves the
+  // state, which belongs to the next call by then.
+  private async endSession() {
     const session = this.session;
     this.session = null;
-    this.dispatch({ type: "leave", now: Date.now() });
     await session?.leave().catch(() => {});
   }
 

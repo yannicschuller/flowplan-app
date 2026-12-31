@@ -3,7 +3,7 @@
 // instance (native with a call token, the page proxy), the session
 // with fake network, media and transport, the WebRTC mesh with fake peer
 // connections, and the audio routes.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -120,11 +120,12 @@ test("machine: ring → accept → joined → lost → back → leave", () => {
   const ringing = s;
   s = next(s, { type: "accept", now: 3 });
   assert.equal(s.phase, "joining");
-  assert.deepEqual(systemEffects(ringing, s), [{ kind: "foreground", on: true }], "CallKit reported the call already");
+  assert.deepEqual(systemEffects(ringing, s), [{ kind: "reportAnswered", key: CALL }, { kind: "foreground", on: true }], "the system reported the call already");
   const joining = s;
   s = next(s, { type: "joined", context: { kind: "direct", id: DM }, callId: CALL, now: 4 });
   assert.equal(s.phase, "active");
-  assert.deepEqual(systemEffects(joining, s), [{ kind: "reportConnected", key: `direct:${DM}` }]);
+  assert.deepEqual([s.phase === "active" && s.key, s.phase === "active" && s.systemKey], [`direct:${DM}`, CALL]);
+  assert.deepEqual(systemEffects(joining, s), [], "the system counts from the answer");
   s = next(s, { type: "lost", now: 5 });
   assert.equal(s.phase, "reconnecting");
   s = next(s, { type: "back", now: 6 });
@@ -133,7 +134,7 @@ test("machine: ring → accept → joined → lost → back → leave", () => {
   s = next(s, { type: "leave", now: 7 });
   assert.deepEqual(s.phase === "ended" && s.reason, "left");
   assert.deepEqual(systemEffects(active, s), [
-    { kind: "reportEnded", key: `direct:${DM}`, reason: "local" },
+    { kind: "reportEnded", key: CALL, reason: "local" },
     { kind: "foreground", on: false },
   ]);
   assert.ok(!showsCallScreen(s));
@@ -166,7 +167,10 @@ test("machine: joining from the page reports an outgoing call; a second ring wai
   // Accepting the waiting one leaves the page's call.
   const switched = next(waiting, { type: "accept", key: CALL, now: 4 });
   assert.equal(switched.phase, "joining");
-  assert.deepEqual(systemEffects(waiting, switched), [{ kind: "reportEnded", key: `page:${A}`, reason: "local" }]);
+  assert.deepEqual(systemEffects(waiting, switched), [
+    { kind: "reportEnded", key: `page:${A}`, reason: "local" },
+    { kind: "reportAnswered", key: CALL },
+  ]);
   // Declining it keeps the call.
   const kept = next(waiting, { type: "decline", key: CALL, now: 4 });
   assert.equal(kept.phase === "active" && kept.waiting, null);
@@ -175,6 +179,39 @@ test("machine: joining from the page reports an outgoing call; a second ring wai
   // Taken on another device.
   const replaced = next(active, { type: "ended", reason: "replaced", now: 6 });
   assert.deepEqual(systemEffects(active, replaced)[0], { kind: "reportEnded", key: `page:${A}`, reason: "answeredElsewhere" });
+});
+
+test("machine: whatever the system knows of ends there under its own key: a waiting ring too, however the call before it ends", () => {
+  const other = parseRing({ type: "call", call: C, context: `direct:${B}`, by: "Ben" }, 0)!;
+  const joined = next(next(next(idle, { type: "ring", ring, now: 1 }), { type: "accept", now: 2 }), { type: "joined", context: { kind: "direct", id: DM }, callId: CALL, now: 3 });
+  const waiting = next(joined, { type: "ring", ring: other, now: 4 });
+  // "End & Accept": the first is over, the other still rings and can be answered.
+  for (const over of [{ type: "leave", now: 5 }, { type: "ended", reason: "remote", now: 5 }] as const) {
+    const ringing = next(waiting, over);
+    assert.deepEqual([ringing.phase, ringing.phase === "ringing" && ringing.key], ["ringing", C]);
+    assert.deepEqual(systemEffects(waiting, ringing).filter((e) => e.kind !== "reportIncoming"), [
+      { kind: "reportEnded", key: CALL, reason: "local" },
+      { kind: "foreground", on: false },
+    ]);
+    assert.equal(next(ringing, { type: "accept", key: C, now: 6 }).phase, "joining");
+  }
+  // Nobody took it: missed, and the call goes on.
+  const missed = next(waiting, { type: "ringTimeout", key: C, now: 5 });
+  assert.equal(missed.phase, "active");
+  assert.deepEqual(systemEffects(waiting, missed), [{ kind: "reportEnded", key: C, reason: "unanswered" }]);
+  // Answered while the first runs: that one ends under the key it rang with.
+  assert.deepEqual(systemEffects(waiting, next(waiting, { type: "accept", key: C, now: 5 })), [
+    { kind: "reportEnded", key: CALL, reason: "local" },
+    { kind: "reportAnswered", key: C },
+  ]);
+  // The page joins the very call that rings, or another one.
+  const ringing = next(idle, { type: "ring", ring, now: 1 });
+  const viaPage = (id: string) => systemEffects(ringing, next(ringing, { type: "join", context: { kind: "direct", id }, from: "page", now: 2 }));
+  assert.deepEqual(viaPage(DM).slice(0, 2), [
+    { kind: "reportEnded", key: CALL, reason: "answeredElsewhere" },
+    { kind: "reportOutgoing", key: `direct:${DM}`, title: "" },
+  ]);
+  assert.deepEqual(viaPage(B)[0], { kind: "reportEnded", key: CALL, reason: "unanswered" });
 });
 
 // ---- the event stream ----
@@ -1111,4 +1148,192 @@ test("in the call: a button is named after what a tap does, without an opposite 
   (button("More").onPress as () => void)();
   await screen.settle();
   assert.deepEqual([state("Audio output").expanded, state("More").expanded], [false, true]);
+});
+
+// ---- the manager (src/native/calls.ts), with a phone and an instance made up ----
+
+// What the manager told the system, asked the instance, and has open.
+const native = {
+  told: [] as string[],
+  emit: (() => {}) as (event: { event: string; body: unknown }) => void,
+  asked: [] as string[],
+  // Answers by the last part of the path; a request without one stays open.
+  answers: {} as Record<string, () => { status?: number; body: unknown } | Promise<{ status?: number; body: unknown }>>,
+  streams: [] as { status: number; responseText: string; aborted: boolean; onload: () => void; onerror: () => void; onprogress: () => void }[],
+  microphones: [] as (MediaStreamTrack & { stopped: boolean })[],
+  network: (() => {}) as (state: unknown) => void,
+};
+const say = (what: string) => (...args: unknown[]) => void native.told.push([what, ...args].join(" "));
+stubs["/modules/flowplan-calls/src"] = {
+  addCallsListener: (listener: typeof native.emit) => ((native.emit = listener), { remove: () => {} }),
+  callsLinked: () => true,
+  takePending: () => ({ rings: [], answers: [] }),
+  platformInfo: () => ({ sdk: 34, fullScreenAllowed: true, callKit: false }),
+  inPictureInPicture: () => false,
+  enterPictureInPicture: () => false,
+  setAutoPictureInPicture: () => {},
+  setOverLockScreen: () => {},
+  reportOutgoing: (key: string) => say("outgoing")(key),
+  reportConnected: say("connected"),
+  reportEnded: say("ended"),
+  setSystemMuted: say("muted"),
+  setSystemVideo: say("video"),
+  startCallService: (key: string) => say("service")(key),
+  stopCallService: say("serviceStopped"),
+};
+stubs["/store"] = { store: { deviceToken: () => "fpd_device" } };
+stubs["expo-constants"] = { default: {} };
+stubs["expo-crypto"] = { randomUUID: () => crypto.randomUUID() };
+stubs["expo-notifications"] = {};
+stubs["expo-network"] = { addNetworkStateListener: (listener: typeof native.network) => ((native.network = listener), { remove: () => {} }) };
+stubs["@livekit/react-native"] = { AudioSession: { configureAudio: async () => {}, startAudioSession: async () => {}, stopAudioSession: async () => {}, getAudioOutputs: async () => ["earpiece", "speaker"], selectAudioOutput: async () => {} }, AndroidAudioTypePresets: {} };
+stubs["@livekit/react-native-webrtc"] = {
+  MediaStream: class {
+    id = "stream";
+  },
+  mediaDevices: {
+    getUserMedia: async () => {
+      const track = fakeTrack("audio");
+      native.microphones.push(track);
+      return { getAudioTracks: () => [track] };
+    },
+  },
+};
+
+const ORIGIN = "https://f.example";
+const ticketOf = (letter: string) => `fpa_${letter.repeat(40)}`;
+const nativeRing = (call: string, conversation: string, letter: string) => ({ key: call, type: "call", call, context: `direct:${conversation}`, by: "Anna", origin: ORIGIN, ticket: ticketOf(letter) });
+const people = [{ id: A, name: "Anna", speaker: true, hand: null, media: { mic: false, cam: false, screen: false }, joinedAt: 1 }];
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await tick();
+};
+
+// The manager as the app starts it, for one test: rings are for CALL (in DM)
+// and for C (in B), told apart by their ticket.
+function startManager(t: TestContext, os: "ios" | "android" = "ios") {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  Object.assign(native, { told: [], asked: [], streams: [], microphones: [] });
+  const contextOf = (body: { ticket?: string; id?: string }) => (body.ticket ? (body.ticket === ticketOf("b") ? { call: CALL, id: DM } : { call: C, id: B }) : { call: body.id === DM ? CALL : C, id: body.id! });
+  let body: { ticket?: string; id?: string } = {};
+  native.answers = {
+    answer: () => ({ body: { token: `fpc_${"a".repeat(40)}`, call: contextOf(body).call, context: { kind: "direct", id: contextOf(body).id } } }),
+    decline: () => ({ body: { ok: true } }),
+    join: () => ({ body: { right: "speak", call: { id: contextOf(body).call, context: `direct:${contextOf(body).id}`, startedAt: 1, startedBy: A, people }, me: { speaker: true, id: A, name: "Anna" }, ice: { iceServers: [], turn: false } } }),
+  };
+  const fetched = async (url: string, init: RequestInit) => {
+    const name = url.split("/").pop()!;
+    body = JSON.parse(String(init.body ?? "{}"));
+    native.asked.push([name, (body as { call?: string }).call].filter(Boolean).join(" "));
+    const answer = native.answers[name] ?? (() => ({ body: { ok: true } }));
+    const { status = 200, body: said } = await new Promise<{ status?: number; body: unknown }>((resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("Aborted")));
+      void Promise.resolve(answer()).then(resolve, reject);
+    });
+    return { status, ok: status < 300, json: async () => said };
+  };
+  const before = { fetch: globalThis.fetch, xhr: globalThis.XMLHttpRequest };
+  globalThis.fetch = fetched as typeof fetch;
+  globalThis.XMLHttpRequest = class {
+    status = 200;
+    responseText = "";
+    aborted = false;
+    onload = () => {};
+    onerror = () => {};
+    onprogress = () => {};
+    open() {}
+    setRequestHeader() {}
+    send() {
+      native.streams.push(this);
+    }
+    abort() {
+      this.aborted = true;
+    }
+  } as unknown as typeof XMLHttpRequest;
+  t.after(() => Object.assign(globalThis, { fetch: before.fetch, XMLHttpRequest: before.xhr }));
+  const { calls } = load("../src/native/calls.ts", os) as { calls: typeof import("../src/native/calls").calls };
+  calls.setOrigin(ORIGIN);
+  calls.start();
+  const event = async (name: string, eventBody: unknown) => {
+    native.emit({ event: name, body: eventBody });
+    await settle();
+  };
+  return {
+    calls,
+    event,
+    phase: () => calls.snapshot().state.phase,
+    // The newest stream says something.
+    async hear(text: string) {
+      const stream = native.streams.at(-1)!;
+      stream.responseText += text;
+      stream.onprogress();
+      await settle();
+    },
+    // A ring, answered with the system, up to the running call.
+    async answered(ring = nativeRing(CALL, DM, "b")) {
+      await event("onRing", ring);
+      await event("onAnswer", { key: ring.key });
+      await this.hear('data: {"type":"ready"}\n\n');
+    },
+    // What was told or asked since the last look.
+    since(list: "told" | "asked") {
+      return native[list].splice(0);
+    },
+  };
+}
+
+test("an answered ring: hanging up in the app ends the system's call, End on the lock screen leaves the call", async (t) => {
+  for (const os of ["ios", "android"] as const) {
+    t.mock.timers.reset();
+    const phone = startManager(t, os);
+    await phone.answered();
+    assert.equal(phone.phase(), "active");
+    assert.deepEqual(phone.since("told").filter((line) => !line.startsWith("service")), os === "ios" ? [`muted ${CALL} false`] : [`connected ${CALL}`]);
+    await phone.calls.leave();
+    assert.ok(phone.since("told").includes(`ended ${CALL} local`));
+    assert.ok(phone.since("asked").includes(`leave ${CALL}`));
+    assert.ok(native.microphones.every((track) => track.stopped));
+  }
+  t.mock.timers.reset();
+  const phone = startManager(t);
+  await phone.answered();
+  await phone.event("onEnd", { key: "another call" });
+  assert.equal(phone.phase(), "active");
+  await phone.event("onEnd", { key: CALL });
+  assert.deepEqual([phone.phase(), native.microphones[0].stopped], ["ended", true]);
+  assert.ok(phone.since("asked").includes(`leave ${CALL}`));
+});
+
+test("a second ring in a call: accepted it takes over, also after the first was ended for it; declined the instance hears it", async (t) => {
+  for (const endedFirst of [false, true]) {
+    t.mock.timers.reset();
+    const phone = startManager(t);
+    await phone.answered();
+    await phone.event("onRing", nativeRing(C, B, "c"));
+    phone.since("told");
+    phone.since("asked");
+    if (endedFirst) await phone.event("onEnd", { key: CALL });
+    await phone.event("onAnswer", { key: C });
+    await phone.hear('data: {"type":"ready"}\n\n');
+    const state = phone.calls.snapshot().state;
+    assert.deepEqual([state.phase, state.phase === "active" && state.callId], ["active", C]);
+    assert.deepEqual(phone.since("told").filter((line) => line.startsWith("ended")), [`ended ${CALL} local`], "the first one only");
+    assert.deepEqual(phone.since("asked").filter((line) => line !== `media ${C}`).sort(), ["answer", "join", `leave ${CALL}`]);
+    assert.deepEqual(native.microphones.map((track) => track.stopped), [true, false]);
+  }
+  t.mock.timers.reset();
+  const phone = startManager(t);
+  await phone.answered();
+  await phone.event("onRing", nativeRing(C, B, "c"));
+  phone.since("asked");
+  await phone.event("onEnd", { key: C });
+  assert.equal(phone.phase(), "active");
+  assert.deepEqual(phone.since("asked"), ["decline"]);
+});
+
+test("Android: a ring answered on the app's own screen is taken from the system's list, or it is missed after 45 s in the middle of the call", () => {
+  const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
+  const connected = /fun connected\(context: Context, key: String\) \{([\s\S]*?)\n  \}/.exec(kotlin)?.[1] ?? "";
+  assert.match(connected, /rings\.remove\(key\)/);
+  assert.match(connected, /answered\.add\(key\)/);
+  assert.match(connected, /cancelIncoming\(context, key\)/);
 });

@@ -153,8 +153,14 @@ object CallRings {
     }
   }
 
-  fun connected(key: String) {
+  /**
+   * The call runs: one joined from the app, or a ring answered on the app's own ring screen – which
+   * then rings no longer, and is not missed when its 45 s are over.
+   */
+  fun connected(context: Context, key: String) {
+    synchronized(this) { if (rings.remove(key) != null && key !in answered) answered.add(key) }
     connections[key]?.answered()
+    CallNotifications.cancelIncoming(context, key)
   }
 
   /** The call ended in the app or on the server. */
