@@ -4,7 +4,7 @@
 // Several instances are kept as profiles (profiles.ts); push, widgets, badge
 // and timer belong to the active one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, type AppStateStatus, Linking, Platform, View } from "react-native";
+import { Alert, AppState, type AppStateStatus, Linking, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -26,7 +26,7 @@ import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type
 import { pageScanRequest, scanRequest, scansAtOnce, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, findByServer, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import type { CustomHeader } from "./custom-headers";
-import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
+import { mayOpenSwitcher, pageBehind, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
 import { askForReview, reviewUse } from "./ios-review";
@@ -555,6 +555,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // nothing else asks. A moment after the report, so the page is there.
   const front = !!server && !setup && !settings && !switcher && !locked && appState === "active" && !capture && !shareRequest && !scan && !voice;
   const activeId = profiles.active;
+  // The page stays behind the setup, for Cancel (profile-picker.ts).
+  const [lastPage, setPage] = useState({ profile: activeId, setup, shown: true, window: 0 });
+  const page = pageBehind(lastPage, activeId, setup);
+  if (page !== lastPage) setPage(page);
   const status = offlineStatus && offlineStatus.profile === activeId ? offlineStatus.status : null;
   useEffect(() => {
     if (!activeId || !shouldOffer({ status, offered: store.offlineOffered(activeId), signedIn, front, otherQuestion: pushAsking })) return;
@@ -598,6 +602,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   useEffect(() => {
     if (locked) shell.current?.blur();
   }, [locked]);
+  useEffect(() => {
+    if (setup) shell.current?.blur();
+  }, [setup]);
   useEffect(() => {
     if (secure) void ScreenCapture.preventScreenCaptureAsync("lock").catch(() => {});
     else void ScreenCapture.allowScreenCaptureAsync("lock").catch(() => {});
@@ -800,15 +807,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           setSettings(true);
           return;
         // "Other server? Switch profile" on the sign-in pages (#69): the
-        // profiles; Cancel comes back to the page that asked (onPageLoaded).
-        case "openProfiles": {
-          const request = profilesRequest(message);
-          if (!request) return;
-          openLater(request.path);
+        // profiles; the page that asked stays behind them.
+        case "openProfiles":
           setSettings(false);
           setSetup(true);
           return;
-        }
         case "scanDocument": {
           const request = pageScanRequest(message);
           if (request) setScan(request);
@@ -1140,45 +1143,53 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           and the call screen set theirs after it. */}
       <StatusBar style="auto" />
       <BehindLock hidden={locked || covered}>
+        {server && page.shown ? (
+          <BehindLock hidden={setup}>
+            <Shell
+              key={page.window}
+              ref={shell}
+              server={server}
+              // The page that waits for this profile: loaded at once.
+              entry={(id) => pathFor(pendingPath.current, id)}
+              profile={activeProfile(profiles)?.id ?? ""}
+              profileName={activeProfile(profiles)?.name ?? ""}
+              onMessage={(message) => void onMessage(message)}
+              // The page's own link to the switcher counts as the page's request.
+              onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
+              onProfileLink={(url) => {
+                const target = linkedProfile(url, store.profiles());
+                if (target) openLinked.current({ kind: "profile", ...target });
+                return !!target;
+              }}
+              onProfileSwitcher={(from) => openSwitcher.current(from)}
+              onPageLoaded={onPageLoaded}
+              onLiveChange={setLive}
+              active={!setup && !settings && !switcher && !locked && !covered}
+              headersVersion={headersVersion}
+            />
+          </BehindLock>
+        ) : null}
         {setup || !server ? (
-          <Setup
-            // From the profiles to the first start (the last one removed): a
-            // fresh screen with the suggested address.
-            key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
-            profiles={profiles}
-            suggested={server ? null : getManagedServer()}
-            add={adding}
-            prefill={prefill}
-            onConnect={connect}
-            onSwitch={switchTo}
-            onCancel={server ? () => setSetup(false) : undefined}
-            unsigned={unsignedProfile(profiles, store.everSignedIn)}
-            onReplace={replaceUnsigned}
-            onRemove={removeUnsigned}
-          />
-        ) : (
-          <Shell
-            ref={shell}
-            server={server}
-            // The page that waits for this profile: loaded at once.
-            entry={(id) => pathFor(pendingPath.current, id)}
-            profile={activeProfile(profiles)?.id ?? ""}
-            profileName={activeProfile(profiles)?.name ?? ""}
-            onMessage={(message) => void onMessage(message)}
-            // The page's own link to the switcher counts as the page's request.
-            onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
-            onProfileLink={(url) => {
-              const target = linkedProfile(url, store.profiles());
-              if (target) openLinked.current({ kind: "profile", ...target });
-              return !!target;
-            }}
-            onProfileSwitcher={(from) => openSwitcher.current(from)}
-            onPageLoaded={onPageLoaded}
-            onLiveChange={setLive}
-            active={!settings && !switcher && !locked && !covered}
-            headersVersion={headersVersion}
-          />
-        )}
+          <View style={StyleSheet.absoluteFill}>
+            {/* Over the page's own. */}
+            <StatusBar style="auto" />
+            <Setup
+              // From the profiles to the first start (the last one removed): a
+              // fresh screen with the suggested address.
+              key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
+              profiles={profiles}
+              suggested={server ? null : getManagedServer()}
+              add={adding}
+              prefill={prefill}
+              onConnect={connect}
+              onSwitch={switchTo}
+              onCancel={server ? () => setSetup(false) : undefined}
+              unsigned={unsignedProfile(profiles, store.everSignedIn)}
+              onReplace={replaceUnsigned}
+              onRemove={removeUnsigned}
+            />
+          </View>
+        ) : null}
       </BehindLock>
       {server ? (
         <Settings

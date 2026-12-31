@@ -24,8 +24,8 @@
 //   captions, the page's voice notes and meeting recordings from the page's
 //   own microphone), answering with the event "flowplan:speech"; and it opens the app's profiles (openProfiles: switch
 //   to or add another instance, or – for a profile never signed in – change
-//   its address; the sign-in pages' "Other server?", #69), with the page's
-//   path to come back to, and the app's own sheet of the profiles
+//   its address; the sign-in pages' "Other server?", #69), and the app's own
+//   sheet of the profiles
 //   (openProfileSwitcher: "Instanz wechseln …" in Flowplan's workspace menu,
 //   a long press on the own account row; profile-picker.ts) – it takes
 //   nothing and answers nothing, and carries a token only this top frame's
@@ -95,9 +95,8 @@ export type PageMessage =
   | { type: "saveFile"; name: string; base64: string; mime: string }
   | { type: "haptic"; kind: string }
   | { type: "openSettings" }
-  // The app's profiles from the sign-in pages (#69): the path of the page
-  // to come back to (profile-picker.ts profilesRequest checks it).
-  | { type: "openProfiles"; path?: string }
+  // The app's profiles from the sign-in pages (#69).
+  | { type: "openProfiles" }
   // The app's profile switcher (profile-picker.ts switcherRequest checks
   // the token of the top frame's bridge).
   | { type: "openProfileSwitcher"; token?: unknown }
@@ -358,7 +357,7 @@ ${
     saveFile: (name, base64, mime) => post({ type: "saveFile", name: String(name), base64: String(base64), mime: String(mime || "") }),
     haptic: (kind) => post({ type: "haptic", kind: String(kind || "light") }),
     openSettings: () => post({ type: "openSettings" }),
-    openProfiles: () => post({ type: "openProfiles", path: String(location.pathname || "") + String(location.search || "") + String(location.hash || "") }),${
+    openProfiles: () => post({ type: "openProfiles" }),${
       options.switcherToken ? `\n    openProfileSwitcher: () => { post({ type: "openProfileSwitcher", token: switcherToken }); },` : ""
     }
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
