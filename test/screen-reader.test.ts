@@ -184,15 +184,17 @@ const light = (hex: string) => {
 const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
 // Each pair of palette colours at least this far apart, light and dark.
 const apart = (least: number, pairs: string[][]) => {
-  const scheme = stubs["react-native"].useColorScheme;
-  for (const mode of ["light", "dark"]) {
-    stubs["react-native"].useColorScheme = () => mode;
+  const seen: string[] = [];
+  for (const mode of ["light", "dark"] as const) {
+    phone.scheme = mode;
     const { usePalette } = load("../src/ui.tsx") as { usePalette: () => Record<string, string> };
     let p: Record<string, string> = {};
     show(() => void (p = usePalette()), {});
+    seen.push(p.background);
     for (const [one, on] of pairs) assert.ok(contrast(p[one], p[on]) >= least, `${mode}: ${one} on ${on} ${contrast(p[one], p[on]).toFixed(2)}`);
   }
-  stubs["react-native"].useColorScheme = scheme;
+  phone.scheme = "light";
+  assert.deepEqual(seen, ["#fcfbf8", "#16151b"]);
 };
 
 test("what stands on the brand and on red is readable, light and dark", () => {

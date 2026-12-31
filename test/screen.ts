@@ -46,7 +46,9 @@ const element = (type: unknown, props: unknown) => ({ type, props });
 
 const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
-export const phone = { os: "ios" as "ios" | "android", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+// Its state is read anew each time: a stub that is replaced after the first
+// screen was loaded reaches no screen.
+export const phone = { os: "ios" as "ios" | "android", scheme: "light" as "light" | "dark", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
   react: { ...react, default: react },
@@ -65,7 +67,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1, absoluteFill: {} },
     NativeModules: {},
     findNodeHandle: () => null,
-    useColorScheme: () => "light",
+    useColorScheme: () => phone.scheme,
     useWindowDimensions: () => ({ width: 390, height: 844 }),
   },
   "expo-status-bar": { StatusBar: "StatusBar" },
