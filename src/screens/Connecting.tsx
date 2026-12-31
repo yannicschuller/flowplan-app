@@ -10,7 +10,9 @@
 // middle of the screen: `shift` evens out the bars above and below the
 // cover), starting on the whole mark – and "flow" at every later load. With
 // reduced motion it stands still. The text stays the label the screen
-// reader announces; the mark is decoration.
+// reader announces; the mark is decoration. While a page takes long it offers
+// what the offline screen does, "Try again" and "Switch profile" (`wayOut`,
+// src/connecting.ts), below the text, which keeps its place.
 import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { t } from "../i18n";
@@ -19,7 +21,7 @@ import { Mark } from "../mark";
 import { fadeDuration } from "../motion";
 import { useMotion } from "../native/motion";
 import { shortServer } from "../server";
-import { styles, useAnnounced, usePalette } from "../ui";
+import { Button, styles, useAnnounced, usePalette } from "../ui";
 
 export function Connecting({
   server,
@@ -29,6 +31,9 @@ export function Connecting({
   started = false,
   active,
   shift = 0,
+  wayOut = false,
+  onRetry,
+  onSwitchProfile,
 }: {
   server: string;
   visible: boolean;
@@ -36,10 +41,14 @@ export function Connecting({
   fadeIn?: number;
   // The window has shown a page before: no start-up any more.
   started?: boolean;
-  // Nothing lies over the window: under the app lock or a sheet nothing is said.
+  // Nothing lies over the window: under the app lock or a sheet nothing is
+  // said and nothing can be pressed.
   active: boolean;
   // How far below the cover's middle the screen's middle is (Shell.tsx).
   shift?: number;
+  wayOut?: boolean;
+  onRetry: () => void;
+  onSwitchProfile: () => void;
 }) {
   const p = usePalette();
   const motion = useMotion();
@@ -78,32 +87,62 @@ export function Connecting({
   if (visible && animation !== wanted) setAnimation(wanted);
   const label = switchingTo ? t("switchingTo", { name: switchingTo }) : t("connectingTo", { server: shortServer(server) });
   useAnnounced(visible && active && label);
+  // How high the cover, the text and the buttons are: where they do not fit
+  // below the middle (a phone in landscape, large type) the whole moves up.
+  const [room, setRoom] = useState(0);
+  const [text, setText] = useState(0);
+  const [ways, setWays] = useState(0);
   if (!shown) return null;
   const startUp = animation === "stack";
   const size = startUp ? SPLASH_MARK_SIZE : 64;
+  const below = startUp ? room / 2 + shift + size / 2 + text : (room + size + text) / 2;
+  const lift = wayOut ? Math.max(0, below + ways - room) : 0;
   return (
     <Animated.View
       pointerEvents={visible ? "auto" : "none"}
       style={[StyleSheet.absoluteFill, { opacity, backgroundColor: p.background, alignItems: "center", justifyContent: "center", padding: 24 }]}
-      accessibilityRole="progressbar"
-      accessible
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
-      accessibilityLabel={label}
+      onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
     >
-      <View style={[cover.column, startUp ? { transform: [{ translateY: shift }] } : null]}>
+      {/* Wherever a finger of a screen reader's user lands; the buttons lie above it. */}
+      <View style={StyleSheet.absoluteFill} accessibilityRole="progressbar" accessible accessibilityLabel={label} />
+      <View style={[cover.column, { transform: [{ translateY: (startUp ? shift : 0) - lift }] }]}>
         <Mark size={size} animation={markAnimation(motion, animation)} />
-        <View style={startUp ? cover.below : cover.after}>
-          {switchingTo ? (
-            <Text style={[styles.title, styles.centered, { color: p.text, marginBottom: 0, maxWidth: 420 }]} numberOfLines={2}>
-              {switchingTo}
+        <View style={startUp ? cover.below : cover.after} onLayout={(event) => setText(event.nativeEvent.layout.height)}>
+          <View style={cover.words} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {switchingTo ? (
+              <Text style={[styles.title, styles.centered, { color: p.text, marginBottom: 0, maxWidth: 420 }]} numberOfLines={2}>
+                {switchingTo}
+              </Text>
+            ) : null}
+            <Text style={[styles.text, styles.centered, { color: p.muted, marginTop: switchingTo ? 12 : 0, maxWidth: 420 }]} numberOfLines={3}>
+              {t("connectingTo", { server: shortServer(server) })}
             </Text>
-          ) : null}
-          <Text style={[styles.text, styles.centered, { color: p.muted, marginTop: switchingTo ? 12 : 0, maxWidth: 420 }]} numberOfLines={3}>
-            {t("connectingTo", { server: shortServer(server) })}
-          </Text>
+          </View>
+          {wayOut ? <WayOut disabled={!active} onRetry={onRetry} onSwitchProfile={onSwitchProfile} onHeight={setWays} /> : null}
         </View>
       </View>
+    </Animated.View>
+  );
+}
+
+// They come softly: of a page that arrives in that moment one sees no
+// buttons flash.
+function WayOut({ disabled, onRetry, onSwitchProfile, onHeight }: { disabled: boolean; onRetry: () => void; onSwitchProfile: () => void; onHeight: (height: number) => void }) {
+  const motion = useMotion();
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const appear = Animated.timing(opacity, { toValue: 1, duration: fadeDuration(motion), useNativeDriver: true });
+    appear.start();
+    return () => appear.stop();
+    // Once, as it comes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opacity]);
+  return (
+    <Animated.View style={[cover.ways, { opacity }]} onLayout={(event) => onHeight(event.nativeEvent.layout.height)}>
+      <Button title={t("retry")} kind="secondary" disabled={disabled} onPress={onRetry} />
+      <Button title={t("switchProfile")} kind="secondary" disabled={disabled} onPress={onSwitchProfile} />
     </Animated.View>
   );
 }
@@ -113,5 +152,8 @@ const cover = StyleSheet.create({
   // At start-up the mark alone sits in the middle, as on the splash; the
   // text hangs below it without moving it.
   below: { position: "absolute", top: "100%", left: 0, right: 0, alignItems: "center", paddingTop: 28 },
-  after: { alignItems: "center", paddingTop: 28 },
+  after: { alignItems: "center", alignSelf: "stretch", paddingTop: 28 },
+  words: { alignSelf: "stretch" },
+  // The buttons hang below the text the same way.
+  ways: { position: "absolute", top: "100%", left: 0, right: 0, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, paddingTop: 22, paddingBottom: 12 },
 });

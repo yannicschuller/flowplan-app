@@ -7,7 +7,9 @@
 //
 // - The page loads (or the web view fails, which has its own handling): done.
 // - The instance answers the health check: the page is on its way; only if it
-//   is still not there after LOAD_LIMIT_MS does the app give up.
+//   is still not there after LOAD_LIMIT_MS does the app give up. From
+//   WAY_OUT_MS on one need not wait for that: the cover offers "Try again"
+//   and "Switch profile" (offersWayOut).
 // - It does not answer (an error at once, or nothing within PROBE_TIMEOUT_MS):
 //   the stored copy, or the offline screen. On Android the app waits
 //   ANDROID_GRACE_MS longer: there the page's service worker answers from its
@@ -18,6 +20,7 @@
 export const PROBE_TIMEOUT_MS = 6000;
 export const ANDROID_GRACE_MS = 2000;
 export const LOAD_LIMIT_MS = 30_000;
+export const WAY_OUT_MS = 6000;
 
 export type ConnectPlatform = "ios" | "android" | string;
 
@@ -71,6 +74,18 @@ export function nextTick(state: Connect): number | null {
   if (state.probe === "pending") return state.startedAt + PROBE_TIMEOUT_MS;
   if (state.probe === "failed") return (state.failedAt ?? state.startedAt) + ANDROID_GRACE_MS;
   return state.startedAt + LOAD_LIMIT_MS;
+}
+
+// "Try again" and "Switch profile" below "Connecting to …": from then on (a
+// time like `at`), or null. Only while a page is on its way: without an
+// answer of the instance the offline screen, which has both, is as near, and
+// they would show for a moment before it.
+export function wayOutAt(state: Connect): number | null {
+  return state.phase === "connecting" && state.probe === "answered" ? state.startedAt + WAY_OUT_MS : null;
+}
+export function offersWayOut(state: Connect, at: number): boolean {
+  const from = wayOutAt(state);
+  return from !== null && at >= from;
 }
 
 // The offline screen keeps trying in the background: soon at first, then

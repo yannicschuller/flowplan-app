@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANDROID_GRACE_MS, connectStep, LOAD_LIMIT_MS, nextTick, PROBE_TIMEOUT_MS, retryDelay, startConnect, type Connect, type ConnectEvent } from "../src/connecting";
+import { ANDROID_GRACE_MS, connectStep, LOAD_LIMIT_MS, nextTick, offersWayOut, PROBE_TIMEOUT_MS, retryDelay, startConnect, WAY_OUT_MS, wayOutAt, type Connect, type ConnectEvent } from "../src/connecting";
 import { instanceAnswers } from "../src/server";
 
 const run = (platform: string, events: ConnectEvent[], start = 1000): Connect => events.reduce((state, event) => connectStep(state, event, platform), startConnect(start));
@@ -44,6 +44,25 @@ test("#203: an instance that answers gets time for its page; only a page that ne
   assert.equal(connectStep(answered, { type: "tick", at: 1000 + PROBE_TIMEOUT_MS + 1 }, "ios").phase, "connecting");
   assert.equal(nextTick(answered), 1000 + LOAD_LIMIT_MS);
   assert.equal(connectStep(answered, { type: "tick", at: 1000 + LOAD_LIMIT_MS }, "ios").phase, "fallback");
+});
+
+test("a page on its way for some 6 seconds: the cover offers a way out, long before the app gives up", () => {
+  assert.ok(WAY_OUT_MS >= 5000 && WAY_OUT_MS <= 8000);
+  const answered = run("ios", [{ type: "probe", answered: true, at: 1300 }]);
+  assert.equal(wayOutAt(answered), 1000 + WAY_OUT_MS);
+  assert.equal(offersWayOut(answered, 1000 + WAY_OUT_MS - 1), false);
+  assert.equal(offersWayOut(answered, 1000 + WAY_OUT_MS), true);
+  // Not before the instance has answered (the offline screen is as near), and
+  // not once the page is there or the app gave up.
+  for (const state of [
+    startConnect(1000),
+    run("android", [{ type: "tick", at: 1000 + PROBE_TIMEOUT_MS }]),
+    run("ios", [{ type: "probe", answered: true, at: 1300 }, { type: "settled" }]),
+    run("ios", [{ type: "probe", answered: true, at: 1300 }, { type: "tick", at: 1000 + LOAD_LIMIT_MS }]),
+  ]) {
+    assert.equal(wayOutAt(state), null);
+    assert.equal(offersWayOut(state, 1000 + LOAD_LIMIT_MS), false);
+  }
 });
 
 test("#203: late or repeated events change nothing", () => {

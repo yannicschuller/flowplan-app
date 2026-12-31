@@ -78,7 +78,7 @@ import { printPage } from "../native/actions";
 import { Offline, type OfflineReason } from "./Offline";
 import { errorPageStep, httpErrorOnInstance, probePage, RELOAD_AGAIN_MS } from "../error-page";
 import { Connecting } from "./Connecting";
-import { connectStep, nextTick, PROBE_TIMEOUT_MS, retryDelay, startConnect, type ConnectEvent } from "../connecting";
+import { connectStep, nextTick, offersWayOut, PROBE_TIMEOUT_MS, retryDelay, startConnect, wayOutAt, type ConnectEvent } from "../connecting";
 import { networkConnected, onNetworkChange } from "../network-changes";
 import { certificateLoadError } from "../certs/shell";
 import { copyDocument } from "../offline/copy";
@@ -225,6 +225,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // mark no longer takes over from the splash (flowplan#851).
   const [started, setStarted] = useState(false);
   const [connectRun, setConnectRun] = useState(0);
+  // The page takes long: the cover offers "Try again" and "Switch profile".
+  // Kept when the page arrives, so they fade out with the cover.
+  const [wayOut, setWayOut] = useState(false);
   const live = !connecting && !offline && !showingCopy;
   useEffect(() => onLiveChange?.(live), [live, onLiveChange]);
   const connectEvent = useRef<((event: ConnectEvent) => void) | null>(null);
@@ -681,13 +684,17 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     setConnecting(true);
+    setWayOut(false);
     const apply = (event: ConnectEvent) => {
       if (stopped) return;
       state = connectStep(state, event, Platform.OS);
       if (timer) clearTimeout(timer);
       if (state.phase === "connecting") {
-        const at = nextTick(state);
-        if (at !== null) timer = setTimeout(() => apply({ type: "tick", at: Date.now() }), Math.max(0, at - Date.now()));
+        const now = Date.now();
+        const offers = offersWayOut(state, now);
+        if (offers) setWayOut(true);
+        const at = offers ? nextTick(state) : (wayOutAt(state) ?? nextTick(state));
+        if (at !== null) timer = setTimeout(() => apply({ type: "tick", at: Date.now() }), Math.max(0, at - now));
         return;
       }
       stopped = true;
@@ -1446,6 +1453,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           // The splash's mark sits in the middle of the screen; the cover
           // lies between the bars above and below it.
           shift={(bottomSpace - (bars.cover ? 0 : insets.top)) / 2}
+          wayOut={wayOut}
+          onRetry={retry}
+          onSwitchProfile={() => onProfileSwitcher("app")}
         />
       </View>
       <View style={{ height: bottomSpace, backgroundColor: keyboard ? fallback : bars.bottom }} />
