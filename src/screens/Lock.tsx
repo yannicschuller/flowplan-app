@@ -1,11 +1,24 @@
 // The app lock: covers the app until Face ID, Touch ID, a fingerprint or the
-// device code unlock it (Settings → App lock).
-import { useCallback, useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+// device code unlock it (Settings → App lock). When it locks and asks:
+// src/app-lock.ts.
+import { useSyncExternalStore } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { StatusBar } from "expo-status-bar";
+import { createAppLock } from "../app-lock";
 import { t } from "../i18n";
+import { store } from "../store";
 import { Button, Logo, usePalette } from "../ui";
+
+// The one lock of all windows; App.tsx tells it the app's state.
+export const appLock = createAppLock({
+  enabled: () => store.appLock(),
+  authenticate: async () => (await LocalAuthentication.authenticateAsync({ promptMessage: t("unlockPrompt") })).success,
+  cancel: async () => {
+    if (Platform.OS === "android") await LocalAuthentication.cancelAuthenticate();
+  },
+});
+export const useLocked = () => useSyncExternalStore(appLock.subscribe, appLock.locked);
 
 // While the app is not in front (app switcher, a system prompt): only the
 // logo, nothing of the page – with the app lock on (App.tsx).
@@ -18,21 +31,15 @@ export function Cover() {
   );
 }
 
-export function Lock({ onUnlocked }: { onUnlocked: () => void }) {
+// Asks nothing by itself: it is drawn anew with every change of the app's state.
+export function Lock() {
   const p = usePalette();
-  const unlock = useCallback(async () => {
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage: t("unlockPrompt") }).catch(() => ({ success: false }));
-    if (result.success) onUnlocked();
-  }, [onUnlocked]);
-  useEffect(() => {
-    void unlock();
-  }, [unlock]);
   return (
     <View style={[StyleSheet.absoluteFill, lockStyles.cover, { backgroundColor: p.background }]} accessibilityViewIsModal>
       <StatusBar style="auto" />
       <Logo size={72} />
       <Text style={[lockStyles.text, { color: p.text }]}>{t("locked")}</Text>
-      <Button title={t("unlock")} onPress={unlock} />
+      <Button title={t("unlock")} onPress={() => void appLock.unlock()} />
     </View>
   );
 }

@@ -37,7 +37,7 @@ import { studyOf } from "./summary";
 import { usePalette } from "./ui";
 import { ErrorBoundary } from "./error-boundary";
 import { ErrorScreen } from "./screens/ErrorScreen";
-import { Cover, Lock } from "./screens/Lock";
+import { appLock, Cover, Lock, useLocked } from "./screens/Lock";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { ProfileSwitcher } from "./screens/ProfileSwitcher";
@@ -93,8 +93,6 @@ import * as WebBrowser from "expo-web-browser";
 applyDeviceLocale();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// How long the app may be in the background before the app lock asks again.
-const LOCK_AFTER_MS = 60_000;
 // The hosts whose https links this build claims (app.config.ts, flowplan#972).
 const LINK_HOSTS: readonly string[] = ((Constants.expoConfig?.extra as { appLinkHosts?: unknown } | undefined)?.appLinkHosts as string[] | undefined)?.filter(
   (host) => typeof host === "string",
@@ -187,7 +185,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const [switcher, setSwitcher] = useState(false);
   const switcherClosedAt = useRef(0);
   const afterSwitcher = useRef<(() => void) | null>(null);
-  const [locked, setLocked] = useSharedState("locked", () => store.appLock());
+  const locked = useLocked();
   const [lockOn, setLockOn] = useState(store.appLock());
   const [appState, setAppState] = useState<AppStateStatus>((AppState.currentState as AppStateStatus | null) || "active");
   const [signedIn, setSignedIn] = useState(!!store.deviceToken());
@@ -227,7 +225,6 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // answer of an older one no longer counts (registration.ts).
   const registerRun = useRef(0);
   const answeredRun = useRef(0);
-  const backgroundSince = useRef(0);
 
   // What shows behind the app's screens and above a sheet.
   const { background } = usePalette();
@@ -457,13 +454,21 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (signedIn) void syncDeviceCalendars();
   }, [signedIn]);
 
-  // Back in the foreground: fresh widgets and badge; the app lock asks again
-  // after a minute away.
+  // The app lock (app-lock.ts): asks at the start and after a minute away.
+  useEffect(() => {
+    const follow = (state: AppStateStatus) => {
+      appLock.change(state);
+      setAppState(state);
+    };
+    const subscription = AppState.addEventListener("change", follow);
+    follow((AppState.currentState as AppStateStatus | null) || "active");
+    return () => subscription.remove();
+  }, []);
+
+  // Back in the foreground: fresh widgets and badge.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      setAppState(state);
       if (state === "background") {
-        backgroundSince.current = Date.now();
         // The pages just opened, for the next long press on the icon.
         void syncShortcuts(!!store.deviceToken());
         // Mail read in here leaves the badge.
@@ -475,8 +480,6 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         applyDeviceClock();
         void checkAndroidUpdate();
         void checkStoreUpdate();
-        if (store.appLock() && backgroundSince.current && Date.now() - backgroundSince.current > LOCK_AFTER_MS) setLocked(true);
-        backgroundSince.current = 0;
         const pending = consumePendingLink();
         if (pending) appLink(pending);
         // A missing or outdated session of the configurable widgets is
@@ -1193,7 +1196,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       {server && !locked && !covered ? <CallBar /> : null}
       {/* Android outside the stores: the update downloading in the app. */}
       {Platform.OS === "android" ? <UpdateProgress hidden={locked || covered} /> : null}
-      {locked ? <Lock onUnlocked={() => setLocked(false)} /> : null}
+      {locked ? <Lock /> : null}
       {covered ? <Cover /> : null}
     </>
   );
