@@ -1,5 +1,7 @@
 Neu in dieser Version:
-• Die App-Einstellungen sind aufgeräumt: eine kurze Startseite mit deinen Profilen und der App-Sperre, dazu je eine eigene Seite für Mitteilungen, Kalender, Widgets & Watch, Offline-Kopie und mehr.
-• Uhrzeit und Akku sind in der App immer gut lesbar, hell wie dunkel.
-• Mitteilungen und Offline-Kopie bleiben nicht mehr hängen, wenn das System nicht antwortet.
-• Beim Verbinden verschwindet die Fehlermeldung, sobald du die Adresse änderst.
+• Schnellerfassung: Speichere direkt in einen vorhandenen Datenbank-Eintrag, wähle eine Vorlage und fülle Eigenschaften gleich aus (Server ab 0.17.1).
+• Dein Text bleibt in der Schnellerfassung erhalten, auch wenn du sie schließt.
+• App-Sperre: Die App fragt nur noch einmal nach Face ID oder Fingerabdruck.
+• Links zu einer anderen Flowplan-Instanz öffnen sich im passenden Profil.
+• Neue Mails werden auch im Hintergrund geprüft, und Gerätekalender kannst du einem Bereich zuordnen (Server ab 0.17.1).
+• Brasilianisches Portugiesisch ist als eigene Sprache dabei.

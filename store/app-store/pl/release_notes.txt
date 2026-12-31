@@ -1,5 +1,7 @@
-Nowości:
-• Ustawienia aplikacji są uporządkowane: krótka strona początkowa z profilami i blokadą aplikacji oraz osobne strony dla powiadomień, kalendarzy, widżetów i Watch, kopii offline i innych.
-• Godzina i bateria są w aplikacji zawsze czytelne, w trybie jasnym i ciemnym.
-• Powiadomienia i kopia offline nie zawieszają się już, gdy system nie odpowiada.
-• Podczas łączenia komunikat o błędzie znika, gdy tylko zmienisz adres.
+Co nowego:
+• Szybkie przechwytywanie: zapisuj prosto do istniejącego rekordu bazy danych, wybierz szablon i od razu uzupełnij właściwości (serwer 0.17.1 lub nowszy).
+• Szybkie przechwytywanie zachowuje tekst, nawet gdy je zamkniesz.
+• Blokada aplikacji: aplikacja prosi o Face ID lub odcisk palca tylko raz.
+• Linki do innej instancji Flowplan otwierają się w odpowiednim profilu.
+• Nowa poczta jest sprawdzana także w tle, a dla kalendarzy urządzenia możesz wybrać przestrzeń (serwer 0.17.1 lub nowszy).
+• Portugalski brazylijski jest teraz osobnym językiem.
