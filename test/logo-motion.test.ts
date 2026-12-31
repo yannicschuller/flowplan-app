@@ -97,11 +97,12 @@ test("the cover: stack at start-up at the splash's size, flow at every later loa
   assert.match(cover, /const size = startUp \? SPLASH_MARK_SIZE : 64;/);
   // The text stays the label, announced as progress; the mark is decoration.
   assert.match(cover, /accessibilityRole="progressbar"/);
-  assert.match(cover, /accessibilityLiveRegion="polite"/);
-  assert.match(cover, /accessibilityLabel=\{switchingTo \? t\("switchingTo"/);
+  assert.match(cover, /const label = switchingTo \? t\("switchingTo"/);
+  assert.match(cover, /useAnnounced\(visible && active && label\);/);
+  assert.match(cover, /accessibilityLabel=\{label\}/);
   const shell = src("src/screens/Shell.tsx");
   assert.match(shell, /setConnecting\(false\);\s*\n\s*setStarted\(true\);/);
-  assert.match(shell, /started=\{started\}/);
+  assert.match(shell, /started=\{started\}\s+active=\{active\}/);
 });
 
 test("the mark: the web app's geometry, native-driver layers, no Reanimated", () => {

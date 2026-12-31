@@ -82,6 +82,7 @@ function Row({
   late,
   done,
   alert,
+  spoken,
 }: {
   text: string;
   detail?: string;
@@ -91,9 +92,11 @@ function Row({
   late?: boolean;
   done?: boolean;
   alert?: boolean;
+  // Said instead of the text (a task just checked off).
+  spoken?: string;
 }) {
   return (
-    <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: url }} style={{ flex: 1, flexDirection: "row", alignItems: "center", height: "match_parent" }} accessibilityLabel={[text, detail, right].filter(Boolean).join(", ")}>
+    <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: url }} style={{ flex: 1, flexDirection: "row", alignItems: "center", height: "match_parent" }} accessibilityLabel={[spoken ?? text, detail, right].filter(Boolean).join(", ")}>
       <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
         <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: TYPE.body, color: hex(done ? theme.muted : theme.text) }} />
         {detail ? <TextWidget text={detail} maxLines={1} truncate="END" style={{ fontSize: TYPE.detail, fontWeight: alert ? "500" : "400", color: hex(alert ? theme.late : theme.muted) }} /> : null}
@@ -208,11 +211,11 @@ function TaskLine({ item, widgetId, theme, detail, due }: { item: TaskRow; widge
       {item.done ? (
         <Checked theme={theme} />
       ) : item.complete ? (
-        <Tap icon="circle" action={SUITE_CLICKS.complete} data={{ widgetId, ...item.complete }} label={`${item.text}`} theme={theme} />
+        <Tap icon="circle" action={SUITE_CLICKS.complete} data={{ widgetId, ...item.complete }} label={item.spoken ?? item.text} theme={theme} />
       ) : (
         <FlexWidget style={{ width: 44 }} />
       )}
-      <Row text={item.text} detail={item.hint || (detail ? item.detail : "")} alert={!!item.hint} done={item.done} right={due ? item.due : ""} late={item.late} url={item.url} theme={theme} />
+      <Row text={item.text} detail={item.hint || (detail ? item.detail : "")} alert={!!item.hint} done={item.done} spoken={item.done && item.spoken} right={due ? item.due : ""} late={item.late} url={item.url} theme={theme} />
     </FlexWidget>
   );
 }
@@ -225,11 +228,11 @@ function HabitTaps({ habits, max, today, widgetId, theme }: { habits: HabitsView
         <FlexWidget key={habit.fieldId} style={{ flex: 1, width: 0, flexDirection: "row", alignItems: "center", height: GRID.tapRow }}>
           {habit.canWrite ? (
             habit.done ? (
-              <FlexWidget clickAction={SUITE_CLICKS.habit} clickActionData={{ widgetId, pageId: habit.pageId, fieldId: habit.fieldId, done: false, today }} accessibilityLabel={habit.name} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: 4 }}>
+              <FlexWidget clickAction={SUITE_CLICKS.habit} clickActionData={{ widgetId, pageId: habit.pageId, fieldId: habit.fieldId, done: false, today }} accessibilityLabel={habit.spoken} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: 4 }}>
                 <Icon name="checkCircle" color={theme.brand} on={theme.background} size={22} />
               </FlexWidget>
             ) : (
-              <Tap icon="circle" action={SUITE_CLICKS.habit} data={{ widgetId, pageId: habit.pageId, fieldId: habit.fieldId, done: true, today }} label={habit.name} theme={theme} />
+              <Tap icon="circle" action={SUITE_CLICKS.habit} data={{ widgetId, pageId: habit.pageId, fieldId: habit.fieldId, done: true, today }} label={habit.spoken} theme={theme} />
             )
           ) : (
             <Icon name={habit.done ? "checkCircle" : "circle"} color={theme.muted} on={theme.background} size={20} style={{ marginRight: 6 }} />
@@ -514,7 +517,7 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
                       icon={habit.done ? "checkCircle" : "circle"}
                       action={SUITE_CLICKS.habit}
                       data={{ widgetId, pageId: habit.pageId, fieldId: habit.fieldId, done: !habit.done, today: view.today }}
-                      label={habit.name}
+                      label={habit.spoken}
                       theme={theme}
                     />
                   ) : (
@@ -573,7 +576,9 @@ function SuiteContent({ view, size, look, widgetId }: { view: SuiteView; size: S
               {header(view.headline)}
             </FlexWidget>
             {items.some((item) => !item.read) && !small ? (
-              <FlexWidget clickAction={readAll} clickActionData={inbox ? { widgetId, filter: view.filter } : { widgetId }} accessibilityLabel={view.readAllLabel} style={{ width: 32, height: GRID.header, alignItems: "flex-end", justifyContent: "center", marginLeft: 4 }}>
+              // 40 dp like every other target, the negative margins into the
+              // padding: the header stays as high and the symbol where it is.
+              <FlexWidget clickAction={readAll} clickActionData={inbox ? { widgetId, filter: view.filter } : { widgetId }} accessibilityLabel={view.readAllLabel} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginLeft: 4, marginTop: -10, marginBottom: -2, marginRight: -11 }}>
                 <Icon name="checkAll" color={theme.brand} size={18} />
               </FlexWidget>
             ) : null}

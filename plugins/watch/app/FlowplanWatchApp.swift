@@ -194,20 +194,24 @@ struct FWStatusLine: View {
 }
 
 /// "Open on iPhone": the page or record as Handoff to the iPhone app
-/// (app.flowplan.page, as the iPad and Mac hand pages over).
+/// (app.flowplan.page, as the iPad and Mac hand pages over). The iPhone
+/// opens it, not a tap here: the second line says how.
 struct FWOpenOnPhone: View {
   @EnvironmentObject private var model: FWModel
   let path: String?
 
   var body: some View {
     if let url = FWHandoff.url(path, server: model.profile?.server) {
-      Label(L("Open on iPhone"), systemImage: "iphone")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .userActivity(FWHandoff.pageType) { activity in
-          activity.webpageURL = url
-          activity.userInfo = ["url": url.absoluteString]
-        }
+      VStack(alignment: .leading, spacing: 2) {
+        Label(L("Open on iPhone"), systemImage: "iphone")
+        Text(L("Open the app switcher on your iPhone to continue."))
+      }
+      .font(.footnote)
+      .foregroundStyle(.secondary)
+      .userActivity(FWHandoff.pageType) { activity in
+        activity.webpageURL = url
+        activity.userInfo = ["url": url.absoluteString]
+      }
     }
   }
 }
@@ -252,9 +256,10 @@ struct FWSettingsView: View {
                 Circle().fill(Color(fwHex: profile.color)).frame(width: 10, height: 10)
                 Text(profile.name)
                 Spacer()
-                if profile.id == model.profileId { Image(systemName: "checkmark") }
+                if profile.id == model.profileId { Image(systemName: "checkmark").accessibilityHidden(true) }
               }
             }
+            .accessibilityAddTraits(profile.id == model.profileId ? .isSelected : [])
           }
         }
       }

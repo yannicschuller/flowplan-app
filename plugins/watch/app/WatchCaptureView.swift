@@ -11,30 +11,33 @@ struct FWCaptureView: View {
   @EnvironmentObject private var model: FWModel
   @State private var text = ""
   @State private var target = "inbox"
-  @State private var saved = false
+  // The last one saved and what it was saved as, until the next is written.
+  @State private var saved: String?
+  @State private var savedAs = "inbox"
 
   var body: some View {
     let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     List {
       TextField(L("Note or task"), text: $text, axis: .vertical)
         .lineLimit(2...6)
+        .onChange(of: text) { _, now in
+          if !now.isEmpty { saved = nil }
+        }
       Picker(L("Save to"), selection: $target) {
         Text(L("Inbox")).tag("inbox")
         Text(L("Task")).tag("task")
       }
       Button {
-        model.capture(text, target: target)
+        saved = model.capture(text, target: target)
+        savedAs = target
         text = ""
-        saved = true
       } label: {
         Label(L("Save"), systemImage: "tray.and.arrow.down")
       }
       .disabled(empty)
       .fwPrimaryAction(!empty)
-      if saved {
-        Text(target == "task" ? L("Task saved.") : L("Saved to the inbox."))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+      if let saved {
+        FWOutcomeLine(clientId: saved, done: savedAs == "task" ? L("Task saved.") : L("Saved to the inbox."))
       }
       NavigationLink {
         FWVoiceView()
@@ -46,6 +49,30 @@ struct FWCaptureView: View {
   }
 }
 
+/// Under what was just written: on its way, with the instance, or why not.
+struct FWOutcomeLine: View {
+  @EnvironmentObject private var model: FWModel
+  let clientId: String
+  let done: String
+
+  var body: some View {
+    switch model.outcome(clientId) {
+    case .waiting:
+      Text(model.link == .phone || model.link == .direct ? L("Sending…") : L("Will be sent when connected."))
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    case .done:
+      Text(done)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    case .refused(let reason):
+      Text(reason)
+        .font(.footnote)
+        .foregroundStyle(.orange)
+    }
+  }
+}
+
 /// Records a voice note (AAC, mono) of at most five minutes.
 @MainActor
 final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
@@ -53,6 +80,8 @@ final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
   @Published private(set) var file: URL?
   @Published private(set) var startedAt: Date?
   @Published private(set) var denied = false
+  // It could not start: the microphone is in use, for example by a call.
+  @Published private(set) var failed = false
   private var recorder: AVAudioRecorder?
 
   func start() {
@@ -68,6 +97,7 @@ final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
   }
 
   private func begin() {
+    failed = false
     let session = AVAudioSession.sharedInstance()
     do {
       try session.setCategory(.record, mode: .default)
@@ -81,13 +111,19 @@ final class FWRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
       ]
       let recorder = try AVAudioRecorder(url: url, settings: settings)
       recorder.delegate = self
-      recorder.record(forDuration: 300)
+      guard recorder.record(forDuration: 300) else {
+        failed = true
+        try? session.setActive(false)
+        return
+      }
       self.recorder = recorder
       file = url
       startedAt = Date()
       recording = true
     } catch {
       recording = false
+      failed = true
+      try? session.setActive(false)
     }
   }
 
@@ -155,6 +191,11 @@ struct FWVoiceView: View {
           Label(L("Record"), systemImage: "mic.circle.fill")
         }
         .fwPrimaryAction()
+        if recorder.failed {
+          Text(L("The recording could not start. Another app or a call may be using the microphone."))
+            .font(.footnote)
+            .foregroundStyle(.orange)
+        }
         Text(L("Flowplan transcribes the voice note where your instance can."))
           .font(.footnote)
           .foregroundStyle(.secondary)

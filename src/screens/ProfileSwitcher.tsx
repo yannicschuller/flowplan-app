@@ -8,7 +8,7 @@
 // action and ⇧⌘P; the page learns nothing of it. Another profile can be
 // removed here (#651: long press, swipe on iOS, the screen reader's action;
 // confirmed first – App.tsx removeOther), the active one in the settings.
-import { Modal, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import type { ProfileState } from "../profiles";
@@ -50,9 +50,9 @@ export function ProfileSwitcher({
         <Text accessibilityRole="header" style={[sheetStyles.title, { color: p.text }]}>
           {t("switchProfile")}
         </Text>
-        <Text accessibilityRole="button" onPress={onClose} style={[sheetStyles.done, { color: p.brand }]}>
-          {t("done")}
-        </Text>
+        <Pressable accessibilityRole="button" onPress={onClose} style={sheetStyles.done}>
+          <Text style={[sheetStyles.doneText, { color: p.brand }]}>{t("done")}</Text>
+        </Pressable>
       </View>
       <ScrollView style={sheetStyles.scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}>
         <ProfileList profiles={profiles.profiles} active={profiles.active} onSwitch={onSwitch} onRemove={onRemove} />
@@ -88,9 +88,10 @@ export function ProfileSwitcher({
 
 const sheetStyles = StyleSheet.create({
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: "center", marginBottom: 6 },
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12 },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 4 },
   title: { fontSize: 17, fontWeight: "700" },
-  done: { fontSize: 17, fontWeight: "600", padding: 4 },
+  done: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  doneText: { fontSize: 17, fontWeight: "600" },
   scroll: { flexGrow: 0 },
   actions: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
 });

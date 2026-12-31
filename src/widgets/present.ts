@@ -89,6 +89,9 @@ export type TaskRow = {
   complete?: { source: string; pageId: string; rowId?: string; index?: number; key?: string; text: string };
   // Just checked off: drawn done until the next answer no longer lists it.
   done?: true;
+  // For screen readers: the checkbox ("Mark as done: Call Anna"), or the
+  // task just checked off ("Call Anna, Done").
+  spoken?: string;
   // The instance refused: why, until the next refresh.
   hint?: string;
 };
@@ -119,7 +122,8 @@ export type HabitsView = {
   name: string;
   line: string;
   url: string;
-  items: { fieldId: string; pageId: string; name: string; done: boolean; canWrite: boolean }[];
+  // spoken: the name with its state ("Run, Done"), for screen readers.
+  items: { fieldId: string; pageId: string; name: string; done: boolean; canWrite: boolean; spoken: string }[];
   // Done today (with the taps) of all habits: "1/3".
   done: number;
   total: number;
@@ -502,8 +506,13 @@ function tasksOf(d: Data, today: string, locale: Locale, marks: ReturnType<typeo
       late: !!due && due < today,
       url: pageLink(item.url),
     };
-    if (marks.pending(id)) row.done = true;
-    else if (item.canEdit === true) row.complete = complete;
+    if (marks.pending(id)) {
+      row.done = true;
+      row.spoken = `${row.text}, ${t("markDone", {}, locale)}`;
+    } else if (item.canEdit === true) {
+      row.complete = complete;
+      row.spoken = t("taskMarkDone", { text: row.text }, locale);
+    }
     if (marks.failed(id)) row.hint = t("widgetCheckFailed", {}, locale);
     return row;
   });
@@ -523,7 +532,9 @@ function habitsOf(h: Data, locale: Locale, marks: ReturnType<typeof marking>): H
     ? []
     : list(h.items).map((item) => {
         const tapped = marks.pending(habitItemId(str(h.id), str(item.fieldId)));
-        return { fieldId: str(item.fieldId), pageId: str(h.id), name: str(item.name), done: tapped ? item.done !== true : item.done === true, canWrite: h.canWrite === true };
+        const name = str(item.name);
+        const done = tapped ? item.done !== true : item.done === true;
+        return { fieldId: str(item.fieldId), pageId: str(h.id), name, done, canWrite: h.canWrite === true, spoken: `${name}, ${t(done ? "markDone" : "habitOpen", {}, locale)}` };
       });
   const shift = list(h.items).filter((item) => marks.pending(habitItemId(str(h.id), str(item.fieldId)))).reduce((sum, item) => sum + (item.done === true ? -1 : 1), 0);
   const done = closed ? 0 : Math.max(0, num(h.done) + shift);
@@ -1575,7 +1586,7 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
       ],
     },
     inbox: {
-      title: L("Eingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada", "इनबॉक्स", "收件匣"),
+      title: L("Posteingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada", "इनबॉक्स", "收件匣"),
       unread: 3,
       items: [
         { id: "1", title: L("Ada hat dich erwähnt", "Ada mentioned you", "Ada vous a mentionné", "Ada 提及了你", "Ada wspomniała Cię", "A Ada mencionou-o", "Ада упомянула вас", "Ada te ha mencionado", "अदा ने आपका उल्लेख किया", "Ada 提及了你", "Ada mencionou você"), text: "Roadmap", at: now - 20 * 60_000, link: "/", read: false },

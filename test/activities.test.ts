@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { activitiesFrom, DEFAULT_CHOICES, focusActivity, incidentActivity, jobsActivity, meetingActivity, pollInterval, recordingActivity } from "../src/activities";
 import { captureRequest, doLink, meetingLink } from "../src/navigation";
 
@@ -103,4 +105,12 @@ test("app links are checked: capture, steps of the app, meeting notes", () => {
   assert.equal(doLink("flowplan://do?action=capture.upload"), null);
   assert.equal(doLink("flowplan://open?action=focus.stop"), null);
   assert.equal(meetingLink(`flowplan://meeting?pageId=${PAGE}&rowId=nope&date=2026-10-22&start=x`), null);
+});
+
+test("a meeting's note that cannot be opened says why, in the window and without a session", () => {
+  const app = readFileSync(join(import.meta.dirname, "..", "src/App.tsx"), "utf8");
+  const link = app.slice(app.indexOf("const meeting = meetingLink(link);"), app.indexOf("const path = pathOfAppLink(link);"));
+  assert.match(link, /const failed = \(why: string\) => Alert\.alert\(t\("meetingNotes"\), why\);/);
+  assert.match(link, /if \(!target\) return failed\(t\("widgetSignIn"\)\);/);
+  assert.match(link, /if \(!result\.ok\) return failed\("error" in result \? result\.error \|\| t\("widgetOffline"\) : t\("widgetSignIn"\)\);/);
 });

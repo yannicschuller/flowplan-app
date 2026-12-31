@@ -14,12 +14,14 @@ import { File } from "expo-file-system";
 import { pickDocument, scanDocument, scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
 import {
   captureTargets,
-  matchesTarget,
+  matchingTargets,
+  MAX_TARGETS,
   saveImport,
   saveScan,
   scanLanguages,
   scanMode,
   scannerRefused,
+  scansAtOnce,
   scanTitle,
   targetChoices,
   type CaptureResult,
@@ -28,8 +30,9 @@ import {
 } from "../capture";
 import { locale, t } from "../i18n";
 import { haptic } from "../native/actions";
+import { systemScreen } from "../native/sheets";
 import { connection } from "../native/suite";
-import { Button, SheetBody, styles, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
@@ -39,7 +42,7 @@ type Saved = CaptureResult<{ url: string }>;
 
 const mode = () => scanMode(Platform.OS, scannerModule(), scannerAvailable());
 
-export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null; onClose: () => void; onOpen: (path: string) => void }) {
+export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanRequest | null; onClose: () => void; onDismiss: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const [choices, setChoices] = useState<Choice[] | null>(null);
@@ -53,7 +56,7 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
   // Android without Google Play services: a file instead of a scan.
   const [explain, setExplain] = useState(false);
   const started = useRef<ScanRequest | null>(null);
-  const direct = !!request?.start && !!request.target;
+  const direct = scansAtOnce(request);
   // Without a sheet, messages come as an alert; a failure's detail under it.
   const report = (text: string, why = "") => {
     if (direct) return Alert.alert(t("scanHeading"), why ? `${text}\n\n${t("errorDetails", { detail: why })}` : text);
@@ -61,9 +64,12 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
     setDetail(why);
   };
 
-  // A fresh start for every request; the targets only when there is a choice.
+  // A fresh start for every request; the targets only when there is a
+  // choice. The same one, back from behind the app lock or a call, goes on.
+  const shownFor = useRef<ScanRequest | null>(null);
   useEffect(() => {
-    if (!request) return;
+    if (!request || shownFor.current === request) return;
+    shownFor.current = request;
     setQuery("");
     setMessage("");
     setDetail("");
@@ -100,7 +106,7 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
     const title = scanTitle(lang);
     let result;
     try {
-      result = await scanDocument(title, scanLanguages(lang));
+      result = await systemScreen(() => scanDocument(title, scanLanguages(lang)));
     } catch (error) {
       setBusy("");
       // Android: ML Kit's scanner cannot be loaded here – a file instead.
@@ -198,17 +204,20 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
     void scan(target);
   }, [request, target]);
 
-  const shown = useMemo(() => (choices ?? []).filter((choice) => matchesTarget(choice, query)).slice(0, 60), [choices, query]);
+  const hits = useMemo(() => matchingTargets(choices ?? [], query), [choices, query]);
+  const shown = hits.slice(0, MAX_TARGETS);
+  const status = busy ? t(busy === "scanning" ? "scanBusy" : "uploading") : message;
+  useAnnounced(useOpened(request) && !direct && status);
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
-    <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
               {t("scanHeading")}
             </Text>
-            <Button title={t("done")} kind="secondary" onPress={onClose} disabled={busy === "saving"} />
+            <Button title={saved === null ? t("cancel") : t("done")} kind="secondary" onPress={onClose} disabled={busy === "saving"} />
           </View>
           <Text style={[styles.small, { color: p.muted }]}>{explain ? t("scanNeedsPlayServices") : t("scanText")}</Text>
           {choices && choices.length ? (
@@ -247,10 +256,12 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
                         </Text>
                       ) : null}
                     </View>
-                    {target?.id === choice.id ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+                    {target?.id === choice.id ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
                   </Pressable>
                 ))}
               </View>
+              {hits.length > shown.length ? <ListNote text={t("captureMore", { n: hits.length - shown.length })} /> : null}
+              {hits.length ? null : <ListNote said text={t("captureNothingFound")} />}
             </>
           ) : null}
           {!direct ? (
@@ -262,15 +273,7 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
               style={{ marginTop: 20 }}
             />
           ) : null}
-          {busy ? (
-            <Text style={[styles.text, { color: p.muted, marginTop: 20 }]} accessibilityLiveRegion="polite">
-              {busy === "scanning" ? t("scanBusy") : t("uploading")}
-            </Text>
-          ) : message ? (
-            <Text style={[styles.text, { color: p.muted, marginTop: 20 }]} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
+          {status ? <Text style={[styles.text, { color: p.muted, marginTop: 20 }]}>{status}</Text> : null}
           {!busy && message && detail ? (
             <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
               {t("errorDetails", { detail })}

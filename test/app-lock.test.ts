@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAppLock, LOCK_AFTER_MS, PROMPT_LOST_MS } from "../src/app-lock";
+import { load, show, stubs } from "./screen";
 
 // Round 5, P-06: Face ID started again with every change of the app's state,
 // for good. The system here behaves like iOS: its prompt takes the app out of
@@ -195,4 +196,32 @@ test("the lock screen never asks by itself; every window tells the lock the app'
     assert.match(read(file), /appLock\.change\(state\)/);
     assert.match(read(file), /\{locked \? <Lock \/> : null\}/);
   }
+});
+
+test("behind the lock and the cover the page is out of a screen reader's reach, and its field without focus, in every window", () => {
+  stubs["expo-local-authentication"] = {};
+  stubs["/store"] = { store: { appLock: () => true } };
+  const { BehindLock } = load("../src/screens/Lock.tsx");
+  const page = (hidden: boolean) => show(BehindLock, { hidden, children: "page" }).find("View");
+  assert.equal(page(true).importantForAccessibility, "no-hide-descendants");
+  assert.equal(page(true).accessibilityElementsHidden, true);
+  assert.deepEqual([page(false).importantForAccessibility, page(false).accessibilityElementsHidden], ["auto", false]);
+  for (const file of ["App.tsx", "screens/PageWindow.tsx"]) {
+    const window = readFileSync(join(import.meta.dirname, "..", "src", file), "utf8");
+    const behind = window.slice(window.indexOf("<BehindLock hidden={locked || covered}>"), window.indexOf("</BehindLock>"));
+    assert.match(behind, /<Shell\n/, file);
+    assert.match(window, /if \(locked\) shell\.current\?\.blur\(\);/, file);
+  }
+});
+
+test("the cover lies over an open sheet as well: the app switcher shows nothing of it", () => {
+  const { SheetBody, SheetCover } = load("../src/ui.tsx") as { SheetBody: unknown; SheetCover: { value: unknown } };
+  const covers = () => show(SheetBody, { children: "a typed note" }).elements().filter((each) => each.type === "Cover").length;
+  assert.equal(covers(), 0);
+  SheetCover.value = { type: "Cover", props: {} };
+  assert.equal(covers(), 1);
+  const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "src", file), "utf8");
+  for (const file of ["App.tsx", "screens/PageWindow.tsx"]) assert.match(read(file), /<SheetCover\.Provider value=\{cover\}>/, file);
+  // The profile switcher and the page's menus are drawn by BottomSheet.
+  assert.match(read("screens/BottomSheet.tsx"), /\{cover\}\s*<\/Modal>/);
 });

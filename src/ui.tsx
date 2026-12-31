@@ -1,7 +1,7 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
-import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { showsSpinner } from "./motion";
@@ -11,8 +11,8 @@ import { keyboardStillOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 const palettes = {
-  light: { background: BACKGROUND.light, card: "#ffffff", text: "#1d1c22", muted: "#6f6b77", line: "#e4e0d6", brand: "#3b3fd8", onBrand: "#ffffff", error: "#d32f2f", field: "transparent" },
-  dark: { background: BACKGROUND.dark, card: "#1f1e25", text: "#ecebf1", muted: "#9a96a4", line: "#2e2c35", brand: "#959bff", onBrand: "#16151b", error: "#ff6b6b", field: "transparent" },
+  light: { background: BACKGROUND.light, card: "#ffffff", text: "#1d1c22", muted: "#6f6b77", line: "#e4e0d6", brand: "#3b3fd8", onBrand: "#ffffff", error: "#d32f2f", onError: "#ffffff", field: "transparent" },
+  dark: { background: BACKGROUND.dark, card: "#1f1e25", text: "#ecebf1", muted: "#9a96a4", line: "#2e2c35", brand: "#959bff", onBrand: "#16151b", error: "#ff6b6b", onError: "#16151b", field: "transparent" },
 };
 export type Palette = (typeof palettes)["light"];
 
@@ -30,8 +30,35 @@ export function Logo({ size = 76 }: { size?: number }) {
   );
 }
 
+// A message that appears or changes, said by the screen reader: a live region
+// speaks on Android alone, and there not reliably as it appears. Queued: a
+// focus that moves meanwhile does not cut it off.
+export const announce = (text: string) => AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+export function useAnnounced(text: string | null | undefined | false) {
+  useEffect(() => {
+    if (text) announce(text);
+  }, [text]);
+}
+// Whether a sheet that is never unmounted holds what belongs to its request:
+// as the next one opens it still has the last one's message, which is not
+// said again.
+export function useOpened(request: object | null) {
+  const [opened, setOpened] = useState<object | null>(null);
+  useEffect(() => setOpened(request), [request]);
+  return !!request && opened === request;
+}
+
+// Below a list of hits, or in place of them: more than it shows, or none
+// (`said`: a screen reader hears it as it appears).
+export function ListNote({ text, said = false }: { text: string; said?: boolean }) {
+  const p = usePalette();
+  useAnnounced(said && text);
+  return <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]}>{text}</Text>;
+}
+
 export function Button({
   title,
+  accessibilityLabel,
   onPress,
   kind = "primary",
   busy = false,
@@ -39,6 +66,8 @@ export function Button({
   style,
 }: {
   title: string;
+  // Where the title alone does not say what it is about.
+  accessibilityLabel?: string;
   onPress: () => void;
   kind?: "primary" | "secondary" | "danger";
   busy?: boolean;
@@ -54,6 +83,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
@@ -75,6 +105,10 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
   return <View style={[styles.screen, { backgroundColor: p.background }, style]}>{children}</View>;
 }
 
+// What covers the sheets while the app is not in front (screens/Lock.tsx):
+// they lie above the window, and so above its cover.
+export const SheetCover = createContext<React.ReactNode>(null);
+
 // The content of a page sheet (settings, capture, scan, voice note), clear
 // of the system's areas: a sheet measures its own (its own provider) – it is
 // not the window. On an iPad and an open iPhone Duo it floats in the middle
@@ -84,6 +118,7 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 // keyboard (sheetPadding in safe-areas.ts, #1041 in Flowplan). `edges`
 // replaces the platform's (settings draws its own top bar).
 export function SheetBody({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
+  const cover = useContext(SheetCover);
   return (
     <SafeAreaProvider>
       {/* Above the sheet shows the app's own background, not the page; on an
@@ -92,6 +127,7 @@ export function SheetBody({ children, style, edges }: { children: React.ReactNod
       <SheetInsets style={style} edges={edges}>
         {children}
       </SheetInsets>
+      {cover}
     </SafeAreaProvider>
   );
 }

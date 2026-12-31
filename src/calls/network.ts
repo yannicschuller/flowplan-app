@@ -60,6 +60,18 @@ export function errorText(body: unknown, status: number): string {
   return typeof text === "string" && text.trim() ? text.trim().slice(0, 300) : `HTTP ${status}`;
 }
 
+// What the person hears of a failure: the instance's own words, a code the
+// call screen has a text for (screens/Call.tsx), or nothing when they said
+// no to the system's question (sharing the screen). The rest is technical
+// and English: "callError".
+const CODES = ["signedOut", "micDenied", "cameraDenied", "screenUnsupported"];
+export function told(error: unknown): string | null {
+  const message = String((error as { message?: unknown } | null)?.message ?? "");
+  if (message === "NotAllowedError") return null;
+  if (CODES.includes(message)) return message;
+  return error instanceof CallHttpError && error.status > 0 && message !== `HTTP ${error.status}` ? message : "callError";
+}
+
 // ---- native ----
 
 export type CallCredentials = { token: string; device: string };

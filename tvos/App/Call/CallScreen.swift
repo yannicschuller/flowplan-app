@@ -210,6 +210,7 @@ private struct LobbyView: View {
                                     .font(TV.small)
                             }
                             .accessibilityLabel(L("Use camera %@", camera.localizedName))
+                            .accessibilityAddTraits(camera == monitor.camera ? .isSelected : [])
                         }
                     }
                 }

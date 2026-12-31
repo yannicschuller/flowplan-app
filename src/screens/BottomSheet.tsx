@@ -3,10 +3,11 @@
 // its "slide" the dimming came up from below as a dark bar. Here the page
 // dims where it is and only the sheet moves. Reduced: both fade; off: both
 // are simply there (src/motion.ts).
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { sheetMotion } from "../motion";
 import { useMotion } from "../native/motion";
+import { SheetCover } from "../ui";
 
 export function BottomSheet({
   visible,
@@ -27,6 +28,7 @@ export function BottomSheet({
   children: React.ReactNode;
 }) {
   const motion = useMotion();
+  const cover = useContext(SheetCover);
   const { height } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const shown = useRef(new Animated.Value(0)).current;
@@ -69,6 +71,7 @@ export function BottomSheet({
           {children}
         </Animated.View>
       </Animated.View>
+      {cover}
     </Modal>
   );
 }

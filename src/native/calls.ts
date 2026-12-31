@@ -45,7 +45,7 @@ import {
   type NativeRing,
 } from "../../modules/flowplan-calls/src";
 import { idle, next, systemEffects, type CallEvent, type CallState, type JoinedFrom } from "../calls/machine";
-import { errorText, isCallToken, nativeNetwork, type CallCredentials, type CallNetwork } from "../calls/network";
+import { CallHttpError, errorText, isCallToken, nativeNetwork, told, type CallCredentials, type CallNetwork } from "../calls/network";
 import type { PageProxy } from "../calls/page-proxy";
 import { parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
 import { startCallSession, type CallSession, type ElsewhereCode, type Facing, type JoinDevice, type SessionView } from "../calls/session";
@@ -101,13 +101,17 @@ const cameraConstraints = (facing: Facing, mode: CallMode) => {
   const q = mode === "reduced" ? { width: 640, height: 360, frameRate: 15 } : { width: 1280, height: 720, frameRate: 30 };
   return { facingMode: facing === "front" ? "user" : "environment", width: q.width, height: q.height, frameRate: q.frameRate };
 };
+// Not allowed on this device: a code the call screen has a text for.
+const refusedAs = (code: "micDenied" | "cameraDenied") => (error: unknown) => {
+  throw (error as { name?: unknown } | null)?.name === "SecurityError" ? new Error(code) : error;
+};
 const media = {
   async microphone() {
-    const stream = await rtc()!.mediaDevices.getUserMedia({ audio: true, video: false });
+    const stream = await rtc()!.mediaDevices.getUserMedia({ audio: true, video: false }).catch(refusedAs("micDenied"));
     return stream.getAudioTracks()[0] as unknown as MediaStreamTrack;
   },
   async camera(facing: Facing, mode: CallMode) {
-    const stream = await rtc()!.mediaDevices.getUserMedia({ audio: false, video: cameraConstraints(facing, mode) });
+    const stream = await rtc()!.mediaDevices.getUserMedia({ audio: false, video: cameraConstraints(facing, mode) }).catch(refusedAs("cameraDenied"));
     return stream.getVideoTracks()[0] as unknown as MediaStreamTrack;
   },
   // Android: MediaProjection (the system asks; @livekit/react-native-webrtc's
@@ -260,7 +264,7 @@ async function ticketRequest(origin: string, action: "answer" | "decline", ticke
     credentials: "omit",
   });
   const body = await answer.json().catch(() => null);
-  if (!answer.ok) throw new Error(errorText(body, answer.status));
+  if (!answer.ok) throw new CallHttpError(answer.status, errorText(body, answer.status));
   return body;
 }
 async function redeemTicket(origin: string, ticket: string): Promise<Answered | null> {
@@ -386,7 +390,8 @@ class CallManager {
       setOverLockScreen(nextState.phase !== "idle" && nextState.phase !== "ended");
     if (nextState.phase === "ended") {
       this.minimized = false;
-      setTimeout(() => this.dispatch({ type: "reset" }), nextState.reason === "failed" ? 8000 : 1500);
+      // Why it failed stays until the person closes it.
+      if (nextState.reason !== "failed") setTimeout(() => this.state === nextState && this.dispatch({ type: "reset" }), 1500);
     }
     this.emit();
   }
@@ -477,7 +482,7 @@ class CallManager {
       if (!context) return this.dispatch({ type: "ended", reason: "remote", now: Date.now() });
       this.startSession(context, "ring", network);
     } catch (e) {
-      this.dispatch({ type: "ended", reason: "failed", error: (e as Error).message, now: Date.now() });
+      this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() });
     }
   }
 
@@ -503,7 +508,7 @@ class CallManager {
     const origin = this.origin;
     void callNetwork(origin, credentials).then(
       (network) => this.startSession(context, from, network),
-      (e) => this.dispatch({ type: "ended", reason: "failed", error: (e as Error).message, now: Date.now() }),
+      (e) => this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() }),
     );
     return true;
   }
@@ -631,6 +636,8 @@ class CallManager {
   }
 
   // ---- the screen ----
+
+  closeFailure = () => this.dispatch({ type: "reset" });
 
   setMinimized(minimized: boolean) {
     this.minimized = minimized;

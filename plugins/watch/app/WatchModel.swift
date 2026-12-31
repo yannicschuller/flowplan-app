@@ -15,6 +15,11 @@ enum FWLink: Equatable {
   case notPaired
 }
 
+/// Where something written on the watch stands.
+enum FWOutcome {
+  case waiting, done, refused(String)
+}
+
 /// The watch app's state: the profile shown, its snapshot, the actions on
 /// their way. Every change goes through the queue with a clientId
 /// (WatchStore.swift): through the phone while it is reachable (it uses its
@@ -35,6 +40,8 @@ final class FWModel: ObservableObject {
   @Published private(set) var pending = 0
   // The last thing that went wrong, shown once.
   @Published var notice: String?
+  // Why the instance refused an action (its clientId), for the screen it came from.
+  @Published private var refusals: [String: String] = [:]
 
   private var observer: NSObjectProtocol?
   private var refreshing: Task<Void, Never>?
@@ -162,8 +169,10 @@ final class FWModel: ObservableObject {
   // MARK: Actions
 
   /// Queued, drawn at once, sent now (or when there is a connection).
-  func perform(_ action: FWAction, change: ((inout FWSnapshot) -> Void)? = nil) {
-    guard let id = profileId else { return }
+  /// Returns the clientId that `outcome` follows.
+  @discardableResult
+  func perform(_ action: FWAction, change: ((inout FWSnapshot) -> Void)? = nil) -> String? {
+    guard let id = profileId else { return nil }
     FWQueue.add(action, profile: id)
     pending = FWQueue.count(id)
     if let change, var current = snapshot {
@@ -175,6 +184,14 @@ final class FWModel: ObservableObject {
       await flush()
       await refresh()
     }
+    return action.clientId
+  }
+
+  /// Taken by the instance only once it left the queue without a refusal.
+  func outcome(_ clientId: String) -> FWOutcome {
+    if let reason = refusals[clientId] { return .refused(reason) }
+    let waits = profileId.map { FWQueue.all($0).contains { $0.clientId == clientId } } ?? false
+    return waits ? .waiting : .done
   }
 
   /// Sends the queue. One send at a time; a caller that comes while one
@@ -230,7 +247,10 @@ final class FWModel: ObservableObject {
       guard let answer, answer.status == 200, let json = answer.data.flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any],
             let results = json["results"] as? [[String: Any]] else {
         // 400: the batch cannot be read – it would never be; the rest waits.
-        if answer?.status == 400 { FWQueue.remove(Set(batch.map(\.clientId)), profile: id) }
+        if let answer, answer.status == 400 {
+          for action in batch { refusals[action.clientId] = Self.message(answer) }
+          FWQueue.remove(Set(batch.map(\.clientId)), profile: id)
+        }
         continue
       }
       var settled = Set<String>()
@@ -242,7 +262,9 @@ final class FWModel: ObservableObject {
         if ok || Self.isFinal(status) { settled.insert(clientId) }
         if !ok {
           failed = true
-          if let error = result["error"] as? String, !error.isEmpty { notice = error }
+          let error = (result["error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+          if let error { notice = error }
+          if Self.isFinal(status) { refusals[clientId] = error ?? String(format: L("Flowplan answered %d"), status) }
         }
       }
       FWQueue.remove(settled, profile: id)
@@ -285,11 +307,12 @@ final class FWModel: ObservableObject {
   }
 
   /// "inbox" or "task"; a task reads "tomorrow 3pm" and #tags.
-  func capture(_ text: String, target: String) {
+  @discardableResult
+  func capture(_ text: String, target: String) -> String? {
     let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
-    guard !clean.isEmpty else { return }
+    guard !clean.isEmpty else { return nil }
     // A task's text is read like "Add task" reads it ("tomorrow 3pm", #tag).
-    perform(.make("capture", ["text": clean, "target": target]))
+    return perform(.make("capture", ["text": clean, "target": target]))
   }
 
   func captureVoice(_ file: URL, text: String) {
@@ -324,10 +347,10 @@ final class FWModel: ObservableObject {
     FWFocusAlerts.schedule(nil)
   }
 
-  func reply(conversation: String, text: String) {
+  func reply(conversation: String, text: String) -> String? {
     let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
-    guard !clean.isEmpty else { return }
-    perform(.make("chat.reply", ["conversation": conversation, "text": clean])) { snapshot in
+    guard !clean.isEmpty else { return nil }
+    return perform(.make("chat.reply", ["conversation": conversation, "text": clean])) { snapshot in
       guard let index = snapshot.chat?.conversations?.firstIndex(where: { $0.id == conversation }) else { return }
       snapshot.chat?.conversations?[index].messages?.append(FWMessage(id: UUID().uuidString, author: nil, text: clean, at: Date().timeIntervalSince1970 * 1000, mine: true))
       snapshot.chat?.conversations?[index].unread = 0

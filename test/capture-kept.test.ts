@@ -90,6 +90,6 @@ test("without a connection a line says why template and properties are missing",
   assert.equal(offerUnreachable({ ok: false, status: 0, error: "", detail: "no properties in the answer" }), false);
   assert.equal(offerUnreachable({ ok: false, signedOut: true }), false);
   const properties = read("src/screens/CaptureProperties.tsx");
-  assert.match(properties, /!answer && unreachable && database \? \(/);
+  assert.match(properties, /const offline = !answer && unreachable && database && t\("capturePropertiesOffline"\);\s+useAnnounced\(offline\);/);
   assert.match(read("src/screens/Capture.tsx"), /database=\{target\.kind === "database"\}/);
 });

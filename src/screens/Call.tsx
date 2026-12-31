@@ -6,8 +6,8 @@
 // the hand, reactions, sharing the screen (Android), picture in picture and
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
-import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { findNodeHandle, Linking, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
@@ -21,6 +21,7 @@ import type { SessionView } from "../calls/session";
 import { showsCallScreen } from "../calls/machine";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
+import { announce, useAnnounced } from "../ui";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 type Views = { RTCView: React.ComponentType<Record<string, unknown>>; RTCPIPView?: React.ComponentType<Record<string, unknown>> };
@@ -110,12 +111,13 @@ function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?
   );
 }
 
-function RoundButton({ icon, label, onPress, on = true, danger = false, disabled = false }: { icon: IconName; label: string; onPress: () => void; on?: boolean; danger?: boolean; disabled?: boolean }) {
+// The label names what a tap does; `expanded`: whether the list it opens is there.
+function RoundButton({ icon, label, onPress, on = true, danger = false, disabled = false, expanded }: { icon: IconName; label: string; onPress: () => void; on?: boolean; danger?: boolean; disabled?: boolean; expanded?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled, selected: !on }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [local.round, { backgroundColor: danger ? DARK.red : on ? DARK.button : DARK.active, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
@@ -170,8 +172,9 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
   const View_ = v?.RTCView;
   // A call with pictures: iOS keeps the view for the small window.
   const forPip = !!pip && Platform.OS === "ios" && !!v?.RTCPIPView;
+  const name = self ? t("callYou") : person.name;
   return (
-    <View style={[local.tile, big ? local.tileBig : null]}>
+    <View accessible accessibilityLabel={[name, person.media.mic ? "" : t("callMuted"), person.hand ? t("callHandRaised") : ""].filter(Boolean).join(", ")} style={[local.tile, big ? local.tileBig : null]}>
       {forPip ? <PipPicture person={person} url={url} fit={big ? "contain" : "cover"} /> : null}
       {url && forPip ? null : url && View_ ? (
         <View_
@@ -189,7 +192,7 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
         {person.hand ? <Text style={local.badge}>✋</Text> : null}
         {!person.media.mic ? <Icon name="micOff" color={DARK.muted} size={14} /> : null}
         <Text numberOfLines={1} style={local.name}>
-          {self ? t("callYou") : person.name}
+          {name}
         </Text>
       </View>
     </View>
@@ -197,6 +200,47 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
 }
 
 const outputLabel = (o: AudioOutput) => t(o === "speaker" ? "callSpeaker" : o === "earpiece" ? "callEarpiece" : o === "headset" ? "callHeadset" : "callBluetooth");
+
+// What went wrong (calls/network.ts told): a code, else the instance's own
+// words. Said to a screen reader when it appears.
+function errorText(error: string) {
+  if (error === "signedOut") return t("callFailedSignedOut");
+  if (error === "screenUnsupported") return t("callScreenUnsupported");
+  return error === "micDenied" || error === "cameraDenied" || error === "callError" ? t(error) : error;
+}
+function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={local.textButton}>
+      <Text style={local.sheetText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+function Failure({ error }: { error: string | null }) {
+  const title = error === "signedOut" ? errorText(error) : t("callFailed");
+  const why = error && error !== "signedOut" && error !== "callError" ? errorText(error) : "";
+  useAnnounced([title, why].filter(Boolean).join(" "));
+  return (
+    <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center", padding: 32, gap: 16 }}>
+      <Text style={[local.title, { textAlign: "center" }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {why ? <Text style={[local.status, { textAlign: "center" }]}>{why}</Text> : null}
+      <TextButton title={t("close")} onPress={calls.closeFailure} />
+    </View>
+  );
+}
+
+// Someone raises a hand: said once, not again when one comes back to the call.
+function useRaisedHands(people: Participant[]) {
+  const raised = people.filter((person) => person.hand);
+  const known = useRef(raised.map((person) => person.id));
+  useEffect(() => {
+    const anew = raised.filter((person) => !known.current.includes(person.id));
+    known.current = raised.map((person) => person.id);
+    for (const person of anew) announce(`${person.name}, ${t("callHandRaised")}`);
+  }, [raised.map((person) => person.id).join()]);
+}
 
 function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const insets = useSafeAreaInsets();
@@ -220,6 +264,10 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const video = videoAllowed(view.mode);
   const main = stageOf(view.call, view.self.id, view.remote, view.speaking);
   const sharing = !!main?.screen;
+  const error = view.error ? errorText(view.error) : null;
+  useAnnounced(status);
+  useAnnounced(error);
+  useRaisedHands(others);
 
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -231,9 +279,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
           <Text numberOfLines={1} style={local.title}>
             {title}
           </Text>
-          <Text style={local.status} accessibilityLiveRegion="polite">
-            {status}
-          </Text>
+          <Text style={local.status}>{status}</Text>
         </View>
         {Platform.OS === "android" || (view.video && video && main) ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("callPip")} onPress={() => calls.pictureInPicture()} style={local.headerButton}>
@@ -245,7 +291,8 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
       </View>
       {!view.speaker && view.status === "joined" ? <Text style={local.banner}>{t("callListening")}</Text> : null}
       {view.mode === "audio" ? <Text style={local.banner}>{t("callAudioOnly")}</Text> : null}
-      {view.error ? <Text style={[local.banner, { color: "#ffb3b3" }]}>{view.error === "screenUnsupported" ? t("callScreenUnsupported") : view.error}</Text> : null}
+      {error ? <Text style={[local.banner, { color: "#ffb3b3" }]}>{error}</Text> : null}
+      {view.error === "micDenied" || view.error === "cameraDenied" ? <TextButton title={t("systemSettings")} onPress={() => void Linking.openSettings()} /> : null}
       <View style={{ flex: 1, padding: 8 }}>
         {main ? <Tile person={main.person} media={main.media} big pip={view.video && video} /> : null}
         {others.length > 1 || sharing ? (
@@ -324,6 +371,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
           icon="speaker"
           label={`${t("callAudioRoute")}: ${snap.output ? outputLabel(snap.output) : ""}`}
           on={snap.output !== "speaker"}
+          expanded={routes}
           onPress={() => {
             setMore(false);
             void calls.refreshOutputs();
@@ -333,6 +381,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
         <RoundButton
           icon="more"
           label={t("callMore")}
+          expanded={more}
           onPress={() => {
             setRoutes(false);
             setMore(!more);
@@ -451,31 +500,35 @@ export function CallBar({ hidden = false }: { hidden?: boolean }) {
   );
 }
 
-export function CallScreen() {
+// Whether the call wants its screen (App.tsx: one sheet at a time).
+const wantsScreen = ({ state, minimized }: CallSnapshot) => (Platform.OS === "android" && state.phase === "ringing") || (showsCallScreen(state) && !minimized);
+export const useCallScreen = () => useSyncExternalStore(calls.subscribe, () => wantsScreen(calls.snapshot()));
+
+export function CallScreen({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
   const snap = useCalls();
   const motion = useMotion();
-  const state = snap.state;
+  // On its way out it stays what it was: a failure just closed does not
+  // become the call, and is not said once more.
+  const last = useRef(snap.state);
+  if (open) last.current = snap.state;
+  const state = last.current;
   const view = snap.view;
   const ringingHere = Platform.OS === "android" && state.phase === "ringing";
   const inCall = showsCallScreen(state) && !snap.minimized && state.phase !== "ended";
-  const failed = state.phase === "ended" && state.reason === "failed";
+  const failed = state.phase === "ended" && state.reason === "failed" ? state : null;
   const pip = useAndroidPip();
   // In Android's small window the call is drawn by CallPip instead.
-  const visible = !pip && (ringingHere || inCall || failed);
-  const failure = useMemo(() => (state.phase === "ended" && state.error === "signedOut" ? t("callFailedSignedOut") : t("callFailed")), [state]);
+  const visible = !pip && open;
   useEffect(() => {
-    if (state.phase === "active") calls.callsSeen = true;
-  }, [state.phase]);
+    if (snap.state.phase === "active") calls.callsSeen = true;
+  }, [snap.state.phase]);
   return (
-    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : undefined)} supportedOrientations={["portrait", "landscape"]}>
+    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : failed ? calls.closeFailure() : undefined)} onDismiss={onDismiss} supportedOrientations={["portrait", "landscape"]}>
       <StatusBar style="light" />
       {ringingHere ? (
         <Ringing snap={snap} />
       ) : failed ? (
-        <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center", padding: 32, gap: 16 }}>
-          <Text style={[local.title, { textAlign: "center" }]}>{failure}</Text>
-          {state.phase === "ended" && state.error && state.error !== "signedOut" ? <Text style={[local.status, { textAlign: "center" }]}>{state.error}</Text> : null}
-        </View>
+        <Failure error={failed.error} />
       ) : view ? (
         <>
           <InCall snap={snap} view={view} />
@@ -496,6 +549,7 @@ const local = StyleSheet.create({
   title: { color: DARK.text, fontSize: 17, fontWeight: "600" },
   status: { color: DARK.muted, fontSize: 14, marginTop: 2 },
   banner: { color: DARK.text, backgroundColor: "#2b2a33", marginHorizontal: 16, marginTop: 8, padding: 10, borderRadius: 10, fontSize: 14, textAlign: "center" },
+  textButton: { alignSelf: "center", justifyContent: "center", minHeight: 44, minWidth: 120, alignItems: "center", marginTop: 8, paddingHorizontal: 20, borderRadius: 12, backgroundColor: DARK.button },
   tile: { flex: 1, backgroundColor: DARK.tile, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", minHeight: 110 },
   tileBig: { flex: 1 },
   thumb: { width: 110, height: 150 },
@@ -515,7 +569,7 @@ const local = StyleSheet.create({
   sheetText: { color: DARK.text, fontSize: 16 },
   reactionRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-around", paddingVertical: 4 },
   reactionButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  bar: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#1f1e25", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 10, elevation: 6 },
+  bar: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#1f1e25", paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, borderRadius: 22, maxWidth: "90%", zIndex: 10, elevation: 6 },
   barPicture: { width: 27, height: 40, borderRadius: 6, overflow: "hidden", backgroundColor: DARK.tile },
   pipFallback: { position: "absolute", top: 0, left: 0, width: 1000, height: 1000, padding: 16, gap: 8, backgroundColor: DARK.tile },
   pipAvatar: { width: 56, height: 56, borderRadius: 28 },

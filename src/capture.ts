@@ -251,7 +251,8 @@ export async function captureEntries(connection: CaptureConnection, query: strin
   return result.ok ? { ok: true, value: parseEntries(result.value) } : result;
 }
 
-export type FoundEntries = { query: string; entries: CaptureEntry[] };
+// failed: the instance gave no answer.
+export type FoundEntries = { query: string; entries: CaptureEntry[]; failed?: true };
 export const NO_ENTRIES: FoundEntries = { query: "", entries: [] };
 const entryQuery = (text: string) => {
   const query = text.trim();
@@ -274,31 +275,41 @@ export function entrySearch(ask: (query: string) => Promise<CaptureResult<Captur
     search(text: string) {
       stop();
       const query = entryQuery(text);
-      if (!query || missing) return show(NO_ENTRIES);
+      if (!query) return show(NO_ENTRIES);
+      if (missing) return show({ query, entries: [] });
       const mine = run;
       timer = setTimeout(() => {
         if (missing) return;
         void ask(query).then((result) => {
           if (!result.ok && "status" in result && result.status === 404) missing = true;
-          if (mine === run) show(result.ok ? { query, entries: result.value } : NO_ENTRIES);
+          if (mine === run) show(result.ok ? { query, entries: result.value } : { query, entries: [], ...(missing ? {} : { failed: true }) });
         });
       }, delay);
     },
   };
 }
 
+// Whether the search has answered for this text: before, an empty list says nothing.
+export const searchSettled = (found: FoundEntries, text: string) => found.query === entryQuery(text);
+
+// How many hits a list of targets shows.
+export const MAX_TARGETS = 60;
+export const matchingTargets = <T extends CaptureTarget>(targets: readonly T[], text: string) => targets.filter((target) => matchesTarget(target, text));
+
 // The list of "Save to": the targets that match, then the entries. Until
 // the answer for the current text is there, the last one's that still fit.
 export function targetMatches<T extends CaptureTarget>(targets: readonly T[], found: FoundEntries, text: string): (T | CaptureEntry)[] {
   const query = entryQuery(text);
   const entries = !query ? [] : found.query === query ? found.entries : found.entries.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()));
-  return [...targets.filter((target) => matchesTarget(target, text)).slice(0, 60), ...entries];
+  return [...matchingTargets(targets, text).slice(0, MAX_TARGETS), ...entries];
 }
 
 // ---- The scanner ----
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type ScanRequest = { target?: string; rowId?: string; start?: boolean };
+// The scanner at once, without the app's sheet.
+export const scansAtOnce = (request: ScanRequest | null) => !!request?.start && !!request.target;
 
 // flowplan://scan[?target=<uuid>[&row=<uuid>]] (Shortcuts, widgets, the
 // icon's quick actions): the scanner with the target chosen, or the choice.

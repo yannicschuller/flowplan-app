@@ -32,11 +32,14 @@ import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
 
 type SettingsProps = {
+  // Open, and on the screen: not behind the app lock or a call.
+  open: boolean;
   visible: boolean;
   profiles: ProfileState;
   signedIn: boolean;
   pushAvailable: boolean;
   onClose: () => void;
+  onDismiss: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onColor: (id: string, color: ProfileColor | null) => void;
@@ -66,17 +69,17 @@ export function Settings(props: SettingsProps) {
   const [page, setPage] = useState<SettingsPage | null>(null);
   // Every opening starts on the start page (set while rendering: the last
   // page never flashes up).
-  const [wasVisible, setWasVisible] = useState(props.visible);
-  if (wasVisible !== props.visible) {
-    setWasVisible(props.visible);
-    if (props.visible) setPage(null);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (props.open) setPage(null);
   }
   const requestClose = () => {
     if (closeRequest(Platform.OS, page) === "start") setPage(null);
     else props.onClose();
   };
   return (
-    <Modal visible={props.visible} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={requestClose}>
+    <Modal visible={props.visible} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={requestClose} onDismiss={props.onDismiss}>
       <ErrorBoundary
         name="settings"
         fallback={(message) => (
@@ -252,7 +255,7 @@ function SettingsContent({
         <SwitchRow
           icon={<RowIcon name="lock" />}
           title={t("appLock")}
-          text={lockAvailable ? t("appLockText", { method: t("biometrics") }) : t("appLockUnavailable")}
+          text={lockAvailable ? t("appLockText", { method: t(Platform.OS === "android" ? "biometricsAndroid" : "biometrics") }) : t("appLockUnavailable")}
           value={lock}
           disabled={!lockAvailable}
           onChange={(on) => void toggleLock(on)}

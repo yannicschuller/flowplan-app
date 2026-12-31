@@ -18,9 +18,9 @@ import { afterLoad, pathFor, pendingFor } from "../pending-path";
 import { mayOpenSwitcher, SWITCHER_LINK } from "../profile-picker";
 import { activeProfile, type ProfileState } from "../profiles";
 import { store } from "../store";
-import { usePalette } from "../ui";
+import { SheetCover, usePalette } from "../ui";
 import { mainRequests, useSharedState, type MainRequest } from "../windows";
-import { appLock, Cover, Lock, useLocked } from "./Lock";
+import { appLock, BehindLock, Cover, Lock, useLocked } from "./Lock";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 import { Shell, type ShellHandle } from "./Shell";
 
@@ -53,6 +53,10 @@ export function PageWindow({ url }: { url: string | null }) {
     return () => subscription.remove();
   }, []);
   const covered = store.appLock() && appState !== "active";
+  const cover = covered ? <Cover /> : null;
+  useEffect(() => {
+    if (locked) shell.current?.blur();
+  }, [locked]);
   // The profile switcher of this window (profile-picker.ts): the page's
   // "Instanz wechseln …", its link to the switcher and ⇧⌘P in this window.
   const [switcher, setSwitcher] = useState(false);
@@ -81,37 +85,39 @@ export function PageWindow({ url }: { url: string | null }) {
 
   if (!server || !profile) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
   return (
-    <>
-      <Shell
-        ref={shell}
-        server={server}
-        start={start}
-        entry={(id) => pathFor(pendingPath.current, id)}
-        profile={profile.id}
-        onMessage={onMessage}
-        // flowplan:// links of the page go through the system to the main
-        // window; its link to the switcher opens this window's.
-        onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher("page") : void Linking.openURL(link).catch(() => {}))}
-        // A page of another profile opens in this window; the switch to that
-        // profile is the main window's.
-        onProfileLink={(url) => {
-          const target = linkedProfile(url, profiles);
-          if (!target) return false;
-          pendingPath.current = pendingFor(target.profileId, target.path);
-          if (mainRequests.send({ type: "switchProfile", id: target.profileId })) return true;
-          pendingPath.current = null;
-          return false;
-        }}
-        // The profile switcher opens here (the page's openProfileSwitcher,
-        // ⇧⌘P, the offline screen's "Switch profile").
-        onProfileSwitcher={(from) => openSwitcher(from)}
-        onPageLoaded={(page) => {
-          const next = afterLoad(pendingPath.current, page, server);
-          pendingPath.current = next.pending;
-          if (next.open) shell.current?.navigate(next.open);
-        }}
-        active={!locked && !covered && !switcher}
-      />
+    <SheetCover.Provider value={cover}>
+      <BehindLock hidden={locked || covered}>
+        <Shell
+          ref={shell}
+          server={server}
+          start={start}
+          entry={(id) => pathFor(pendingPath.current, id)}
+          profile={profile.id}
+          onMessage={onMessage}
+          // flowplan:// links of the page go through the system to the main
+          // window; its link to the switcher opens this window's.
+          onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher("page") : void Linking.openURL(link).catch(() => {}))}
+          // A page of another profile opens in this window; the switch to that
+          // profile is the main window's.
+          onProfileLink={(url) => {
+            const target = linkedProfile(url, profiles);
+            if (!target) return false;
+            pendingPath.current = pendingFor(target.profileId, target.path);
+            if (mainRequests.send({ type: "switchProfile", id: target.profileId })) return true;
+            pendingPath.current = null;
+            return false;
+          }}
+          // The profile switcher opens here (the page's openProfileSwitcher,
+          // ⇧⌘P, the offline screen's "Switch profile").
+          onProfileSwitcher={(from) => openSwitcher(from)}
+          onPageLoaded={(page) => {
+            const next = afterLoad(pendingPath.current, page, server);
+            pendingPath.current = next.pending;
+            if (next.open) shell.current?.navigate(next.open);
+          }}
+          active={!locked && !covered && !switcher}
+        />
+      </BehindLock>
       <ProfileSwitcher
         visible={switcher && !locked}
         profiles={profiles}
@@ -124,7 +130,7 @@ export function PageWindow({ url }: { url: string | null }) {
         onDismiss={() => {}}
       />
       {locked ? <Lock /> : null}
-      {covered ? <Cover /> : null}
-    </>
+      {cover}
+    </SheetCover.Provider>
   );
 }

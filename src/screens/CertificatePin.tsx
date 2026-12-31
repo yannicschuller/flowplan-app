@@ -8,6 +8,7 @@ import { formatDay, formatFingerprint, pinFor, type CertificatePin as Pin } from
 import { removeCertificatePin } from "../certs/review";
 import { store } from "../store";
 import { Button, styles, usePalette } from "../ui";
+import { Heading } from "./SettingsParts";
 
 export function CertificatePin({ server }: { server: string | null | undefined }) {
   const p = usePalette();
@@ -30,7 +31,7 @@ export function CertificatePin({ server }: { server: string | null | undefined }
 
   return (
     <>
-      <Text style={[pinStyles.heading, { color: p.muted }]}>{t("certPinnedTitle")}</Text>
+      <Heading>{t("certPinnedTitle")}</Heading>
       <View style={[pinStyles.section, { backgroundColor: p.card, borderColor: p.line }]}>
         <Text style={[styles.text, { color: p.text }]}>{t("certPinnedText", { host: pin.host, to: formatDay(pin.notAfter) })}</Text>
         <Text selectable style={[styles.small, pinStyles.fingerprint, { color: p.muted }]}>
@@ -45,7 +46,6 @@ export function CertificatePin({ server }: { server: string | null | undefined }
 
 // As the other sections of the settings (Settings.tsx).
 const pinStyles = StyleSheet.create({
-  heading: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4, marginTop: 22, marginBottom: 8, marginLeft: 4 },
   section: { borderRadius: 14, padding: 16, borderWidth: StyleSheet.hairlineWidth },
   fingerprint: { marginTop: 8, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
 });

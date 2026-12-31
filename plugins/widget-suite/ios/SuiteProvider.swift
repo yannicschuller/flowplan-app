@@ -390,7 +390,7 @@ enum FPSamples {
     let now = Date().timeIntervalSince1970 * 1000
     switch kind {
     case "capture":
-      return ["title": L("Quick capture"), "target": ["id": "sample", "name": L("Inbox"), "kind": "database"], "voice": true]
+      return ["title": L("Quick capture"), "target": ["id": "sample", "name": L("Capture inbox"), "kind": "database"], "voice": true]
     case "tasks":
       return ["title": L("My tasks"), "total": 6, "overdue": 1, "items": [
         ["source": "doc", "pageId": "sample", "index": 0, "text": L("Send offer to Miller"), "due": day(-2), "page": L("Sales"), "url": "/", "canEdit": true],

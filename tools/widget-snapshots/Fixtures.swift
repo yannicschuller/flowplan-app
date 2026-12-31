@@ -76,8 +76,8 @@ enum FPFixtures {
 
   static let mentions: [String: Any] = ["unread": ["mentions": 2, "assignments": 1], "items": [Any]()]
 
-  static let journal: [String: Any] = ["title": "Tagebuch",
-    "journal": ["id": "fixture", "name": "Mein Tagebuch", "written": false, "streak": 12, "today": "/", "canWrite": true],
+  static let journal: [String: Any] = ["title": "Journal",
+    "journal": ["id": "fixture", "name": "Mein Journal", "written": false, "streak": 12, "today": "/", "canWrite": true],
     "habits": ["id": "fixture", "name": "Gewohnheiten", "done": 3, "total": 5, "canWrite": true, "url": "/", "items": [
       ["fieldId": "a", "name": "Joggen", "done": true],
       ["fieldId": "b", "name": "30 Min. lesen", "done": true],

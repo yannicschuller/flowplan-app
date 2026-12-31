@@ -11,7 +11,7 @@
 // Pure: network, media, transport and timers are handed in – tests drive it
 // with fakes.
 import { callMode, isReaction, parseCallView, parseJoined, videoAllowed, type CallContext, type CallMode, type CallRight, type CallView } from "./types";
-import type { CallNetwork } from "./network";
+import { told, type CallNetwork } from "./network";
 import { showsVideo, SPEAKER_HOLD_MS } from "./stage";
 import type { CallTransport, LocalTracks, MeshSignal, RemoteMedia, TransportFactory } from "./transport";
 
@@ -216,6 +216,14 @@ export function startCallSession(context: CallContext, given: { id: string; name
     }
     tracks = { audio: null, camera: null, screen: null };
   };
+  // The system's question may outlast the call, or the right to speak: what
+  // it opens then goes off again.
+  const opened = async (asked: Promise<MediaStreamTrack>, picture = false) => {
+    const track = await asked;
+    if (!ended && view.speaker && (!picture || videoAllowed(view.mode))) return track;
+    track.stop();
+    return null;
+  };
 
   // The picture follows whoever speaks, once they did for a moment.
   let louder: string | null = null;
@@ -367,7 +375,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
         const elsewhere = alreadyInCallOptions(e);
         if (!elsewhere || !deps.alreadyInCall || attempt >= 2) throw e;
         const choice = await deps.alreadyInCall(elsewhere.options, elsewhere.code);
-        if (!choice || !elsewhere.options.includes(choice)) throw new Error("alreadyInCall");
+        // Given up: nothing failed.
+        if (!choice || !elsewhere.options.includes(choice)) return finish("left");
         device = choice;
       }
     }
@@ -376,9 +385,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
   async function join() {
     try {
       const rawJoined = await joinAnswer();
+      if (ended) return;
       const joined = parseJoined(rawJoined);
       if (!joined) throw new Error("answer");
-      if (ended) return;
       callId = joined.call.id;
       // Who this is: the join's answer, else what the caller knew, else asked.
       if (joined.me.id) self = { id: joined.me.id, name: joined.me.name ?? self.name };
@@ -423,11 +432,17 @@ export function startCallSession(context: CallContext, given: { id: string; name
       if (ended) return;
       if (!stateSeen) await applyState(joined.call);
       if (deps.micOnJoin && view.speaker && !tracks.audio) {
-        tracks.audio = await deps.media.microphone();
+        // Refused, or in use elsewhere: in the call all the same, muted.
+        const track = await opened(deps.media.microphone()).catch((e) => {
+          set({ error: told(e) });
+          return null;
+        });
+        if (!track) return;
+        tracks.audio = track;
         await publish();
       }
     } catch (e) {
-      finish("failed", (e as Error)?.message || String(e));
+      finish("failed", told(e));
     }
   }
   void join();
@@ -436,10 +451,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     <A extends unknown[]>(fn: (...args: A) => Promise<void>) =>
     async (...args: A) => {
       if (ended) return;
+      if (view.error) set({ error: null });
       try {
         await fn(...args);
       } catch (e) {
-        set({ error: (e as Error)?.message || String(e) });
+        set({ error: told(e) });
       }
     };
 
@@ -456,8 +472,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     },
     setMic: guarded(async (on: boolean) => {
       if (on === !!tracks.audio || (on && !view.speaker)) return;
-      if (on) tracks.audio = await deps.media.microphone();
-      else {
+      if (on) {
+        const track = await opened(deps.media.microphone());
+        if (!track) return;
+        tracks.audio = track;
+      } else {
         tracks.audio?.stop();
         tracks.audio = null;
       }
@@ -465,8 +484,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     }),
     setCam: guarded(async (on: boolean) => {
       if (on === !!tracks.camera || (on && (!view.speaker || !videoAllowed(view.mode)))) return;
-      if (on) tracks.camera = await deps.media.camera(view.facing, view.mode);
-      else {
+      if (on) {
+        const track = await opened(deps.media.camera(view.facing, view.mode), true);
+        if (!track) return;
+        tracks.camera = track;
+      } else {
         tracks.camera?.stop();
         tracks.camera = null;
       }
@@ -478,8 +500,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
       if (!tracks.camera) return;
       if (deps.media.switchCamera) await deps.media.switchCamera(tracks.camera);
       else {
-        const next = await deps.media.camera(facing, view.mode);
-        tracks.camera.stop();
+        const next = await opened(deps.media.camera(facing, view.mode), true);
+        if (!next) return;
+        tracks.camera?.stop();
         tracks.camera = next;
         await publish();
       }
@@ -487,7 +510,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
     setScreen: guarded(async (on: boolean) => {
       if (on === !!tracks.screen || (on && (!view.speaker || !videoAllowed(view.mode)))) return;
       if (on) {
-        const track = await deps.media.screen(view.mode);
+        const track = await opened(deps.media.screen(view.mode), true);
+        if (!track) return;
         // Ended from the system (the notification's stop, the broadcast's).
         track.addEventListener?.("ended", () => {
           if (tracks.screen !== track) return;

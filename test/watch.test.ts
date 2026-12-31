@@ -319,3 +319,36 @@ test("fastlane registers the watch's App IDs and profiles; the simulator build h
   assert.ok(!/\n\s+-sdk iphonesimulator/.test(build));
   assert.ok(!read("package.json").includes("-sdk iphonesimulator"));
 });
+
+test("the watch says saved or sent only once the instance took it, else what it waits for or why it was refused", () => {
+  const model = read("plugins/watch/app/WatchModel.swift");
+  const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("/// Sends the queue."));
+  assert.match(outcome, /if let reason = refusals\[clientId\] \{ return \.refused\(reason\) \}/);
+  assert.match(outcome, /FWQueue\.all\(\$0\)\.contains \{ \$0\.clientId == clientId \}/);
+  // Both ways out of the queue without the instance taking it leave a reason, before the action goes.
+  const send = model.slice(model.indexOf("private func send("), model.indexOf("// MARK: ", model.indexOf("private func send(")));
+  assert.ok(send.indexOf("refusals[action.clientId] = Self.message(answer)") < send.indexOf("FWQueue.remove(Set(batch.map"));
+  assert.match(send, /if Self\.isFinal\(status\) \{ refusals\[clientId\] = error \?\? /);
+  assert.ok(send.indexOf("refusals[clientId] = ") < send.indexOf("FWQueue.remove(settled"));
+  // The screens show what the model says, for what was saved then, and until the next text.
+  const capture = read("plugins/watch/app/WatchCaptureView.swift");
+  assert.match(capture, /FWOutcomeLine\(clientId: saved, done: savedAs == "task" \? L\("Task saved\."\) : L\("Saved to the inbox\."\)\)/);
+  assert.match(read("plugins/watch/app/WatchChatView.swift"), /FWOutcomeLine\(clientId: sent, done: L\("Sent\."\)\)/);
+  for (const [file, line] of [
+    ["WatchCaptureView", "saved = nil"],
+    ["WatchChatView", "sent = nil"],
+  ])
+    assert.match(read(`plugins/watch/app/${file}.swift`), new RegExp(`\\.onChange\\(of: text\\) \\{ _, now in\\s*if !now\\.isEmpty \\{ ${line} \\}`));
+});
+
+test("the watch: a recording that cannot start says so; what goes on on the iPhone says how", () => {
+  const capture = read("plugins/watch/app/WatchCaptureView.swift");
+  const begin = capture.slice(capture.indexOf("private func begin()"), capture.indexOf("nonisolated", capture.indexOf("private func begin()")));
+  // Refused by the recorder, and an error: other apps get their sound back.
+  assert.equal(begin.match(/failed = true\s*try\? session\.setActive\(false\)/g)?.length, 2);
+  assert.match(begin, /^private func begin\(\) \{\s*failed = false/);
+  assert.match(capture, /if recorder\.failed \{\s*Text\(L\("The recording could not start\./);
+  const app = read("plugins/watch/app/FlowplanWatchApp.swift");
+  assert.match(app.slice(app.indexOf("struct FWOpenOnPhone")), /L\("Open the app switcher on your iPhone to continue\."\)/);
+  assert.match(read("plugins/watch/app/WatchMoreViews.swift"), /journal\.encrypted == true \{\s*Label\(L\("Encrypted: write on your iPhone\."\), systemImage: "lock"\)/);
+});

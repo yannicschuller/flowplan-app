@@ -115,7 +115,7 @@ test("quick capture: Save again after a lost answer sends the first key until th
   const screen = readFileSync(join(__dirname, "..", "src/screens/Capture.tsx"), "utf8");
   assert.match(screen, /saveKey\.current = draftKey\(saveKey\.current, capture\.fingerprint\)/);
   assert.match(screen, /widgetAction<[^>]*>\(target_, capture\.action, capture\.body, undefined, saveKey\.current\.key\)/);
-  assert.match(screen, /uploadCapture\(target_, input, undefined, saveKey\.current\.key\)/);
+  assert.match(screen, /uploadCapture\(target_, input, undefined, key\)/);
   assert.equal(screen.match(/saveKey\.current = null;/g)?.length, 4);
 });
 

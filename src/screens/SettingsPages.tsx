@@ -12,7 +12,7 @@ import { checkHeaders, headerNames, type HeaderProblem } from "../custom-headers
 import { emptyRow, headerRows, HeadersEditor, type HeaderRow } from "./Headers";
 import { store } from "../store";
 import { openWriteReview } from "../ios-review";
-import { Button, styles, usePalette } from "../ui";
+import { Button, styles, useAnnounced, usePalette } from "../ui";
 import type { PushState } from "../native/notifications";
 import { CertificatePin } from "./CertificatePin";
 import { activityChoices, setActivityChoices } from "../native/activities";
@@ -239,6 +239,7 @@ export function AdvancedPage({ profile, onHeadersChanged }: { profile: Profile; 
       setHeadersBusy(false);
     }
   }
+  useAnnounced(headersNote);
   const savedHeaders = store.customHeaders(profile.id);
 
   return (
@@ -268,11 +269,7 @@ export function AdvancedPage({ profile, onHeadersChanged }: { profile: Profile; 
               <Text style={[styles.small, { color: p.text, marginTop: 10 }]}>
                 {savedHeaders.length ? t("customHeadersSet", { names: headerNames(savedHeaders) }) : t("customHeadersNone")}
               </Text>
-              {headersNote ? (
-                <Text accessibilityLiveRegion="polite" style={[styles.small, { color: p.muted, marginTop: 6 }]}>
-                  {headersNote}
-                </Text>
-              ) : null}
+              {headersNote ? <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{headersNote}</Text> : null}
               <Button
                 title={t("customHeadersEdit")}
                 kind="secondary"

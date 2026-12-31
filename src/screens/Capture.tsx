@@ -44,7 +44,7 @@
 // flowplan#1119: the text field is folded into "+ Text" under the title
 // until opened (src/screens/CaptureText.tsx); the device remembers it open.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, AppState, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
@@ -55,18 +55,19 @@ import { draftKey, newIdempotencyKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
-import { Button, SheetBody, styles, useAndroidKeyboard, usePalette } from "../ui";
+import { systemScreen } from "../native/sheets";
+import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
-import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
+import { captureEntries, captureTargets, entrySearch, matchingTargets, MAX_TARGETS, NO_ENTRIES, searchSettled, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
-import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
+import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
 import { cachedTargets, cacheTargets, captureQueue, dropKept, keepCapture, keptCaptures, knownOffline } from "../native/capture-queue";
 
@@ -88,7 +89,7 @@ const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
-export function Capture({ request, registrations, onClose, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onOpen: (path: string) => void }) {
+export function Capture({ request, registrations, onClose, onDismiss, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onDismiss: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -218,11 +219,20 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     setTitle(kept ? kept.title : before?.emptied ? "" : (request.text ?? ""));
     setText(kept?.text ?? "");
     setExtras(kept ? { place: placeKey(kept.target), properties: kept.properties, template: kept.template } : NO_EXTRAS);
-    setGood(false);
-    setMessage("");
-    setDetail("");
-    setSaved(null);
-    saveKey.current = null;
+    // Behind the lock a memo went on, or was stopped from the Live Activity
+    // and saved or refused: its target, key and message stay.
+    const going = !!before && (underWay.current || good || (!!saveKey.current && !refused.current));
+    if (!going) {
+      setGood(false);
+      setMessage("");
+      setDetail("");
+      setSaved(null);
+    }
+    if (!before) {
+      saveKey.current = null;
+      queued.current = null;
+      started.current = false;
+    }
     setDue({ on: request.mode === "task", auto: false });
     setAsTask(kept ? kept.asTask : request.mode === "task");
     setParses(true);
@@ -234,14 +244,14 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     setChoosing(false);
     chose.current = false;
     setMoving(null);
-    queued.current = null;
-    started.current = false;
-    const remembered = kept?.target ?? (request.target ? null : store.captureTarget());
+    const same = going ? form.current.target : null;
+    const remembered = kept?.target ?? same ?? (request.target ? null : store.captureTarget());
     setTarget(remembered);
     if (kept && !before) setMessage(t("captureDraft"));
     const target = connection();
     refused.current = !target;
     if (!target) {
+      setGood(false);
       setMessage(t("widgetSignIn"));
       return keepDraft;
     }
@@ -305,7 +315,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
       list = loaded;
       setChoices(loaded);
       if (profile) cacheTargets(profile, { ...cachedTargets(profile), choices: loaded });
-      if (remembered) setTarget((chosen) => settledTarget(chosen, remembered, loaded));
+      if (remembered && !same) setTarget((chosen) => settledTarget(chosen, remembered, loaded));
       else setTarget((chosen) => (chosen && !chosen.kind ? { ...chosen, kind: loaded.find((choice) => choice.id === chosen.id)?.kind } : chosen));
       askTarget();
     });
@@ -320,9 +330,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
   useEffect(() => {
     if (!profile) return setQueue([]);
     let current = true;
-    void captureQueue.items(profile).then((items) => current && setQueue(items));
-    const remove = captureQueue.onChange((changed, items, sent) => {
-      if (changed !== profile) return;
+    const became = (items: QueuedCapture[], sent: SentCapture[]) => {
       setQueue(items);
       const arrived = queued.current && sent.find((each) => each.key === queued.current?.key);
       if (arrived && queued.current) {
@@ -340,6 +348,12 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
         setGood(false);
         setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
       }
+    };
+    // Kept here, and gone from the queue behind the app lock: it was sent.
+    const key = queued.current?.key;
+    void captureQueue.items(profile).then((items) => current && became(items, key && !items.some((each) => each.key === key) ? [{ key }] : []));
+    const remove = captureQueue.onChange((changed, items, sent) => {
+      if (changed === profile) became(items, sent);
     });
     return () => {
       current = false;
@@ -377,6 +391,15 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
 
   const applies = (kind === "note" || kind === "task") && shorthandApplies(kind, target?.kind);
   const chips = useMemo(() => (applies ? draftChips(draft, localDay(), locale()) : []), [applies, draft]);
+  const shorthand = chips.length ? `${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}` : "";
+  // Said when they appear: what the instance read from the title, the message,
+  // the captures waiting and the start of a recording (its end is the message
+  // "Uploading").
+  const opened = useOpened(request);
+  useAnnounced(opened && shorthand);
+  useAnnounced(opened && message);
+  useAnnounced(opened && !!waiting.length && t("captureWaiting", { n: waiting.length }));
+  useAnnounced(opened && !!recordingSince && t("recording"));
   // Existing entries, a moment after the last keystroke in the open list.
   const entries = useMemo(
     () =>
@@ -394,6 +417,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     return entries.stop;
   }, [entries, listOpen, query]);
   const shown = useMemo(() => targetMatches(choices ?? [], found, query), [choices, found, query]);
+  const left = useMemo(() => matchingTargets(choices ?? [], query).length - MAX_TARGETS, [choices, query]);
   const choose = (choice: Choice | CaptureEntry) => {
     const next = placeOf(choice);
     // "Save elsewhere" for a refused capture: it waits again, and goes.
@@ -567,9 +591,16 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     }
   };
 
+  const fileItem = (type: "photo" | "voice", file: QueuedFile) => ({ mode: type, title: title.trim(), text: "", dueToday: false, file });
   const upload = async (type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
     const target_ = connection();
-    if (saving.current || !target_ || !target) return;
+    if (!target) return;
+    // Signed out meanwhile, or the one before is still on its way: this one
+    // waits on the device.
+    if (saving.current || !target_) {
+      if (!(await keep(fileItem(type, file), newIdempotencyKey()))) refuse(t("captureFailed", { error: t(target_ ? "widgetOffline" : "widgetSignIn") }));
+      return;
+    }
     saving.current = true;
     try {
       await uploadTo(target_, target, type, file);
@@ -585,11 +616,13 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     setMessage(t("uploading"));
     setDetail("");
     const input = { targetId: target.id, ...(target.rowId ? { rowId: target.rowId } : {}), type, title: title.trim() || undefined, file };
-    saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input]));
-    const item = { mode: type, title: title.trim(), text: "", dueToday: false, file };
-    if (keepFirst() && (await keep(item, saveKey.current.key))) return;
-    const result = await uploadCapture(target_, input, undefined, saveKey.current.key);
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return;
+    // Its own key: the sheet may be closed and opened for something else
+    // before the answer is there, and the memo must still be kept.
+    const { key } = (saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input])));
+    const item = fileItem(type, file);
+    if (keepFirst() && (await keep(item, key))) return;
+    const result = await uploadCapture(target_, input, undefined, key);
+    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, key))) return;
     if (result.ok) {
       saveKey.current = null;
       finish(result.value.url, target.name);
@@ -611,17 +644,31 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     if (uri) await upload("voice", { uri, name: `voice-${Date.now()}.m4a`, type: "audio/m4a" });
   }, [recordingSince, recorder, target]);
 
+  // Why there is no recording or photo, in place of what was saved before.
+  const refuse = useCallback((text: string) => {
+    setGood(false);
+    setSaved(null);
+    setDetail("");
+    setMessage(text);
+  }, []);
   const record = useCallback(async () => {
     const permission = await requestRecordingPermissionsAsync();
-    if (!permission.granted) return setMessage(t("micDenied"));
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
+    if (!permission.granted) return refuse(t("micDenied"));
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch {
+      // Android keeps what is prepared, and refuses every try after it.
+      await recorder.stop().catch(() => {});
+      return refuse(t("recordFailed"));
+    }
+    setMessage((now) => (now === t("micDenied") || now === t("recordFailed") ? "" : now));
     const since = Date.now();
     setRecordingSince(since);
     setRecording(since);
     donateShortcut("voice");
-  }, [recorder]);
+  }, [recorder, refuse]);
 
   // "Stop" in the Live Activity or the notification.
   useEffect(() => {
@@ -629,20 +676,21 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
     return () => onStopRecording(null);
   }, [recordingSince, stop]);
 
-  // Siri / the control "Voice memo": recording starts at once.
+  // Siri / the control "Voice memo": recording starts at once; one that
+  // runs goes on.
   useEffect(() => {
     if (request?.mode === "voice" && request.record && target && !started.current) {
       started.current = true;
-      void record();
+      if (!recordingSince) void record();
     }
   }, [request, target, record]);
 
   // ---- Photo ----
   const photo = async (camera: boolean) => {
-    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
-    const result = camera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return refuse(t("cameraDenied"));
+    const result = await systemScreen(() =>
+      camera ? ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 }) : ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 }),
+    );
     const asset = result.canceled ? null : result.assets[0];
     if (asset) await upload("photo", { uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, type: asset.mimeType || "image/jpeg" });
   };
@@ -657,7 +705,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
 
   // "Save to": the targets with a search (also for "Save elsewhere").
   const targetList = (current: Target | null) => (
-    <View style={{ marginTop: 10 }}>
+    <View style={{ marginTop: 10, marginBottom: 12 }}>
       <Reveal.Provider value={inTargets}>
         {/* Opened by itself: first the list, without the keyboard over it. */}
         <SearchField value={query} onChangeText={setQuery} label={t("scanSearch")} placeholder={t("scanSearch")} autoFocus={!choosing || !!moving} hits={shown} />
@@ -681,17 +729,19 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
                 </Text>
               ) : null}
             </View>
-            {sameTarget(current, choice) ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+            {sameTarget(current, choice) ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
           </Pressable>
         ))}
       </View>
+      {left > 0 ? <ListNote text={t("captureMore", { n: left })} /> : null}
+      {shown.length || !searchSettled(found, query) ? null : <ListNote said text={t(found.failed ? "widgetOffline" : "captureNothingFound")} />}
     </View>
   );
 
   const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[kind];
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
-    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <Heading searching={searching}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -703,13 +753,16 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
           {/* Above the keyboard, whatever is scrolled. */}
           {message ? (
             <View style={{ marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: good ? p.brand : p.line, backgroundColor: p.card }}>
-              <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLabel={message}>
                 {good ? `✓ ${message}` : message}
               </Text>
               {detail && !busy ? (
                 <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
                   {t("errorDetails", { detail })}
                 </Text>
+              ) : null}
+              {message === t("micDenied") || message === t("cameraDenied") ? (
+                <Button title={t("systemSettings")} kind="secondary" onPress={() => void Linking.openSettings()} style={{ marginTop: 10 }} />
               ) : null}
               {saved ? (
                 <Button
@@ -739,7 +792,8 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
                   accessibilityRole="button"
                   accessibilityState={{ expanded: picking, disabled: !choices?.length }}
                   accessibilityHint={choices?.length ? t("captureChooseTarget") : undefined}
-                  hitSlop={8}
+                  accessibilityLabel={`${t("configTarget")}: ${target?.name ?? "–"}`}
+                  style={{ minHeight: 44, justifyContent: "center" }}
                 >
                   <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target?.name ?? "–"}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
                 </Pressable>
@@ -754,12 +808,12 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
                     placeholder={t("captureTitleField")}
                     placeholderTextColor={p.muted}
                     autoFocus={knowsTarget}
-                    style={[...input, { marginTop: 18 }]}
+                    style={[...input, { marginTop: 6 }]}
                     accessibilityLabel={t("captureTitleField")}
                     returnKeyType="next"
                   />
                   {chips.length ? (
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}`} accessibilityLiveRegion="polite">
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={shorthand}>
                       {chips.map((chip, index) => (
                         <View key={`${chip.kind}-${index}`} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
                           <Text style={[styles.small, { color: p.text }]}>{chip.label}</Text>
@@ -786,7 +840,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
               ) : null}
               {mode === "voice" ? (
                 <View style={{ alignItems: "center", marginTop: 32 }}>
-                  <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
+                  <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }}>
                     {recordingSince ? <Elapsed since={recordingSince} /> : "0:00"}
                   </Text>
                   <Button
@@ -806,9 +860,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
               ) : null}
               {waiting.length ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
-                  <Text style={[styles.small, { color: p.muted, flex: 1 }]} accessibilityLiveRegion="polite">
-                    {t("captureWaiting", { n: waiting.length })}
-                  </Text>
+                  <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
                   <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
                 </View>
               ) : null}

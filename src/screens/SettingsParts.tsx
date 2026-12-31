@@ -6,7 +6,7 @@ import { Children, Fragment, type ReactNode, type Ref } from "react";
 import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import type { SettingsPage } from "../settings-pages";
-import { styles, usePalette } from "../ui";
+import { styles, useAnnounced, usePalette } from "../ui";
 
 export function Heading({ children, plain = false }: { children: ReactNode; plain?: boolean }) {
   const p = usePalette();
@@ -32,10 +32,12 @@ export function Card({ children, inset = 16, style }: { children: ReactNode; ins
   );
 }
 
+// live: a message, said by the screen reader when it appears.
 export function Foot({ children, selectable, error = false, live = false }: { children: ReactNode; selectable?: boolean; error?: boolean; live?: boolean }) {
   const p = usePalette();
+  useAnnounced(live && typeof children === "string" && children);
   return (
-    <Text selectable={selectable} accessibilityLiveRegion={live ? "polite" : undefined} style={[styles.small, partStyles.foot, { color: error ? p.error : p.muted }]}>
+    <Text selectable={selectable} style={[styles.small, partStyles.foot, { color: error ? p.error : p.muted }]}>
       {children}
     </Text>
   );
