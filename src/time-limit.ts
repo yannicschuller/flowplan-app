@@ -19,6 +19,8 @@ export function withTimeLimit<T>(answer: Promise<T>, ms: number, fallback: T): P
 
 // How far an upload is: bytes that went out, of all.
 export type SentBytes = (sent: number, total: number) => void;
+// In whole percent: what a bar shows, and no more often than it changes.
+export const percentOf = (sent: number, total: number) => (total > 0 ? Math.min(100, Math.floor((sent / total) * 100)) : 0);
 
 // A request's time limit: `ms` in which nothing happened, counted anew
 // whenever bytes of its body went out (`report`) – a large file on a slow line

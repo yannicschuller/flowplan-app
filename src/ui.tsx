@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { AccessibilityInfo, ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
+import { t } from "./i18n";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
 import { sheetPadding } from "./safe-areas";
@@ -54,6 +55,23 @@ export function ListNote({ text, said = false }: { text: string; said?: boolean 
   const p = usePalette();
   useAnnounced(said && text);
   return <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]}>{text}</Text>;
+}
+
+// How far an upload is, in percent; without one nothing.
+export function UploadBar({ percent }: { percent: number | null }) {
+  const p = usePalette();
+  if (percent === null) return null;
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t("uploading")}
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+      style={{ height: 6, borderRadius: 3, overflow: "hidden", marginTop: 10, backgroundColor: p.line }}
+    >
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: p.brand, width: `${percent}%` }} />
+    </View>
+  );
 }
 
 export function Button({

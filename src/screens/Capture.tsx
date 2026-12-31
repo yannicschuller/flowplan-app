@@ -32,7 +32,8 @@
 //
 // Without a connection Save keeps the capture on the device (src/capture-
 // queue.ts) with its Idempotency-Key, day and time zone; it is sent, in
-// order, once the app is online (src/native/capture-queue.ts). The sheet
+// order, once the app is online (src/native/capture-queue.ts). A photo or
+// voice memo is kept there while it is on its way, too. The sheet
 // shows how many wait, and the refused ones with "Save elsewhere" and
 // "Discard". "Save to" opens offline with the targets loaded last.
 //
@@ -56,7 +57,7 @@ import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
 import { systemScreen } from "../native/sheets";
-import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, useOpened, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, UploadBar, useAndroidKeyboard, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
@@ -67,7 +68,7 @@ import { store } from "../store";
 import { CaptureText } from "./CaptureText";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
-import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
+import { entryRefused, failedOf, outcomeOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
 import { cachedTargets, cacheTargets, captureQueue, dropKept, keepCapture, keptCaptures, knownOffline } from "../native/capture-queue";
 
@@ -172,6 +173,9 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const queued = useRef<{ key: string; name: string } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // The file on its way and how far it is, and the one this sheet sends itself.
+  const [uploading, setUploading] = useState<{ key: string; percent: number } | null>(null);
+  const [direct, setDirect] = useState<string | null>(null);
   const profile = request ? store.profiles().active : null;
 
   // The draft of what is typed now.
@@ -355,12 +359,17 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     const remove = captureQueue.onChange((changed, items, sent) => {
       if (changed === profile) became(items, sent);
     });
+    const still = captureQueue.onProgress((changed, key, percent) => {
+      if (changed === profile) setUploading((now) => (percent !== null ? { key, percent } : now?.key === key ? null : now));
+    });
     return () => {
       current = false;
       remove();
+      still();
+      setUploading(null);
     };
   }, [profile]);
-  const waiting = waitingOf(queue);
+  const waiting = waitingOf(queue).filter((item) => item.key !== direct);
   const failed = failedOf(queue);
   const queueNow = useRef(queue);
   queueNow.current = queue;
@@ -506,11 +515,19 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   // Keeps the capture on this device (flowplan#1042) with the key Save
   // sent and the day, zone and language of now; false when it cannot wait
   // (the queue is full).
-  const keep = async (item: Omit<QueuedCapture, "key" | "at" | "target" | "today" | "zone" | "locale">, key: string) => {
+  const queuedOf = (item: Omit<QueuedCapture, "key" | "at" | "target" | "today" | "zone" | "locale">, target: Target, key: string): QueuedCapture => ({
+    ...item,
+    key,
+    at: Date.now(),
+    target: placeOf(target),
+    today: localDay(),
+    zone: timeZone(),
+    locale: locale(),
+  });
+  // `tried`: it was sent just now, and its turn comes again later.
+  const keep = async (item: Parameters<typeof queuedOf>[0], key: string, tried = false) => {
     if (!profile || !target) return false;
-    const kept = await captureQueue
-      .add(profile, { ...item, key, at: Date.now(), target: placeOf(target), today: localDay(), zone: timeZone(), locale: locale() })
-      .catch(() => false);
+    const kept = await captureQueue.add(profile, queuedOf(item, target, key)).catch(() => false);
     if (!kept) return false;
     queued.current = { key, name: target.name };
     if (!request?.target) store.setCaptureTarget(placeOf(target));
@@ -519,11 +536,11 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setGood(true);
     setMessage(t("captureQueued"));
     // Older captures still wait: this one goes after them, now if it can.
-    if (!knownOffline()) void captureQueue.flush(profile);
+    if (!knownOffline() && !tried) void captureQueue.flush(profile);
     return true;
   };
   // Without a connection, or behind captures still waiting: into the queue at once.
-  const keepFirst = () => knownOffline() || waitingOf(queueNow.current).length > 0;
+  const keepFirst = () => knownOffline() || captureQueue.behind(queueNow.current);
 
   const sendNow = async () => {
     if (!profile) return;
@@ -621,8 +638,13 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     const { key } = (saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input])));
     const item = fileItem(type, file);
     if (keepFirst() && (await keep(item, key))) return;
-    const result = await uploadCapture(target_, input, undefined, key);
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, key))) return;
+    // Kept on the device while it is on its way: that may take minutes, and
+    // the app may end before it does. Only without room there it goes as it is.
+    setDirect(key);
+    const kept = profile ? await captureQueue.sendNow(profile, queuedOf(item, target, key)) : null;
+    setDirect(null);
+    const result = kept ?? (await uploadCapture(target_, input, undefined, key));
+    if (!result.ok && (kept ? outcomeOf(kept) !== "refused" : queueable(result)) && (await keep(item, key, !!kept))) return;
     if (result.ok) {
       saveKey.current = null;
       finish(result.value.url, target.name);
@@ -756,6 +778,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
               <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLabel={message}>
                 {good ? `✓ ${message}` : message}
               </Text>
+              {uploading && uploading.key === direct ? <UploadBar percent={uploading.percent} /> : null}
               {detail && !busy ? (
                 <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
                   {t("errorDetails", { detail })}
@@ -859,9 +882,12 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                 </View>
               ) : null}
               {waiting.length ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
-                  <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
-                  <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+                <View style={{ marginTop: 24 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
+                    <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+                  </View>
+                  {uploading && uploading.key !== direct ? <UploadBar percent={uploading.percent} /> : null}
                 </View>
               ) : null}
               {failed.map((item) => (

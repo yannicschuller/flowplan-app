@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { load, phone, show, stubs } from "./screen";
+import { uploadCapture } from "../src/widgets/api";
 
 // The recorders of the voice note (screens/VoiceNote.tsx) and of quick
 // capture (screens/Capture.tsx), with a microphone that says what it did.
@@ -47,14 +48,31 @@ let connected: { server: string; token: string } | null = { server: "https://not
 stubs["/native/suite"] = { connection: () => connected, refreshSuite: async () => {}, timeZone: () => "Europe/Berlin" };
 let stopFromOutside: (() => void) | null = null;
 stubs["/native/activities"] = { onStopRecording: (stop: (() => void) | null) => void (stopFromOutside = stop), setRecording: () => {} };
-const kept: { key: string; target: { id: string; name: string }; title: string; file?: { uri: string }; failed?: { status: number; error: string } }[] = [];
+type Kept = { key: string; target: { id: string; name: string }; title: string; mode?: string; text?: string; file?: { uri: string; name: string; type: string }; failed?: { status: number; error: string } };
+const kept: Kept[] = [];
+let room = true;
+// How often it got to an end, with or without an answer.
+let ended = 0;
+let moved: (profile: string, key: string, percent: number | null) => void = () => {};
 stubs["/native/capture-queue"] = {
   cachedTargets: () => ({ choices: [], fallback: null }),
   cacheTargets: () => {},
   captureQueue: {
-    add: async (_profile: string, item: (typeof kept)[number]) => !!kept.push(item),
+    add: async (_profile: string, item: Kept) => kept.some((each) => each.key === item.key) || !!kept.push(item),
+    // As src/capture-queue.ts: kept, sent, and gone once it arrived.
+    sendNow: async (_profile: string, item: Kept) => {
+      if (!room) return null;
+      kept.push(item);
+      const answer = await uploadCapture({ ...connected!, lang: "en" }, { targetId: item.target.id, type: "voice", file: item.file! }, undefined, item.key);
+      if (answer.ok) kept.splice(kept.indexOf(item), 1);
+      else if ("status" in answer && answer.status >= 400 && answer.status < 500) item.failed = { status: answer.status, error: answer.error };
+      ended++;
+      return answer;
+    },
+    behind: (items: Kept[]) => items.some((item) => !item.failed),
     items: async () => [...kept],
     onChange: () => () => {},
+    onProgress: (listener: typeof moved) => ((moved = listener), () => {}),
     flush: async () => {},
   },
   dropKept: () => {},
@@ -265,8 +283,12 @@ test("quick capture: without an answer the memo waits on the device, also when i
     if (behindTheLock) stopFromOutside?.();
     // Something else is opened before the answer.
     else await screen.give({ request: { mode: "note" } });
-    // Sent once more with the same key, then into the queue.
-    for (let i = 0; i < 40 && !kept.length; i++) {
+    // Sent once more with the same key, then it waits there.
+    // On the device while it is on its way.
+    await screen.settle();
+    assert.deepEqual(kept.map((item) => item.file?.uri), ["file:///rec-1.m4a"]);
+    const before = ended;
+    for (let i = 0; i < 40 && ended === before; i++) {
       fail();
       await new Promise((resolve) => setTimeout(resolve, 50));
       await screen.settle();
@@ -282,8 +304,9 @@ test("quick capture: what became of a memo stopped behind the lock stands there 
     await screen.settle();
     await screen.give({ request: null });
     upload = answer;
+    const before = ended;
     stopFromOutside?.();
-    for (let i = 0; i < 40 && !kept.length && answer === offline; i++) {
+    for (let i = 0; i < 40 && ended === before; i++) {
       await new Promise((resolve) => setTimeout(resolve, 50));
       await screen.settle();
     }
@@ -322,10 +345,42 @@ test("quick capture: a memo stopped while signed out, or while another is on its
   assert.ok(screen.running());
   stopFromOutside?.();
   await screen.settle();
-  assert.deepEqual([saved, kept.map((item) => item.file?.uri)], [[INBOX.id], ["file:///rec-2.m4a"]]);
+  assert.deepEqual([saved, kept.map((item) => item.file?.uri)], [[INBOX.id], ["file:///rec-1.m4a", "file:///rec-2.m4a"]]);
   answer();
   await screen.settle();
+  assert.deepEqual(kept.map((item) => item.file?.uri), ["file:///rec-2.m4a"]);
   upload = async () => Response.json({ ok: true, url: "/#page=1" });
+});
+
+test("quick capture: a memo on its way shows how far it is, and does not count as waiting", async () => {
+  const { screen } = capture();
+  await screen.settle();
+  const bars = () => screen.elements().filter((each) => (each.type as { name?: string }).name === "UploadBar").map((each) => each.props.percent);
+  let answer = (_response: Response) => {};
+  upload = () => new Promise((resolve) => (answer = resolve));
+  await screen.press("Stop recording");
+  assert.match(screen.texts().join(" | "), /Uploading …/);
+  assert.equal(screen.button("Send now"), undefined);
+  assert.deepEqual(bars(), []);
+  for (const percent of [0, 40]) {
+    moved("p1", kept[0].key, percent);
+    await screen.settle();
+    assert.deepEqual(bars(), [percent]);
+  }
+  moved("p1", kept[0].key, null);
+  answer(Response.json({ ok: true, url: "/#page=1" }));
+  await screen.settle();
+  assert.deepEqual([bars(), kept], [[], []]);
+  assert.match(screen.texts().join(" | "), /✓ Saved to Inbox/);
+  // No room on the device for a copy: it goes as it is.
+  upload = async () => Response.json({ ok: true, url: "/#page=1" });
+  room = false;
+  saved.length = 0;
+  await screen.press("Start recording");
+  await screen.press("Stop recording");
+  room = true;
+  assert.deepEqual(saved, [INBOX.id]);
+  assert.match(screen.texts().join(" | "), /✓ Saved to Inbox/);
 });
 
 test("a recording that cannot start says why; a refused microphone or camera leads to the system settings", async () => {

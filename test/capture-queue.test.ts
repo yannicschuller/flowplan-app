@@ -233,6 +233,94 @@ test("photos and voice memos wait as the queue's own copy", async () => {
   assert.deepEqual(dropped, kept);
 });
 
+const memo = (name: string) => capture("", { mode: "voice", dueToday: false, file: { uri: `file:///cache/${name}`, name, type: "audio/m4a" } });
+
+test("a file that breaks off halfway holds up nothing else, and goes last the next time", async () => {
+  const slow: Answer = { ok: false, status: 0, error: "", detail: "timeout (120 s)", begun: true };
+  for (const held of [slow, refused(409, ""), refused(504, "")]) {
+    const { files } = memoryFiles();
+    const instance = fakeSender([ok(), held, ok(), ok(), ok()]);
+    const queue = new CaptureQueue(files, instance.send);
+    const long = memo("long.m4a");
+    for (const item of [capture("A"), long, capture("B")]) await queue.add("p1", item);
+    const first = await queue.flush("p1");
+    assert.deepEqual([first.sent.length, first.stopped], [2, null]);
+    assert.deepEqual(instance.calls.map((call) => call.title), ["A", "", "B"]);
+    // Not in the way of the next note; the same key when its turn comes.
+    const left = await queue.items("p1");
+    assert.deepEqual(left.map((item) => item.key), [long.key]);
+    assert.equal(queue.behind(left), false);
+    await queue.add("p1", capture("C"));
+    await queue.flush("p1");
+    assert.deepEqual(instance.calls.slice(3).map((call) => call.title || call.key), ["C", long.key]);
+    assert.deepEqual(await queue.items("p1"), []);
+  }
+  // No connection at all: everything waits, in its order.
+  const offline = fakeSender(["network"]);
+  const queue = new CaptureQueue(memoryFiles().files, offline.send);
+  for (const item of [memo("a.m4a"), capture("B")]) await queue.add("p1", item);
+  assert.equal((await queue.flush("p1")).stopped, "wait");
+  assert.equal(offline.calls.length, 1);
+  assert.equal(queue.behind(await queue.items("p1")), true);
+});
+
+test("a photo, memo or scan is on the device before it is sent, and until it arrived", async () => {
+  const { files, stored, kept, dropped } = memoryFiles();
+  let answers: Answer[] = [];
+  const seen: { stored: number; uri?: string }[] = [];
+  const queue = new CaptureQueue(files, async (profile, item, onProgress) => {
+    seen.push({ stored: parseQueue(stored.get(profile)).length, uri: item.file?.uri });
+    for (const sent of [0, 1, 500, 509, 1000]) onProgress?.(sent, 1000);
+    const answer = answers.shift()!;
+    return answer === "network" ? { ok: false, status: 0, error: "" } : answer;
+  });
+  const progress: (number | null)[] = [];
+  queue.onProgress((_profile, _key, percent) => progress.push(percent));
+  // Arrived: its address, and nothing of it stays.
+  answers = [ok("/#page=memo")];
+  assert.deepEqual(await queue.sendNow("p1", memo("one.m4a")), { ok: true, value: { url: "/#page=memo" } });
+  assert.deepEqual(seen, [{ stored: 1, uri: kept[0] }]);
+  assert.deepEqual([await queue.items("p1"), dropped], [[], kept]);
+  assert.deepEqual(progress, [0, 50, 100, null]);
+  // No answer, or signed out: it waits. The next run sends it with its key.
+  for (const answer of ["network", { ok: false, signedOut: true }] as Answer[]) {
+    const scan = capture("Contract", { mode: "scan", text: "recognised", file: { uri: "file:///cache/Scan.pdf", name: "Scan.pdf", type: "application/pdf" } });
+    answers = [answer, ok()];
+    assert.equal((await queue.sendNow("p1", scan))?.ok, false);
+    // Written down so that it is still there after the app has ended.
+    assert.deepEqual(parseQueue(stored.get("p1")).map((item) => [item.key, item.mode, item.text]), [[scan.key, "scan", "recognised"]]);
+    assert.deepEqual((await queue.flush("p1")).sent.map((each) => each.key), [scan.key]);
+  }
+  // Refused: kept, for another target or "Discard".
+  answers = [refused(413, "At most 10 MB per file.")];
+  await queue.sendNow("p1", memo("large.m4a"));
+  assert.deepEqual(failedOf(await queue.items("p1")).map((item) => item.failed?.error), ["At most 10 MB per file."]);
+});
+
+test("a file on its way is not sent a second time by a run, and no note waits for it", async () => {
+  const { files } = memoryFiles();
+  let arrive: (answer: ApiResult<{ url?: string }>) => void = () => {};
+  const titles: string[] = [];
+  const queue = new CaptureQueue(files, (_profile, item) => {
+    titles.push(item.title || item.key);
+    return item.file ? new Promise((resolve) => (arrive = resolve)) : Promise.resolve({ ok: true, value: {} });
+  });
+  const long = memo("long.m4a");
+  const sent = queue.sendNow("p1", long);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(queue.behind(await queue.items("p1")), false);
+  const run = queue.flush("p1");
+  await new Promise((resolve) => setImmediate(resolve));
+  arrive({ ok: true, value: { url: "/#page=memo" } });
+  assert.equal((await sent)?.ok, true);
+  assert.deepEqual((await run).sent, [{ key: long.key, url: "/#page=memo" }]);
+  assert.deepEqual(titles, [long.key]);
+  // Without room it is not sent from here: the sheet sends it as it is.
+  const full = new CaptureQueue({ ...files, keep: () => Promise.reject(new Error("No space left on device")) }, async () => assert.fail("sent"));
+  assert.equal(await full.sendNow("p1", memo("more.m4a")), null);
+  assert.deepEqual(await full.items("p1"), []);
+});
+
 test("one run at a time; a profile that is gone takes its queue along", async () => {
   const { files, stored } = memoryFiles();
   let release: () => void = () => {};
@@ -282,12 +370,15 @@ test("the sheet keeps a capture without an answer; the app sends the queue and r
   const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
   const screen = read("src/screens/Capture.tsx");
   assert.match(screen, /\(queueable\(result\) \|\| entryRefused\(target, result\)\) && \(await keep\(item, saveKey\.current\.key\)\)/);
+  assert.match(screen, /captureQueue\.sendNow\(profile, queuedOf\(item, target, key\)\)/);
   assert.equal(screen.match(/queueable\(result\)/g)?.length, 2);
   assert.match(screen, /cachedTargets\(profile\)/);
   const native = read("src/native/capture-queue.ts");
   assert.match(native, /AppState\.addEventListener\("change"/);
   assert.match(native, /onNetworkChange\(/);
   assert.match(native, /connectionFor\(profile\)/);
+  // Each with the key it got when it was captured.
+  for (const send of ["saveScan", "saveImport", "uploadCapture"]) assert.match(native, new RegExp(`${send}\\(target, .*, undefined, item\\.key, undefined, onProgress\\)`), send);
   const app = read("src/App.tsx");
   assert.match(app, /useEffect\(\(\) => startCaptureQueue\(\), \[\]\);/);
   assert.equal(app.match(/forgetCaptureQueue\(/g)?.length, 2);
