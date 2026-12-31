@@ -12,11 +12,9 @@
 // for good, removes the folder.
 import { AppState } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
-import { CaptureQueue, parseTargetCache, queuedRequest, serializeTargetCache, type QueuedFile, type TargetCache } from "../capture-queue";
+import { CaptureQueue, parseTargetCache, sendCapture, serializeTargetCache, type QueuedFile, type TargetCache } from "../capture-queue";
 import { parseKept, serializeKept, withKept, withoutKept, type KeptCapture } from "../capture-kept";
 import { networkConnected, onNetworkChange } from "../network-changes";
-import { saveImport, saveScan } from "../capture";
-import { uploadCapture, widgetAction } from "../widgets/api";
 import { store } from "../store";
 import { connectionFor, refreshSuite } from "./suite";
 
@@ -68,15 +66,7 @@ export const captureQueue = new CaptureQueue(
   },
   async (profile, item, onProgress) => {
     const target = connectionFor(profile);
-    if (!target) return { ok: false, signedOut: true };
-    if (item.file) {
-      const to = { targetId: item.target.id, rowId: item.target.rowId, file: item.file };
-      if (item.mode === "scan") return saveScan(target, { ...to, title: item.title, text: item.text }, undefined, item.key, undefined, onProgress);
-      if (item.mode === "import") return saveImport(target, to, undefined, item.key, undefined, onProgress);
-      return uploadCapture(target, { ...to, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined }, undefined, item.key, undefined, onProgress);
-    }
-    const { action, body } = queuedRequest(item);
-    return widgetAction<{ url?: string; skipped?: unknown }>(target, action, body, undefined, item.key);
+    return target ? sendCapture(target, item, onProgress) : { ok: false, signedOut: true };
   },
 );
 

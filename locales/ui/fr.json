@@ -411,6 +411,7 @@
   "scanUnavailable": "Cet appareil ne peut pas numériser de documents.",
   "scanNeedsPlayServices": "La numérisation nécessite les services Google Play – vous pouvez ajouter un PDF ou une photo en tant que fichier à la place.",
   "scanPickFile": "Choisir un fichier",
+  "scanKept": "Il reste sur cet appareil. Vous le trouverez sous « Saisie rapide ».",
   "spotlightPage": "Page",
   "spotlightDatabase": "Base de données",
   "spotlightBoard": "Tableau blanc",

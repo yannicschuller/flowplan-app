@@ -185,7 +185,7 @@ test("the queue keeps the rowId, sends it, and lets go of it with another target
   await queue.retarget("p1", "key-12345678", { id: DB, name: "Projects", kind: "database" });
   await queue.flush("p1");
   assert.equal("rowId" in sent[1], false);
-  assert.match(readFileSync(join(import.meta.dirname, "../src/native/capture-queue.ts"), "utf8"), /rowId: item\.target\.rowId/);
+  assert.match(readFileSync(join(import.meta.dirname, "../src/capture-queue.ts"), "utf8"), /rowId: item\.target\.rowId, file \}/);
 });
 
 test("a stored entry without a proper rowId never reads as its database", () => {

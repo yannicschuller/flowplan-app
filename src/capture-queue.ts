@@ -14,7 +14,8 @@
 // memos, scans) is kept here before it is sent (sendNow): an upload takes
 // minutes on a slow line, and the app may end before it does. Pure, so the
 // tests run it in Node; the files are src/native/capture-queue.ts's.
-import { captureRequest, type ActionName, type ApiResult } from "./widgets/api";
+import { captureRequest, uploadCapture, widgetAction, type ActionName, type ApiResult, type Connection } from "./widgets/api";
+import { saveImport, saveScan } from "./capture";
 import { storedRow } from "./capture-draft";
 import { movedExtras, parseExtras, skippedOf, type CaptureExtras } from "./capture-fields";
 import { percentOf, type SentBytes } from "./time-limit";
@@ -152,6 +153,19 @@ export function queuedRequest(item: QueuedCapture): { action: ActionName; body: 
     templateId: item.templateId,
   });
   return { action, body };
+}
+
+// A capture to the instance, with the key it got when it was captured.
+export function sendCapture(connection: Connection, item: QueuedCapture, onProgress?: SentBytes): Promise<Answer> {
+  const { key, file } = item;
+  if (file) {
+    const to = { targetId: item.target.id, rowId: item.target.rowId, file };
+    if (item.mode === "scan") return saveScan(connection, { ...to, title: item.title, text: item.text }, undefined, key, undefined, onProgress);
+    if (item.mode === "import") return saveImport(connection, to, undefined, key, undefined, onProgress);
+    return uploadCapture(connection, { ...to, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined }, undefined, key, undefined, onProgress);
+  }
+  const { action, body } = queuedRequest(item);
+  return widgetAction<{ url?: string; skipped?: unknown }>(connection, action, body, undefined, key);
 }
 
 export interface QueueFiles {

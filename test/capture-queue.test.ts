@@ -14,6 +14,7 @@ import {
   parseTargetCache,
   queueable,
   queuedRequest,
+  sendCapture,
   serializeQueue,
   serializeTargetCache,
   waitingOf,
@@ -235,6 +236,33 @@ test("photos and voice memos wait as the queue's own copy", async () => {
 
 const memo = (name: string) => capture("", { mode: "voice", dueToday: false, file: { uri: `file:///cache/${name}`, name, type: "audio/m4a" } });
 
+test("every kind of capture goes where it belongs, with the key it got when it was captured", async (t) => {
+  const before = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = before));
+  const calls: { path: string; key?: string; fields: Record<string, unknown> }[] = [];
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string>; body: FormData | string }) => {
+    const fields = typeof init.body === "string" ? JSON.parse(init.body) : Object.fromEntries([...init.body.entries()].filter(([name]) => name !== "file"));
+    calls.push({ path: new URL(url).pathname, key: init.headers["Idempotency-Key"], fields });
+    return Response.json({ ok: true, url: "/#page=p" });
+  }) as unknown as typeof fetch;
+  const connection = { server: "https://flowplan.example", token: "t", lang: "en" };
+  const file = { uri: "file:///x", name: "Invoice.pdf", type: "application/pdf" };
+  const row = "6c2d3e4f-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+  const items = [
+    capture("Note", { mode: "note" }),
+    memo("voice.m4a"),
+    capture("Scan 1", { mode: "scan", text: "recognised", target: { ...TARGET, kind: "entry", rowId: row }, file }),
+    capture("Invoice", { mode: "import", file }),
+  ];
+  // As it is read back from the device: a scan for a record stays with it.
+  for (const item of parseQueue(serializeQueue(items))) assert.deepEqual(await sendCapture(connection, item), { ok: true, value: { ok: true, url: "/#page=p" } });
+  const [action, save] = ["/api/mobile/widgets/action", "/api/mobile/capture/save"];
+  assert.deepEqual(calls.map((call) => [call.path, call.key]), [action, action, save, save].map((path, i) => [path, items[i].key]));
+  assert.equal(calls[1].fields.type, "voice");
+  assert.deepEqual(calls[2].fields, { targetId: TARGET.id, rowId: row, place: "append", scan: "1", title: "Scan 1", recognized: "recognised" });
+  assert.deepEqual(calls[3].fields, { targetId: TARGET.id, place: "append", title: "Invoice" });
+});
+
 test("a file that breaks off halfway holds up nothing else, and goes last the next time", async () => {
   const slow: Answer = { ok: false, status: 0, error: "", detail: "timeout (120 s)", begun: true };
   for (const held of [slow, refused(409, ""), refused(504, "")]) {
@@ -377,8 +405,7 @@ test("the sheet keeps a capture without an answer; the app sends the queue and r
   assert.match(native, /AppState\.addEventListener\("change"/);
   assert.match(native, /onNetworkChange\(/);
   assert.match(native, /connectionFor\(profile\)/);
-  // Each with the key it got when it was captured.
-  for (const send of ["saveScan", "saveImport", "uploadCapture"]) assert.match(native, new RegExp(`${send}\\(target, .*, undefined, item\\.key, undefined, onProgress\\)`), send);
+  assert.match(native, /sendCapture\(target, item, onProgress\)/);
   const app = read("src/App.tsx");
   assert.match(app, /useEffect\(\(\) => startCaptureQueue\(\), \[\]\);/);
   assert.equal(app.match(/forgetCaptureQueue\(/g)?.length, 2);

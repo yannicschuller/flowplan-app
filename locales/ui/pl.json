@@ -411,6 +411,7 @@
   "scanUnavailable": "To urządzenie nie może skanować dokumentów.",
   "scanNeedsPlayServices": "Skanowanie dokumentów wymaga Usług Google Play – zamiast tego możesz dodać PDF lub zdjęcie jako plik.",
   "scanPickFile": "Wybierz plik",
+  "scanKept": "Pozostaje na tym urządzeniu. Znajdziesz go w „Szybkie przechwytywanie”.",
   "spotlightPage": "Strona",
   "spotlightDatabase": "Baza danych",
   "spotlightBoard": "Tablica",

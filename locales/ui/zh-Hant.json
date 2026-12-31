@@ -411,6 +411,7 @@
   "scanUnavailable": "此裝置無法掃描文件。",
   "scanNeedsPlayServices": "掃描文件需要 Google Play 服務——你可以改為將 PDF 或照片作為檔案新增。",
   "scanPickFile": "選擇檔案",
+  "scanKept": "它會保留在此裝置上，可在「快速擷取」中找到。",
   "spotlightPage": "頁面",
   "spotlightDatabase": "資料庫",
   "spotlightBoard": "白板",

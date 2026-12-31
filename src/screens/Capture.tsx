@@ -87,6 +87,11 @@ const typedMode = (request: CaptureRequest | null) => request?.mode === "note" |
 // or discarded) since the sheet opened.
 type Session = { request: CaptureRequest; profile: string | null; id: string; emptied: boolean };
 const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
+// A scan from a page does not know the page's name.
+const notSent = ({ target, failed }: QueuedCapture) => {
+  const error = failed?.error || t("widgetServerError", { status: failed?.status ?? 0 });
+  return target.name ? t("captureNotSent", { target: target.name, error }) : t("captureFailed", { error });
+};
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
@@ -350,7 +355,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       if (refused) {
         queued.current = null;
         setGood(false);
-        setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
+        setMessage(notSent(refused));
       }
     };
     // Kept here, and gone from the queue behind the app lock: it was sent.
@@ -896,7 +901,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                     {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
                   </Text>
                   <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
-                    {t("captureNotSent", { target: item.target.name, error: item.failed?.error || t("widgetServerError", { status: item.failed?.status ?? 0 }) })}
+                    {notSent(item)}
                   </Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
                     <Button

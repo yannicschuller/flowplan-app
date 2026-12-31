@@ -411,6 +411,7 @@
   "scanUnavailable": "Este dispositivo não consegue digitalizar documentos.",
   "scanNeedsPlayServices": "A digitalização de documentos precisa do Google Play Services – como alternativa, você pode adicionar um PDF ou uma foto como arquivo.",
   "scanPickFile": "Escolher arquivo",
+  "scanKept": "Fica neste dispositivo. Você o encontra em “Captura rápida”.",
   "spotlightPage": "Página",
   "spotlightDatabase": "Banco de dados",
   "spotlightBoard": "Quadro branco",
