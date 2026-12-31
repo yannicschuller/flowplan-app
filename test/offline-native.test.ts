@@ -100,8 +100,15 @@ test("leaving the app writes what every profile's copy still holds back", async 
   assert.deepEqual(lists(), []);
   // One listener, for all of them.
   assert.equal(listeners.length, 1);
+  const written = new Promise<void>((resolve) => {
+    const write = files.writeText;
+    files.writeText = async (path, text) => {
+      await write(path, text);
+      if (lists().length === 2) resolve();
+    };
+  });
   listeners[0]("inactive");
-  for (let i = 0; i < 500 && lists().length < 2; i++) await new Promise((resolve) => setImmediate(resolve));
+  await written;
   assert.deepEqual(lists(), ["home/flowplan-static-B1/index.json", "work/flowplan-static-B1/index.json"]);
   // Back: again only after a while.
   listeners[0]("active");
