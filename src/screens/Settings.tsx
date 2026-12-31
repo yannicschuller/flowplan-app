@@ -255,7 +255,7 @@ function SettingsContent({
         <SwitchRow
           icon={<RowIcon name="lock" />}
           title={t("appLock")}
-          text={lockAvailable ? t("appLockText", { method: t("biometrics") }) : t("appLockUnavailable")}
+          text={lockAvailable ? t("appLockText", { method: t(Platform.OS === "android" ? "biometricsAndroid" : "biometrics") }) : t("appLockUnavailable")}
           value={lock}
           disabled={!lockAvailable}
           onChange={(on) => void toggleLock(on)}

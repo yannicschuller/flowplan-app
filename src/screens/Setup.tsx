@@ -1,8 +1,9 @@
 // First start, "Add profile" and "Switch profile": asks for an instance and
 // an optional name, suggesting app.flowplan.org (or the address a managed
 // installation configured), and only accepts a real Flowplan instance. With
-// profiles saved, they are listed on top to switch with one tap; an address
-// that already has a profile switches to it. A plain-http address of the
+// profiles saved, they are listed on top to switch with one tap (the title
+// says which of the two one came for); an address that already has a profile
+// switches to it. A plain-http address of the
 // local network (#62) gets a warning before connecting. The active profile,
 // when it was never signed in, can get another address or go (#69: the
 // sign-in pages' "Other server?" leads here); Cancel – and Android's back –
@@ -17,7 +18,7 @@ import { findByServer, MAX_PROFILES, ownName, profileLabel, ProfileError, type P
 import { DEFAULT_SERVER, fetchRequest as request, isPlainHttp, normalizeServer, ServerError, shortServer } from "../server";
 import { CertificateRefused, checkServerTrusting } from "../certs/review";
 import { keyboardSpace } from "../safe-areas";
-import { Button, Logo, Screen, styles, useAndroidKeyboard, usePalette } from "../ui";
+import { Button, Logo, Screen, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
 import { checkHeaders, type CustomHeader, type HeaderProblem } from "../custom-headers";
 import { store } from "../store";
 import { ProfileList } from "./Profiles";
@@ -29,6 +30,7 @@ const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 export function Setup({
   profiles,
   suggested,
+  add = false,
   prefill,
   onConnect,
   onSwitch,
@@ -39,6 +41,8 @@ export function Setup({
 }: {
   profiles: ProfileState;
   suggested: string | null;
+  // Came to add a profile, not to switch.
+  add?: boolean;
   // An instance a link asked for (flowplan#972, App.tsx): its address in
   // the field, to add with one tap.
   prefill?: string | null;
@@ -67,6 +71,10 @@ export function Setup({
   const [problems, setProblems] = useState<(HeaderProblem | null)[]>([]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const plainHttp = isPlainHttp(value, PLATFORM);
+  useAnnounced(error);
+  useAnnounced(plainHttp && `${t("httpWarningTitle")}. ${t("httpWarning")}`);
+  const named = rows.filter((row) => row.name.trim()).length;
+  const advancedTitle = `${t("advanced")}${!advanced && named ? ` (${named})` : ""}`;
   // Changing the address of the profile never signed in (the form below
   // edits it instead of adding one).
   const [editing, setEditing] = useState<Profile | null>(null);
@@ -170,7 +178,7 @@ export function Setup({
           ) : adding ? (
             <>
               <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-                {t("switchProfile")}
+                {t(add ? "addProfile" : "switchProfile")}
               </Text>
               <Text style={[styles.label, { color: p.text, marginTop: 4 }]}>{t("yourProfiles")}</Text>
               <ProfileList profiles={profiles.profiles} active={profiles.active} onSwitch={onSwitch} />
@@ -184,10 +192,12 @@ export function Setup({
                   </View>
                 </View>
               ) : null}
-              <Text accessibilityRole="header" style={[styles.label, { color: p.text, fontSize: 17, marginTop: 30, marginBottom: 6 }]}>
-                {t("addProfile")}
-              </Text>
-              <Text style={[styles.small, { color: p.muted }]}>{t("addProfileText")}</Text>
+              {add ? null : (
+                <Text accessibilityRole="header" style={[styles.label, { color: p.text, fontSize: 17, marginTop: 30, marginBottom: 6 }]}>
+                  {t("addProfile")}
+                </Text>
+              )}
+              <Text style={[styles.small, { color: p.muted, marginTop: add ? 30 : 0 }]}>{t("addProfileText")}</Text>
             </>
           ) : (
             <>
@@ -197,12 +207,10 @@ export function Setup({
               <Text style={[styles.text, styles.centered, { color: p.muted }]}>{t("setupText")}</Text>
             </>
           )}
-          <Text nativeID="server-label" style={[styles.label, { color: p.text }]}>
-            {t("label")}
-          </Text>
+          <Text style={[styles.label, { color: p.text }]}>{t("label")}</Text>
           <TextInput
             ref={input}
-            accessibilityLabelledBy="server-label"
+            accessibilityLabel={t("label")}
             value={value}
             onChangeText={(next) => {
               setValue(next);
@@ -222,22 +230,16 @@ export function Setup({
             style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: error ? p.error : p.line }]}
           />
           {/* Right below its field, above everything optional (flowplan#1613). */}
-          {error ? (
-            <Text accessibilityRole="alert" style={[styles.small, { color: p.error, marginTop: 8 }]}>
-              {error}
-            </Text>
-          ) : null}
+          {error ? <Text style={[styles.small, { color: p.error, marginTop: 8 }]}>{error}</Text> : null}
           {plainHttp ? (
-            <View accessible accessibilityLiveRegion="polite" style={{ marginTop: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: p.line, backgroundColor: p.card }}>
+            <View accessible style={{ marginTop: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: p.line, backgroundColor: p.card }}>
               <Text style={[styles.small, { color: p.text, fontWeight: "600" }]}>{t("httpWarningTitle")}</Text>
               <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>{t("httpWarning")}</Text>
             </View>
           ) : null}
-          <Text nativeID="name-label" style={[styles.label, { color: p.text }]}>
-            {t("nameLabel")}
-          </Text>
+          <Text style={[styles.label, { color: p.text }]}>{t("nameLabel")}</Text>
           <TextInput
-            accessibilityLabelledBy="name-label"
+            accessibilityLabel={t("nameLabel")}
             value={name}
             onChangeText={setName}
             onSubmitEditing={connect}
@@ -250,20 +252,19 @@ export function Setup({
           />
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={advancedTitle}
             accessibilityState={{ expanded: advanced }}
             onPress={() => {
               if (!advanced && !rows.length) setRows([emptyRow()]);
               setAdvanced(!advanced);
             }}
-            style={{ marginTop: 18, paddingVertical: 4 }}
+            style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
           >
-            <Text style={[styles.label, { color: p.text, marginTop: 0, marginBottom: 0 }]}>
-              {`${advanced ? "▾" : "▸"} ${t("advanced")}${!advanced && rows.some((row) => row.name.trim()) ? ` (${rows.filter((row) => row.name.trim()).length})` : ""}`}
-            </Text>
+            <Text style={[styles.label, { color: p.text, marginTop: 0, marginBottom: 0 }]}>{`${advanced ? "▾" : "▸"} ${advancedTitle}`}</Text>
           </Pressable>
           {advanced ? (
             <View>
-              <Text style={[styles.label, { color: p.text, marginTop: 8, marginBottom: 4 }]}>{t("customHeaders")}</Text>
+              <Text style={[styles.label, { color: p.text, marginTop: 0, marginBottom: 4 }]}>{t("customHeaders")}</Text>
               <Text style={[styles.small, { color: p.muted }]}>{t("customHeadersText")}</Text>
               <HeadersEditor
                 rows={rows}

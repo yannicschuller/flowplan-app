@@ -19,7 +19,7 @@ import { Mark } from "../mark";
 import { fadeDuration } from "../motion";
 import { useMotion } from "../native/motion";
 import { shortServer } from "../server";
-import { styles, usePalette } from "../ui";
+import { styles, useAnnounced, usePalette } from "../ui";
 
 export function Connecting({
   server,
@@ -73,6 +73,8 @@ export function Connecting({
   const wanted = coverAnimation(started || !!switchingTo);
   const [animation, setAnimation] = useState(wanted);
   if (visible && animation !== wanted) setAnimation(wanted);
+  const label = switchingTo ? t("switchingTo", { name: switchingTo }) : t("connectingTo", { server: shortServer(server) });
+  useAnnounced(visible && label);
   if (!shown) return null;
   const startUp = animation === "stack";
   const size = startUp ? SPLASH_MARK_SIZE : 64;
@@ -80,12 +82,11 @@ export function Connecting({
     <Animated.View
       pointerEvents={visible ? "auto" : "none"}
       style={[StyleSheet.absoluteFill, { opacity, backgroundColor: p.background, alignItems: "center", justifyContent: "center", padding: 24 }]}
-      accessibilityLiveRegion="polite"
       accessibilityRole="progressbar"
       accessible
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
-      accessibilityLabel={switchingTo ? t("switchingTo", { name: switchingTo }) : t("connectingTo", { server: shortServer(server) })}
+      accessibilityLabel={label}
     >
       <View style={[cover.column, startUp ? { transform: [{ translateY: shift }] } : null]}>
         <Mark size={size} animation={markAnimation(motion, animation)} />

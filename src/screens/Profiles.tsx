@@ -100,9 +100,9 @@ export function ProfileList({
                 accessibilityLabel={t("nameLabel")}
                 style={[styles.input, listStyles.edit, { color: p.text, borderColor: p.brand }]}
               />
-              <Text accessibilityRole="button" onPress={() => save(profile.id)} style={[listStyles.action, { color: p.brand }]}>
-                {t("save")}
-              </Text>
+              <Pressable accessibilityRole="button" onPress={() => save(profile.id)} style={listStyles.save}>
+                <Text style={[listStyles.action, { color: p.brand }]}>{t("save")}</Text>
+              </Pressable>
             </View>
           );
         const removable = !!onRemove && !isActive;
@@ -166,7 +166,7 @@ export function ProfileList({
               </Pressable>
               {large ? rename : null}
             </View>
-            {isActive ? <Text style={[listStyles.check, { color: p.brand }]}>✓</Text> : null}
+            {isActive ? <Text aria-hidden style={[listStyles.check, { color: p.brand }]}>✓</Text> : null}
             {large ? null : rename}
           </View>
         );
@@ -266,7 +266,7 @@ function SwipeToRemove({ label, onRemove, children }: { label: string; onRemove:
         }}
         style={[swipeStyles.action, { backgroundColor: p.error }]}
       >
-        <Text style={swipeStyles.actionText}>{t("remove")}</Text>
+        <Text style={[swipeStyles.actionText, { color: p.onError }]}>{t("remove")}</Text>
       </Pressable>
       <Animated.View {...responder.panHandlers} style={{ transform: [{ translateX: offset }] }}>
         {children}
@@ -280,7 +280,7 @@ function SwipeToRemove({ label, onRemove, children }: { label: string; onRemove:
 const swipeStyles = StyleSheet.create({
   frame: { overflow: "hidden" },
   action: { position: "absolute", top: 0, bottom: 0, right: 0, width: ACTION_WIDTH, alignItems: "center", justifyContent: "center" },
-  actionText: { color: "#ffffff", fontSize: 15, fontWeight: "600" },
+  actionText: { fontSize: 15, fontWeight: "600" },
 });
 
 const listStyles = StyleSheet.create({
@@ -290,6 +290,7 @@ const listStyles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   check: { fontSize: 18, fontWeight: "700" },
   action: { fontSize: 15, fontWeight: "600", padding: 4 },
+  save: { minHeight: 44, justifyContent: "center" },
   edit: { flex: 1, paddingVertical: 8 },
   dotTarget: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
   dot: { width: 14, height: 14, borderRadius: 7 },

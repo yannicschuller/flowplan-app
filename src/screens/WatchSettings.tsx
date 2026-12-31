@@ -95,6 +95,7 @@ export function WatchSection({ profiles, visible }: { profiles: ProfileState; vi
                 </View>
                 <Button
                   title={connected ? t("watchDisconnect") : t("watchConnect")}
+                  accessibilityLabel={`${connected ? t("watchDisconnect") : t("watchConnect")}: ${profile.name}`}
                   kind={connected ? "secondary" : "primary"}
                   busy={busy === profile.id}
                   disabled={busy !== null && busy !== profile.id}

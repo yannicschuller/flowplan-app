@@ -174,10 +174,17 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // The instance a link asked for (flowplan#972, open-links.ts): the setup
   // starts with its address, and its page opens once it is added.
   const [prefill, setPrefill] = useState<string | null>(null);
+  // Opened to add a profile, not to switch: its title says so.
+  const [adding, setAdding] = useState(false);
+  const addingProfile = () => {
+    setAdding(true);
+    setSetup(true);
+  };
   const linkedPage = useRef<{ origin: string; path: string } | null>(null);
   useEffect(() => {
     if (setup) return;
     setPrefill(null);
+    setAdding(false);
     linkedPage.current = null;
   }, [setup]);
   const [settings, setSettings] = useState(false);
@@ -313,7 +320,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           linkedPage.current = { origin: target.origin, path: target.path };
           setPrefill(target.origin);
           setSettings(false);
-          setSetup(true);
+          addingProfile();
         },
       },
     ]);
@@ -971,7 +978,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       removeOther(request.id);
     } else if (request.type === "addProfile") {
       setSettings(false);
-      setSetup(true);
+      addingProfile();
     } else {
       setSetup(false);
       setSettings(true);
@@ -1131,6 +1138,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
             key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
             profiles={profiles}
             suggested={server ? null : getManagedServer()}
+            add={adding}
             prefill={prefill}
             onConnect={connect}
             onSwitch={switchTo}
@@ -1177,7 +1185,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onColor={colorProfile}
           onAddProfile={() => {
             setSettings(false);
-            setSetup(true);
+            addingProfile();
           }}
           onForget={() => void forget()}
           onPushChanged={() => {
@@ -1205,7 +1213,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           }}
           // Confirmed in the sheet, which stays open (the list follows).
           onRemove={removeOther}
-          onAdd={() => closeSwitcher(() => setSetup(true))}
+          onAdd={() => closeSwitcher(addingProfile)}
           onManage={() => closeSwitcher(() => setSettings(true))}
           onClose={() => closeSwitcher()}
           onDismiss={switcherGone}

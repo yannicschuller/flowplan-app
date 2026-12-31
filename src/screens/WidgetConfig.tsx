@@ -43,7 +43,9 @@ function Choice({ title, items, value, onChange }: { title: string; items: Item[
   if (!items.length) return null;
   return (
     <View>
-      <Text style={[styles.label, { color: p.muted }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.label, { color: p.muted }]}>
+        {title}
+      </Text>
       <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
         {items.map((item, index) => (
           <Pressable
@@ -64,7 +66,7 @@ function Choice({ title, items, value, onChange }: { title: string; items: Item[
                 </Text>
               ) : null}
             </View>
-            {item.value === value ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+            {item.value === value ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
           </Pressable>
         ))}
       </View>
@@ -77,7 +79,9 @@ function Many({ title, items, values, max, onChange }: { title: string; items: I
   if (!items.length) return null;
   return (
     <View>
-      <Text style={[styles.label, { color: p.muted }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.label, { color: p.muted }]}>
+        {title}
+      </Text>
       <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
         {items.map((item, index) => {
           const on = values.includes(item.value);
@@ -99,7 +103,7 @@ function Many({ title, items, values, max, onChange }: { title: string; items: I
                   </Text>
                 ) : null}
               </View>
-              <Text style={{ color: on ? p.brand : p.muted, fontSize: 18 }}>{on ? "☑" : "☐"}</Text>
+              <Text aria-hidden style={{ color: on ? p.brand : p.muted, fontSize: 18 }}>{on ? "☑" : "☐"}</Text>
             </Pressable>
           );
         })}
@@ -123,11 +127,11 @@ function Count({ title, value, min, max, onChange }: { title: string; value: num
   return (
     <View style={{ flexDirection: "row", alignItems: "center", marginTop: 22 }}>
       <Text style={[styles.text, { color: p.text, flex: 1 }]}>{title}</Text>
-      <Button title="−" kind="secondary" disabled={value <= min} onPress={() => onChange(value - 1)} style={{ minWidth: 48 }} />
+      <Button title="−" accessibilityLabel={`${title}: ${t("configFewer")}`} kind="secondary" disabled={value <= min} onPress={() => onChange(value - 1)} style={{ minWidth: 48 }} />
       <Text style={[styles.text, { color: p.text, width: 40, textAlign: "center" }]} accessibilityLiveRegion="polite">
         {value}
       </Text>
-      <Button title="+" kind="secondary" disabled={value >= max} onPress={() => onChange(value + 1)} style={{ minWidth: 48 }} />
+      <Button title="+" accessibilityLabel={`${title}: ${t("configMore")}`} kind="secondary" disabled={value >= max} onPress={() => onChange(value + 1)} style={{ minWidth: 48 }} />
     </View>
   );
 }
@@ -321,8 +325,8 @@ function WidgetConfigContent({ widgetInfo, setResult }: WidgetConfigurationScree
       const groupValues: Item[] =
         groupField?.type === "checkbox"
           ? [
-              { value: "true", label: "☑" },
-              { value: "false", label: "☐" },
+              { value: "true", label: t("configChecked") },
+              { value: "false", label: t("configUnchecked") },
             ]
           : list(groupField?.values).map((v) => ({ value: str(v.value ?? v.name ?? v), label: str(v.name ?? v.value ?? v) }));
       // "Key figure": a dashboard's tile, or a database's number.

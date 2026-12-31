@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { load, phone, show, stubs } from "./screen";
+
+// What VoiceOver and TalkBack say on the app's own screens, and whether a
+// finger finds the small buttons (at least 44 pt high).
+const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
+type Screen = ReturnType<typeof show>;
+type Props = Record<string, unknown>;
+
+const PROFILES = {
+  profiles: [
+    { id: "a", server: "https://work.example", name: "Work" },
+    { id: "b", server: "https://home.example", name: "Home" },
+  ],
+  active: "a",
+};
+Object.assign(stubs["react-native"], {
+  Animated: { View: "Animated.View", Value: class {} },
+  BackHandler: { addEventListener: () => ({ remove: () => {} }) },
+});
+stubs["react-native-safe-area-context"] = { SafeAreaProvider: "SafeAreaProvider", useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
+stubs["react-native-svg"] = { default: "Svg", Circle: "Circle", Line: "Line", Path: "Path", Rect: "Rect" };
+stubs["/store"] = { store: { profiles: () => PROFILES, customHeaders: () => [], instanceAccent: () => null, deviceTokenOf: () => "fpd_1" } };
+stubs["/certs/review"] = { CertificateRefused: class extends Error {}, checkServerTrusting: async () => {} };
+stubs["/native/watch"] = {
+  connectProfileWatch: async () => ({ ok: false, reason: "signedOut" }),
+  onWatchState: () => ({ remove: () => {} }),
+  profileWatchStatus: async (id: string) => (id === "a" ? "paired" : "none"),
+  watchAvailable: () => true,
+  watchInfo: () => null,
+};
+stubs["/native/device-locale"] = { applyDeviceLocale: () => {} };
+stubs["/native/suite"] = { connectionFor: () => ({ server: "https://work.example", token: "fpd_1" }), profileAccent: () => ({ light: "#3b3fd8" }), readConfigs: () => ({}), widgetBinding: () => ({ color: "instance" }), saveWidgetConfig: async () => {} };
+stubs["/widgets/api"] = { widgetOptions: async () => ({ ok: true, value: { sources: [], filters: [] } }) };
+
+const named = (screen: Screen, name: string) => screen.elements().filter((each) => (each.type as { name?: string }).name === name);
+const part = (screen: Screen, name: string, at = 0) => {
+  const found = named(screen, name)[at];
+  assert.ok(found, name);
+  return show(found.type, found.props as Props);
+};
+const titles = (screen: Screen) =>
+  screen
+    .elements()
+    .filter((each) => each.props.accessibilityRole === "header")
+    .map((each) => each.props.children);
+const style = (props: Props) => Object.assign({}, ...[props.style].flat(3).filter(Boolean)) as { minHeight?: number };
+// The button around this text.
+const around = (screen: Screen, text: string) => {
+  const found = screen.elements().find((each) => each.type === "Pressable" && (each.props.children as { props?: Props } | null)?.props?.children === text);
+  assert.ok(found, text);
+  return found.props;
+};
+
+const setup = (props: Props = {}) => {
+  phone.said = [];
+  const { Setup } = load("../src/screens/Setup.tsx");
+  return show(Setup, { profiles: { profiles: [], active: null }, suggested: null, onConnect: () => {}, onSwitch: () => {}, ...props } as Props);
+};
+
+test("setup: both fields have a name on iOS too, and what is wrong is said when it appears", async () => {
+  const screen = setup();
+  await screen.type("Profile name (optional)", "Work");
+  await screen.type("Instance address", "no address");
+  assert.deepEqual(phone.said, []);
+  await screen.press("Connect");
+  assert.equal(phone.said.length, 1);
+  assert.ok(screen.texts().includes(phone.said[0]), "the message below the field");
+  await screen.type("Instance address", "http://192.168.1.4:3000");
+  assert.match(phone.said[1], /^Connection without encryption\. Passwords/);
+});
+
+test("setup: opened to add a profile it is called that, opened to switch as before", () => {
+  assert.deepEqual(titles(setup({ profiles: PROFILES, add: true })), ["Add profile"]);
+  assert.deepEqual(titles(setup({ profiles: PROFILES })), ["Switch profile", "Add profile"]);
+  // Every way that says "Add profile" says so; "Switch profile" does not.
+  const app = read("src/App.tsx");
+  assert.match(app, /onAdd=\{\(\) => closeSwitcher\(addingProfile\)\}/);
+  assert.equal(app.match(/addingProfile(\(\)|\))/g)?.length, 4);
+  assert.match(app, /add=\{adding\}/);
+});
+
+test("setup: a header that is refused is said, its button and Advanced are named without their signs", async () => {
+  const screen = setup();
+  const advanced = () => screen.elements().find((each) => each.props.accessibilityLabel === "Advanced")!.props;
+  assert.ok(style(advanced()).minHeight! >= 44);
+  (advanced().onPress as () => void)();
+  await screen.settle();
+  const { HeadersEditor } = load("../src/screens/Headers.tsx");
+  phone.said = [];
+  const rows = [
+    { key: 1, name: "Host", value: "x" },
+    { key: 2, name: "X-Token", value: "" },
+  ];
+  const editor = show(HeadersEditor, { rows, problems: ["nameReserved", "valueEmpty"], onChange: () => {} } as Props);
+  assert.equal(phone.said.length, 1);
+  for (const row of rows) assert.ok(phone.said[0].includes(row.name));
+  assert.equal((editor.button("+ Add header") as Props).accessibilityLabel, "Add header");
+  assert.ok(style(around(editor, "Remove")).minHeight! >= 44);
+});
+
+test("profiles: Done and Save are as high as a finger needs", async () => {
+  const { ProfileSwitcher } = load("../src/screens/ProfileSwitcher.tsx");
+  const switcher = show(ProfileSwitcher, { visible: true, profiles: PROFILES, onSwitch: () => {}, onRemove: () => {}, onAdd: () => {}, onManage: () => {}, onClose: () => {}, onDismiss: () => {} } as Props);
+  assert.ok(style(around(switcher, "Done")).minHeight! >= 44);
+  const { ProfileList } = load("../src/screens/Profiles.tsx");
+  const profiles = show(ProfileList, { ...PROFILES, onSwitch: () => {}, onRename: () => {} } as Props);
+  (profiles.elements().find((each) => each.props.accessibilityLabel === "Rename: Work")!.props.onPress as () => void)();
+  await profiles.settle();
+  assert.ok(style(around(profiles, "Save")).minHeight! >= 44);
+});
+
+test("the watch's buttons say whose they are, and why connecting failed is said", async () => {
+  const { WatchSection } = load("../src/screens/WatchSettings.tsx");
+  const screen = show(WatchSection, { profiles: PROFILES, visible: true } as Props);
+  await screen.settle();
+  assert.deepEqual(
+    screen.elements().filter((each) => each.props.title).map((each) => each.props.accessibilityLabel),
+    ["Disconnect: Work", "Connect: Home"],
+  );
+  await screen.press("Connect");
+  phone.said = [];
+  const note = part(screen, "Foot");
+  assert.equal(phone.said.length, 1);
+  assert.deepEqual(note.texts(), phone.said);
+});
+
+test("a widget's settings: titles are headings, fewer and more say of what, signs are not read", async () => {
+  const { WidgetConfigScreen } = load("../src/screens/WidgetConfig.tsx", "android");
+  const screen = part(show(WidgetConfigScreen, { widgetInfo: { widgetName: "FlowplanTaskList", widgetId: 1 }, setResult: () => {} } as Props), "WidgetConfigContent");
+  await screen.settle();
+  const colours = part(screen, "Choice", 1);
+  assert.deepEqual(titles(colours), ["Colours"]);
+  const signs = colours.elements().filter((each) => each.props.children === "✓");
+  assert.deepEqual(signs.map((each) => each.props["aria-hidden"]), [true]);
+  const count = part(screen, "Count");
+  assert.deepEqual([count.button("−"), count.button("+")].map((button) => (button as Props).accessibilityLabel), ["Number of items: Fewer", "Number of items: More"]);
+});
+
+test("Android's app lock is not explained with Apple's words", () => {
+  assert.match(read("src/screens/Settings.tsx"), /t\(Platform\.OS === "android" \? "biometricsAndroid" : "biometrics"\)/);
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"])
+    assert.doesNotMatch((JSON.parse(read(`locales/ui/${lang}.json`)) as Record<string, string>).biometricsAndroid, /Face ID|Touch ID/, lang);
+});
+
+test("what stands on the brand and on red is readable, light and dark", () => {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  const scheme = stubs["react-native"].useColorScheme;
+  for (const mode of ["light", "dark"]) {
+    stubs["react-native"].useColorScheme = () => mode;
+    const { usePalette } = load("../src/ui.tsx") as { usePalette: () => Record<string, string> };
+    let p: Record<string, string> = {};
+    show(() => void (p = usePalette()), {});
+    for (const [text, on] of [["onBrand", "brand"], ["onError", "error"], ["error", "background"], ["muted", "background"]])
+      assert.ok(contrast(p[text], p[on]) >= 4.5, `${mode}: ${text} on ${on} ${contrast(p[text], p[on]).toFixed(2)}`);
+  }
+  stubs["react-native"].useColorScheme = scheme;
+  assert.match(read("src/screens/Profiles.tsx"), /swipeStyles\.actionText, \{ color: p\.onError \}/);
+});

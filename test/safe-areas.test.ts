@@ -240,8 +240,8 @@ test("the connect screen shows its error between the address and the name (flowp
     assert.ok(index > 0, text);
     return index;
   };
-  assert.equal(source.split('accessibilityRole="alert"').length, 2);
-  assert.ok(at('accessibilityLabelledBy="server-label"') < at('accessibilityRole="alert"'));
-  assert.ok(at('accessibilityRole="alert"') < at("{plainHttp ? ("));
-  assert.ok(at("{plainHttp ? (") < at('nativeID="name-label"'));
+  assert.equal(source.split("{error ? ").length, 2);
+  assert.ok(at('accessibilityLabel={t("label")}') < at("{error ? "));
+  assert.ok(at("{error ? ") < at("{plainHttp ? ("));
+  assert.ok(at("{plainHttp ? (") < at('accessibilityLabel={t("nameLabel")}'));
 });
