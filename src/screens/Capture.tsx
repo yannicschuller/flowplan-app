@@ -44,7 +44,7 @@
 // flowplan#1119: the text field is folded into "+ Text" under the title
 // until opened (src/screens/CaptureText.tsx); the device remembers it open.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, AppState, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
@@ -55,15 +55,16 @@ import { draftKey, newIdempotencyKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
-import { Button, SheetBody, styles, usePalette } from "../ui";
+import { Button, SheetBody, styles, useAndroidKeyboard, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
 import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
+import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
-import { CaptureProperties, Reveal } from "./CaptureProperties";
+import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
@@ -87,7 +88,7 @@ const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
-export function Capture({ request, onClose, onOpen }: { request: CaptureRequest | null; onClose: () => void; onOpen: (path: string) => void }) {
+export function Capture({ request, registrations, onClose, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -144,6 +145,13 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const reveal = useCallback((view: ComponentRef<typeof View>) => {
     if (content.current) view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 8) }));
   }, []);
+  // "Save to" stands near the top: its search moves there only where little
+  // is left above the keyboard (landscape).
+  const { height } = useWindowDimensions();
+  const low = Platform.OS === "android" && height < LOW_WINDOW;
+  const [searching, setSearching] = useState(false);
+  const inSheet = useMemo(() => ({ reveal, searching: setSearching }), [reveal]);
+  const inTargets = useMemo(() => ({ reveal: low ? reveal : () => {}, searching: setSearching }), [low, reveal]);
   // The title has the keyboard at once only when the target is known: else
   // the sheet would jump past the list of targets that opens by itself.
   const knowsTarget = useMemo(() => !!request && (!!request.target || !!store.captureTarget()), [request]);
@@ -184,6 +192,18 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     return () => leaving.remove();
   }, [keepDraft]);
 
+  // Refused with the device token of before, or none there yet: the page is
+  // just registering this device (every start of the app, a profile switch).
+  // Asked again with the new token, unless something is under way (P-07).
+  const refused = useRef(false);
+  const [retry, setRetry] = useState(0);
+  const underWay = useRef(false);
+  underWay.current = busy || !!recordingSince;
+  const askAgain = useCallback(() => {
+    if (refused.current && !chose.current && !underWay.current && connection()) setRetry((value) => value + 1);
+  }, []);
+  useEffect(askAgain, [registrations, askAgain]);
+
   // The target: the widget's; else where the sheet saved last (at once, also
   // offline), else the person's capture default. The choices load alongside.
   useEffect(() => {
@@ -220,6 +240,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     setTarget(remembered);
     if (kept && !before) setMessage(t("captureDraft"));
     const target = connection();
+    refused.current = !target;
     if (!target) {
       setMessage(t("widgetSignIn"));
       return keepDraft;
@@ -240,6 +261,11 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       setChoosing(next === "choose");
       setPicking(next === "choose");
     };
+    // The session ended, or only this token: is there a newer one already?
+    const signedOut = () => {
+      refused.current = true;
+      if (connection()?.token !== target.token) askAgain();
+    };
     // Whether the instance reads the shorthand (flowplan#1120): asked once.
     if (request.mode === "note" || request.mode === "task")
       void captureParse(target, "-", localDay()).then((result) => {
@@ -248,6 +274,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
     if (!remembered)
       void widgetData(target, [{ id: "capture", kind: "capture", config: request.target ? { targetId: request.target } : {} }], { today: localDay(), zone: timeZone() }).then((result) => {
         if (!current) return;
+        if (!result.ok && "signedOut" in result) signedOut();
         const answer = result.ok ? result.value.get("capture") : null;
         const data = answer?.ok ? (answer.data.target as { id?: string; name?: string; kind?: string } | null) : null;
         if (data?.id) {
@@ -263,11 +290,12 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
         else if (result.ok) {
           noDefault = true;
           askTarget();
-        } else setMessage(t("widgetOffline"));
+        } else setMessage(t("signedOut" in result ? "widgetSignIn" : "widgetOffline"));
       });
     void captureTargets(target).then((result) => {
       if (!current) return;
       if (!result.ok) {
+        if ("signedOut" in result) signedOut();
         // Not loaded: the ones from last time, if any. An instance from
         // before the list (404) has only the default.
         list ??= "status" in result && result.status === 404 ? [] : null;
@@ -286,7 +314,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       // Closed (Close, Android's back, the app lock): what was typed stays.
       keepDraft();
     };
-  }, [request]);
+  }, [request, retry]);
 
   // The captures waiting on this device; the one kept here arrived: "Saved to".
   useEffect(() => {
@@ -630,20 +658,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // "Save to": the targets with a search (also for "Save elsewhere").
   const targetList = (current: Target | null) => (
     <View style={{ marginTop: 10 }}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t("scanSearch")}
-        placeholderTextColor={p.muted}
-        style={[...input, { marginBottom: 10 }]}
-        accessibilityLabel={t("scanSearch")}
-        autoCorrect={false}
-        // Android, landscape: no full-screen keyboard over the hits.
-        disableFullscreenUI
-        // Opened by itself: first the list, without the keyboard over it.
-        autoFocus={!choosing || !!moving}
-        clearButtonMode="while-editing"
-      />
+      <Reveal.Provider value={inTargets}>
+        {/* Opened by itself: first the list, without the keyboard over it. */}
+        <SearchField value={query} onChangeText={setQuery} label={t("scanSearch")} placeholder={t("scanSearch")} autoFocus={!choosing || !!moving} hits={shown} />
+      </Reveal.Provider>
       <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
         {shown.map((choice, index) => (
           <Pressable
@@ -675,7 +693,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>
+        <Heading searching={searching}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4, marginBottom: 0 }]} accessibilityRole="header">
               {heading}
@@ -706,9 +724,9 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               ) : null}
             </View>
           ) : null}
-        </View>
+        </Heading>
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-          <Reveal.Provider value={reveal}>
+          <Reveal.Provider value={inSheet}>
             <View ref={content} collapsable={false}>
               {target || choosing ? (
                 <Pressable
@@ -823,6 +841,15 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       </SheetBody>
     </Modal>
   );
+}
+
+// The sheet's title, Close and message; away while a search on a phone in
+// landscape needs their room (back with the keyboard gone).
+function Heading({ searching, children }: { searching: boolean; children: React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const keyboard = useAndroidKeyboard();
+  if (searchNeedsHeading({ platform: Platform.OS, height, keyboard, searching })) return null;
+  return <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>{children}</View>;
 }
 
 // The running time of a recording ("1:05"), ticking every second.

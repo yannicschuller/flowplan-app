@@ -20,14 +20,14 @@ import { activeProfile, type ProfileState } from "../profiles";
 import { store } from "../store";
 import { usePalette } from "../ui";
 import { mainRequests, useSharedState, type MainRequest } from "../windows";
-import { Cover, Lock } from "./Lock";
+import { appLock, Cover, Lock, useLocked } from "./Lock";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 import { Shell, type ShellHandle } from "./Shell";
 
 export function PageWindow({ url }: { url: string | null }) {
   const palette = usePalette();
   const [profiles] = useSharedState<ProfileState>("profiles", () => store.profiles());
-  const [locked, setLocked] = useSharedState("locked", () => store.appLock());
+  const locked = useLocked();
   const profile = activeProfile(profiles);
   const server = profile?.server ?? null;
   const shell = useRef<ShellHandle>(null);
@@ -41,7 +41,15 @@ export function PageWindow({ url }: { url: string | null }) {
   useEffect(() => {
     // expo-splash-screen covers every new window until it is told.
     void SplashScreen.hideAsync().catch(() => {});
-    const subscription = AppState.addEventListener("change", setAppState);
+    // The lock hears it from every window (twice does nothing more): the main
+    // one may be closed.
+    const follow = (state: AppStateStatus) => {
+      appLock.change(state);
+      setAppState(state);
+    };
+    const subscription = AppState.addEventListener("change", follow);
+    // Changed since the first render: no event any more.
+    follow((AppState.currentState as AppStateStatus | null) || "active");
     return () => subscription.remove();
   }, []);
   const covered = store.appLock() && appState !== "active";
@@ -115,7 +123,7 @@ export function PageWindow({ url }: { url: string | null }) {
         onClose={() => closeSwitcher()}
         onDismiss={() => {}}
       />
-      {locked ? <Lock onUnlocked={() => setLocked(false)} /> : null}
+      {locked ? <Lock /> : null}
       {covered ? <Cover /> : null}
     </>
   );

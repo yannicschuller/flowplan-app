@@ -93,6 +93,13 @@ export function keyboardSpace(reported: number, navigationBar: number) {
   return reported > 0 ? reported + Math.max(0, navigationBar) : 0;
 }
 
+// Android, a phone in landscape (Android's "compact" height): above the
+// keyboard are only some 125 dp. While one searches there, a sheet gives its
+// heading's room to the search and its hits (round 5, F-11).
+export const LOW_WINDOW = 480;
+export const searchNeedsHeading = (input: { platform: string; height: number; keyboard: number; searching: boolean }) =>
+  input.platform === "android" && input.searching && input.keyboard > 0 && input.height < LOW_WINDOW;
+
 export function sheetPadding(input: { platform: string; edges?: readonly SheetEdge[]; insets: Insets; keyboard: number }): Insets {
   const edges = input.edges ?? sheetEdges(input.platform);
   const side = (edge: SheetEdge) => (edges.includes(edge) ? input.insets[edge] : 0);

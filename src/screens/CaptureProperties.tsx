@@ -45,7 +45,8 @@ const TARGET = 44;
 
 // Scrolls something of the sheet to its top (Capture.tsx): the hits of a
 // search would stay behind the keyboard.
-export const Reveal = createContext<(view: ComponentRef<typeof View>) => void>(() => {});
+// `searching`: told while a search has the keyboard, its hits need the room.
+export const Reveal = createContext<{ reveal: (view: ComponentRef<typeof View>) => void; searching: (on: boolean) => void }>({ reveal: () => {}, searching: () => {} });
 
 export function CaptureProperties({
   targetId,
@@ -333,11 +334,16 @@ function DateField({ property, onChange }: { property: CaptureProperty; onChange
 
 // ---- Lists ----
 
-function SearchField({ value, onChangeText, label, autoFocus, inset, hits }: { value: string; onChangeText: (text: string) => void; label: string; autoFocus?: boolean; inset?: boolean; hits: unknown }) {
+export function SearchField({ value, onChangeText, label, placeholder = t("captureSearch"), autoFocus, inset, hits }: { value: string; onChangeText: (text: string) => void; label: string; placeholder?: string; autoFocus?: boolean; inset?: boolean; hits: unknown }) {
   const p = usePalette();
-  const reveal = useContext(Reveal);
+  const { reveal, searching } = useContext(Reveal);
   const box = useRef<ComponentRef<typeof View>>(null);
   const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) return;
+    searching(true);
+    return () => searching(false);
+  }, [focused, searching]);
   // The field to the top once the keyboard is there and when hits arrive,
   // a moment later, when they have their place.
   useEffect(() => {
@@ -361,7 +367,7 @@ function SearchField({ value, onChangeText, label, autoFocus, inset, hits }: { v
         onBlur={() => setFocused(false)}
         value={value}
         onChangeText={onChangeText}
-        placeholder={t("captureSearch")}
+        placeholder={placeholder}
         placeholderTextColor={p.muted}
         style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
         accessibilityLabel={label}
