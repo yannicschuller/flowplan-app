@@ -82,6 +82,8 @@
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
 import { postFromApp } from "./bridge-token";
+import type { DownloadMessage } from "./downloads";
+import { PIECE } from "./voice-bridge";
 import { textScaleOf } from "./text-scale";
 
 export type PageMessage =
@@ -100,7 +102,8 @@ export type PageMessage =
   // the token of the top frame's bridge).
   | { type: "openProfileSwitcher"; token?: unknown }
   | { type: "registered"; status: number; body: unknown }
-  | { type: "downloadFailed"; name: string }
+  // A file link the page fetches for the app (downloads.ts, downloadScript).
+  | DownloadMessage
   | { type: "signedOut" }
   // Whether "back" would do something in the page (lib/app-back.ts in
   // Flowplan), and what the page did when asked (null: no answer, an
@@ -710,23 +713,73 @@ export function unregisterScript(installationId: string) {
   return `fetch("/api/mobile/unregister", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(${JSON.stringify({ installationId })}) }).catch(() => {}); true;`;
 }
 
-// A download the web view cannot do itself (iOS): the page fetches it with its
-// cookies and hands it to the share sheet.
-export function downloadScript(url: string, token?: string) {
+// A download the web view cannot do itself: the page fetches it with its
+// cookies and hands it to the app in pieces, each once the app has written
+// the last one (the event "flowplan:download", downloads.ts), at least one a
+// second as far as something has come.
+export function downloadScript(url: string, token: string | undefined, id: string) {
   return `(async () => {
-  const name = decodeURIComponent((${JSON.stringify(url)}.split("?")[0].split("/").pop()) || "download");
-  try {
-    const response = await fetch(${JSON.stringify(url)}, { credentials: "same-origin" });
-    if (!response.ok) throw new Error(String(response.status));
-    const disposition = response.headers.get("content-disposition") || "";
-    const match = /filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
-    const file = match ? decodeURIComponent(match[1] || match[2]) : name;
-    const blob = await response.blob();
+  const id = ${JSON.stringify(id)}, url = ${JSON.stringify(url)}, piece = ${(PIECE / 4) * 3};
+  let name = "download", go = null;
+  const post = (message) => ${postFromApp(`{ type: "download", id, ...message }`, token)};
+  const stop = new AbortController();
+  const heard = (event) => {
+    const detail = event.detail || {};
+    if (detail.id !== id) return;
+    if (detail.ask === "ping") post({ step: "alive" });
+    else if (detail.ask === "stop") { stop.abort(); if (go) go(); }
+    else if (go) go();
+  };
+  addEventListener("flowplan:download", heard);
+  const hand = async (message) => {
+    if (stop.signal.aborted) throw new Error("stopped");
+    const written = new Promise((resolve) => { go = resolve; });
+    post(message);
+    await written;
+    if (stop.signal.aborted) throw new Error("stopped");
+  };
+  const base64 = (blob) => new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => window.FlowplanApp.saveFile(file, String(reader.result).split(",")[1] || "", blob.type);
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
+  });
+  const handAll = async (blob) => {
+    for (let at = 0; at < blob.size; at += piece) {
+      const part = blob.slice(at, at + piece);
+      await hand({ step: "piece", base64: await base64(part), bytes: part.size });
+    }
+  };
+  try {
+    try { name = decodeURIComponent(url.split("?")[0].split("/").pop()) || name; } catch (e) {}
+    const response = await fetch(url, { credentials: "same-origin", signal: stop.signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const header = (key) => response.headers.get(key) || "";
+    const match = /filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(header("content-disposition"));
+    if (match) try { name = decodeURIComponent(match[1] || match[2]); } catch (e) { name = match[1] || match[2]; }
+    // Compressed on the way: the length says nothing about the file.
+    const total = header("content-encoding") ? 0 : Number(header("content-length")) || 0;
+    await hand({ step: "begin", name, mime: header("content-type").split(";")[0].trim(), total });
+    if (response.body) {
+      const reader = response.body.getReader();
+      let parts = [], size = 0, last = Date.now();
+      for (let done = false; !done; ) {
+        const next = await reader.read();
+        done = next.done;
+        if (next.value) { parts.push(next.value); size += next.value.byteLength; }
+        if (!done && size < piece && Date.now() - last < 1000) continue;
+        const blob = new Blob(parts);
+        parts = []; size = 0;
+        await handAll(blob);
+        last = Date.now();
+      }
+    } else await handAll(await response.blob());
+    post({ step: "end" });
   } catch (e) {
-    ${postFromApp(`{ type: "downloadFailed", name }`, token)};
+    stop.abort();
+    ${postFromApp(`{ type: "downloadFailed", id }`, token)};
+  } finally {
+    removeEventListener("flowplan:download", heard);
   }
 })();
 true;`;

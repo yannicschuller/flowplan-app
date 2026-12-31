@@ -11,7 +11,7 @@ import { AppState, type AppStateStatus, Linking, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import type { PageMessage } from "../bridge-script";
 import { pathOn } from "../ipad";
-import { haptic, saveFile } from "../native/actions";
+import { haptic } from "../native/actions";
 import { refresh } from "../native/sync";
 import { linkedProfile } from "../open-links";
 import { afterLoad, pathFor, pendingFor } from "../pending-path";
@@ -74,8 +74,7 @@ export function PageWindow({ url }: { url: string | null }) {
   };
 
   const onMessage = (message: PageMessage) => {
-    if (message.type === "saveFile") void saveFile(message.name, message.base64, message.mime);
-    else if (message.type === "haptic") haptic(message.kind);
+    if (message.type === "haptic") haptic(message.kind);
     else if (message.type === "refresh" && store.deviceToken()) void refresh();
     // The profiles are the main window's (like flowplan:// links).
     else if (message.type === "openProfiles") void Linking.openURL("flowplan://change-server").catch(() => {});

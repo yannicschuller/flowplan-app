@@ -143,5 +143,7 @@
   "biometricsAndroid": "Android's ways to unlock, put into appLockText as {method}; \"screen lock\" is Android's own word. iPhone and iPad: biometrics.",
   "recordStopped": "Read by the screen reader once a voice note's recording has ended.",
   "callMuted": "Read by the screen reader after a person's name in a call: the microphone is off.",
-  "pageTooHeavy": "The system ended the web view's process twice within a minute, because the open page (a very large whiteboard, 3D model or PDF) needs more working memory than the device has. The app then shows the start page and this notice with the button openAgain; also the title of the screen when the start page ends as well."
+  "pageTooHeavy": "The system ended the web view's process twice within a minute, because the open page (a very large whiteboard, 3D model or PDF) needs more working memory than the device has. The app then shows the start page and this notice with the button openAgain; also the title of the screen when the start page ends as well.",
+  "filePreparing": "Title of the small panel at the bottom while the page's file is on its way to the share sheet, before its name is known",
+  "fileFailed": "Title of that panel when a file link or an export did not work; below it the file's name and Try again"
 }

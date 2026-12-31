@@ -48,15 +48,67 @@ class Value {
     this.value = value;
   }
   stopAnimation = nothing;
+  interpolate = () => this.value;
 }
 Object.assign(stubs["react-native"], {
   AppState: appState,
   BackHandler: { addEventListener: listener, exitApp: nothing },
   Keyboard: { addListener: listener },
   Animated: { Value, View: "Animated.View", timing: () => ({ start: nothing, stop: nothing }) },
-  Easing: {},
+  Easing: { out: nothing, cubic: nothing },
 });
+// The files the app keeps, by address, and what went to the share sheet.
+export const disk = { files: new Map<string, Buffer>(), free: 1e12, broken: false, shared: [] as { uri: string; mimeType?: string; content: Buffer }[], shareWorks: true };
+class Entry {
+  uri: string;
+  constructor(base: string | Entry, ...names: string[]) {
+    this.uri = [typeof base === "string" ? base : base.uri, ...names].join("/");
+  }
+  get name() {
+    return this.uri.split("/").at(-1)!;
+  }
+}
+class Directory extends Entry {
+  create = nothing;
+  get exists() {
+    return [...disk.files.keys()].some((uri) => uri.startsWith(`${this.uri}/`));
+  }
+  list = () => [...new Set([...disk.files.keys()].filter((uri) => uri.startsWith(`${this.uri}/`)).map((uri) => uri.slice(this.uri.length + 1).split("/")[0]))].map((name) => new Directory(this, name));
+  delete() {
+    for (const uri of [...disk.files.keys()]) if (uri.startsWith(`${this.uri}/`)) disk.files.delete(uri);
+  }
+}
+class File extends Entry {
+  get parentDirectory() {
+    return new Directory(this.uri.slice(0, this.uri.lastIndexOf("/")));
+  }
+  create() {
+    if (disk.files.has(this.uri)) throw new Error("exists");
+    disk.files.set(this.uri, Buffer.alloc(0));
+  }
+  async write(content: string, options: { encoding: "base64"; append: true }) {
+    if (disk.broken) throw new Error("write failed");
+    disk.files.set(this.uri, Buffer.concat([disk.files.get(this.uri)!, Buffer.from(content, options.encoding)]));
+  }
+}
+
 Object.assign(stubs, {
+  "expo-file-system": {
+    Directory,
+    File,
+    Paths: {
+      cache: "cache:",
+      get availableDiskSpace() {
+        return disk.free;
+      },
+    },
+  },
+  "expo-sharing": {
+    shareAsync: async (uri: string, { mimeType }: { mimeType?: string }) => {
+      if (!disk.shareWorks) throw new Error("no view controller");
+      disk.shared.push({ uri, mimeType, content: disk.files.get(uri)! });
+    },
+  },
   "expo-network": { getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: listener },
   "react-native-webview": { WebView: "WebView" },
   "expo-linear-gradient": { LinearGradient: "LinearGradient" },
@@ -148,6 +200,13 @@ export function openWindow(os: "ios" | "android", props: Record<string, unknown>
       web()!.onLoad(at(url));
       web()!.onLoadEnd(at(url));
       await window.settle();
+    },
+    // A tap on a link; whether the web view may load it itself.
+    async taps(url: string) {
+      attach();
+      const loads = web()!.onShouldStartLoadWithRequest({ url, isTopFrame: true, mainDocumentURL: url, navigationType: "click" });
+      await window.settle();
+      return loads;
     },
     // The page went on to another place of itself (its hash).
     async moves(url: string) {

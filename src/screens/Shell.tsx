@@ -75,9 +75,11 @@ import { fromBridge } from "../bridge-token";
 import { PageProxy } from "../calls/page-proxy";
 import { calls, callsAvailable, setPageProxy } from "../native/calls";
 import { printPage } from "../native/actions";
+import { useDownloads } from "../native/downloads";
 import { Offline, type OfflineReason } from "./Offline";
 import { errorPageStep, httpErrorOnInstance, probePage, RELOAD_AGAIN_MS } from "../error-page";
 import { Connecting } from "./Connecting";
+import { DownloadProgress } from "./DownloadProgress";
 import { connectStep, nextTick, PROBE_TIMEOUT_MS, retryDelay, startConnect, type ConnectEvent } from "../connecting";
 import { networkConnected, onNetworkChange } from "../network-changes";
 import { certificateLoadError } from "../certs/shell";
@@ -359,6 +361,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   });
   // Only the top frame's bridge knows it (bridge-script.ts): made once per window.
   const [switcherToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
+  // Files of the page on their way to the share sheet (src/downloads.ts).
+  const downloads = useDownloads(run, (url, id) => downloadScript(url, switcherToken, id), active, `${profile}|${server}`);
   // Calls (flowplan#955): the token of calls.join and the page proxy, made
   // once per window; the page proxy makes the call layer's requests through
   // this page where the app cannot read its session (src/calls/network.ts).
@@ -1081,6 +1085,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       else if (typeof message.id === "string") answer({ id: message.id.slice(0, 40), ok: false, error: "invalid" });
       return;
     }
+    if (message.type === "download" || message.type === "downloadFailed") {
+      void downloads.message(message);
+      return;
+    }
+    if (message.type === "saveFile") {
+      downloads.save(message.name, message.base64, message.mime);
+      return;
+    }
     if (message.type === "edges") handleEdges(message);
     else if (message.type === "signedOut") signedOut.current?.();
     else if (message.type === "backState") {
@@ -1147,7 +1159,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       // A file or another answer of the instance's API: never the window's
       // document; the page fetches it and hands it to the share sheet.
       case "download":
-        run(downloadScript(decision.url, switcherToken));
+        downloads.start(decision.url);
         return false;
       case "open":
         setSource({ uri: decision.url });
@@ -1187,6 +1199,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // What the page had is gone with it: the call layer's requests through it,
   // every recognition of its sound, what it said about "back".
   const pageGone = () => {
+    downloads.pageGone();
     proxy?.reset();
     speechHost.current?.reset();
     pageCanGoBack.current = null;
@@ -1487,7 +1500,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           // hands them to the share sheet (iOS web views cannot download).
           onFileDownload={(event) => {
             const url = event.nativeEvent.downloadUrl;
-            if (originOf(url) === server) run(downloadScript(url, switcherToken));
+            if (originOf(url) === server) downloads.start(url);
             else void Linking.openURL(url).catch(() => {});
           }}
           sharedCookiesEnabled
@@ -1540,6 +1553,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
         />
       </View>
       <View style={{ height: bottomSpace, backgroundColor: keyboard ? fallback : bars.bottom }} />
+      <DownloadProgress downloads={downloads} bottom={keyboard ? bottomSpace : 0} padding={{ left: insets.left, right: insets.right, bottom: keyboard ? 0 : insets.bottom }} />
     </View>
   );
 });

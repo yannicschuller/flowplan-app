@@ -50,7 +50,7 @@ import { shortcutLinkOpened, syncShortcuts } from "./android/shortcuts";
 import { Scan } from "./screens/Scan";
 import { VoiceNote } from "./screens/VoiceNote";
 import { PageWindow } from "./screens/PageWindow";
-import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
+import { haptic, onQuickAction, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
 import { checkMailInFront, checkMailOnLeaving, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
@@ -792,9 +792,6 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           // registration brings one, and with it the first summary.
           if (!store.deviceToken()) void register();
           else void refresh();
-          return;
-        case "saveFile":
-          void saveFile(message.name, message.base64, message.mime);
           return;
         case "haptic":
           haptic(message.kind);
