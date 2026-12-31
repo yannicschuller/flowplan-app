@@ -174,6 +174,71 @@ test("an older build's files go only once the new one's list is written; leaving
   assert.equal(indexOf(root, "flowplan-static-B2").entries["/icons/c.png"], undefined);
 });
 
+// Holds the next lists back until told: { waiting } once one is on its way.
+function heldLists(files: ReturnType<typeof nodeFiles>) {
+  const write = files.writeText;
+  let release = () => {},
+    begun = () => {};
+  const open = new Promise<void>((resolve) => (release = resolve)),
+    waiting = new Promise<void>((resolve) => (begun = resolve));
+  files.writeText = async (path, text) => {
+    begun();
+    await open;
+    return write(path, text);
+  };
+  return { waiting, release };
+}
+// One file operation at a time, as on the device (FlowplanOfflineFiles.queue).
+function inOrder(files: ReturnType<typeof nodeFiles>) {
+  let last: Promise<unknown> = Promise.resolve();
+  const queued = <A extends unknown[], R>(run: (...args: A) => Promise<R>) => (...args: A) => {
+    const next = last.then(() => run(...args));
+    last = next.catch(() => {});
+    return next;
+  };
+  files.write = queued(files.write);
+  files.writeText = queued(files.writeText);
+  files.remove = queued(files.remove);
+  files.list = queued(files.list);
+}
+
+test("a cache looked into while it is removed leaves no entries behind", async (t) => {
+  const { files, copy, clean } = setup();
+  t.after(clean);
+  const store = copy();
+  await store.put("flowplan-static-B1", "/fonts.css", entry("one", "text/css"));
+  await store.save();
+  await store.put("flowplan-static-B2", "/icons/a.png", entry("a", "image/png"));
+  const { waiting, release } = heldLists(files);
+  const removed = store.remove("flowplan-static-B1");
+  await waiting;
+  // A picture the page looks for in any cache.
+  await store.has(null, "/icons/none.png");
+  release();
+  assert.equal(await removed, true);
+  assert.deepEqual(await store.keys("flowplan-static-B1"), []);
+  assert.equal(await store.has(null, "/fonts.css"), false);
+  assert.equal(await store.usage(), 1);
+});
+
+test("a profile removed while its marker waits for the lists leaves nothing on the device", async (t) => {
+  const { files, copy, clean } = setup();
+  t.after(clean);
+  const store = copy();
+  await store.put("flowplan-data-v1", "/api/bootstrap", entry("{}"));
+  const { waiting, release } = heldLists(files);
+  inOrder(files);
+  const put = store.put("flowplan-settings", "/__flowplan-offline", marker);
+  await waiting;
+  const wiped = store.wipe();
+  release();
+  await Promise.all([put.catch(() => {}), wiped]);
+  // The page may still be there for a moment.
+  assert.notEqual(await store.put("flowplan-data-v1", "/api/bootstrap", entry("{}")), true);
+  await store.save();
+  assert.deepEqual(await store.names(), []);
+});
+
 test("the sizes of the entries come from the list, no body is read", async (t) => {
   const { files, copy, clean } = setup();
   t.after(clean);

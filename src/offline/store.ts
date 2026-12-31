@@ -70,6 +70,8 @@ export class OfflineCopy {
   private everything: Promise<unknown> | null = null;
   // The app is being left: every change is written at once.
   private leaving = false;
+  // The profile is gone: nothing is kept any more.
+  private wiped = false;
 
   constructor(
     readonly profile: string,
@@ -227,12 +229,15 @@ export class OfflineCopy {
 
   // true when kept; otherwise why not.
   async put(cache: string, key: string, input: unknown): Promise<true | Refusal | "full"> {
+    if (this.wiped) return "cache";
     const checked = checkEntry(cache, key, input);
     if ("refused" in checked) return checked.refused;
     const { entry } = checked;
     const size = base64Bytes(entry.body);
     const state = await this.cache(cache);
     const run = state.queue.then(async () => {
+      // The marker says what is stored: never before the lists that hold it.
+      if (cacheKind(cache) === "settings") await this.save();
       const previous = state.entries.get(key)?.size || 0;
       const usage = await this.usage();
       if (usage - previous + size > MAX_PROFILE) return "full" as const;
@@ -242,8 +247,6 @@ export class OfflineCopy {
         // Removed meanwhile: a fresh cache takes it.
         return this.put(cache, key, input);
       }
-      // The marker says what is stored: never before the lists that hold it.
-      if (cacheKind(cache) === "settings") await this.save();
       await this.files.write(`${this.dir(cache)}/${file}`, entry.body);
       this.change(state, key, { status: entry.status, statusText: entry.statusText, headers: entry.headers, size, file, at: this.now() });
       await this.flushSoon(state);
@@ -271,6 +274,10 @@ export class OfflineCopy {
   async remove(cache: string): Promise<boolean> {
     if (!cacheKind(cache)) return false;
     const existed = (await this.names()).includes(cache);
+    // The files of an older build go once the new one's are all there: also in
+    // its list. First, while the cache is still known: who asks for it during
+    // the write would read it in again, with entries whose files go next.
+    await this.save().catch(() => {});
     const state = this.caches.get(cache);
     this.caches.delete(cache);
     if (state) {
@@ -278,14 +285,13 @@ export class OfflineCopy {
       loaded.removed = true;
       await loaded.writing?.catch(() => {});
     }
-    // The files of an older build go once the new one's are all there: also in its list.
-    await this.save().catch(() => {});
     await this.files.remove(this.dir(cache));
     return existed;
   }
 
   // Everything of this profile (the profile was removed or signed out).
   async wipe() {
+    this.wiped = true;
     for (const state of this.caches.values()) (await state).removed = true;
     this.caches.clear();
     await this.files.remove(this.profile);
