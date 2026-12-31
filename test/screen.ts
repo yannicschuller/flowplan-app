@@ -46,7 +46,9 @@ const element = (type: unknown, props: unknown) => ({ type, props });
 
 const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
-export const phone = { os: "ios" as "ios" | "android", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+// Its state is read anew each time: a stub that is replaced after the first
+// screen was loaded reaches no screen.
+export const phone = { os: "ios" as "ios" | "android", scheme: "light" as "light" | "dark", height: 844, keyboard: 0, settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
   react: { ...react, default: react },
@@ -65,11 +67,19 @@ export const stubs: Record<string, Record<string, unknown>> = {
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1, absoluteFill: {} },
     NativeModules: {},
     findNodeHandle: () => null,
-    useColorScheme: () => "light",
-    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    useColorScheme: () => phone.scheme,
+    useWindowDimensions: () => ({ width: 390, height: phone.height }),
+    // The keyboard opens as a screen starts to listen, if it has a height.
+    Keyboard: {
+      addListener: (event: string, listener: (event: object) => void) => {
+        if (event === "keyboardDidShow" && phone.keyboard) listener({ endCoordinates: { height: phone.keyboard } });
+        return { remove: () => {} };
+      },
+    },
   },
   "expo-status-bar": { StatusBar: "StatusBar" },
   "react-native-safe-area-context": {},
+  "react-native-svg": { default: "Svg", Circle: "Circle", Line: "Line", Path: "Path", Rect: "Rect" },
   "expo-localization": { getLocales: () => [{ languageTag: "en-GB", languageCode: "en" }], getCalendars: () => [] },
   "expo-file-system": {
     File: class {
@@ -79,7 +89,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     },
   },
   "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
-  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: () => false },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => phone.keyboard > 0 },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
 registerHooks({
@@ -141,6 +151,13 @@ export function show<P extends object>(component: unknown, first: P) {
     walk(tree, (each) => found.push(each));
     return found;
   };
+  // The header is drawn without hooks: only its elements.
+  const inHeader = () => {
+    const own = all().find((each) => (each.type as { name?: string }).name === "SheetHeader");
+    const found: Element[] = [];
+    if (own) walk((own.type as (props: unknown) => unknown)(own.props), (each) => found.push(each));
+    return found;
+  };
   const screen = {
     // The promises that are through, and what they changed.
     async settle() {
@@ -154,9 +171,14 @@ export function show<P extends object>(component: unknown, first: P) {
       render();
       await screen.settle();
     },
+    // Off the screen: its effects end.
+    leave: () => own.forEach((each) => typeof each.cleanup === "function" && each.cleanup()),
     elements: all,
     find: (type: string) => all().find((each) => each.type === type)!.props,
-    button: (title: string) => all().find((each) => each.props.title === title)?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    // The way out in the sheet's header (SheetHeader.tsx) is found by its word.
+    button: (title: string) =>
+      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    header: inHeader,
     async press(title: string) {
       const button = screen.button(title);
       if (!button || button.disabled) throw new Error(`no button "${title}"`);

@@ -363,7 +363,7 @@ export function SearchField({ value, onChangeText, label, placeholder = t("captu
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={p.muted}
-        style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
+        style={[styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
         accessibilityLabel={label}
         autoCorrect={false}
         // Android, landscape: no full-screen keyboard over the hits.
