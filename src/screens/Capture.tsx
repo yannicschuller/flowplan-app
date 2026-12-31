@@ -55,6 +55,7 @@ import { draftKey, newIdempotencyKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
+import { systemScreen } from "../native/sheets";
 import { Button, SheetBody, styles, useAndroidKeyboard, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
@@ -677,9 +678,9 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   // ---- Photo ----
   const photo = async (camera: boolean) => {
     if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return refuse(t("cameraDenied"));
-    const result = camera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    const result = await systemScreen(() =>
+      camera ? ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 }) : ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 }),
+    );
     const asset = result.canceled ? null : result.assets[0];
     if (asset) await upload("photo", { uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, type: asset.mimeType || "image/jpeg" });
   };

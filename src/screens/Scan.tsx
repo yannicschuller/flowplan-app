@@ -29,6 +29,7 @@ import {
 } from "../capture";
 import { locale, t } from "../i18n";
 import { haptic } from "../native/actions";
+import { systemScreen } from "../native/sheets";
 import { connection } from "../native/suite";
 import { Button, SheetBody, styles, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
@@ -104,7 +105,7 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
     const title = scanTitle(lang);
     let result;
     try {
-      result = await scanDocument(title, scanLanguages(lang));
+      result = await systemScreen(() => scanDocument(title, scanLanguages(lang)));
     } catch (error) {
       setBusy("");
       // Android: ML Kit's scanner cannot be loaded here – a file instead.

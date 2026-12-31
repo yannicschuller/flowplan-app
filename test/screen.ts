@@ -15,6 +15,10 @@ const useMemo = (make: () => unknown, deps?: unknown[]) => {
   if (!same(own.deps, deps)) Object.assign(own, { value: make(), deps });
   return own.value;
 };
+const useEffect = (effect: () => unknown, deps?: unknown[]) => {
+  const own = cell(() => ({}));
+  if (!same(own.deps, deps)) Object.assign(own, { deps, effect });
+};
 const react = {
   useState(initial: unknown) {
     const own = cell(() => ({ value: typeof initial === "function" ? initial() : initial }));
@@ -29,11 +33,11 @@ const react = {
   useRef: (initial: unknown) => cell(() => ({ value: { current: initial } })).value,
   useMemo,
   useCallback: (callback: unknown, deps?: unknown[]) => useMemo(() => callback, deps),
-  useEffect(effect: () => unknown, deps?: unknown[]) {
-    const own = cell(() => ({}));
-    if (!same(own.deps, deps)) Object.assign(own, { deps, effect });
+  useEffect,
+  useSyncExternalStore(subscribe: (changed: () => void) => unknown, snapshot: () => unknown) {
+    useEffect(() => subscribe(() => void (dirty = true)), [subscribe]);
+    return snapshot();
   },
-  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
   forwardRef: (component: unknown) => component,
   createContext: (value: unknown) => ({ value, Provider: "Provider" }),
   useContext: (context: { value: unknown }) => context.value,

@@ -23,15 +23,17 @@ export type Sheets = {
 export const NO_SHEETS: Sheets = { asked: {}, order: [], on: null, leaving: null };
 
 // The same object while nothing changes. With the app locked only the call
-// shows, as the system's own call screen does.
-export function followSheets(state: Sheets, asked: AskedSheets, locked: boolean): Sheets {
+// shows, as the system's own call screen does. `held`: a screen of the
+// system lies over them (the camera, the photo library, the scanner). Taking
+// a sheet away takes only that screen, and the empty sheet stays for good.
+export function followSheets(state: Sheets, asked: AskedSheets, locked: boolean, held = false): Sheets {
   const names = Object.keys(asked) as SheetName[];
   const isNew = (name: SheetName) => !!asked[name] && asked[name] !== state.asked[name];
   const changed = names.some((name) => isNew(name) || !asked[name] !== !state.asked[name]);
   const order = changed ? [...state.order.filter((name) => asked[name] && !isNew(name)), ...names.filter(isNew)] : state.order;
   const wanted = asked.call ? "call" : locked ? null : (order.at(-1) ?? null);
   const next = changed ? { ...state, asked, order } : state;
-  if (state.leaving || wanted === state.on) return next;
+  if (state.leaving || held || wanted === state.on) return next;
   return state.on ? { ...next, on: null, leaving: state.on } : { ...next, on: wanted };
 }
 

@@ -97,6 +97,44 @@ test("iOS shows one sheet at a time, also when the last never says that it is go
   assert.deepEqual(on(android), ["call"]);
 });
 
+test("iOS: under the camera or the photo library nothing is taken away; what was asked for comes once it has slid away", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { useSheets, systemScreen } = load("../src/native/sheets.ts") as {
+    useSheets: (asked: AskedSheets, locked: boolean) => { shows: (name: SheetName) => boolean; gone: (name: SheetName) => void };
+    systemScreen: <T>(open: () => Promise<T>) => Promise<T>;
+  };
+  let sheets: ReturnType<typeof useSheets>;
+  const App = ({ asked, locked }: { asked: AskedSheets; locked: boolean }) => void (sheets = useSheets(asked, locked));
+  const asked = { ...NONE, capture: { mode: "photo" } };
+  const app = show(App, { asked: asked as AskedSheets, locked: false });
+  const on = () => (["capture", "call"] as const).filter((name) => sheets.shows(name)).join();
+  for (const [next, then] of [
+    [{ asked, locked: true }, ""],
+    [{ asked: { ...asked, call: true }, locked: false }, "call"],
+  ] as const) {
+    let close = () => {};
+    const photo = systemScreen(() => new Promise<void>((_resolve, reject) => (close = () => reject(new Error("no camera")))));
+    await app.give(next);
+    assert.equal(on(), "capture");
+    close();
+    await assert.rejects(photo, /no camera/, "its answer is passed on");
+    await app.settle();
+    assert.equal(on(), "capture", "it is still sliding away");
+    t.mock.timers.tick(700);
+    await app.settle();
+    assert.equal(on(), "");
+    sheets!.gone("capture");
+    await app.settle();
+    assert.equal(on(), then);
+    await app.give({ asked, locked: false });
+    if (then) sheets!.gone("call");
+    await app.settle();
+    assert.equal(on(), "capture");
+  }
+  assert.match(read("src/screens/Capture.tsx"), /await systemScreen\(\(\) =>\s+camera \? ImagePicker\.launchCameraAsync/);
+  assert.match(read("src/screens/Scan.tsx"), /await systemScreen\(\(\) => scanDocument\(/);
+});
+
 test("every sheet of the window goes through it and says when it is gone", () => {
   const app = read("src/App.tsx");
   for (const name of Object.keys(NONE)) {
