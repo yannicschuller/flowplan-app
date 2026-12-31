@@ -110,6 +110,17 @@ test("setup: Add profile in the settings or the switcher shows only the form, Ca
   assert.match(read("src/App.tsx"), /setPrefill\(target\.origin\);\s*setSettings\(false\);\s*addingProfile\(\);/);
 });
 
+test("setup: an address that is being changed keeps its form when one is to be added", async () => {
+  // From another window, while this one changes the address never signed in.
+  const screen = setup({ profiles: PROFILES, onCancel: () => {}, unsigned: PROFILES.profiles[0], onReplace: () => {}, onRemove: () => {} });
+  await screen.press("Change address");
+  await screen.give({ add: true } as Props);
+  assert.deepEqual([titles(screen), screen.header()], [["Change address"], []]);
+  assert.ok(screen.button("Save"));
+  await screen.press("Cancel");
+  assert.equal(screen.header().find((each) => each.props.accessibilityRole === "header")?.props.children, "Add profile");
+});
+
 test("setup: a header that is refused is said, its button and Advanced are named without their signs", async () => {
   const screen = setup();
   const advanced = () => screen.elements().find((each) => each.props.accessibilityLabel === "Advanced")!.props;

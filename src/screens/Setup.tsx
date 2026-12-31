@@ -64,7 +64,6 @@ export function Setup({
   // left (flowplan#1568). 0 on iOS, where KeyboardAvoidingView does it.
   const keyboard = keyboardSpace(useAndroidKeyboard(), insets.bottom);
   const adding = profiles.profiles.length > 0;
-  const formOnly = add && adding && !prefill && !!onCancel;
   const [value, setValue] = useState(prefill ? shortServer(prefill) : adding ? "" : shortServer(suggested || DEFAULT_SERVER));
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -81,6 +80,7 @@ export function Setup({
   // Changing the address of the profile never signed in (the form below
   // edits it instead of adding one).
   const [editing, setEditing] = useState<Profile | null>(null);
+  const formOnly = add && adding && !editing && !prefill && !!onCancel;
   const fixable = unsigned && onReplace && onRemove ? unsigned : null;
 
   const startEditing = (profile: Profile) => {
