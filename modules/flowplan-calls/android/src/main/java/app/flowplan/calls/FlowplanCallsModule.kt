@@ -86,11 +86,14 @@ class FlowplanCallsModule : Module() {
       }
     }
 
+    // Whether the app is the small window right now.
+    Function("inPictureInPicture") { appContext.currentActivity?.isInPictureInPictureMode ?: false }
+
     // Android 12+: into picture in picture by itself when the person leaves the app mid-call.
     Function("setAutoPictureInPicture") { enabled: Boolean ->
       val activity = appContext.currentActivity ?: return@Function
       try {
-        activity.setPictureInPictureParams(params(16, 9, enabled).build())
+        activity.setPictureInPictureParams(params(9, 16, enabled).build())
       } catch (e: Exception) {
       }
     }

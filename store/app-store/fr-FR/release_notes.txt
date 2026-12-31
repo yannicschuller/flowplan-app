@@ -1,7 +1,6 @@
 Nouveautés :
-• Capture rapide : enregistrez directement dans une entrée existante d’une base de données, choisissez un modèle et remplissez aussitôt les propriétés (serveur 0.17.1 ou ultérieur).
-• La capture rapide conserve votre texte, même si vous la fermez.
-• Verrouillage de l’app : l’app ne demande Face ID ou votre empreinte qu’une seule fois.
-• Les liens vers une autre instance Flowplan s’ouvrent dans le profil correspondant.
-• Les nouveaux e-mails sont aussi vérifiés en arrière-plan, et vous pouvez choisir l’espace des calendriers de l’appareil (serveur 0.17.1 ou ultérieur).
-• Le portugais du Brésil est désormais une langue à part entière.
+• Les appels vidéo se poursuivent en image dans l’image lorsque vous quittez l’app, même si l’appel est réduit. La petite fenêtre affiche l’écran partagé ou la personne qui parle.
+• Sur iPhone, un bouton permet désormais aussi de lancer l’image dans l’image.
+• Si aucune caméra n’est activée, la petite fenêtre affiche le nom et les initiales.
+• Lors du changement d’instance, l’ancienne page ne reste plus affichée jusqu’au chargement de la nouvelle.
+• Le choix du profil s’ouvre plus calmement, sans barre sombre.

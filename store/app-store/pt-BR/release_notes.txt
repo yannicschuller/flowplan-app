@@ -1,7 +1,6 @@
 Novidades:
-• Captura rápida: salve direto em um registro existente de um banco de dados, escolha um modelo e já preencha as propriedades (servidor 0.17.1 ou posterior).
-• A captura rápida mantém seu texto, mesmo quando você a fecha.
-• Bloqueio do app: o app pede o Face ID ou a impressão digital apenas uma vez.
-• Links para outra instância do Flowplan abrem no perfil correspondente.
-• E-mails novos também são verificados em segundo plano, e você pode escolher o espaço dos calendários do dispositivo (servidor 0.17.1 ou posterior).
-• O português do Brasil agora é um idioma próprio.
+• As chamadas de vídeo continuam em Picture in Picture quando você sai do app, mesmo com a chamada minimizada. A janela pequena mostra a tela compartilhada ou quem está falando.
+• No iPhone, agora também há um botão para iniciar o Picture in Picture.
+• Sem nenhuma câmera ligada, a janela pequena mostra o nome e as iniciais.
+• Ao trocar de instância, a página antiga não fica mais na tela até a nova carregar.
+• A seleção de perfil abre com mais suavidade, sem barra escura.

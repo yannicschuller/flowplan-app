@@ -13,7 +13,8 @@ import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, type CallNet
 import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
 import { alreadyInCallOptions, startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
 import { identityUser, liveKitAccess, livekitTransport, type LkParticipant, type LkPublication, type LkRoom } from "../src/calls/livekit";
-import { meshTransport, OFFER_RESEND_MS } from "../src/calls/mesh";
+import { LEVEL_EVERY_MS, meshTransport, OFFER_RESEND_MS } from "../src/calls/mesh";
+import { showsVideo, SPEAKER_HOLD_MS, stageOf } from "../src/calls/stage";
 import type { CallTransport, TransportPeer } from "../src/calls/transport";
 import { parseOutputs, routeAfterChange, routeMenu, startRoute } from "../src/calls/audio";
 
@@ -800,4 +801,102 @@ test("iOS screen sharing: the broadcast extension's target, plist keys and signi
   assert.match(fastfile, /"FlowplanBroadcast" => \[BROADCAST_ID, "IOS_BROADCAST_PROVISIONING_PROFILE"/);
   const handler = readFileSync(new URL("../plugins/broadcast/SampleHandler.swift", import.meta.url), "utf8");
   assert.match(handler, /rtc_SSFD/);
+});
+
+// ---- who is shown large, and the small window (flowplan#2010) ----
+
+const person = (id: string, media: Partial<{ mic: boolean; cam: boolean; screen: boolean }> = {}) => ({ id, name: id.slice(0, 2), speaker: true, hand: null, joinedAt: 0, media: { mic: true, cam: false, screen: false, ...media } });
+const callOf = (...people: ReturnType<typeof person>[]) => ({ id: CALL, context: `direct:${DM}`, startedAt: 0, startedBy: null, people });
+const remoteOf = (userId: string, media: { camera?: unknown; screen?: unknown } = {}) => ({ userId, audio: null, camera: (media.camera ?? null) as MediaStream | null, screen: (media.screen ?? null) as MediaStream | null, state: "connected" as const });
+
+test("stage: a shared screen first, then who speaks, then the first of the others, also without a picture", () => {
+  assert.equal(stageOf(null, A, [], null), null);
+  assert.equal(stageOf(callOf(person(A)), A, [], null), null, "alone");
+  const call = callOf(person(A), person(B, { cam: true }), person(C));
+  const remote = [remoteOf(B, { camera: "b" }), remoteOf(C)];
+  assert.deepEqual([stageOf(call, A, remote, null)?.person.id, stageOf(call, A, remote, null)?.media], [B, "b"]);
+  assert.deepEqual([stageOf(call, A, remote, C)?.person.id, stageOf(call, A, remote, C)?.media], [C, null]);
+  assert.equal(stageOf(call, A, remote, "gone")?.person.id, B);
+  const sharing = callOf(person(A), person(B), person(C, { screen: true }));
+  const shown = stageOf(sharing, A, [remoteOf(B), remoteOf(C, { screen: "s" })], B);
+  assert.deepEqual([shown?.person.id, shown?.media, shown?.screen], [C, "s", true]);
+});
+
+test("a call with pictures: anyone's camera or screen, never in audio-only mode", () => {
+  const off = { cam: false, screen: false };
+  assert.equal(showsVideo(callOf(person(A), person(B)), off, "full"), false);
+  assert.equal(showsVideo(callOf(person(A), person(B, { cam: true })), off, "full"), true);
+  assert.equal(showsVideo(callOf(person(A), person(B)), { cam: true, screen: false }, "reduced"), true);
+  assert.equal(showsVideo(callOf(person(A), person(B, { cam: true })), off, "audio"), false);
+});
+
+test("session: the picture follows whoever speaks for a moment, not a cough", async () => {
+  const { network } = fakeNetwork();
+  let loud: string[] = [];
+  let changed = () => {};
+  const transport: CallTransport = { ...fakeTransport(), speaking: () => loud, onChange: (listener) => ((changed = listener), () => {}) };
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  let n = 0;
+  const session = startCallSession({ kind: "direct", id: DM }, null, {
+    network,
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => transport,
+    uuid: () => "00000001-0000-4000-8000-000000000000",
+    setTimeout: (fn, ms) => (timers.set(++n, { fn, ms }), n),
+    clearTimeout: (t) => void timers.delete(t as number),
+  });
+  await tick();
+  const speak = (...ids: string[]) => ((loud = ids), changed());
+  const held = () => [...timers.values()].filter((t) => t.ms === SPEAKER_HOLD_MS);
+  speak(B);
+  assert.equal(held().length, 1);
+  speak();
+  assert.equal(held().length, 0, "too short");
+  assert.equal(session.snapshot().speaking, null);
+  speak(B);
+  held()[0].fn();
+  assert.equal(session.snapshot().speaking, B);
+  speak();
+  assert.equal(session.snapshot().speaking, B, "stays while nobody speaks");
+  await session.leave();
+});
+
+test("mesh: who speaks comes from the connections' sound levels, only with several others", async () => {
+  const pcs: FakePc[] = [];
+  const level = new Map<number, number>();
+  const timers: { fn: () => void; ms: number }[] = [];
+  const connection = () => {
+    const pc = fakePeerConnection();
+    const at = pcs.push(pc) - 1;
+    (pc as unknown as { getStats: unknown }).getStats = async () => new Map([["a", { type: "inbound-rtp", kind: "audio", audioLevel: level.get(at) ?? 0 }]]);
+    return pc;
+  };
+  const mesh = meshTransport({ selfId: A, iceServers: [], send: () => {}, connection, stream: fakeStream, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout: () => {} });
+  let changes = 0;
+  mesh.onChange(() => changes++);
+  mesh.setPeers([{ id: B, speaker: true }], true);
+  assert.equal(timers.filter((t) => t.ms === LEVEL_EVERY_MS).length, 0, "one other person: nothing to choose");
+  mesh.setPeers([{ id: B, speaker: true }, { id: C, speaker: true }], true);
+  changes = 0;
+  level.set(0, 0.01);
+  level.set(1, 0.3);
+  timers.find((t) => t.ms === LEVEL_EVERY_MS)!.fn();
+  await tick();
+  await tick();
+  assert.deepEqual(mesh.speaking?.(), [C]);
+  assert.equal(changes, 1);
+  mesh.close();
+});
+
+test("LiveKit transport: who speaks, without oneself", async () => {
+  const room = fakeRoom();
+  const transport = await livekitTransport({ url: "wss://lk.example", token: "t" }, { room: () => room, stream: () => ({}) as MediaStream });
+  room.remoteParticipants.set(`${C}:client`, { ...room.remoteParticipants.get(B)!, identity: `${C}:client` });
+  room.activeSpeakers = [{ identity: `${A}:me` }, { identity: `${C}:client` }];
+  let changes = 0;
+  transport.onChange(() => changes++);
+  room.fire("activeSpeakersChanged");
+  assert.equal(changes, 1);
+  assert.deepEqual(transport.speaking?.(), [C]);
+  transport.close();
 });

@@ -30,6 +30,7 @@ import {
   addCallsListener,
   callsLinked,
   enterPictureInPicture,
+  inPictureInPicture,
   platformInfo,
   reportConnected,
   reportEnded,
@@ -53,7 +54,7 @@ import { store } from "../store";
 import { t } from "../i18n";
 import { meshTransport } from "../calls/mesh";
 import type { TransportFactory } from "../calls/transport";
-import { contextKey, contextOfKey, parseContext, type CallContext, type CallMode } from "../calls/types";
+import { contextKey, contextOfKey, parseContext, videoAllowed, type CallContext, type CallMode } from "../calls/types";
 import { parseOutputs, routeAfterChange, startRoute, type AudioOutput } from "../calls/audio";
 import { instanceFetch, instanceHeadersFor } from "../custom-headers";
 
@@ -82,6 +83,15 @@ const lk = (): LiveKit | null => {
   }
   return livekit;
 };
+
+// iOS: the small window for the picture this view shows. Never fatal.
+export function startPip(view: { current: unknown }) {
+  try {
+    (rtc() as unknown as { startIOSPIP?: (ref: { current: unknown }) => void } | null)?.startIOSPIP?.(view);
+  } catch {}
+}
+
+export { inPictureInPicture };
 
 export const callsAvailable = () => callsLinked() && !!rtc();
 
@@ -542,6 +552,7 @@ class CallManager {
         if (view.cam && this.output === "earpiece") void this.setOutput("speaker");
       }
       if (view.mic !== last.mic || view.cam !== last.cam) this.updateService();
+      if (this.pictured(view) !== this.pictured(last)) setAutoPictureInPicture(this.pictured(view));
       last = view;
       this.view = view;
       this.emit();
@@ -558,8 +569,12 @@ class CallManager {
     if (view?.mic) kinds.push("microphone");
     if (view?.cam) kinds.push("camera");
     startCallService(s.key, view?.call?.people.filter((p) => p.id !== view.self.id).map((p) => p.name).join(", ") ?? "", kinds);
-    setAutoPictureInPicture(true);
+    setAutoPictureInPicture(this.pictured(view));
   }
+
+  // A call with pictures gets a small window when the app is left; a call
+  // of voices only does not (flowplan#2010).
+  private pictured = (view: SessionView | null) => !!view?.video && videoAllowed(view.mode);
 
   async leave() {
     const session = this.session;
@@ -622,9 +637,21 @@ class CallManager {
     this.emit();
   }
 
+  // The button. Android: the whole app shrinks to the call. iOS: the window
+  // floats over the app, so the call screen makes room for Flowplan; the
+  // small window grows out of the call bar's picture (screens/Call.tsx).
   pictureInPicture() {
-    if (Platform.OS === "android") enterPictureInPicture(9, 16);
+    if (Platform.OS === "android") return void enterPictureInPicture(9, 16);
+    this.pipAsked = Date.now();
+    this.setMinimized(true);
   }
+  // Asked for just now: once.
+  takePipRequest(): boolean {
+    const asked = Date.now() - this.pipAsked < 3000;
+    this.pipAsked = 0;
+    return asked;
+  }
+  private pipAsked = 0;
 
   currentSession() {
     return this.session;

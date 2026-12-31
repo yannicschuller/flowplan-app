@@ -32,6 +32,8 @@ export type LkParticipant = { identity: string; trackPublications: Map<string, L
 export type LkRoom = {
   state: string;
   remoteParticipants: Map<string, LkParticipant>;
+  // Everyone who speaks, oneself included, the loudest first.
+  activeSpeakers?: { identity: string }[];
   localParticipant: {
     publishTrack(track: MediaStreamTrack, options: { source: Source; simulcast?: boolean }): Promise<unknown>;
     unpublishTrack(track: MediaStreamTrack, stop?: boolean): Promise<unknown>;
@@ -59,6 +61,7 @@ const EVENTS = [
   "trackMuted",
   "trackUnmuted",
   "connectionStateChanged",
+  "activeSpeakersChanged",
 ] as const;
 
 export async function livekitTransport(access: LiveKitAccess, deps: LiveKitDeps): Promise<CallTransport> {
@@ -153,6 +156,7 @@ export async function livekitTransport(access: LiveKitAccess, deps: LiveKitDeps)
         return { userId: identityUser(p.identity), audio: streamOf(track("microphone")), camera: streamOf(track("camera")), screen: streamOf(track("screen_share")), state };
       });
     },
+    speaking: () => (room.activeSpeakers ?? []).filter((p) => room.remoteParticipants.has(p.identity)).map((p) => identityUser(p.identity)),
     onChange(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

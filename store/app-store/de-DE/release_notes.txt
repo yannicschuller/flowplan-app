@@ -1,7 +1,6 @@
 Neu in dieser Version:
-• Schnellerfassung: Speichere direkt in einen vorhandenen Datenbank-Eintrag, wähle eine Vorlage und fülle Eigenschaften gleich aus (Server ab 0.17.1).
-• Dein Text bleibt in der Schnellerfassung erhalten, auch wenn du sie schließt.
-• App-Sperre: Die App fragt nur noch einmal nach Face ID oder Fingerabdruck.
-• Links zu einer anderen Flowplan-Instanz öffnen sich im passenden Profil.
-• Neue Mails werden auch im Hintergrund geprüft, und Gerätekalender kannst du einem Bereich zuordnen (Server ab 0.17.1).
-• Brasilianisches Portugiesisch ist als eigene Sprache dabei.
+• Videoanrufe laufen als Bild im Bild weiter, wenn du die App verlässt, auch wenn der Anruf verkleinert ist. Das kleine Fenster zeigt den geteilten Bildschirm oder die Person, die gerade spricht.
+• Bild im Bild lässt sich jetzt auch auf dem iPhone mit einem Knopf starten.
+• Ist keine Kamera an, zeigt das kleine Fenster Name und Initialen.
+• Beim Wechsel der Instanz bleibt nicht mehr die alte Seite stehen, bis die neue geladen ist.
+• Die Profilauswahl öffnet sich ruhiger, ohne dunklen Balken.

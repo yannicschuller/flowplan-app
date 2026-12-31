@@ -55,6 +55,7 @@ public class FlowplanCallsModule: Module {
     Function("stopForeground") { }
     Function("enterPictureInPicture") { (_: Int, _: Int) -> Bool in false }
     Function("setAutoPictureInPicture") { (_: Bool) in }
+    Function("inPictureInPicture") { () -> Bool in false }
     Function("openFullScreenSettings") { }
     Function("setOverLockScreen") { (_: Bool) in }
     // Android shows the ring itself (the call notification); iOS rings through PushKit only.
@@ -67,6 +68,19 @@ public class FlowplanCallsModule: Module {
 public class FlowplanCallsAppDelegate: ExpoAppDelegateSubscriber {
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     FPCalls.shared.start()
+    keepCameraInPictureInPicture()
     return true
+  }
+
+  /// One's own camera keeps running while the call is in the small window, where the system allows
+  /// it (flowplan#2010): react-native-webrtc's option, set by name so that this module needs no
+  /// WebRTC headers; a build without WebRTC has no such class.
+  private func keepCameraInPictureInPicture() {
+    let shared = NSSelectorFromString("sharedInstance")
+    guard let options = NSClassFromString("LKRNWebRTCModuleOptions") as? NSObject.Type, options.responds(to: shared),
+      let instance = options.perform(shared)?.takeUnretainedValue() as? NSObject,
+      instance.responds(to: NSSelectorFromString("setEnableMultitaskingCameraAccess:"))
+    else { return }
+    instance.setValue(true, forKey: "enableMultitaskingCameraAccess")
   }
 }
