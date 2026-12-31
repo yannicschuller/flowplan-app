@@ -301,6 +301,9 @@ function askAlreadyInCall(options: JoinDevice[], code: ElsewhereCode): Promise<J
 
 // ---- the manager ----
 
+// The instance still has to hear that this device left or declined.
+const AFTER_MS = 3000;
+
 export type CallSnapshot = { state: CallState; view: SessionView | null; outputs: AudioOutput[]; output: AudioOutput | null; minimized: boolean };
 type Listener = () => void;
 
@@ -425,8 +428,25 @@ class CallManager {
       this.minimized = false;
       // Why it failed stays until the person closes it.
       if (nextState.reason !== "failed") setTimeout(() => this.state === nextState && this.dispatch({ type: "reset" }), 1500);
+      setTimeout(() => this.runAfter(), AFTER_MS);
     }
     this.emit();
+  }
+
+  // Whether something rings or runs here.
+  busy = () => this.state.phase !== "idle" && this.state.phase !== "ended";
+  // What waits until that is over and the instance has heard of it: the
+  // newest only.
+  private after: (() => void) | null = null;
+  whenOver(then: () => void) {
+    this.after = then;
+    if (!this.busy()) this.runAfter();
+  }
+  private runAfter() {
+    if (this.busy()) return;
+    const then = this.after;
+    this.after = null;
+    then?.();
   }
 
   // ---- rings ----

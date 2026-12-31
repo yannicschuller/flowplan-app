@@ -1726,6 +1726,30 @@ test("answered before JavaScript ran (the app was closed): joined with the ring,
   assert.match(kotlin, /"rings" to \(rings\.values \+ answered\.values\.filterNotNull\(\)\)\.map/);
 });
 
+test("registering this device, which ends its old token, waits until no ring or call needs that one", async (t) => {
+  const phone = startManager(t);
+  const log: string[] = [];
+  phone.calls.whenOver(() => log.push("at once"));
+  await phone.event("onRing", nativeRing(CALL, DM, "b"));
+  assert.equal(phone.calls.busy(), true);
+  phone.calls.whenOver(() => log.push("older"));
+  phone.calls.whenOver(() => log.push("after"));
+  await phone.event("onAnswer", { key: CALL });
+  await phone.hear('data: {"type":"ready"}\n\n');
+  // A second ring takes over from the call: still no gap.
+  await phone.event("onRing", nativeRing(C, B, "c"));
+  await phone.calls.leave();
+  t.mock.timers.tick(10_000);
+  assert.deepEqual([phone.phase(), log], ["ringing", ["at once"]]);
+  await phone.event("onEnd", { key: C });
+  assert.deepEqual([phone.phase(), log], ["ended", ["at once"]], "the instance hears the no first");
+  t.mock.timers.tick(10_000);
+  assert.deepEqual([phone.phase(), log], ["idle", ["at once", "after"]]);
+  const app = readFileSync(join(import.meta.dirname, "..", "src/App.tsx"), "utf8");
+  const send = app.slice(app.indexOf("const register = useCallback("), app.indexOf("shell.current?.register({"));
+  assert.match(send, /if \(store\.deviceToken\(\) && calls\.busy\(\)\) return calls\.whenOver\(\(\) => void register\(\)\);/);
+});
+
 test("a call that is over before the system has made it is not left behind there", () => {
   const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls", file), "utf8");
   const android = "android/src/main/java/app/flowplan/calls";
