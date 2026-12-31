@@ -43,7 +43,7 @@ export function watchConnected(profiles: ProfileState): boolean {
 // the phone is taken from the watch too (its watch token ended with the
 // phone's session anyway).
 export function syncWatch() {
-  if (Platform.OS !== "ios") return;
+  if (Platform.OS !== "ios" || !store.profilesRead()) return;
   const state = watchState();
   if (!watchAvailable(state)) return;
   const profiles = store.profiles();

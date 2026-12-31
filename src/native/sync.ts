@@ -150,6 +150,8 @@ export async function retryPushOff() {
 // or overwrite what the newer refresh showed: it starts over with the
 // current token instead.
 export async function refresh(attempt = 0): Promise<FetchResult> {
+  // The keychain cannot be read now: not signed out, widgets and badge stay.
+  if (!store.profilesRead()) return { failed: true };
   const server = store.server(),
     token = store.deviceToken();
   const renewed = () => attempt < 2 && !!token && (store.server() !== server || store.deviceToken() !== token);
@@ -160,7 +162,8 @@ export async function refresh(attempt = 0): Promise<FetchResult> {
     if (renewed()) return refresh(attempt + 1);
     await apply(result.summary, admin);
   } else if ("signedOut" in result) {
-    store.setDeviceToken(null);
+    // Only one that was refused: another may just not be readable now.
+    if (token) store.setDeviceToken(null);
     await apply(null);
   }
   return result;

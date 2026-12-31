@@ -33,10 +33,11 @@ import { parseCertificate } from "./x509";
 
 // The profiles' addresses changed (App.tsx): pins of profiles that are gone
 // go, and the native side gets what is left. `keep`: an address being
-// added right now (its pin was made before its profile).
+// added right now (its pin was made before its profile). While the profiles
+// are not known (store.ts), every pin stays.
 export function syncCertificatePins(servers: string[], keep: string | null = null) {
   const pins = store.certificatePins();
-  const next = prunePins(pins, servers, keep);
+  const next = store.profilesRead() ? prunePins(pins, servers, keep) : pins;
   if (next.length !== pins.length) store.setCertificatePins(next);
   setCertificatePins(nativePins(next));
 }

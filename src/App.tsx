@@ -24,7 +24,7 @@ import { reportMotion, setMotionProfile } from "./native/motion";
 import { assistantRequest } from "./android/assistant";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, scansAtOnce, type ScanRequest } from "./capture";
-import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
+import { activeProfile, addProfile, findByServer, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import type { CustomHeader } from "./custom-headers";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
@@ -55,6 +55,7 @@ import { scheduleBackgroundRefresh } from "./native/background";
 import { checkMailInFront, checkMailOnLeaving, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
+import { useProfilesRead } from "./native/profiles-read";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
 import { useSheets } from "./native/sheets";
@@ -113,16 +114,18 @@ function followPersonClocks(options: { force?: boolean } = {}) {
 // main window (windows.ts), the others show a page (screens/PageWindow.tsx).
 export default function App(props: WindowProps) {
   const appWindow = useAppWindow(props.flowplanWindow);
+  // Until the list of profiles is known, the splash screen stays.
+  const start = useProfilesRead();
   return (
     <SafeAreaProvider>
       <WindowContext.Provider value={appWindow}>
         {/* The last resort (flowplan#1241): a render error anywhere below
             shows the error and "Try again" instead of closing the app. */}
         <ErrorBoundary name="app" fallback={(message, reset) => <RootError message={message} onRetry={reset} />}>
-          {appWindow.main ? (
-            <Root initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
+          {start === null ? null : appWindow.main ? (
+            <Root key={start} initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
           ) : (
-            <PageWindow url={appWindow.url} />
+            <PageWindow key={start} url={appWindow.url} />
           )}
         </ErrorBoundary>
       </WindowContext.Provider>
@@ -261,7 +264,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     // Push relay keys of profiles left while the app was not running.
     cleanUpPushKeys();
     // Offline copies of profiles removed while a write was running.
-    void wipeOrphanCopies(store.profiles().profiles.map((p) => p.id));
+    if (store.profilesRead()) void wipeOrphanCopies(store.profiles().profiles.map((p) => p.id));
     // Signed in before the app kept track of it (#69).
     const id = store.profiles().active;
     if (id && store.deviceToken()) store.setEverSignedIn(id, true);
@@ -1000,6 +1003,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // with its custom headers (flowplan#860) before its window loads.
   const connect = (origin: string, name: string, headers: CustomHeader[]) => {
     const current = store.profiles();
+    // Added although it is in the list, which could be read only now.
+    const known = findByServer(current, origin);
+    if (known) {
+      setProfiles(current);
+      return switchTo(known.id);
+    }
     const { state, profile } = addProfile(current, { server: origin, name });
     store.setCustomHeaders(profile.id, headers);
     deactivate();
@@ -1100,6 +1109,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // workspace when it starts or changes, the profile before when it ends.
   const followFocus = useRef(() => {});
   followFocus.current = () => {
+    if (!store.profilesRead()) return;
     const step = takeFocusStep(store.profiles());
     if (step?.switchTo) {
       switchTo(step.switchTo);
@@ -1107,7 +1117,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     } else if (step?.path) open(step.path);
     void sendFocusRule(connection(), store.profiles().active);
   };
-  useEffect(() => syncIntentProfiles(profiles), [profiles]);
+  useEffect(() => {
+    if (store.profilesRead()) syncIntentProfiles(profiles);
+  }, [profiles]);
   // The Apple Watch gets the profiles' names and instances (native/watch.ts).
   useEffect(() => syncWatch(), [profiles]);
   // Captures saved without a connection (flowplan#1042): sent now, back in
