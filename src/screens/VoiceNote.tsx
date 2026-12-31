@@ -17,6 +17,7 @@ import { voiceScripts, voiceStamp, wordsToSegments, type VoiceRequest, type Voic
 import { Button, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
+import { SheetHeader } from "./SheetHeader";
 
 const MAX_MINUTES = 30;
 // Speech in mono AAC at 32 kbit/s: half an hour stays below 8 MB.
@@ -170,13 +171,8 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
+        <SheetHeader title={t("voiceTitle")} out="cancel" onOut={close} disabled={phase === "working"} />
         <ScrollView contentContainerStyle={{ padding: 20 }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
-              {t("voiceTitle")}
-            </Text>
-            <Button title={t("cancel")} kind="secondary" disabled={phase === "working"} onPress={close} />
-          </View>
           <View style={{ alignItems: "center", marginTop: 32 }}>
             <Text style={{ fontSize: 44, fontWeight: "700", color: recording ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }}>
               {recording ? <Elapsed since={since.current} /> : clock(phase === "idle" ? 0 : length)}

@@ -37,8 +37,9 @@ import {
 } from "../capture-fields";
 import { ListNote, styles, useAnnounced, usePalette } from "../ui";
 
-// More than this gets a search, and a list shows at most as many as "Save to".
-const SEARCH_FROM = 9;
+// A list from this many entries on gets a search (also in a widget's settings,
+// WidgetConfig.tsx), and shows at most as many as "Save to".
+export const SEARCH_FROM = 9;
 const MAX_SHOWN = 60;
 const RECORD_DELAY = 250;
 const TARGET = 44;
@@ -363,7 +364,7 @@ export function SearchField({ value, onChangeText, label, placeholder = t("captu
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={p.muted}
-        style={[styles.input, { color: p.text, borderColor: p.line, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
+        style={[styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: inset ? p.background : p.card, marginBottom: 10 }]}
         accessibilityLabel={label}
         autoCorrect={false}
         // Android, landscape: no full-screen keyboard over the hits.

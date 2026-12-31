@@ -48,7 +48,7 @@ test("each filling of the form has one draft; an emptied one goes, older ones st
 
 test("the sheet keeps a draft on closing and on leaving the app, and drops it once saved", () => {
   const screen = read("src/screens/Capture.tsx");
-  assert.match(screen, /<Button title=\{t\("close"\)\} kind="secondary" onPress=\{close\} \/>/);
+  assert.match(screen, /<SheetHeader title=\{heading\} out="close" onOut=\{close\} \/>/);
   assert.match(screen, /current = false;\s*\/\/[^\n]*\n\s*keepDraft\(\);/);
   assert.match(screen, /state !== "active" && keepDraft\(\)/);
   // Its own text or target wins; the older draft waits.

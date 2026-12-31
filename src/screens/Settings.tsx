@@ -8,7 +8,7 @@
 // offline page or Flowplan's settings (window.FlowplanApp), always on the
 // start page.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type HostInstance } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Linking, Modal, Platform, ScrollView, Text, View, type HostInstance } from "react-native";
 import * as Application from "expo-application";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,9 +27,10 @@ import { closeRequest, settingsRows, type SettingsPage, type SettingsRow } from 
 import { onWatchState, profileWatchStatus, watchConnected, watchSupported } from "../native/watch";
 import { DeviceCalendarsSection } from "./DeviceCalendars";
 import { AdvancedPage, NotificationsPage, OfflinePage, UpdatesPage, WidgetsPage } from "./SettingsPages";
-import { BackIcon, Card, Foot, Heading, PageRow, partStyles, RowIcon, SwitchRow } from "./SettingsParts";
+import { Card, Foot, Heading, PageRow, partStyles, RowIcon, SwitchRow } from "./SettingsParts";
 import { ErrorBoundary } from "../error-boundary";
 import { ErrorScreen } from "./ErrorScreen";
+import { SheetHeader } from "./SheetHeader";
 
 type SettingsProps = {
   // Open, and on the screen: not behind the app lock or a call.
@@ -298,38 +299,14 @@ function SettingsContent({
   };
 
   const back = () => onPage(null);
-  const android = Platform.OS === "android";
-  const barTitle = (
-    <Text ref={title} accessibilityRole="header" style={[settingsStyles.barTitle, { color: p.text }, open && !android ? { textAlign: "center" } : null]}>
-      {open ? t(open.title) : t("settingsTitle")}
-    </Text>
-  );
   return (
     <>
       {/* The sides clear of the camera and the side status bar (landscape,
           the closed iPhone Duo); the list runs under the home indicator. */}
       <SheetBody style={{ backgroundColor: p.background }} edges={["left", "right"]}>
         <View style={{ flex: 1 }} onAccessibilityEscape={open ? back : onClose}>
-          <View style={[settingsStyles.bar, { paddingTop: Platform.OS === "android" ? insets.top + 4 : 7, borderColor: p.line }]}>
-            {open ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("settingsBack")}
-                onPress={back}
-                style={({ pressed }) => [settingsStyles.barButton, android ? { marginRight: 12 } : settingsStyles.side, { marginLeft: -8, opacity: pressed ? 0.6 : 1 }]}
-              >
-                <BackIcon android={android} />
-                {android ? null : <Text style={{ fontSize: 17, color: p.brand, flexShrink: 1 }}>{t("settingsBack")}</Text>}
-              </Pressable>
-            ) : null}
-            <View style={open && !android ? { flexShrink: 1 } : { flex: 1 }}>{barTitle}</View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onClose}
-              style={({ pressed }) => [settingsStyles.barButton, open && !android ? settingsStyles.side : null, { justifyContent: "flex-end", opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={[settingsStyles.done, { color: p.brand }]}>{t("done")}</Text>
-            </Pressable>
+          <View style={{ paddingTop: Platform.OS === "android" ? insets.top : 0 }}>
+            <SheetHeader title={open ? t(open.title) : t("settingsTitle")} titleRef={title} out={open ? "back" : "done"} onOut={open ? back : onClose} />
           </View>
           <ScrollView
             key={shown ?? "start"}
@@ -354,12 +331,3 @@ function SettingsContent({
     </>
   );
 }
-
-const settingsStyles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 5, borderBottomWidth: StyleSheet.hairlineWidth },
-  barTitle: { fontSize: 17, fontWeight: "700" },
-  barButton: { flexDirection: "row", alignItems: "center", minHeight: 48, minWidth: 48 },
-  // Both sides as wide as each other: the title in the middle (iOS).
-  side: { flex: 1 },
-  done: { fontSize: 17, fontWeight: "600", padding: 4 },
-});

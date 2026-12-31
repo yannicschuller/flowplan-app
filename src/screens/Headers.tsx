@@ -50,7 +50,7 @@ export function HeadersEditor({ rows, problems = [], onChange }: { rows: HeaderR
               autoComplete="off"
               spellCheck={false}
               maxLength={64}
-              style={[styles.input, headerStyles.field, { color: p.text, backgroundColor: p.field, borderColor: problem ? p.error : p.line }]}
+              style={[styles.input, headerStyles.field, { color: p.text, backgroundColor: p.field, borderColor: problem ? p.error : p.fieldLine }]}
             />
             <TextInput
               value={row.value}
@@ -65,7 +65,7 @@ export function HeadersEditor({ rows, problems = [], onChange }: { rows: HeaderR
               autoComplete="off"
               spellCheck={false}
               maxLength={4096}
-              style={[styles.input, headerStyles.field, { color: p.text, backgroundColor: p.field, borderColor: problem ? p.error : p.line }]}
+              style={[styles.input, headerStyles.field, { color: p.text, backgroundColor: p.field, borderColor: problem ? p.error : p.fieldLine }]}
             />
             <Pressable
               accessibilityRole="button"

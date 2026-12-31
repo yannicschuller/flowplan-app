@@ -10,9 +10,11 @@ import { sheetPadding } from "./safe-areas";
 import { keyboardStillOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
+// `line` parts cards and rows; `fieldLine` goes round what one types into, so
+// that an empty field is seen: at least 3:1 to the background and to a card.
 const palettes = {
-  light: { background: BACKGROUND.light, card: "#ffffff", text: "#1d1c22", muted: "#6f6b77", line: "#e4e0d6", brand: "#3b3fd8", onBrand: "#ffffff", error: "#d32f2f", onError: "#ffffff", field: "transparent" },
-  dark: { background: BACKGROUND.dark, card: "#1f1e25", text: "#ecebf1", muted: "#9a96a4", line: "#2e2c35", brand: "#959bff", onBrand: "#16151b", error: "#ff6b6b", onError: "#16151b", field: "transparent" },
+  light: { background: BACKGROUND.light, card: "#ffffff", text: "#1d1c22", muted: "#6f6b77", line: "#e4e0d6", fieldLine: "#8f8b82", brand: "#3b3fd8", onBrand: "#ffffff", error: "#d32f2f", onError: "#ffffff", field: "transparent" },
+  dark: { background: BACKGROUND.dark, card: "#1f1e25", text: "#ecebf1", muted: "#9a96a4", line: "#2e2c35", fieldLine: "#6b6875", brand: "#959bff", onBrand: "#16151b", error: "#ff6b6b", onError: "#16151b", field: "transparent" },
 };
 export type Palette = (typeof palettes)["light"];
 

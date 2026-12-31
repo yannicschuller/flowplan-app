@@ -36,6 +36,7 @@ import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalett
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
+import { Heading, SheetHeader } from "./SheetHeader";
 
 type Choice = CaptureTarget & { inbox?: boolean };
 type Saved = CaptureResult<{ url: string }>;
@@ -208,17 +209,15 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
   const shown = hits.slice(0, MAX_TARGETS);
   const status = busy ? t(busy === "scanning" ? "scanBusy" : "uploading") : message;
   useAnnounced(useOpened(request) && !direct && status);
-  const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
+  const input = [styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: p.card }];
   return (
     <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
+        {/* The one field here is the search. */}
+        <Heading searching>
+          <SheetHeader title={t("scanHeading")} out={saved === null ? "cancel" : "done"} onOut={onClose} disabled={busy === "saving"} />
+        </Heading>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
-              {t("scanHeading")}
-            </Text>
-            <Button title={saved === null ? t("cancel") : t("done")} kind="secondary" onPress={onClose} disabled={busy === "saving"} />
-          </View>
           <Text style={[styles.small, { color: p.muted }]}>{explain ? t("scanNeedsPlayServices") : t("scanText")}</Text>
           {choices && choices.length ? (
             <>
