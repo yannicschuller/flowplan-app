@@ -321,7 +321,7 @@ class CallManager {
       if (event === "onRing") this.ring(body as NativeRing);
       else if (event === "onAnswer") this.accept((body as NativeRing).key, body as NativeRing);
       else if (event === "onDecline") this.decline((body as { key: string }).key);
-      else if (event === "onEnd") this.systemEnded((body as { key: string; reason?: string }).key);
+      else if (event === "onEnd") this.systemEnded((body as { key: string }).key, (body as { reason?: string }).reason);
       else if (event === "onRingEnded") this.ringEnded(body as { key?: unknown; call?: unknown; reason?: unknown });
       else if (event === "onMute") void this.session?.setMic(!(body as { muted: boolean }).muted);
       else if (event === "onAudioSession") {
@@ -472,8 +472,11 @@ class CallManager {
     return (s.phase === "active" || s.phase === "reconnecting" || s.phase === "joining") && s.systemKey === key;
   }
 
-  private systemEnded(key: string) {
-    if (this.runs(key)) void this.leave();
+  private systemEnded(key: string, reason?: string) {
+    // Nobody answered in time (Android's own 45 s): missed, which is no "no" –
+    // the instance is not told, and the person's other devices ring on.
+    if (reason === "missed") this.dispatch({ type: "ringTimeout", key, now: Date.now() });
+    else if (this.runs(key)) void this.leave();
     else this.decline(key);
   }
 

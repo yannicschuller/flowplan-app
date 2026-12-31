@@ -1330,6 +1330,30 @@ test("a second ring in a call: accepted it takes over, also after the first was 
   assert.deepEqual(phone.since("asked"), ["decline"]);
 });
 
+test("Android: a ring nobody answers is missed, one declined is declined; only the no reaches the instance", async (t) => {
+  for (const [event, body, reason, asked] of [
+    ["onEnd", { key: CALL, reason: "missed" }, "missed", []],
+    ["onDecline", { key: CALL }, "declined", ["decline"]],
+    // The headset's or the car's button while it rings.
+    ["onEnd", { key: CALL, reason: "local" }, "declined", ["decline"]],
+  ] as const) {
+    t.mock.timers.reset();
+    const phone = startManager(t, "android");
+    await phone.event("onRing", nativeRing(CALL, DM, "b"));
+    assert.equal(phone.phase(), "ringing");
+    await phone.event(event, body);
+    const state = phone.calls.snapshot().state;
+    assert.deepEqual([state.phase === "ended" && state.reason, phone.since("asked")], [reason, asked]);
+    // The app's own timer, later, finds nothing to end.
+    t.mock.timers.tick(60_000);
+    await settle();
+    assert.deepEqual([phone.phase(), phone.since("asked")], ["idle", []]);
+  }
+  // The system's word for it: what CallRings.timeout says.
+  const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
+  assert.match(kotlin, /emit\("onEnd", mapOf\("key" to key, "reason" to "missed"\)\)/);
+});
+
 test("Android: a ring answered on the app's own screen is taken from the system's list, or it is missed after 45 s in the middle of the call", () => {
   const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
   const connected = /fun connected\(context: Context, key: String\) \{([\s\S]*?)\n  \}/.exec(kotlin)?.[1] ?? "";
