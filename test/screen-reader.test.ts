@@ -174,3 +174,19 @@ test("the share sheet of the iPhone says its messages and what was saved, and st
   assert.match(share, /announce\(savedText\)[\s\S]{0,120}isVoiceOverRunning \? 3_000_000_000 : 900_000_000\)\s+done\(true\)/);
   assert.match(share, /if shown\.isEmpty \{\s+Text\(FPSStrings\.t\("nothingFound"\)\)/);
 });
+
+test("Apple TV: the answer to a room's button is said, the chosen camera is marked", () => {
+  assert.match(read("tvos/App/RoomView.swift"), /\.onChange\(of: feedback\?\.text\)[\s\S]{0,120}UIAccessibility\.post\(notification: \.announcement/);
+  assert.match(read("tvos/App/Call/CallScreen.swift"), /\.accessibilityAddTraits\(camera == monitor\.camera \? \.isSelected : \[\]\)/);
+});
+
+test("the watch: the mood, a habit, quick actions and the profile say their name and state", () => {
+  const more = read("plugins/watch/app/WatchMoreViews.swift");
+  assert.match(more, /\.accessibilityAddTraits\(mood == value \? \.isSelected : \[\]\)/);
+  assert.match(more, /\.accessibilityValue\(habit\.done == true \? L\("Done"\) : L\("Open"\)\)/);
+  // "Coffee · Today, −1" with the number, not a bare minus.
+  for (const step of ["−1", "+1"]) assert.ok(more.includes(`.accessibilityLabel(name + ", ${step}")\n            .accessibilityValue(Self.number(item.value))`), step);
+  assert.match(more, /\.disabled\(!editable\)\s+\.accessibilityLabel\(name\)/);
+  assert.match(more, /\.accessibilityAddTraits\(Self\.text\(item\.value\) == option \? \.isSelected : \[\]\)/);
+  assert.match(read("plugins/watch/app/FlowplanWatchApp.swift"), /\.accessibilityAddTraits\(profile\.id == model\.profileId \? \.isSelected : \[\]\)/);
+});

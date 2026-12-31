@@ -1,5 +1,6 @@
 import FlowplanCore
 import SwiftUI
+import UIKit
 
 /// The room (displays.md §4): free or busy at a glance (colour and word,
 /// never colour alone), until when, the running booking, the rest of the
@@ -206,6 +207,11 @@ struct RoomView: View {
             }
         }
         .buttonStyle(.bordered)
+        // The focus stays on the button: the answer is said, not only shown.
+        .onChange(of: feedback?.text) { _, text in
+            guard let text else { return }
+            UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: text, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
+        }
     }
 
     /// The press on its way, or the sentence after it.

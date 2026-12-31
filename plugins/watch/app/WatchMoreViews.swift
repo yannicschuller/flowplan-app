@@ -104,6 +104,7 @@ struct FWJournalView: View {
                     .buttonStyle(.plain)
                     .opacity(mood == nil || mood == value ? 1 : 0.4)
                     .accessibilityLabel(String(format: L("Mood %d of 5"), value))
+                    .accessibilityAddTraits(mood == value ? .isSelected : [])
                 }
               }
             }
@@ -133,6 +134,8 @@ struct FWJournalView: View {
               Label(habit.name ?? "", systemImage: habit.done == true ? "checkmark.circle.fill" : "circle")
             }
             .disabled(habits.canWrite == false)
+            .accessibilityLabel(habit.name ?? "")
+            .accessibilityValue(habit.done == true ? L("Done") : L("Open"))
           }
           Text(String(format: L("%d of %d done"), habits.done ?? 0, habits.total ?? 0))
             .font(.footnote)
@@ -169,8 +172,9 @@ struct FWQuickRow: View {
 
   var body: some View {
     let editable = item.canEdit != false
+    let name = [item.label ?? "", item.record ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     VStack(alignment: .leading, spacing: 4) {
-      Text([item.label ?? "", item.record ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+      Text(name)
         .font(.footnote)
         .foregroundStyle(.secondary)
         .lineLimit(2)
@@ -181,18 +185,23 @@ struct FWQuickRow: View {
           return false
         }, set: { on in model.set(item, value: .bool(on)) }))
           .disabled(!editable)
+          .accessibilityLabel(name)
       case "number":
         // Plain buttons: in a list row, bordered ones would all fire on one tap.
         HStack {
           Button { model.set(item, delta: -1) } label: { Image(systemName: "minus").frame(minWidth: 36, minHeight: 32) }
             .buttonStyle(.plain)
             .disabled(!editable)
+            .accessibilityLabel(name + ", −1")
+            .accessibilityValue(Self.number(item.value))
           Spacer()
           Text(Self.number(item.value)).font(.title3.monospacedDigit())
           Spacer()
           Button { model.set(item, delta: 1) } label: { Image(systemName: "plus").frame(minWidth: 36, minHeight: 32) }
             .buttonStyle(.plain)
             .disabled(!editable)
+            .accessibilityLabel(name + ", +1")
+            .accessibilityValue(Self.number(item.value))
         }
       case "select":
         NavigationLink {
@@ -202,6 +211,8 @@ struct FWQuickRow: View {
             } label: {
               Label(option, systemImage: Self.text(item.value) == option ? "checkmark" : "circle")
             }
+            .accessibilityLabel(option)
+            .accessibilityAddTraits(Self.text(item.value) == option ? .isSelected : [])
           }
         } label: {
           Text(Self.text(item.value).isEmpty ? L("Choose") : Self.text(item.value))

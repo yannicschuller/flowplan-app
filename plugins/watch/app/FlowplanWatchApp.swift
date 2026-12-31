@@ -256,9 +256,10 @@ struct FWSettingsView: View {
                 Circle().fill(Color(fwHex: profile.color)).frame(width: 10, height: 10)
                 Text(profile.name)
                 Spacer()
-                if profile.id == model.profileId { Image(systemName: "checkmark") }
+                if profile.id == model.profileId { Image(systemName: "checkmark").accessibilityHidden(true) }
               }
             }
+            .accessibilityAddTraits(profile.id == model.profileId ? .isSelected : [])
           }
         }
       }
