@@ -42,6 +42,8 @@ final class FWModel: ObservableObject {
   @Published var notice: String?
   // Why the instance refused an action (its clientId), for the screen it came from.
   @Published private var refusals: [String: String] = [:]
+  // The actions the instance took (their clientIds).
+  @Published private var taken: Set<String> = []
 
   private var observer: NSObjectProtocol?
   private var refreshing: Task<Void, Never>?
@@ -187,13 +189,15 @@ final class FWModel: ObservableObject {
     return action.clientId
   }
 
-  /// Taken by the instance only once it left the queue without a refusal.
-  /// It waits in the queue of the profile it was written for, also when
-  /// another one is shown by now.
+  /// Done only once the instance said that it took it. It waits in the queue
+  /// of the profile it was written for, also when another one is shown by
+  /// now. In neither: the iPhone disconnected that profile meanwhile and its
+  /// queue went with it (FWConnector), so it will never be sent.
   func outcome(_ clientId: String) -> FWOutcome {
+    if taken.contains(clientId) { return .done }
     if let reason = refusals[clientId] { return .refused(reason) }
     let waits = profiles.map(\.id).contains { FWQueue.all($0).contains { $0.clientId == clientId } }
-    return waits ? .waiting : .done
+    return waits ? .waiting : .refused(L("Connect the watch in Flowplan on your iPhone first."))
   }
 
   /// `outcome` as soon as the instance has answered, at the latest after a
@@ -277,6 +281,7 @@ final class FWModel: ObservableObject {
         guard let clientId = result["clientId"] as? String else { continue }
         let ok = (result["ok"] as? Bool) == true
         let status = (result["status"] as? Int) ?? (ok ? 200 : 0)
+        if ok { taken.insert(clientId) }
         if ok || Self.isFinal(status) { settled.insert(clientId) }
         if !ok {
           failed = true

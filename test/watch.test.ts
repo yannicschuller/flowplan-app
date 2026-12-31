@@ -325,11 +325,19 @@ test("the watch says saved or sent only once the instance took it, else what it 
   const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("/// Sends the queue."));
   assert.match(outcome, /if let reason = refusals\[clientId\] \{ return \.refused\(reason\) \}/);
   assert.match(outcome, /FWQueue\.all\(\$0\)\.contains \{ \$0\.clientId == clientId \}/);
+  // Out of the queue is not taken: the iPhone may disconnect the profile
+  // meanwhile, and its queue goes with it. Only the instance's "ok" counts.
+  assert.match(outcome, /if taken\.contains\(clientId\) \{ return \.done \}/);
+  assert.equal(outcome.split(".done").length, 2, "nothing else is done");
+  assert.match(outcome, /return waits \? \.waiting : \.refused\(L\("Connect the watch in Flowplan on your iPhone first\."\)\)/);
+  assert.match(read("plugins/watch/app/WatchConnector.swift"), /func forget\(_ profile: String\) \{[^}]*FWQueue\.clear\(profile\)/);
   // Both ways out of the queue without the instance taking it leave a reason, before the action goes.
   const send = model.slice(model.indexOf("private func send("), model.indexOf("// MARK: ", model.indexOf("private func send(")));
   assert.ok(send.indexOf("refusals[action.clientId] = Self.message(answer)") < send.indexOf("FWQueue.remove(Set(batch.map"));
   assert.match(send, /if Self\.isFinal\(status\) \{ refusals\[clientId\] = error \?\? /);
   assert.ok(send.indexOf("refusals[clientId] = ") < send.indexOf("FWQueue.remove(settled"));
+  assert.match(send, /let ok = \(result\["ok"\] as\? Bool\) == true\n[^\n]*\n\s*if ok \{ taken\.insert\(clientId\) \}/);
+  assert.equal(model.split("taken.insert(").length, 2);
   // The screens show what the model says, for what was saved then, and until the next text.
   const capture = read("plugins/watch/app/WatchCaptureView.swift");
   assert.match(capture, /FWOutcomeLine\(clientId: saved, done: savedAs == "task" \? L\("Task saved\."\) : L\("Saved to the inbox\."\)\)/);
