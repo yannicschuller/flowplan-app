@@ -174,6 +174,18 @@ test("an older build's files go only once the new one's list is written; leaving
   assert.equal(indexOf(root, "flowplan-static-B2").entries["/icons/c.png"], undefined);
 });
 
+test("the sizes of the entries come from the list, no body is read", async (t) => {
+  const { files, copy, clean } = setup();
+  t.after(clean);
+  const store = copy();
+  await store.put("flowplan-data-v1", "/api/bootstrap", entry("123"));
+  await store.put("flowplan-data-v1", `/api/pages/${PAGE}`, entry("ü"));
+  await store.save();
+  files.read = async () => assert.fail("a body was read");
+  for (const each of [store, copy()])
+    assert.deepEqual(await each.sizes("flowplan-data-v1"), [["/api/bootstrap", 3], [`/api/pages/${PAGE}`, 2]]);
+});
+
 test("what is taken is counted as it changes, without looking through the folders again", async (t) => {
   const { root, files, copy, clean } = setup();
   t.after(clean);
@@ -252,6 +264,8 @@ test("the page's calls are answered by the profile's copy", async (t) => {
   assert.deepEqual(await call("put", { cache: "flowplan-data-v1", key: "/api/command", entry: entry("{}") }), { ok: true, value: false });
   assert.deepEqual(await call("names"), { ok: true, value: ["flowplan-settings"] });
   assert.deepEqual(await call("keys", { cache: "flowplan-settings" }), { ok: true, value: ["/__flowplan-offline"] });
+  assert.deepEqual(await call("sizes", { cache: "flowplan-settings" }), { ok: true, value: [["/__flowplan-offline", Buffer.from(JSON.stringify({ user: "u1", since: 1 })).length]] });
+  assert.deepEqual(await call("sizes", { cache: "cookies" }), { ok: true, value: [] });
   const matched = await call("match", { cache: null, key: "/__flowplan-offline" });
   assert.equal(matched.ok && (matched.value as { status: number }).status, 200);
   assert.deepEqual(await call("state"), { ok: true, value: { enabled: true, page: false, bytes: Buffer.from(JSON.stringify({ user: "u1", since: 1 })).length } });

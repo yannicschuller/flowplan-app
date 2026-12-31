@@ -172,6 +172,13 @@ export class OfflineCopy {
     return [...(await this.cache(cache)).entries.keys()];
   }
 
+  // Bytes of every entry, from the list: the page adds them up after each
+  // refresh, and would read the whole copy for it.
+  async sizes(cache: string): Promise<[string, number][]> {
+    if (!cacheKind(cache)) return [];
+    return [...(await this.cache(cache)).entries].map(([key, meta]) => [key, meta.size]);
+  }
+
   async match(cache: string | null, key: string): Promise<Entry | null> {
     if (cache === null) {
       if (!lookupAllowed(key)) return null;

@@ -33,6 +33,8 @@ export async function answerOffline(copy: OfflineCopy, message: OfflineMessage):
         return { ok: true, value: await copy.names() };
       case "keys":
         return { ok: true, value: await copy.keys(text(message.cache)) };
+      case "sizes":
+        return { ok: true, value: await copy.sizes(text(message.cache)) };
       case "match":
         return { ok: true, value: await copy.match(message.cache === null ? null : text(message.cache), text(message.key)) };
       case "has":

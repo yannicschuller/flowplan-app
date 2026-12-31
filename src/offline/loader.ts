@@ -68,6 +68,7 @@ export function offlineScript(token?: string) {
     get unreachable() { return isCopy() && !reached; },
     names: () => offlineCall("names", {}),
     keys: (cache) => offlineCall("keys", { cache: String(cache) }),
+    sizes: (cache) => offlineCall("sizes", { cache: String(cache) }),
     match: (cache, key) => offlineCall("match", { cache: cache == null ? null : String(cache), key: String(key) }),
     put: (cache, key, entry) => offlineCall("put", { cache: String(cache), key: String(key), entry: {
       status: Number(entry && entry.status),
