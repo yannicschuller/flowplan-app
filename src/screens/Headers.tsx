@@ -2,10 +2,11 @@
 // value, added and removed, checked by custom-headers.ts. Used in the
 // setup's "Advanced" section and in the app settings. The values are typed
 // like passwords (hidden, no suggestions) – they are a proxy's token.
+import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { t, type TextKey } from "../i18n";
 import { MAX_HEADERS, type CustomHeader, type HeaderProblem } from "../custom-headers";
-import { Button, styles, useAnnounced, usePalette } from "../ui";
+import { announce, Button, styles, usePalette } from "../ui";
 
 export type HeaderRow = { key: number; name: string; value: string };
 let nextKey = 1;
@@ -26,7 +27,11 @@ export const problemText = (problem: HeaderProblem, name: string) => t(MESSAGES[
 
 export function HeadersEditor({ rows, problems = [], onChange }: { rows: HeaderRow[]; problems?: (HeaderProblem | null)[]; onChange: (rows: HeaderRow[]) => void }) {
   const p = usePalette();
-  useAnnounced(rows.map((row, index) => (problems[index] ? problemText(problems[index], row.name) : "")).filter(Boolean).join(" "));
+  // With every check, also when it finds the same again.
+  useEffect(() => {
+    const found = rows.flatMap((row, index) => (problems[index] ? problemText(problems[index], row.name) : []));
+    if (found.length) announce(found.join(" "));
+  }, [problems]);
   const change = (key: number, patch: Partial<HeaderRow>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
     <View>
@@ -82,7 +87,7 @@ export function HeadersEditor({ rows, problems = [], onChange }: { rows: HeaderR
 const headerStyles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   field: { flexGrow: 1, flexBasis: 140, paddingVertical: 10 },
-  remove: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  remove: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   removeText: { fontSize: 15, fontWeight: "600" },
   problem: { flexBasis: "100%" },
 });

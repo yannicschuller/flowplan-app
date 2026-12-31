@@ -39,6 +39,14 @@ export function useAnnounced(text: string | null | undefined | false) {
     if (text) announce(text);
   }, [text]);
 }
+// Whether a sheet that is never unmounted holds what belongs to its request:
+// as the next one opens it still has the last one's message, which is not
+// said again.
+export function useOpened(request: object | null) {
+  const [opened, setOpened] = useState<object | null>(null);
+  useEffect(() => setOpened(request), [request]);
+  return !!request && opened === request;
+}
 
 // Below a list of hits, or in place of them: more than it shows, or none
 // (`said`: a screen reader hears it as it appears).

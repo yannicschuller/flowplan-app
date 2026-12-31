@@ -290,7 +290,7 @@ const listStyles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   check: { fontSize: 18, fontWeight: "700" },
   action: { fontSize: 15, fontWeight: "600", padding: 4 },
-  save: { minHeight: 44, justifyContent: "center" },
+  save: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
   edit: { flex: 1, paddingVertical: 8 },
   dotTarget: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
   dot: { width: 14, height: 14, borderRadius: 7 },

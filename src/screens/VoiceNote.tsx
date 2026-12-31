@@ -14,7 +14,7 @@ import { getLocales } from "expo-localization";
 import { onDeviceSpeechLanguage, transcribeOnDevice } from "../../modules/flowplan-speech/src";
 import { t } from "../i18n";
 import { voiceScripts, voiceStamp, wordsToSegments, type VoiceRequest, type VoiceResult, type VoiceTranscript } from "../voice-bridge";
-import { Button, SheetBody, styles, useAnnounced, usePalette } from "../ui";
+import { Button, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 
@@ -164,8 +164,9 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
 
   const recording = phase === "recording";
   // Said once at its start and end, not with every second of the clock.
-  useAnnounced(request && (recording ? t("recording") : phase === "recorded" ? t("recordStopped") : null));
-  useAnnounced(request && message);
+  const opened = useOpened(request);
+  useAnnounced(opened && (recording ? t("recording") : phase === "recorded" ? t("recordStopped") : null));
+  useAnnounced(opened && message);
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>

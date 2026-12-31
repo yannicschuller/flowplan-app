@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { load, phone, show, stubs } from "./screen";
 
 // What VoiceOver and TalkBack say on the app's own screens, and whether a
-// finger finds the small buttons (at least 44 pt high).
+// finger finds the small buttons (at least 44 pt).
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 type Screen = ReturnType<typeof show>;
 type Props = Record<string, unknown>;
@@ -47,13 +47,15 @@ const titles = (screen: Screen) =>
     .elements()
     .filter((each) => each.props.accessibilityRole === "header")
     .map((each) => each.props.children);
-const style = (props: Props) => Object.assign({}, ...[props.style].flat(3).filter(Boolean)) as { minHeight?: number };
+const style = (props: Props) => Object.assign({}, ...[props.style].flat(3).filter(Boolean)) as { minHeight?: number; minWidth?: number };
 // The button around this text.
 const around = (screen: Screen, text: string) => {
   const found = screen.elements().find((each) => each.type === "Pressable" && (each.props.children as { props?: Props } | null)?.props?.children === text);
   assert.ok(found, text);
   return found.props;
 };
+// Also in width: "Done" is two characters in Chinese.
+const finger = (props: Props) => assert.ok(style(props).minHeight! >= 44 && style(props).minWidth! >= 44);
 
 const setup = (props: Props = {}) => {
   phone.said = [];
@@ -69,8 +71,10 @@ test("setup: both fields have a name on iOS too, and what is wrong is said when 
   await screen.press("Connect");
   assert.equal(phone.said.length, 1);
   assert.ok(screen.texts().includes(phone.said[0]), "the message below the field");
+  await screen.press("Connect");
+  assert.deepEqual(phone.said, [phone.said[0], phone.said[0]], "said again with the next try");
   await screen.type("Instance address", "http://192.168.1.4:3000");
-  assert.match(phone.said[1], /^Connection without encryption\. Passwords/);
+  assert.match(phone.said[2], /^Connection without encryption\. Passwords/);
 });
 
 test("setup: opened to add a profile it is called that, opened to switch as before", () => {
@@ -98,19 +102,23 @@ test("setup: a header that is refused is said, its button and Advanced are named
   const editor = show(HeadersEditor, { rows, problems: ["nameReserved", "valueEmpty"], onChange: () => {} } as Props);
   assert.equal(phone.said.length, 1);
   for (const row of rows) assert.ok(phone.said[0].includes(row.name));
+  await editor.give({ rows: [...rows] } as Props);
+  assert.equal(phone.said.length, 1, "not while nothing was checked");
+  await editor.give({ problems: ["nameReserved", "valueEmpty"] } as Props);
+  assert.equal(phone.said.length, 2);
   assert.equal((editor.button("+ Add header") as Props).accessibilityLabel, "Add header");
-  assert.ok(style(around(editor, "Remove")).minHeight! >= 44);
+  finger(around(editor, "Remove"));
 });
 
-test("profiles: Done and Save are as high as a finger needs", async () => {
+test("profiles: Done and Save are as large as a finger needs", async () => {
   const { ProfileSwitcher } = load("../src/screens/ProfileSwitcher.tsx");
   const switcher = show(ProfileSwitcher, { visible: true, profiles: PROFILES, onSwitch: () => {}, onRemove: () => {}, onAdd: () => {}, onManage: () => {}, onClose: () => {}, onDismiss: () => {} } as Props);
-  assert.ok(style(around(switcher, "Done")).minHeight! >= 44);
+  finger(around(switcher, "Done"));
   const { ProfileList } = load("../src/screens/Profiles.tsx");
   const profiles = show(ProfileList, { ...PROFILES, onSwitch: () => {}, onRename: () => {} } as Props);
   (profiles.elements().find((each) => each.props.accessibilityLabel === "Rename: Work")!.props.onPress as () => void)();
   await profiles.settle();
-  assert.ok(style(around(profiles, "Save")).minHeight! >= 44);
+  finger(around(profiles, "Save"));
 });
 
 test("the watch's buttons say whose they are, and why connecting failed is said", async () => {

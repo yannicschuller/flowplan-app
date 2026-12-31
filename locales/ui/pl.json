@@ -365,7 +365,7 @@
   "captureChoose": "Wybierz …",
   "captureSearch": "Szukaj …",
   "captureNothingFound": "Nic nie znaleziono.",
-  "captureMore": "{n} więcej – wpisz więcej, aby je znaleźć.",
+  "captureMore": "Jeszcze {n} – wpisz więcej, aby je znaleźć.",
   "captureTime": "Godzina",
   "captureTimeAdd": "Dodaj godzinę",
   "captureTimeRemove": "Usuń godzinę",

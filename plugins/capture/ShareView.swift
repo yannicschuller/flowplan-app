@@ -62,8 +62,11 @@ final class FPSShareModel: ObservableObject {
       let last: String? = FPSShared.defaults?.string(forKey: "flowplan.share.lastTarget." + session.profile)
       let remembered: FPSTarget? = targets.first { last != nil && ($0.inbox ? "inbox" : $0.id) == last }
       target = remembered ?? targets.first
-      if targets.isEmpty { message = FPSStrings.t("noTargets") }
-      if content.isEmpty { message = FPSStrings.t("nothing") }
+      if content.isEmpty {
+        message = FPSStrings.t("nothing")
+      } else if targets.isEmpty {
+        message = FPSStrings.t("noTargets")
+      }
       phase = .ready
     } catch {
       show(error)

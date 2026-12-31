@@ -165,6 +165,21 @@ test("a recording is said at its start and its end, not with every second", asyn
   for (const each of [...screen.elements(), ...memo.screen.elements()]) assert.equal(each.props.accessibilityLiveRegion, undefined);
   await memo.screen.press("Stop recording");
   assert.equal(phone.said.at(-1), "Saved to Inbox");
+  // Behind the app lock and back: said again. The next one opens without the
+  // last one's message.
+  phone.said = [];
+  await memo.screen.give({ request: null });
+  await memo.screen.give({ request: memo.request });
+  assert.deepEqual(phone.said, ["Saved to Inbox"]);
+  await memo.screen.give({ request: null });
+  await memo.screen.give({ request: { mode: "voice" } });
+  assert.deepEqual(phone.said, ["Saved to Inbox"]);
+  transcribed = async () => ({ text: "Hello", words: [] });
+  await screen.press("Insert");
+  assert.equal(phone.said.pop(), "Turning into text …");
+  await screen.give({ request: null });
+  await screen.give({ request: { id: "note-2", serverTranscription: false, summarize: false } });
+  assert.deepEqual(phone.said, ["Saved to Inbox"]);
 });
 
 test("quick capture: a target search without a hit says so once the instance has answered too", async (t) => {

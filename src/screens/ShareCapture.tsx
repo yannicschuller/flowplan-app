@@ -20,7 +20,7 @@ import { widgetData, widgetOptions } from "../widgets/api";
 import { captureTargets, filePageSpaces, saveFilePages } from "../capture";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { fileSize, hasContent, MAX_SHARE_FILES, saveShare, shareDraft, shareTargetPath, type ShareDraft } from "../android/share";
-import { Button, ListNote, SheetBody, styles, useAnnounced, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { draftKey, type DraftKey } from "../idempotency";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
@@ -129,7 +129,7 @@ export function ShareCapture({
     return choices.filter((item) => !q || `${item.name} ${item.detail}`.toLowerCase().includes(q));
   }, [choices, query]);
   const shown = hits.slice(0, 50);
-  useAnnounced(request && message);
+  useAnnounced(useOpened(request) && message);
   // A space without files left takes nothing: back to the inbox.
   useEffect(() => {
     if (target?.kind === "space" && !draft.files.length) setTarget(inbox);

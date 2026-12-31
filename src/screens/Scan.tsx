@@ -32,7 +32,7 @@ import { locale, t } from "../i18n";
 import { haptic } from "../native/actions";
 import { systemScreen } from "../native/sheets";
 import { connection } from "../native/suite";
-import { Button, ListNote, SheetBody, styles, useAnnounced, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
@@ -207,7 +207,7 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
   const hits = useMemo(() => matchingTargets(choices ?? [], query), [choices, query]);
   const shown = hits.slice(0, MAX_TARGETS);
   const status = busy ? t(busy === "scanning" ? "scanBusy" : "uploading") : message;
-  useAnnounced(request && !direct && status);
+  useAnnounced(useOpened(request) && !direct && status);
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
     <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>

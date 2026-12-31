@@ -18,7 +18,7 @@ import { findByServer, MAX_PROFILES, ownName, profileLabel, ProfileError, type P
 import { DEFAULT_SERVER, fetchRequest as request, isPlainHttp, normalizeServer, ServerError, shortServer } from "../server";
 import { CertificateRefused, checkServerTrusting } from "../certs/review";
 import { keyboardSpace } from "../safe-areas";
-import { Button, Logo, Screen, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
+import { announce, Button, Logo, Screen, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
 import { checkHeaders, type CustomHeader, type HeaderProblem } from "../custom-headers";
 import { store } from "../store";
 import { ProfileList } from "./Profiles";
@@ -71,7 +71,6 @@ export function Setup({
   const [problems, setProblems] = useState<(HeaderProblem | null)[]>([]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const plainHttp = isPlainHttp(value, PLATFORM);
-  useAnnounced(error);
   useAnnounced(plainHttp && `${t("httpWarningTitle")}. ${t("httpWarning")}`);
   const named = rows.filter((row) => row.name.trim()).length;
   const advancedTitle = `${t("advanced")}${!advanced && named ? ` (${named})` : ""}`;
@@ -122,6 +121,13 @@ export function Setup({
     return () => subscription.remove();
   }, []);
 
+  // Said with every try: the same error once more is no change on the screen.
+  // After the focus, which would talk over it.
+  const fail = (text: string) => {
+    setError(text);
+    input.current?.focus();
+    announce(text);
+  };
   async function connect() {
     setError("");
     // The headers first: nothing is asked with a wrong one.
@@ -146,15 +152,14 @@ export function Setup({
       if (editing) onReplace?.(editing.id, origin, name, checked.headers);
       else onConnect(origin, name, checked.headers);
     } catch (e) {
-      if (e instanceof ProfileError) setError(t("tooManyProfiles", { count: MAX_PROFILES }));
-      else if (e instanceof CertificateRefused) setError(t("certRefused", { server: shortServer(origin) }));
+      if (e instanceof ProfileError) fail(t("tooManyProfiles", { count: MAX_PROFILES }));
+      else if (e instanceof CertificateRefused) fail(t("certRefused", { server: shortServer(origin) }));
       else {
         const code = e instanceof ServerError ? e.code : "unreachable";
         // A proxy's sign-in: the headers are where to look.
         if (code === "proxyLogin") setAdvanced(true);
-        setError(t(code, { server: shortServer(origin || value), detail: e instanceof ServerError ? shortServer(e.detail) : "" }));
+        fail(t(code, { server: shortServer(origin || value), detail: e instanceof ServerError ? shortServer(e.detail) : "" }));
       }
-      input.current?.focus();
     } finally {
       setBusy(false);
     }

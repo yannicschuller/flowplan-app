@@ -90,7 +90,7 @@ const sheetStyles = StyleSheet.create({
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: "center", marginBottom: 6 },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 4 },
   title: { fontSize: 17, fontWeight: "700" },
-  done: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  done: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   doneText: { fontSize: 17, fontWeight: "600" },
   scroll: { flexGrow: 0 },
   actions: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },

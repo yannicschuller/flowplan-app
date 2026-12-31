@@ -1442,6 +1442,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           switchingTo={switching?.name ?? null}
           fadeIn={switching?.fadeIn ?? 0}
           started={started}
+          active={active}
           // The splash's mark sits in the middle of the screen; the cover
           // lies between the bars above and below it.
           shift={(bottomSpace - (bars.cover ? 0 : insets.top)) / 2}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { followSheets, NO_SHEETS, sheetGone, type AskedSheets, type SheetName, type Sheets } from "../src/sheets";
-import { load, show, stubs } from "./screen";
+import { load, phone, show, stubs } from "./screen";
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 const NONE: AskedSheets = { call: false, settings: false, switcher: false, capture: null, share: null, scan: null, voice: null };
@@ -153,7 +153,8 @@ stubs["/native/suite"] = { connection: () => ({ server: "https://notes.example",
 stubs["/native/chat-share"] = { loadShareChannels: async () => [], sendToChat: async () => ({ ok: false, error: "" }) };
 stubs["/native/actions"] = { haptic: () => {} };
 stubs["/modules/flowplan-android/src"] = { clearShare: () => {}, leaveApp: () => {} };
-stubs["/modules/flowplan-capture/src"] = { pickDocument: async () => null, scanDocument: async () => null, scannerAvailable: () => true, scannerModule: () => true };
+let scanned: { uri: string; name: string; text: string } | null = null;
+stubs["/modules/flowplan-capture/src"] = { pickDocument: async () => null, scanDocument: async () => scanned, scannerAvailable: () => true, scannerModule: () => true };
 stubs["/store"] = { store: { profiles: () => ({ active: "p1", profiles: [] }), customHeaders: () => [], captureTextOpen: () => false } };
 stubs["expo-image-picker"] = { requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: async () => ({ canceled: true }), launchImageLibraryAsync: async () => ({ canceled: true }) };
 globalThis.fetch = (async (url: string | URL | Request) =>
@@ -206,12 +207,23 @@ test("searching a target: no empty box and no silent cut, in the share and the s
   assert.deepEqual(notes(scan), NOTHING);
 });
 
-test("scanning: Cancel until something is saved", async () => {
+test("scanning: Cancel until something is saved, then Done; the next one does not say again what was saved", async () => {
   const { Scan } = load("../src/screens/Scan.tsx");
-  const screen = show(Scan, { request: {}, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  const screen = show(Scan, { request: {} as object | null, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
   await screen.settle();
   assert.ok(screen.button("Cancel"));
   assert.equal(screen.button("Done"), undefined);
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+  phone.said = [];
+  await screen.press("Scan");
+  assert.equal(phone.said.at(-1), "Saved to Inbox");
+  assert.ok(screen.button("Done"));
+  assert.equal(screen.button("Cancel"), undefined);
+  phone.said = [];
+  await screen.give({ request: null });
+  await screen.give({ request: {} });
+  assert.deepEqual(phone.said, []);
+  assert.ok(screen.button("Cancel"));
 });
 
 test("scanning: the target chosen stays after the app lock", async () => {

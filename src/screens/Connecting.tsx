@@ -27,6 +27,7 @@ export function Connecting({
   switchingTo = null,
   fadeIn = 0,
   started = false,
+  active,
   shift = 0,
 }: {
   server: string;
@@ -35,6 +36,8 @@ export function Connecting({
   fadeIn?: number;
   // The window has shown a page before: no start-up any more.
   started?: boolean;
+  // Nothing lies over the window: under the app lock or a sheet nothing is said.
+  active: boolean;
   // How far below the cover's middle the screen's middle is (Shell.tsx).
   shift?: number;
 }) {
@@ -74,7 +77,7 @@ export function Connecting({
   const [animation, setAnimation] = useState(wanted);
   if (visible && animation !== wanted) setAnimation(wanted);
   const label = switchingTo ? t("switchingTo", { name: switchingTo }) : t("connectingTo", { server: shortServer(server) });
-  useAnnounced(visible && label);
+  useAnnounced(visible && active && label);
   if (!shown) return null;
   const startUp = animation === "stack";
   const size = startUp ? SPLASH_MARK_SIZE : 64;

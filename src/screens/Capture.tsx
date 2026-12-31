@@ -56,7 +56,7 @@ import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
 import { systemScreen } from "../native/sheets";
-import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
@@ -395,10 +395,11 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   // Said when they appear: what the instance read from the title, the message,
   // the captures waiting and the start of a recording (its end is the message
   // "Uploading").
-  useAnnounced(request && shorthand);
-  useAnnounced(request && message);
-  useAnnounced(request && !!waiting.length && t("captureWaiting", { n: waiting.length }));
-  useAnnounced(request && !!recordingSince && t("recording"));
+  const opened = useOpened(request);
+  useAnnounced(opened && shorthand);
+  useAnnounced(opened && message);
+  useAnnounced(opened && !!waiting.length && t("captureWaiting", { n: waiting.length }));
+  useAnnounced(opened && !!recordingSince && t("recording"));
   // Existing entries, a moment after the last keystroke in the open list.
   const entries = useMemo(
     () =>
