@@ -230,7 +230,7 @@ export function ShareCapture({
     setDraft((value) => ({ ...value, files: [...value.files, ...added].slice(0, MAX_SHARE_FILES) }));
   };
 
-  const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
+  const input = [styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: p.card }];
   const done = saved !== null;
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>

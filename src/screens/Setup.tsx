@@ -232,7 +232,7 @@ export function Setup({
             textContentType="URL"
             returnKeyType="go"
             spellCheck={false}
-            style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: error ? p.error : p.line }]}
+            style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: error ? p.error : p.fieldLine }]}
           />
           {/* Right below its field, above everything optional (flowplan#1613). */}
           {error ? <Text style={[styles.small, { color: p.error, marginTop: 8 }]}>{error}</Text> : null}
@@ -253,7 +253,7 @@ export function Setup({
             maxLength={60}
             autoCorrect={false}
             returnKeyType="go"
-            style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: p.line }]}
+            style={[styles.input, { color: p.text, backgroundColor: p.field, borderColor: p.fieldLine }]}
           />
           <Pressable
             accessibilityRole="button"

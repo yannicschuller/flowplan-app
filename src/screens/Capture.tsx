@@ -739,7 +739,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   );
 
   const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[kind];
-  const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
+  const input = [styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: p.card }];
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>

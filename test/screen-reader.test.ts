@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load, phone, show, stubs } from "./screen";
 
@@ -154,23 +154,41 @@ test("Android's app lock is not explained with Apple's words", () => {
     assert.doesNotMatch((JSON.parse(read(`locales/ui/${lang}.json`)) as Record<string, string>).biometricsAndroid, /Face ID|Touch ID/, lang);
 });
 
-test("what stands on the brand and on red is readable, light and dark", () => {
-  const light = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+const light = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+// Each pair of palette colours at least this far apart, light and dark.
+const apart = (least: number, pairs: string[][]) => {
   const scheme = stubs["react-native"].useColorScheme;
   for (const mode of ["light", "dark"]) {
     stubs["react-native"].useColorScheme = () => mode;
     const { usePalette } = load("../src/ui.tsx") as { usePalette: () => Record<string, string> };
     let p: Record<string, string> = {};
     show(() => void (p = usePalette()), {});
-    for (const [text, on] of [["onBrand", "brand"], ["onError", "error"], ["error", "background"], ["muted", "background"]])
-      assert.ok(contrast(p[text], p[on]) >= 4.5, `${mode}: ${text} on ${on} ${contrast(p[text], p[on]).toFixed(2)}`);
+    for (const [one, on] of pairs) assert.ok(contrast(p[one], p[on]) >= least, `${mode}: ${one} on ${on} ${contrast(p[one], p[on]).toFixed(2)}`);
   }
   stubs["react-native"].useColorScheme = scheme;
+};
+
+test("what stands on the brand and on red is readable, light and dark", () => {
+  apart(4.5, [["onBrand", "brand"], ["onError", "error"], ["error", "background"], ["muted", "background"]]);
   assert.match(read("src/screens/Profiles.tsx"), /swipeStyles\.actionText, \{ color: p\.onError \}/);
+});
+
+test("an empty text field is seen: its border stands out from the background and from a card", async () => {
+  apart(3, [["fieldLine", "background"], ["fieldLine", "card"]]);
+  // Every field of the app has it, or red with an error, or the brand while one renames.
+  const borders = readdirSync(join(import.meta.dirname, "../src/screens")).flatMap((file) => [...read(`src/screens/${file}`).matchAll(/styles\.input\b[^\n]*borderColor: ([^,}]+?) *[,}]/g)].map((found) => found[1]));
+  assert.ok(borders.length >= 9);
+  for (const border of borders) assert.match(border, /^(((error|problem) \? p\.error : )?p\.fieldLine|p\.brand)$/);
+  // Cards keep the quiet line.
+  const screen = setup();
+  await screen.type("Instance address", "http://192.168.1.4:3000");
+  const border = (type: string) => screen.elements().filter((each) => each.type === type).map((each) => (style(each.props) as { borderColor?: string }).borderColor).filter(Boolean);
+  assert.deepEqual(border("TextInput"), ["#8f8b82", "#8f8b82"]);
+  assert.deepEqual(border("View"), ["#e4e0d6"]);
 });
 
 // ---- The native parts, read as text ----

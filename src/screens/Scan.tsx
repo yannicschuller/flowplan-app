@@ -208,7 +208,7 @@ export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanReq
   const shown = hits.slice(0, MAX_TARGETS);
   const status = busy ? t(busy === "scanning" ? "scanBusy" : "uploading") : message;
   useAnnounced(useOpened(request) && !direct && status);
-  const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
+  const input = [styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: p.card }];
   return (
     <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
