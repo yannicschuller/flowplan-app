@@ -11,9 +11,14 @@
 // in drawable/ Android would enlarge them by the screen's density once more
 // in the launcher's memory.
 //
+// And the widgets' settings (an activity of their own, src/screens/WidgetConfig.tsx)
+// treat the keyboard as the app's window does (adjustResize): without it
+// Android may push the whole screen up while one searches, until the screen
+// has made room for the keyboard itself.
+//
 // Listed before react-native-android-widget in app.config.ts: mods run
 // last-added first, so this runs after it has written the files.
-const { withDangerousMod } = require("expo/config-plugins");
+const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -38,7 +43,20 @@ function movePreview(res, name) {
   fs.renameSync(from, path.join(dir, path.basename(from)));
 }
 
-module.exports = (config, sizes = {}) =>
+function resizeSettings(manifest) {
+  const activity = manifest.manifest.application?.[0]?.activity?.find((each) => each.$["android:name"] === ".WidgetConfigurationActivity");
+  if (!activity) throw new Error("with-android-widget-sizes: .WidgetConfigurationActivity is missing (list this plugin before react-native-android-widget)");
+  activity.$["android:windowSoftInputMode"] = "adjustResize";
+  return manifest;
+}
+
+const withResizedSettings = (config) =>
+  withAndroidManifest(config, (config) => {
+    resizeSettings(config.modResults);
+    return config;
+  });
+
+const withSizes = (config, sizes) =>
   withDangerousMod(config, [
     "android",
     (config) => {
@@ -53,5 +71,7 @@ module.exports = (config, sizes = {}) =>
     },
   ]);
 
+module.exports = (config, sizes = {}) => withResizedSettings(withSizes(config, sizes));
 module.exports.patch = patch;
+module.exports.resizeSettings = resizeSettings;
 module.exports.movePreview = movePreview;

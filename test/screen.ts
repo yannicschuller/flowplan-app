@@ -46,7 +46,17 @@ const element = (type: unknown, props: unknown) => ({ type, props });
 
 const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
-export const phone = { os: "ios" as "ios" | "android", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+export const phone = {
+  os: "ios" as "ios" | "android",
+  settingsOpened: 0,
+  deleted: [] as string[],
+  said: [] as string[],
+  // The on-screen keyboard opens (its height) or closes (0).
+  keyboard(height: number) {
+    for (const [name, heard] of keyboards) if (name === (height ? "keyboardDidShow" : "keyboardDidHide")) heard({ endCoordinates: { height } });
+  },
+};
+const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
   react: { ...react, default: react },
@@ -56,6 +66,13 @@ export const stubs: Record<string, Record<string, unknown>> = {
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
     AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
+    Keyboard: {
+      addListener(name: string, heard: (event: unknown) => void) {
+        const own: [string, (event: unknown) => void] = [name, heard];
+        keyboards.add(own);
+        return { remove: () => void keyboards.delete(own) };
+      },
+    },
     Linking: { openSettings: async () => void phone.settingsOpened++ },
     Platform: {
       get OS() {
@@ -79,7 +96,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     },
   },
   "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
-  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: () => false },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => true },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
 registerHooks({
