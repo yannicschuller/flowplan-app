@@ -12,7 +12,7 @@ import { idle, next, RECONNECT_MS, showsCallScreen, systemEffects, type CallStat
 import { fullScreenHint, isTicket, parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, ringWay, RING_SHOW_MS, RING_TTL_MS } from "../src/calls/ring";
 import { callMode, contextKey, contextOfKey, contextPath, parseCallView, parseContext, parseJoined } from "../src/calls/types";
 import { parseSse } from "../src/calls/sse";
-import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, told, type CallNetwork, type StreamHandlers } from "../src/calls/network";
+import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, SILENT_MS, told, type CallNetwork, type StreamHandlers } from "../src/calls/network";
 import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
 import { alreadyInCallOptions, startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
 import { identityUser, liveKitAccess, livekitTransport, type LkParticipant, type LkPublication, type LkRoom } from "../src/calls/livekit";
@@ -265,6 +265,52 @@ test("only the call layer's paths; natively with the call token and the device t
   assert.equal(calls.length, 2, "refused paths never leave the phone");
   const signedOut = nativeNetwork({ origin: "https://f.example", credentials: () => null, fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }), streamText: () => () => {} });
   await assert.rejects(signedOut.post("/api/calls/join", {}), (e: CallHttpError) => e.status === 401);
+});
+
+test("an event stream in which not even a ping arrives any more is given up; one that pings goes on", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const open: { text: (text: string) => void; end: (ok: boolean, status?: number) => void; stopped: boolean }[] = [];
+  const network = nativeNetwork({
+    origin: "https://f.example",
+    credentials: () => ({ token: `fpc_${"a".repeat(40)}`, device: "fpd_device" }),
+    fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }),
+    streamText: (_url, _headers, text, end) => {
+      const entry = { text, end, stopped: false };
+      open.push(entry);
+      return () => void (entry.stopped = true);
+    },
+  });
+  const heard: unknown[] = [];
+  const stream = async () => {
+    heard.length = 0;
+    const close = network.stream(`/api/calls/stream?call=${CALL}&client=${A}`, { message: (data) => heard.push(data.type), closed: (reason, status) => heard.push([reason, status]) });
+    await tick();
+    return { close, entry: open.at(-1)! };
+  };
+  const dead = await stream();
+  dead.entry.text('data: {"type":"ready"}\n\n');
+  for (let i = 0; i < 8; i++) {
+    t.mock.timers.tick(15_000);
+    dead.entry.text(": ping\n\n");
+  }
+  t.mock.timers.tick(SILENT_MS - 1);
+  assert.deepEqual([heard, dead.entry.stopped], [["ready"], false]);
+  t.mock.timers.tick(1);
+  assert.deepEqual([heard, dead.entry.stopped], [["ready", ["error", undefined]], true]);
+  // What comes after that belongs to nobody.
+  dead.entry.text('data: {"type":"ended"}\n\n');
+  dead.entry.end(false, 0);
+  assert.equal(heard.length, 2);
+  // One that never answered at all; a refusal with its status; one closed here says nothing.
+  await stream();
+  t.mock.timers.tick(SILENT_MS);
+  assert.deepEqual(heard, [["error", undefined]]);
+  (await stream()).entry.end(false, 409);
+  assert.deepEqual(heard, [["error", 409]]);
+  const mine = await stream();
+  mine.close();
+  t.mock.timers.tick(SILENT_MS);
+  assert.deepEqual([heard, mine.entry.stopped], [[], true]);
 });
 
 test("the page proxy: answers by id with the window's token, timeouts, streams, a page that went away", async () => {
@@ -546,6 +592,8 @@ test("session: a stream that stays away for a minute ends the call; one that com
   assert.deepEqual(call.log, ["lost"]);
   call.retry();
   call.streams.at(-1)!.handlers.message({ type: "ready" });
+  await tick();
+  call.posts.length = 0;
   call.streams.at(-1)!.handlers.closed("ended", 200);
   assert.deepEqual(call.log, ["lost", "back", "lost"]);
   const again = call.clock.now;
@@ -557,6 +605,71 @@ test("session: a stream that stays away for a minute ends the call; one that com
   assert.ok(call.clock.now - again >= RECONNECT_MS && call.clock.now - again < RECONNECT_MS + 15_000);
   await tick();
   assert.deepEqual(call.posts.map((p) => p.path), ["/api/calls/leave"], "the instance hears it, if it can");
+});
+
+test("session: on another network the stream is opened anew at once, though the old one looks fine, and what was missed is made up for", async () => {
+  const call = await runningCall();
+  // Back in the front on the same network: the stream stays, new paths only.
+  call.session.wake();
+  assert.deepEqual([call.streams.length, call.transport.restarted], [1, 1]);
+  call.session.wake(true);
+  assert.deepEqual([call.streams.length, call.streams[0].closed, call.transport.restarted], [2, true, 1], "new paths only when their answers can be heard");
+  call.streams[1].handlers.message({ type: "ready" });
+  await tick();
+  assert.deepEqual([call.transport.restarted, call.log], [2, []], "nothing was lost for the person");
+  // Told this one's state, the instance sends everybody the call's.
+  assert.deepEqual(call.posts.map((p) => [p.path, (p.body.media as { mic: boolean }).mic]), [["/api/calls/media", true]]);
+  // While it waits to try again: at once instead.
+  call.streams[1].handlers.closed("error");
+  assert.equal(call.timers.length, 1);
+  call.session.wake(true);
+  assert.deepEqual([call.timers.length, call.streams.length], [0, 3]);
+  await call.session.leave();
+});
+
+test("session: the network changes before the first stream listens: the join goes on with the next one", async () => {
+  const { network, streams, posts } = fakeNetwork();
+  const { session } = joinWith(network);
+  await tick();
+  session.wake(true);
+  assert.deepEqual(streams.map((s) => s.closed), [true, false]);
+  streams[1].handlers.message({ type: "ready" });
+  await tick();
+  await tick();
+  assert.equal(session.snapshot().mic, true, "without waiting for the time limit");
+  assert.ok(posts.some((p) => p.path === "/api/calls/media"));
+  await session.leave();
+});
+
+test("session: a join without any answer is sent once more, as the same device; a refused one is not", async () => {
+  for (const [error, joins, ends] of [
+    [new Error("Aborted"), 2, []],
+    [new CallHttpError(0, "timeout"), 2, []],
+    [new CallHttpError(403, "No."), 1, [["failed", "No."]]],
+  ] as const) {
+    const { network, posts } = fakeNetwork();
+    let failed = false;
+    const post: CallNetwork["post"] = async (path, body) => {
+      const answer = await network.post(path, body);
+      if (path === "/api/calls/join" && !failed) {
+        failed = true;
+        throw error;
+      }
+      return answer;
+    };
+    const call = joinWith({ ...network, post });
+    await tick();
+    await tick();
+    const sent = posts.filter((p) => p.path === "/api/calls/join").map((p) => p.body.client);
+    assert.deepEqual([sent, call.ends], [Array(joins).fill(C), ends]);
+    await call.session.leave();
+  }
+  // Never answered: twice, then it failed.
+  const { network } = fakeNetwork();
+  let tried = 0;
+  const { ends } = joinWith({ ...network, post: async () => (tried++, Promise.reject(new Error("Network request failed"))) });
+  await tick();
+  assert.deepEqual([tried, ends], [2, [["failed", "callError"]]]);
 });
 
 test("session: a failed join ends it with the reason", async () => {
@@ -1287,6 +1400,7 @@ const native = {
   microphones: [] as (MediaStreamTrack & { stopped: boolean })[],
   network: (() => {}) as (state: unknown) => void,
 };
+const realRequests = { fetch: globalThis.fetch, XMLHttpRequest: globalThis.XMLHttpRequest };
 const say = (what: string) => (...args: unknown[]) => void native.told.push([what, ...args].join(" "));
 stubs["/modules/flowplan-calls/src"] = {
   addCallsListener: (listener: typeof native.emit) => ((native.emit = listener), { remove: () => {} }),
@@ -1355,7 +1469,6 @@ function startManager(t: TestContext, os: "ios" | "android" = "ios") {
     });
     return { status, ok: status < 300, json: async () => said };
   };
-  const before = { fetch: globalThis.fetch, xhr: globalThis.XMLHttpRequest };
   globalThis.fetch = fetched as typeof fetch;
   globalThis.XMLHttpRequest = class {
     status = 200;
@@ -1373,8 +1486,12 @@ function startManager(t: TestContext, os: "ios" | "android" = "ios") {
       this.aborted = true;
     }
   } as unknown as typeof XMLHttpRequest;
-  t.after(() => Object.assign(globalThis, { fetch: before.fetch, XMLHttpRequest: before.xhr }));
   const { calls } = load("../src/native/calls.ts", os) as { calls: typeof import("../src/native/calls").calls };
+  // No call of one test goes on in the next (all hear of the network).
+  t.after(async () => {
+    await calls.leave();
+    Object.assign(globalThis, realRequests);
+  });
   calls.setOrigin(ORIGIN);
   calls.start();
   const event = async (name: string, eventBody: unknown) => {
@@ -1476,6 +1593,64 @@ test("a call the instance no longer knows this phone in ends, for the system as 
   assert.deepEqual([state.phase === "ended" && [state.reason, state.error], native.streams.length], [["failed", "callLost"], 3]);
   assert.deepEqual(phone.since("told").filter((line) => !line.startsWith("service ")), [`connected ${CALL}`, `ended ${CALL} failed`, "serviceStopped"]);
   assert.ok(native.microphones.every((track) => track.stopped));
+});
+
+test("a request without an answer is given up after 15 s and holds up nothing behind it", async (t) => {
+  const phone = startManager(t);
+  await phone.answered();
+  phone.since("asked");
+  const never = () => new Promise<never>(() => {});
+  native.answers.hand = never;
+  const session = phone.calls.currentSession()!;
+  void session.setHand(true);
+  void session.setMic(false);
+  await settle();
+  assert.deepEqual(phone.since("asked"), ["hand " + CALL]);
+  t.mock.timers.tick(14_999);
+  await settle();
+  assert.deepEqual(phone.since("asked"), []);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.deepEqual(phone.since("asked"), ["media " + CALL]);
+  await phone.calls.leave();
+  t.mock.timers.tick(5000);
+  // A ring's ticket the same: the person learns that it failed.
+  native.answers.answer = never;
+  await phone.event("onRing", nativeRing(C, B, "c"));
+  await phone.event("onAnswer", { key: C });
+  assert.equal(phone.phase(), "joining");
+  t.mock.timers.tick(15_000);
+  await settle();
+  const state = phone.calls.snapshot().state;
+  assert.deepEqual(state.phase === "ended" && [state.reason, state.error], ["failed", "callError"]);
+});
+
+test("a call on another network opens its stream anew; news of the same network changes nothing", async (t) => {
+  const phone = startManager(t, "android");
+  const wifi = { type: "WIFI", isConnected: true, isInternetReachable: true };
+  native.network(wifi);
+  await phone.answered();
+  native.network(wifi);
+  native.network({ ...wifi, isInternetReachable: null });
+  await settle();
+  assert.equal(native.streams.length, 1);
+  const mobile = { ...wifi, type: "CELLULAR" };
+  native.network(mobile);
+  native.network(mobile);
+  await settle();
+  assert.deepEqual(native.streams.map((s) => s.aborted), [true, false]);
+  await phone.hear('data: {"type":"ready"}\n\n');
+  // Out of reach for a moment, and back.
+  native.network({ type: "NONE", isConnected: false, isInternetReachable: false });
+  await settle();
+  assert.equal(native.streams.length, 2);
+  native.network(mobile);
+  await settle();
+  assert.deepEqual([native.streams.length, phone.phase()], [3, "active"]);
+  await phone.calls.leave();
+  native.network(wifi);
+  await settle();
+  assert.equal(native.streams.length, 3, "no call, no stream");
 });
 
 test("hung up while a ring's ticket is still being answered: the call is not joined behind the person's back", async (t) => {

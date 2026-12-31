@@ -12,7 +12,7 @@
 // Pure: network, media, transport and timers are handed in – tests drive it
 // with fakes.
 import { callMode, isReaction, parseCallView, parseJoined, videoAllowed, type CallContext, type CallMode, type CallRight, type CallView } from "./types";
-import { told, type CallNetwork } from "./network";
+import { CallHttpError, told, type CallNetwork } from "./network";
 import { RECONNECT_MS } from "./machine";
 import { showsVideo, SPEAKER_HOLD_MS } from "./stage";
 import type { CallTransport, LocalTracks, MeshSignal, RemoteMedia, TransportFactory } from "./transport";
@@ -126,9 +126,10 @@ export type CallSession = {
   allow: (userId: string, allow: boolean) => Promise<void>;
   ring: (userIds: string[]) => Promise<number>;
   readChat: () => void;
-  // The network changed or the app came back to the front: the stream again
-  // at once and new paths for the connections.
-  wake: () => void;
+  // The app came back to the front, or the phone is on another network
+  // (`moved`: the open stream is dead): the stream again at once, if it is
+  // down, and new paths for the connections.
+  wake: (moved?: boolean) => void;
 };
 
 export function startCallSession(context: CallContext, given: { id: string; name: string } | null, deps: SessionDeps): CallSession {
@@ -167,6 +168,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
   let tracks: LocalTracks = { audio: null, camera: null, screen: null };
   let ended = false;
   let closeStream: (() => void) | null = null;
+  // The join waits for the first stream that listens.
+  let onListening: (() => void) | null = null;
+  let streamOpened = false;
   let streamFailures = 0;
   let lostAt = 0;
   // A state came over the stream (newer than the join's answer).
@@ -320,9 +324,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
   }
 
   // The call's event stream; opened again when it drops while in the call.
-  function openStream(onReady?: () => void) {
+  function openStream() {
     if (ended || !callId) return;
     closeStream?.();
+    const again = streamOpened;
+    streamOpened = true;
     const path = `/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`;
     closeStream = deps.network.stream(path, {
       message: (data) => {
@@ -331,11 +337,16 @@ export function startCallSession(context: CallContext, given: { id: string; name
           if (view.offline) {
             set({ offline: false });
             deps.onBack?.();
-            // Missed signalling meanwhile: new paths, a fresh negotiation.
-            transport?.restartIce();
           }
-          onReady?.();
-          onReady = undefined;
+          if (again) {
+            // Missed signalling meanwhile: new paths, a fresh negotiation. And
+            // who came, left or muted: told one's own state, the instance
+            // sends everybody the call's.
+            transport?.restartIce();
+            void post("media", { media: mediaState() }).catch(() => {});
+          }
+          onListening?.();
+          onListening = null;
           return;
         }
         onEvent(data);
@@ -382,11 +393,18 @@ export function startCallSession(context: CallContext, given: { id: string; name
   async function joinAnswer() {
     const body = { kind: context.kind, id: context.id, client };
     let device: string | undefined = deps.askDevice ? "ask" : undefined;
+    let unanswered = 0;
     // At most: ask, then "add" (too many devices), then "transfer".
     for (let attempt = 0; ; attempt++) {
       try {
         return await deps.network.post("/api/calls/join", device ? { ...body, device } : body);
       } catch (e) {
+        // No answer at all (the network changed under it): once more. The
+        // instance knows the client, should the first have reached it.
+        if (!(e instanceof CallHttpError && e.status > 0) && !unanswered++ && !ended) {
+          attempt--;
+          continue;
+        }
         const elsewhere = alreadyInCallOptions(e);
         if (!elsewhere || !deps.alreadyInCall || attempt >= 2) throw e;
         const choice = await deps.alreadyInCall(elsewhere.options, elsewhere.code);
@@ -439,11 +457,12 @@ export function startCallSession(context: CallContext, given: { id: string; name
       // The stream first, then the connections (an offer must find it listening).
       await new Promise<void>((resolve) => {
         const timer = setTimer(resolve, 10_000);
-        openStream(() => {
+        onListening = () => {
           cancel(timer);
           timers.delete(timer);
           resolve();
-        });
+        };
+        openStream();
       });
       if (ended) return;
       if (!stateSeen) await applyState(joined.call);
@@ -569,17 +588,16 @@ export function startCallSession(context: CallContext, given: { id: string; name
       }
     },
     readChat: () => set({ unread: 0 }),
-    wake() {
+    wake(moved = false) {
       if (ended || !callId) return;
-      if (!closeStream) {
-        if (retryTimer) {
-          cancel(retryTimer);
-          timers.delete(retryTimer);
-          retryTimer = null;
-        }
-        openStream();
+      if (closeStream && !moved) return transport?.restartIce();
+      if (retryTimer) {
+        cancel(retryTimer);
+        timers.delete(retryTimer);
+        retryTimer = null;
       }
-      transport?.restartIce();
+      // New paths once it listens: their answers come over it.
+      openStream();
     },
   };
 }

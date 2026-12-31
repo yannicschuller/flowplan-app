@@ -57,6 +57,8 @@ import type { TransportFactory } from "../calls/transport";
 import { contextKey, contextOfKey, parseContext, videoAllowed, type CallContext, type CallMode } from "../calls/types";
 import { parseOutputs, routeAfterChange, startRoute, type AudioOutput } from "../calls/audio";
 import { instanceFetch, instanceHeadersFor } from "../custom-headers";
+import { networkConnected, onNetworkChange } from "../network-changes";
+import { timeoutSignal } from "../server";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 type WebRtc = typeof import("@livekit/react-native-webrtc");
@@ -237,6 +239,10 @@ export function setPageProxy(proxy: PageProxy | null) {
   pageProxy = proxy;
 }
 
+// A request without an answer is given up: the call's messages go one after
+// another, and the ones behind it wait. (Android has no limit of its own.)
+const REQUEST_MS = 15_000;
+
 // The way to the active profile's instance for one call: its call token
 // with this installation's device token, else (an older instance) its page.
 export async function callNetwork(origin: string, credentials: CallCredentials | null): Promise<CallNetwork> {
@@ -244,7 +250,7 @@ export async function callNetwork(origin: string, credentials: CallCredentials |
     return nativeNetwork({
       origin,
       credentials: () => credentials,
-      fetch: (url, init) => instanceFetch(url, init as RequestInit),
+      fetch: (url, init) => instanceFetch(url, { ...init, signal: timeoutSignal(REQUEST_MS) } as RequestInit),
       streamText,
     });
   if (pageProxy) return pageProxy.network();
@@ -262,6 +268,7 @@ async function ticketRequest(origin: string, action: "answer" | "decline", ticke
     headers: { Authorization: `Bearer ${device}`, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ ticket }),
     credentials: "omit",
+    signal: timeoutSignal(REQUEST_MS),
   });
   const body = await answer.json().catch(() => null);
   if (!answer.ok) throw new CallHttpError(answer.status, errorText(body, answer.status));
@@ -336,6 +343,14 @@ class CallManager {
     for (const key of pending.answers ?? []) this.accept(key);
     AppState.addEventListener("change", (s) => {
       if (s === "active") this.session?.wake();
+    });
+    // Another network, or one again after none: what was open on the old one
+    // is dead. (Android reports every change of the same one, too.)
+    let network: string | null = null;
+    onNetworkChange((state) => {
+      const before = network;
+      network = networkConnected(state) ? (state.type ?? "") : null;
+      if (network !== null && network !== before) this.session?.wake(true);
     });
   }
 
