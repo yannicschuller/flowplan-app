@@ -12,6 +12,8 @@ final class ImageStore {
     /// Decoded pictures take width × height × 4 bytes: about ten 1080p
     /// pictures, or two and a half in 4K.
     static let limit = 96 * 1024 * 1024
+    /// Seconds until a picture that failed is asked for again.
+    nonisolated static let retryAfter: TimeInterval = 60
 
     private var cache = LRUCache<String, UIImage>(limit: ImageStore.limit)
     private var loading: [String: Task<UIImage?, Never>] = [:]
@@ -33,7 +35,7 @@ final class ImageStore {
         let key = key(path, width)
         if let image = cache.value(key) { return image }
         // A picture that failed is not asked for again every second.
-        if let failed = failedAt[key], Date().timeIntervalSince(failed) < 60 { return nil }
+        if let failed = failedAt[key], Date().timeIntervalSince(failed) < ImageStore.retryAfter { return nil }
         if let task = loading[key] { return await task.value }
         let pixels = MediaWidth.pick(pixels: Double(width))
         let task = Task<UIImage?, Never> { [model] in
@@ -133,10 +135,15 @@ struct RemoteImage: View {
             }
             .task(id: "\(path)|\(MediaWidth.pick(pixels: Double(pixels)))") {
                 guard let images, pixels > 0 else { return }
-                if let cached = images.cached(path, width: pixels) {
-                    image = cached
-                } else {
-                    image = await images.image(path, width: pixels)
+                // One that is not there is asked for again as long as it is shown:
+                // after a power cut the Apple TV is up before the router or the
+                // server, and a screen that stays would keep the grey box.
+                while !Task.isCancelled {
+                    let loaded = await images.image(path, width: pixels)
+                    if Task.isCancelled { return }
+                    image = loaded
+                    if loaded != nil { return }
+                    try? await Task.sleep(for: .seconds(ImageStore.retryAfter))
                 }
             }
         }
