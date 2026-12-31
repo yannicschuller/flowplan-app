@@ -4,7 +4,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { WAY_OUT_MS } from "../src/connecting";
+import { LOAD_LIMIT_MS, WAY_OUT_MS } from "../src/connecting";
 import { load, phone, show, stubs } from "./screen";
 
 type Props = Record<string, unknown>;
@@ -104,6 +104,16 @@ test("a page that takes long: after some 6 seconds the cover offers a new try an
   assert.deepEqual([cover(screen).visible, cover(screen).wayOut], [false, true]);
 });
 
+test("offering them does not end the wait: a page that never comes still leads to the offline screen", async (context) => {
+  const { screen, wait } = await open(context);
+  await wait(WAY_OUT_MS);
+  assert.equal(cover(screen).wayOut, true);
+  await wait(LOAD_LIMIT_MS - WAY_OUT_MS - 1);
+  assert.equal(cover(screen).visible, true);
+  await wait(1);
+  assert.ok(typed(screen, "Offline"));
+});
+
 test("a page that arrives in time never shows them, also not while the cover fades out", async (context) => {
   const { screen, wait, loaded } = await open(context);
   await wait(WAY_OUT_MS - 1);
@@ -154,24 +164,34 @@ test("the cover: under the app lock and behind a sheet nothing can be pressed", 
   await assert.rejects(ways!.press("Try again"));
   await assert.rejects(ways!.press("Switch profile"));
   assert.deepEqual(pressed, []);
+  assert.deepEqual(phone.said, [], "and nothing is said");
   // What the windows say of it (App.tsx, a further window).
   const source = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
   assert.match(source("App.tsx"), /active=\{!settings && !switcher && !locked && !covered\}/);
   assert.match(source("screens/PageWindow.tsx"), /active=\{!locked && !covered && !switcher\}/);
 });
 
-test("the cover: a screen reader reaches the buttons beside the text, which it still says once", () => {
-  const { screen } = draw();
+test("the cover: a screen reader says the text once, then that there are buttons, and reaches them", () => {
+  draw({ wayOut: false });
   assert.deepEqual(phone.said, ["Connecting to work.example …"]);
+  const { screen } = draw();
+  assert.deepEqual(phone.said, ["Connecting to work.example …", "Try again, Switch profile"]);
+  // Under the finger Android looks for them within the bounds of each parent:
+  // they are the cover's own, not what hangs out of the mark's column.
+  const own = [screen.elements()[0].props.children].flat() as ({ type: unknown } | null)[];
+  assert.equal((own.at(-1)!.type as { name?: string }).name, "WayOut");
   const spoken = screen.elements().filter((each) => each.props.accessible);
   assert.deepEqual(spoken.map((each) => [each.props.accessibilityRole, each.props.accessibilityLabel]), [["progressbar", "Connecting to work.example …"]]);
   assert.equal(spoken[0].props.children, undefined, "iOS makes one element of an accessible view: the buttons are not in it");
   const words = screen.elements().find((each) => each.props.importantForAccessibility === "no-hide-descendants")!;
   assert.ok(JSON.stringify(words.props.children).includes("Connecting to work.example"));
-  assert.ok(!JSON.stringify(words.props.children).includes("onRetry"));
+  // Later it stands in the column and fills it: a long address breaks there.
+  const later = draw({ started: true }).screen.elements().find((each) => each.props.importantForAccessibility === "no-hide-descendants")!;
+  assert.equal((later.props.style as { alignSelf?: string }).alignSelf, "stretch");
 });
 
-test("the cover: where there is no room below the text (a phone in landscape) the whole moves up, else it stays", async () => {
+test("the cover: where there is no room below the text (a phone in landscape) the whole moves up, else it stays; the buttons start where the text ends", async () => {
+  const tops: unknown[] = [];
   const moved = async (room: number, props: Props = {}) => {
     const { screen } = draw(props);
     const layout = (each: Props, height: number) => (each.onLayout as (event: unknown) => void)({ nativeEvent: { layout: { height } } });
@@ -180,6 +200,7 @@ test("the cover: where there is no room below the text (a phone in landscape) th
     layout(screen.elements().filter((each) => each.type === "View" && each.props.onLayout).at(-1)!.props, 50);
     if (props.wayOut !== false) (typed(screen, "WayOut")!.props.onHeight as (height: number) => void)(82);
     await screen.settle();
+    tops.push(typed(screen, "WayOut")?.props.top);
     return (column().props.style as { transform: { translateY: number }[] }[])[1].transform[0].translateY;
   };
   // At start-up the mark (112) sits in the middle, the text hangs below it.
@@ -190,4 +211,6 @@ test("the cover: where there is no room below the text (a phone in landscape) th
   // Later the smaller mark (64) and the text are the middle.
   assert.equal(await moved(330, { started: true }), 0);
   assert.equal(await moved(250, { started: true }), -((250 + 64 + 50) / 2 + 82 - 250));
+  // They never reach past the cover.
+  assert.deepEqual(tops, [400 + 56 + 50, 400 + 7 + 56 + 50, 330 - 82, undefined, (330 + 64 + 50) / 2, 250 - 82]);
 });

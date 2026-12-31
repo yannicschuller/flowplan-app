@@ -87,8 +87,9 @@ export function Connecting({
   if (visible && animation !== wanted) setAnimation(wanted);
   const label = switchingTo ? t("switchingTo", { name: switchingTo }) : t("connectingTo", { server: shortServer(server) });
   useAnnounced(visible && active && label);
-  // How high the cover, the text and the buttons are: where they do not fit
-  // below the middle (a phone in landscape, large type) the whole moves up.
+  // How high the cover, the text and the buttons are. The buttons start where
+  // the text ends (`below`); where they do not fit there (a phone in
+  // landscape, large type) the whole moves up.
   const [room, setRoom] = useState(0);
   const [text, setText] = useState(0);
   const [ways, setWays] = useState(0);
@@ -109,28 +110,29 @@ export function Connecting({
       <View style={StyleSheet.absoluteFill} accessibilityRole="progressbar" accessible accessibilityLabel={label} />
       <View style={[cover.column, { transform: [{ translateY: (startUp ? shift : 0) - lift }] }]}>
         <Mark size={size} animation={markAnimation(motion, animation)} />
-        <View style={startUp ? cover.below : cover.after} onLayout={(event) => setText(event.nativeEvent.layout.height)}>
-          <View style={cover.words} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {switchingTo ? (
-              <Text style={[styles.title, styles.centered, { color: p.text, marginBottom: 0, maxWidth: 420 }]} numberOfLines={2}>
-                {switchingTo}
-              </Text>
-            ) : null}
-            <Text style={[styles.text, styles.centered, { color: p.muted, marginTop: switchingTo ? 12 : 0, maxWidth: 420 }]} numberOfLines={3}>
-              {t("connectingTo", { server: shortServer(server) })}
+        <View style={startUp ? cover.below : cover.after} onLayout={(event) => setText(event.nativeEvent.layout.height)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {switchingTo ? (
+            <Text style={[styles.title, styles.centered, { color: p.text, marginBottom: 0, maxWidth: 420 }]} numberOfLines={2}>
+              {switchingTo}
             </Text>
-          </View>
-          {wayOut ? <WayOut disabled={!active} onRetry={onRetry} onSwitchProfile={onSwitchProfile} onHeight={setWays} /> : null}
+          ) : null}
+          <Text style={[styles.text, styles.centered, { color: p.muted, marginTop: switchingTo ? 12 : 0, maxWidth: 420 }]} numberOfLines={3}>
+            {t("connectingTo", { server: shortServer(server) })}
+          </Text>
         </View>
       </View>
+      {/* In the cover, not hanging out of the column: there TalkBack would not
+          find them under the finger (Android looks within a parent's bounds). */}
+      {wayOut ? <WayOut top={below - lift} disabled={!active} onRetry={onRetry} onSwitchProfile={onSwitchProfile} onHeight={setWays} /> : null}
     </Animated.View>
   );
 }
 
 // They come softly: of a page that arrives in that moment one sees no
-// buttons flash.
-function WayOut({ disabled, onRetry, onSwitchProfile, onHeight }: { disabled: boolean; onRetry: () => void; onSwitchProfile: () => void; onHeight: (height: number) => void }) {
+// buttons flash. A screen reader says that they are there.
+function WayOut({ top, disabled, onRetry, onSwitchProfile, onHeight }: { top: number; disabled: boolean; onRetry: () => void; onSwitchProfile: () => void; onHeight: (height: number) => void }) {
   const motion = useMotion();
+  useAnnounced(!disabled && `${t("retry")}, ${t("switchProfile")}`);
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const appear = Animated.timing(opacity, { toValue: 1, duration: fadeDuration(motion), useNativeDriver: true });
@@ -140,7 +142,7 @@ function WayOut({ disabled, onRetry, onSwitchProfile, onHeight }: { disabled: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opacity]);
   return (
-    <Animated.View style={[cover.ways, { opacity }]} onLayout={(event) => onHeight(event.nativeEvent.layout.height)}>
+    <Animated.View style={[cover.ways, { top, opacity }]} onLayout={(event) => onHeight(event.nativeEvent.layout.height)}>
       <Button title={t("retry")} kind="secondary" disabled={disabled} onPress={onRetry} />
       <Button title={t("switchProfile")} kind="secondary" disabled={disabled} onPress={onSwitchProfile} />
     </Animated.View>
@@ -152,8 +154,7 @@ const cover = StyleSheet.create({
   // At start-up the mark alone sits in the middle, as on the splash; the
   // text hangs below it without moving it.
   below: { position: "absolute", top: "100%", left: 0, right: 0, alignItems: "center", paddingTop: 28 },
+  // As wide as the cover allows, so that a long address breaks.
   after: { alignItems: "center", alignSelf: "stretch", paddingTop: 28 },
-  words: { alignSelf: "stretch" },
-  // The buttons hang below the text the same way.
-  ways: { position: "absolute", top: "100%", left: 0, right: 0, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, paddingTop: 22, paddingBottom: 12 },
+  ways: { position: "absolute", left: 24, right: 24, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, paddingTop: 22, paddingBottom: 12 },
 });
