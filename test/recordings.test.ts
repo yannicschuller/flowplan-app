@@ -4,24 +4,27 @@ import { load, phone, show, stubs } from "./screen";
 
 // The recorders of the voice note (screens/VoiceNote.tsx) and of quick
 // capture (screens/Capture.tsx), with a microphone that says what it did.
-const mic = { allowed: true, busy: false, starts: 0, stops: 0, running: false, uri: null as string | null };
+const mic = { allowed: true, busy: false, starts: 0, stops: 0, running: false, prepared: false, uri: null as string | null };
 const recorder = {
   get uri() {
     return mic.uri;
   },
-  // As expo-audio on iOS: preparing again gives up what runs.
+  // As expo-audio: on iOS preparing again gives up what runs, on Android
+  // it is refused until a stop, and a microphone in use only as it starts.
   async prepareToRecordAsync() {
-    if (mic.busy) throw new Error("The microphone is in use");
+    if (phone.os === "android" ? mic.prepared : mic.busy) throw new Error("The microphone is in use");
+    mic.prepared = true;
     mic.running = false;
     mic.uri = `file:///rec-${mic.starts + 1}.m4a`;
   },
   record() {
+    if (mic.busy) throw new Error("start failed");
     mic.starts++;
     mic.running = true;
   },
   async stop() {
     if (mic.running) mic.stops++;
-    mic.running = false;
+    mic.running = mic.prepared = false;
   },
 };
 const camera = { allowed: true };
@@ -44,13 +47,13 @@ let connected: { server: string; token: string } | null = { server: "https://not
 stubs["/native/suite"] = { connection: () => connected, refreshSuite: async () => {}, timeZone: () => "Europe/Berlin" };
 let stopFromOutside: (() => void) | null = null;
 stubs["/native/activities"] = { onStopRecording: (stop: (() => void) | null) => void (stopFromOutside = stop), setRecording: () => {} };
-const kept: { target: { id: string }; file?: { uri: string } }[] = [];
+const kept: { key: string; target: { id: string; name: string }; title: string; file?: { uri: string }; failed?: { status: number; error: string } }[] = [];
 stubs["/native/capture-queue"] = {
   cachedTargets: () => ({ choices: [], fallback: null }),
   cacheTargets: () => {},
   captureQueue: {
     add: async (_profile: string, item: (typeof kept)[number]) => !!kept.push(item),
-    items: async () => [],
+    items: async () => [...kept],
     onChange: () => () => {},
     flush: async () => {},
   },
@@ -74,7 +77,7 @@ globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
   return Response.json({ targets: [{ ...INBOX }] });
 }) as typeof fetch;
 
-const reset = () => Object.assign(mic, { allowed: true, busy: false, starts: 0, stops: 0, running: false, uri: null });
+const reset = () => Object.assign(mic, { allowed: true, busy: false, starts: 0, stops: 0, running: false, prepared: false, uri: null });
 const { VoiceNote } = load("../src/screens/VoiceNote.tsx");
 const { Capture } = load("../src/screens/Capture.tsx");
 const DISCARD = "Discard this recording? It hasn’t been inserted yet.";
@@ -223,6 +226,58 @@ test("quick capture: without an answer the memo waits on the device, also when i
   }
 });
 
+test("quick capture: what became of a memo stopped behind the lock stands there after it", async () => {
+  const behindTheLock = async (answer: () => Promise<Response>, meanwhile = () => {}) => {
+    const { screen, request } = capture();
+    await screen.settle();
+    await screen.give({ request: null });
+    upload = answer;
+    stopFromOutside?.();
+    for (let i = 0; i < 40 && !kept.length && answer === offline; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await screen.settle();
+    }
+    await screen.settle();
+    upload = async () => Response.json({ ok: true, url: "/#page=1" });
+    meanwhile();
+    await screen.give({ request });
+    return screen.texts().join(" | ");
+  };
+  const offline = () => Promise.reject(new TypeError("Network request failed"));
+  assert.match(await behindTheLock(async () => Response.json({ error: "The storage is full." }, { status: 413 })), /Not saved\. The storage is full\./);
+  assert.match(await behindTheLock(offline), /Saved on this device/);
+  // Sent, or refused, from the queue while nobody looked.
+  assert.match(await behindTheLock(offline, () => void (kept.length = 0)), /✓ Saved to Inbox/);
+  const refused = await behindTheLock(offline, () => void (kept[0].failed = { status: 403, error: "No access." }));
+  assert.match(refused, /Not saved to Inbox: No access\./);
+  assert.doesNotMatch(refused, /Saved on this device/);
+});
+
+test("quick capture: a memo stopped while signed out, or while another is on its way, waits on the device", async () => {
+  const signedOut = capture();
+  await signedOut.screen.settle();
+  const before = connected;
+  connected = null;
+  await signedOut.screen.press("Stop recording");
+  connected = before;
+  assert.deepEqual([kept.map((item) => item.file?.uri), saved], [["file:///rec-1.m4a"], []]);
+  const { screen } = capture();
+  await screen.settle();
+  let answer = () => {};
+  upload = () => new Promise((resolve) => (answer = () => resolve(Response.json({ ok: true, url: "/#page=1" }))));
+  // Closed: the first goes out. Siri starts the next one.
+  (screen.find("Modal").onRequestClose as () => void)();
+  await screen.give({ request: null });
+  await screen.give({ request: { mode: "voice", record: true } });
+  assert.ok(screen.running());
+  stopFromOutside?.();
+  await screen.settle();
+  assert.deepEqual([saved, kept.map((item) => item.file?.uri)], [[INBOX.id], ["file:///rec-2.m4a"]]);
+  answer();
+  await screen.settle();
+  upload = async () => Response.json({ ok: true, url: "/#page=1" });
+});
+
 test("a recording that cannot start says why; a refused microphone or camera leads to the system settings", async () => {
   const BUSY = "The recording could not start. Another app or a call may be using the microphone.";
   const settings = "Open system settings";
@@ -254,4 +309,20 @@ test("a recording that cannot start says why; a refused microphone or camera lea
   await screen.press("Take a photo");
   assert.ok(screen.texts().includes("Flowplan may not use the camera. Allow it in the system settings."));
   assert.ok(screen.button(settings));
+});
+
+test("Android: after a try that failed, recording starts once the microphone is free", async (t) => {
+  phone.os = "android";
+  t.after(() => void (phone.os = "ios"));
+  for (const { screen } of [voiceNote(), capture({ record: false })]) {
+    await screen.settle();
+    reset();
+    mic.busy = true;
+    await screen.press("Start recording");
+    assert.equal(screen.running(), false);
+    mic.busy = false;
+    await screen.press("Start recording");
+    assert.ok(screen.running(), screen.texts().join(" | "));
+    await screen.press("Stop recording");
+  }
 });

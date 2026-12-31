@@ -66,7 +66,7 @@ import { store } from "../store";
 import { CaptureText } from "./CaptureText";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
-import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
+import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
 import { cachedTargets, cacheTargets, captureQueue, dropKept, keepCapture, keptCaptures, knownOffline } from "../native/capture-queue";
 
@@ -219,8 +219,8 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setText(kept?.text ?? "");
     setExtras(kept ? { place: placeKey(kept.target), properties: kept.properties, template: kept.template } : NO_EXTRAS);
     // Behind the lock a memo went on, or was stopped from the Live Activity
-    // and saved: its target, key and message stay.
-    const going = !!before && (underWay.current || good);
+    // and saved or refused: its target, key and message stay.
+    const going = !!before && (underWay.current || good || (!!saveKey.current && !refused.current));
     if (!going) {
       setGood(false);
       setMessage("");
@@ -329,9 +329,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   useEffect(() => {
     if (!profile) return setQueue([]);
     let current = true;
-    void captureQueue.items(profile).then((items) => current && setQueue(items));
-    const remove = captureQueue.onChange((changed, items, sent) => {
-      if (changed !== profile) return;
+    const became = (items: QueuedCapture[], sent: SentCapture[]) => {
       setQueue(items);
       const arrived = queued.current && sent.find((each) => each.key === queued.current?.key);
       if (arrived && queued.current) {
@@ -349,6 +347,12 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
         setGood(false);
         setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
       }
+    };
+    // Kept here, and gone from the queue behind the app lock: it was sent.
+    const key = queued.current?.key;
+    void captureQueue.items(profile).then((items) => current && became(items, key && !items.some((each) => each.key === key) ? [{ key }] : []));
+    const remove = captureQueue.onChange((changed, items, sent) => {
+      if (changed === profile) became(items, sent);
     });
     return () => {
       current = false;
@@ -576,9 +580,16 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     }
   };
 
+  const fileItem = (type: "photo" | "voice", file: QueuedFile) => ({ mode: type, title: title.trim(), text: "", dueToday: false, file });
   const upload = async (type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
     const target_ = connection();
-    if (saving.current || !target_ || !target) return;
+    if (!target) return;
+    // Signed out meanwhile, or the one before is still on its way: this one
+    // waits on the device.
+    if (saving.current || !target_) {
+      if (!(await keep(fileItem(type, file), newIdempotencyKey()))) refuse(t("captureFailed", { error: t(target_ ? "widgetOffline" : "widgetSignIn") }));
+      return;
+    }
     saving.current = true;
     try {
       await uploadTo(target_, target, type, file);
@@ -597,7 +608,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     // Its own key: the sheet may be closed and opened for something else
     // before the answer is there, and the memo must still be kept.
     const { key } = (saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input])));
-    const item = { mode: type, title: title.trim(), text: "", dueToday: false, file };
+    const item = fileItem(type, file);
     if (keepFirst() && (await keep(item, key))) return;
     const result = await uploadCapture(target_, input, undefined, key);
     if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, key))) return;
@@ -637,6 +648,8 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
+      // Android keeps what is prepared, and refuses every try after it.
+      await recorder.stop().catch(() => {});
       return refuse(t("recordFailed"));
     }
     setMessage((now) => (now === t("micDenied") || now === t("recordFailed") ? "" : now));

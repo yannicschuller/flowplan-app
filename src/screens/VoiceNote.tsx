@@ -98,6 +98,8 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
+      // Android keeps what is prepared, and refuses every try after it.
+      await recorder.stop().catch(() => {});
       return setMessage(t("recordFailed"));
     }
     since.current = Date.now();
