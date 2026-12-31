@@ -37,10 +37,12 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 export function ShareCapture({
   request,
   onClose,
+  onDismiss,
   onOpen,
 }: {
   request: ShareRequest | null;
   onClose: () => void;
+  onDismiss: () => void;
   // A path of the instance in the app's window (the saved page, or the web
   // share target of instances from before capture.share).
   onOpen: (path: string) => void;
@@ -64,9 +66,14 @@ export function ShareCapture({
   const [detail, setDetail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
 
-  // A new share or quick capture: its content, the inbox and the other targets.
+  // A new share or quick capture: its content, the inbox and the other
+  // targets. The same one, back from behind the app lock or a call, stays as
+  // it was typed.
+  const shownFor = useRef<ShareRequest | null>(null);
   useEffect(() => {
-    if (!request) return;
+    if (!request || shownFor.current === request) return;
+    shownFor.current = request;
+    const current = () => shownFor.current === request;
     setDraft(request.kind === "share" ? shareDraft(request.content) : EMPTY);
     setInbox(null);
     setTargets([]);
@@ -82,14 +89,13 @@ export function ShareCapture({
     setSaved(null);
     const server = connection();
     if (!server) return setMessage(t("widgetSignIn"));
-    let current = true;
-    void loadShareChannels(server).then((list) => current && setChats(list));
+    void loadShareChannels(server).then((list) => current() && setChats(list));
     void Promise.all([
       widgetData(server, [{ id: "capture", kind: "capture", config: {} }], { today: localDay(), zone: timeZone() }),
       widgetOptions(server, "capture"),
       captureTargets(server),
     ]).then(([data, options, capture]) => {
-      if (!current) return;
+      if (!current()) return;
       setSpaces(
         (capture.ok ? filePageSpaces(capture.value) : []).map((space) => ({
           id: space.id,
@@ -114,9 +120,6 @@ export function ShareCapture({
       if (!inboxTarget) setMessage(list.length ? t("shareChooseTarget") : t("captureNoTarget"));
       if (!inboxTarget && list.length) setPicking(true);
     });
-    return () => {
-      current = false;
-    };
   }, [request]);
 
   const chatTargets = useMemo<Target[]>(() => chats.map((c) => ({ id: c.id, name: c.label, detail: [t("shareChat"), c.workspace].filter(Boolean).join(" · "), kind: "chat" })), [chats]);
@@ -228,7 +231,7 @@ export function ShareCapture({
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   const done = saved !== null;
   return (
-    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: "row", alignItems: "center" }}>

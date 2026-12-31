@@ -82,8 +82,8 @@ test("Android's back leaves a page first; the iOS swipe down always closes", () 
   assert.equal(closeRequest("ios", "calendars"), "close");
   const settings = readFileSync(new URL("../src/screens/Settings.tsx", import.meta.url), "utf8");
   assert.match(settings, /onRequestClose=\{requestClose\}/);
-  // Every opening starts on the start page.
-  assert.match(settings, /if \(props\.visible\) setPage\(null\);/);
+  // Every opening starts on the start page; back from the app lock or a call is none.
+  assert.match(settings, /if \(props\.open\) setPage\(null\);/);
 });
 
 test("every row has its page", () => {

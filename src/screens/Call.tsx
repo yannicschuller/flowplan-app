@@ -6,7 +6,7 @@
 // the hand, reactions, sharing the screen (Android), picture in picture and
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
-import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -451,7 +451,11 @@ export function CallBar({ hidden = false }: { hidden?: boolean }) {
   );
 }
 
-export function CallScreen() {
+// Whether the call wants its screen (App.tsx: one sheet at a time).
+const wantsScreen = ({ state, minimized }: CallSnapshot) => (Platform.OS === "android" && state.phase === "ringing") || (showsCallScreen(state) && !minimized);
+export const useCallScreen = () => useSyncExternalStore(calls.subscribe, () => wantsScreen(calls.snapshot()));
+
+export function CallScreen({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
   const snap = useCalls();
   const motion = useMotion();
   const state = snap.state;
@@ -461,13 +465,13 @@ export function CallScreen() {
   const failed = state.phase === "ended" && state.reason === "failed";
   const pip = useAndroidPip();
   // In Android's small window the call is drawn by CallPip instead.
-  const visible = !pip && (ringingHere || inCall || failed);
+  const visible = !pip && open;
   const failure = useMemo(() => (state.phase === "ended" && state.error === "signedOut" ? t("callFailedSignedOut") : t("callFailed")), [state]);
   useEffect(() => {
     if (state.phase === "active") calls.callsSeen = true;
   }, [state.phase]);
   return (
-    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : undefined)} supportedOrientations={["portrait", "landscape"]}>
+    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : undefined)} onDismiss={onDismiss} supportedOrientations={["portrait", "landscape"]}>
       <StatusBar style="light" />
       {ringingHere ? (
         <Ringing snap={snap} />

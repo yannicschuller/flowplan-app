@@ -299,6 +299,8 @@ export function targetMatches<T extends CaptureTarget>(targets: readonly T[], fo
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type ScanRequest = { target?: string; rowId?: string; start?: boolean };
+// The scanner at once, without the app's sheet.
+export const scansAtOnce = (request: ScanRequest | null) => !!request?.start && !!request.target;
 
 // flowplan://scan[?target=<uuid>[&row=<uuid>]] (Shortcuts, widgets, the
 // icon's quick actions): the scanner with the target chosen, or the choice.

@@ -1,6 +1,6 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
-import React, { useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
@@ -75,6 +75,10 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
   return <View style={[styles.screen, { backgroundColor: p.background }, style]}>{children}</View>;
 }
 
+// What covers the sheets while the app is not in front (screens/Lock.tsx):
+// they lie above the window, and so above its cover.
+export const SheetCover = createContext<React.ReactNode>(null);
+
 // The content of a page sheet (settings, capture, scan, voice note), clear
 // of the system's areas: a sheet measures its own (its own provider) – it is
 // not the window. On an iPad and an open iPhone Duo it floats in the middle
@@ -84,6 +88,7 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 // keyboard (sheetPadding in safe-areas.ts, #1041 in Flowplan). `edges`
 // replaces the platform's (settings draws its own top bar).
 export function SheetBody({ children, style, edges }: { children: React.ReactNode; style?: ViewStyle; edges?: Edge[] }) {
+  const cover = useContext(SheetCover);
   return (
     <SafeAreaProvider>
       {/* Above the sheet shows the app's own background, not the page; on an
@@ -92,6 +97,7 @@ export function SheetBody({ children, style, edges }: { children: React.ReactNod
       <SheetInsets style={style} edges={edges}>
         {children}
       </SheetInsets>
+      {cover}
     </SafeAreaProvider>
   );
 }

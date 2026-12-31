@@ -114,6 +114,8 @@ export type ShellHandle = {
   // Offline use (src/offline-offer.ts): the live page switches it on, or
   // reports where it stands; nothing on the stored copy or another page.
   offline: (op: "enable" | "status") => void;
+  // The page's focused field lets go (the app lock).
+  blur: () => void;
 };
 
 type Props = {
@@ -598,6 +600,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       offline: (op) => {
         if (onServer() && !showingCopyRef.current) run(op === "enable" ? offlineEnableScript : offlineStatusScript);
       },
+      blur: () => run("document.activeElement?.blur?.(); true;"),
       signOut: () =>
         new Promise<void>((resolve) => {
           if (!onServer()) return resolve();

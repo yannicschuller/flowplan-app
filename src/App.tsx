@@ -23,7 +23,7 @@ import { infoOfStatus, OFFLINE_SETTINGS_PATH, parseOfflineStatus, shouldOffer, t
 import { reportMotion, setMotionProfile } from "./native/motion";
 import { assistantRequest } from "./android/assistant";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
-import { pageScanRequest, scanRequest, type ScanRequest } from "./capture";
+import { pageScanRequest, scanRequest, scansAtOnce, type ScanRequest } from "./capture";
 import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import type { CustomHeader } from "./custom-headers";
 import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
@@ -34,10 +34,10 @@ import { ACTIVE_BEFORE_ASKING } from "./ios/review";
 import { store } from "./store";
 import { isShareToken } from "./chat-share";
 import { studyOf } from "./summary";
-import { usePalette } from "./ui";
+import { SheetCover, usePalette } from "./ui";
 import { ErrorBoundary } from "./error-boundary";
 import { ErrorScreen } from "./screens/ErrorScreen";
-import { appLock, Cover, Lock, useLocked } from "./screens/Lock";
+import { appLock, BehindLock, Cover, Lock, useLocked } from "./screens/Lock";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { ProfileSwitcher } from "./screens/ProfileSwitcher";
@@ -57,7 +57,8 @@ import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
-import { CallBar, CallPip, CallScreen } from "./screens/Call";
+import { useSheets } from "./native/sheets";
+import { CallBar, CallPip, CallScreen, useCallScreen } from "./screens/Call";
 import { shouldAskFullScreen } from "./screens/CallSettings";
 import { openFullScreenSettings } from "../modules/flowplan-calls/src";
 import { relayMismatch, widgetPushField, type PushFields } from "./push-relay";
@@ -201,6 +202,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   const [scan, setScan] = useState<ScanRequest | null>(null);
   // A voice note the page asked for (VoiceNote.tsx).
   const [voice, setVoice] = useState<VoiceRequest | null>(null);
+  // Which of them, the settings and the call is on the screen (sheets.ts).
+  const sheets = useSheets({ call: useCallScreen(), settings, switcher, capture, share: shareRequest, scan: scansAtOnce(scan) ? null : scan, voice }, locked);
   // Where offline use stands on the active profile's device, as its page
   // last reported it (offline-offer.ts), and whether the notification
   // question is open (the offer waits for it).
@@ -327,6 +330,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       if (link.startsWith("flowplan://change-server")) return setSetup(true);
       // Android's shortcut "Switch profile" (android/shortcut-list.ts).
       if (link === SWITCHER_LINK) return openSwitcher.current("app");
+      // What a link opens is not to end up under the settings; a step of the
+      // app (focus, stop) opens nothing.
+      if (!doLink(link)) setSettings(false);
       const linked = openLinkTarget(link, store.profiles(), LINK_HOSTS);
       if (linked) return openLinked.current(linked);
       shortcutLinkOpened(link);
@@ -575,6 +581,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // on as long as the lock is on.
   const covered = lockOn && appState !== "active";
   const secure = lockOn && (Platform.OS === "android" || locked || covered);
+  const cover = covered ? <Cover /> : null;
+  // The page keeps its focus under the lock: a hardware keyboard would type into it.
+  useEffect(() => {
+    if (locked) shell.current?.blur();
+  }, [locked]);
   useEffect(() => {
     if (secure) void ScreenCapture.preventScreenCaptureAsync("lock").catch(() => {});
     else void ScreenCapture.allowScreenCaptureAsync("lock").catch(() => {});
@@ -942,6 +953,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (Platform.OS !== "ios") switcherGone();
   };
   const switcherGone = () => {
+    sheets.gone("switcher");
     const next = afterSwitcher.current;
     afterSwitcher.current = null;
     next?.();
@@ -1105,55 +1117,59 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   }, []);
 
   return (
-    <>
+    <SheetCover.Provider value={cover}>
       {/* The app's own screens (setup, offline); the window on the instance
           and the call screen set theirs after it. */}
       <StatusBar style="auto" />
-      {setup || !server ? (
-        <Setup
-          // From the profiles to the first start (the last one removed): a
-          // fresh screen with the suggested address.
-          key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
-          profiles={profiles}
-          suggested={server ? null : getManagedServer()}
-          prefill={prefill}
-          onConnect={connect}
-          onSwitch={switchTo}
-          onCancel={server ? () => setSetup(false) : undefined}
-          unsigned={unsignedProfile(profiles, store.everSignedIn)}
-          onReplace={replaceUnsigned}
-          onRemove={removeUnsigned}
-        />
-      ) : (
-        <Shell
-          ref={shell}
-          server={server}
-          // The page that waits for this profile: loaded at once.
-          entry={(id) => pathFor(pendingPath.current, id)}
-          profile={activeProfile(profiles)?.id ?? ""}
-          profileName={activeProfile(profiles)?.name ?? ""}
-          onMessage={(message) => void onMessage(message)}
-          // The page's own link to the switcher counts as the page's request.
-          onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
-          onProfileLink={(url) => {
-            const target = linkedProfile(url, store.profiles());
-            if (target) openLinked.current({ kind: "profile", ...target });
-            return !!target;
-          }}
-          onProfileSwitcher={(from) => openSwitcher.current(from)}
-          onPageLoaded={onPageLoaded}
-          onLiveChange={setLive}
-          active={!settings && !switcher && !locked && !covered}
-          headersVersion={headersVersion}
-        />
-      )}
+      <BehindLock hidden={locked || covered}>
+        {setup || !server ? (
+          <Setup
+            // From the profiles to the first start (the last one removed): a
+            // fresh screen with the suggested address.
+            key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
+            profiles={profiles}
+            suggested={server ? null : getManagedServer()}
+            prefill={prefill}
+            onConnect={connect}
+            onSwitch={switchTo}
+            onCancel={server ? () => setSetup(false) : undefined}
+            unsigned={unsignedProfile(profiles, store.everSignedIn)}
+            onReplace={replaceUnsigned}
+            onRemove={removeUnsigned}
+          />
+        ) : (
+          <Shell
+            ref={shell}
+            server={server}
+            // The page that waits for this profile: loaded at once.
+            entry={(id) => pathFor(pendingPath.current, id)}
+            profile={activeProfile(profiles)?.id ?? ""}
+            profileName={activeProfile(profiles)?.name ?? ""}
+            onMessage={(message) => void onMessage(message)}
+            // The page's own link to the switcher counts as the page's request.
+            onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
+            onProfileLink={(url) => {
+              const target = linkedProfile(url, store.profiles());
+              if (target) openLinked.current({ kind: "profile", ...target });
+              return !!target;
+            }}
+            onProfileSwitcher={(from) => openSwitcher.current(from)}
+            onPageLoaded={onPageLoaded}
+            onLiveChange={setLive}
+            active={!settings && !switcher && !locked && !covered}
+            headersVersion={headersVersion}
+          />
+        )}
+      </BehindLock>
       {server ? (
         <Settings
-          visible={settings}
+          open={settings}
+          visible={sheets.shows("settings")}
           profiles={profiles}
           signedIn={signedIn}
           pushAvailable={pushAvailable}
           onClose={() => setSettings(false)}
+          onDismiss={() => sheets.gone("settings")}
           onSwitch={switchTo}
           onRename={(id, name) => saveProfiles(renameProfile(store.profiles(), id, name))}
           onColor={colorProfile}
@@ -1178,7 +1194,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       ) : null}
       {server ? (
         <ProfileSwitcher
-          visible={switcher && !locked}
+          visible={sheets.shows("switcher")}
           profiles={profiles}
           onSwitch={(id) => {
             const choice = switcherChoice(store.profiles(), id);
@@ -1193,12 +1209,17 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           onDismiss={switcherGone}
         />
       ) : null}
-      {server ? <Capture request={locked ? null : capture} registrations={registrations} onClose={() => setCapture(null)} onOpen={open} /> : null}
-      {server ? <ShareCapture request={locked ? null : shareRequest} onClose={() => setShareRequest(null)} onOpen={open} /> : null}
-      {server ? <Scan request={locked ? null : scan} onClose={() => setScan(null)} onOpen={open} /> : null}
+      {server ? (
+        <Capture request={sheets.shows("capture") ? capture : null} registrations={registrations} onClose={() => setCapture(null)} onDismiss={() => sheets.gone("capture")} onOpen={open} />
+      ) : null}
+      {server ? <ShareCapture request={sheets.shows("share") ? shareRequest : null} onClose={() => setShareRequest(null)} onDismiss={() => sheets.gone("share")} onOpen={open} /> : null}
+      {server ? (
+        <Scan request={sheets.shows("scan") || (scansAtOnce(scan) && !locked) ? scan : null} onClose={() => setScan(null)} onDismiss={() => sheets.gone("scan")} onOpen={open} />
+      ) : null}
       {server ? (
         <VoiceNote
-          request={locked ? null : voice}
+          request={sheets.shows("voice") ? voice : null}
+          onDismiss={() => sheets.gone("voice")}
           onResult={(id, scripts) => {
             shell.current?.deliver(scripts);
             setVoice((current) => (current?.id === id ? null : current));
@@ -1206,13 +1227,13 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
         />
       ) : null}
       {/* Calls (flowplan#955): the call screen, and its bar while it runs behind the window. */}
-      {server ? <CallScreen /> : null}
+      {server ? <CallScreen open={sheets.shows("call")} onDismiss={() => sheets.gone("call")} /> : null}
       {server && (Platform.OS === "ios" || (!locked && !covered)) ? <CallBar hidden={locked || covered} /> : null}
       {/* Android outside the stores: the update downloading in the app. */}
       {Platform.OS === "android" ? <UpdateProgress hidden={locked || covered} /> : null}
       {locked ? <Lock /> : null}
-      {covered ? <Cover /> : null}
+      {cover}
       {server && Platform.OS === "android" ? <CallPip /> : null}
-    </>
+    </SheetCover.Provider>
   );
 }

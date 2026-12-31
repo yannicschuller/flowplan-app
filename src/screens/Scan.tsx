@@ -20,6 +20,7 @@ import {
   scanLanguages,
   scanMode,
   scannerRefused,
+  scansAtOnce,
   scanTitle,
   targetChoices,
   type CaptureResult,
@@ -39,7 +40,7 @@ type Saved = CaptureResult<{ url: string }>;
 
 const mode = () => scanMode(Platform.OS, scannerModule(), scannerAvailable());
 
-export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null; onClose: () => void; onOpen: (path: string) => void }) {
+export function Scan({ request, onClose, onDismiss, onOpen }: { request: ScanRequest | null; onClose: () => void; onDismiss: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const [choices, setChoices] = useState<Choice[] | null>(null);
@@ -53,7 +54,7 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
   // Android without Google Play services: a file instead of a scan.
   const [explain, setExplain] = useState(false);
   const started = useRef<ScanRequest | null>(null);
-  const direct = !!request?.start && !!request.target;
+  const direct = scansAtOnce(request);
   // Without a sheet, messages come as an alert; a failure's detail under it.
   const report = (text: string, why = "") => {
     if (direct) return Alert.alert(t("scanHeading"), why ? `${text}\n\n${t("errorDetails", { detail: why })}` : text);
@@ -61,9 +62,12 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
     setDetail(why);
   };
 
-  // A fresh start for every request; the targets only when there is a choice.
+  // A fresh start for every request; the targets only when there is a
+  // choice. The same one, back from behind the app lock or a call, goes on.
+  const shownFor = useRef<ScanRequest | null>(null);
   useEffect(() => {
-    if (!request) return;
+    if (!request || shownFor.current === request) return;
+    shownFor.current = request;
     setQuery("");
     setMessage("");
     setDetail("");
@@ -201,7 +205,7 @@ export function Scan({ request, onClose, onOpen }: { request: ScanRequest | null
   const shown = useMemo(() => (choices ?? []).filter((choice) => matchesTarget(choice, query)).slice(0, 60), [choices, query]);
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
-    <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={!!request && !direct} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: "row", alignItems: "center" }}>

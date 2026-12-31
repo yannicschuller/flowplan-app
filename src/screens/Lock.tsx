@@ -20,6 +20,18 @@ export const appLock = createAppLock({
 });
 export const useLocked = () => useSyncExternalStore(appLock.subscribe, appLock.locked);
 
+// The window's page, which stays there under the lock and the cover: out of
+// a screen reader's reach too (accessibilityViewIsModal below counts on iOS
+// only). Never collapsed: the web view would move to another parent with
+// every change.
+export function BehindLock({ hidden, children }: { hidden: boolean; children: React.ReactNode }) {
+  return (
+    <View style={{ flex: 1 }} collapsable={false} importantForAccessibility={hidden ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={hidden}>
+      {children}
+    </View>
+  );
+}
+
 // While the app is not in front (app switcher, a system prompt): only the
 // logo, nothing of the page – with the app lock on (App.tsx).
 export function Cover() {

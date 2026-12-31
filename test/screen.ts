@@ -1,0 +1,181 @@
+// One of the app's screens without a phone: the component itself runs with a
+// small set of React's hooks, its native modules are stubbed, and what it
+// returns is not rendered further. A test reads its texts, presses its
+// buttons by their title, and changes its props as App.tsx does.
+import { createRequire, registerHooks } from "node:module";
+
+type Cell = { value?: unknown; deps?: unknown[]; effect?: (() => unknown) | null; cleanup?: unknown };
+let cells: Cell[] = [];
+let at = 0;
+let dirty = false;
+const same = (a?: unknown[], b?: unknown[]) => !!a && !!b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
+const cell = (make: () => Cell) => (cells[at] ??= make()) && cells[at++];
+const useMemo = (make: () => unknown, deps?: unknown[]) => {
+  const own = cell(() => ({}));
+  if (!same(own.deps, deps)) Object.assign(own, { value: make(), deps });
+  return own.value;
+};
+const react = {
+  useState(initial: unknown) {
+    const own = cell(() => ({ value: typeof initial === "function" ? initial() : initial }));
+    const set = (next: unknown) => {
+      const value = typeof next === "function" ? next(own.value) : next;
+      if (Object.is(value, own.value)) return;
+      own.value = value;
+      dirty = true;
+    };
+    return [own.value, set];
+  },
+  useRef: (initial: unknown) => cell(() => ({ value: { current: initial } })).value,
+  useMemo,
+  useCallback: (callback: unknown, deps?: unknown[]) => useMemo(() => callback, deps),
+  useEffect(effect: () => unknown, deps?: unknown[]) {
+    const own = cell(() => ({}));
+    if (!same(own.deps, deps)) Object.assign(own, { deps, effect });
+  },
+  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
+  forwardRef: (component: unknown) => component,
+  createContext: (value: unknown) => ({ value, Provider: "Provider" }),
+  useContext: (context: { value: unknown }) => context.value,
+};
+const element = (type: unknown, props: unknown) => ({ type, props });
+
+const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
+const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
+export const phone = { os: "ios" as "ios" | "android", settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+// By module: what a screen imports. A test adds those of its screen.
+export const stubs: Record<string, Record<string, unknown>> = {
+  react: { ...react, default: react },
+  "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
+  "react-native": {
+    ...Object.fromEntries(names.split(" ").map((name) => [name, name])),
+    Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
+    AccessibilityInfo: { announceForAccessibility: (text: string) => void phone.said.push(text) },
+    AppState: { addEventListener: () => ({ remove: () => {} }) },
+    Linking: { openSettings: async () => void phone.settingsOpened++ },
+    Platform: {
+      get OS() {
+        return phone.os;
+      },
+    },
+    StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1, absoluteFill: {} },
+    NativeModules: {},
+    findNodeHandle: () => null,
+    useColorScheme: () => "light",
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
+  },
+  "expo-status-bar": { StatusBar: "StatusBar" },
+  "react-native-safe-area-context": {},
+  "expo-localization": { getLocales: () => [{ languageTag: "en-GB", languageCode: "en" }], getCalendars: () => [] },
+  "expo-file-system": {
+    File: class {
+      constructor(private uri: string) {}
+      base64 = async () => "AAAA";
+      delete = () => void phone.deleted.push(this.uri);
+    },
+  },
+  "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: () => false },
+};
+const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
+registerHooks({
+  resolve: (specifier, context, next) => {
+    const name = stubOf(specifier);
+    return name ? { url: `stub:${name}`, format: "module", shortCircuit: true } : next(specifier, context);
+  },
+  load: (url, context, next) => {
+    if (!url.startsWith("stub:")) return next(url, context);
+    const name = url.slice(5);
+    const source = Object.keys(stubs[name])
+      .map((key) => (key === "default" ? `export default stubs.default;` : `export const ${key} = stubs.${key};`))
+      .join("\n");
+    return { format: "module", source: `const stubs = globalThis.screenStubs[${JSON.stringify(name)}];\n${source}`, shortCircuit: true };
+  },
+});
+(globalThis as { screenStubs?: unknown }).screenStubs = stubs;
+const require = createRequire(import.meta.url);
+// A module of the app, read anew: some decide by the system as they load.
+export function load(path: string, os: "ios" | "android" = "ios") {
+  phone.os = os;
+  delete require.cache[require.resolve(path)];
+  return require(path) as Record<string, unknown>;
+}
+
+type Element = { type: unknown; props: Record<string, unknown> };
+const walk = (node: unknown, visit: (each: Element) => void) => {
+  if (Array.isArray(node)) return node.forEach((each) => walk(each, visit));
+  if (!node || typeof node !== "object" || !("props" in node)) return;
+  visit(node as Element);
+  walk((node as Element).props.children, visit);
+};
+
+export function show<P extends object>(component: unknown, first: P) {
+  const own: Cell[] = [];
+  let props = first;
+  let tree: unknown = null;
+  const render = () => {
+    cells = own;
+    for (let run = 0; run < 100; run++) {
+      dirty = false;
+      at = 0;
+      tree = (component as (props: P) => unknown)(props);
+      if (dirty) continue;
+      for (const each of own) {
+        if (!each.effect) continue;
+        const effect = each.effect;
+        each.effect = null;
+        if (typeof each.cleanup === "function") each.cleanup();
+        each.cleanup = effect();
+      }
+      if (!dirty) return;
+    }
+    throw new Error("renders without an end");
+  };
+  render();
+  const all = () => {
+    const found: Element[] = [];
+    walk(tree, (each) => found.push(each));
+    return found;
+  };
+  const screen = {
+    // The promises that are through, and what they changed.
+    async settle() {
+      for (let i = 0; i < 10; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (dirty) render();
+      }
+    },
+    async give(next: Partial<P>) {
+      props = { ...props, ...next };
+      render();
+      await screen.settle();
+    },
+    elements: all,
+    find: (type: string) => all().find((each) => each.type === type)!.props,
+    button: (title: string) => all().find((each) => each.props.title === title)?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    async press(title: string) {
+      const button = screen.button(title);
+      if (!button || button.disabled) throw new Error(`no button "${title}"`);
+      button.onPress();
+      await screen.settle();
+    },
+    async type(label: string, text: string) {
+      (all().find((each) => each.props.accessibilityLabel === label)!.props.onChangeText as (text: string) => void)(text);
+      await screen.settle();
+    },
+    // Everything written on it, one string per text.
+    texts: () => all().filter((each) => each.type === "Text").map((each) => [each.props.children].flat(3).filter((part) => typeof part === "string").join("")),
+    // Whether a time runs on it (the screens' Elapsed).
+    running: () => all().some((each) => typeof each.props.since === "number"),
+    // The question the screen asked last, answered with a button of it.
+    asked: () => alerts.at(-1)?.title ?? null,
+    async answer(text: string) {
+      const question = alerts.pop();
+      const button = question?.buttons.find((each) => each.text === text);
+      if (!button) throw new Error(`no answer "${text}"`);
+      void button.onPress?.();
+      await screen.settle();
+    },
+  };
+  return screen;
+}

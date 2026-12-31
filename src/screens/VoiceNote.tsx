@@ -33,7 +33,7 @@ const speechLanguage = () => getLocales()[0]?.languageTag || null;
 
 type Phase = "idle" | "recording" | "recorded" | "working";
 
-export function VoiceNote({ request, onResult }: { request: VoiceRequest | null; onResult: (id: string, scripts: string[]) => void }) {
+export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequest | null; onDismiss: () => void; onResult: (id: string, scripts: string[]) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const recorder = useAudioRecorder(VOICE);
@@ -136,7 +136,7 @@ export function VoiceNote({ request, onResult }: { request: VoiceRequest | null;
 
   const recording = phase === "recording";
   return (
-    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={() => void close()}>
+    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={() => void close()} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <ScrollView contentContainerStyle={{ padding: 20 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>

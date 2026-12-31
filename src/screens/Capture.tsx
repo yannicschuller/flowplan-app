@@ -88,7 +88,7 @@ const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
-export function Capture({ request, registrations, onClose, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onOpen: (path: string) => void }) {
+export function Capture({ request, registrations, onClose, onDismiss, onOpen }: { request: CaptureRequest | null; registrations: number; onClose: () => void; onDismiss: () => void; onOpen: (path: string) => void }) {
   const p = usePalette();
   const motion = useMotion();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -691,7 +691,7 @@ export function Capture({ request, registrations, onClose, onOpen }: { request: 
   const heading = { note: t("captureNewNote"), task: t("captureNewTask"), voice: t("captureVoice"), photo: t("capturePhoto") }[kind];
   const input = [styles.input, { color: p.text, borderColor: p.line, backgroundColor: p.card }];
   return (
-    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <Heading searching={searching}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
