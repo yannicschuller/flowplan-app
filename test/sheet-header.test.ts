@@ -10,6 +10,9 @@ type Screen = ReturnType<typeof show>;
 const INBOX = { id: "0f8fad5b-d9cb-469f-a165-70867728950e", name: "Inbox", kind: "database" };
 const PROFILES = { profiles: [{ id: "a", server: "https://work.example", name: "Work" }], active: "a" };
 const nothing = { remove: () => {} };
+// What the screen reader was sent to, and whether what is saved arrives.
+const focused: unknown[] = [];
+let arrives: Promise<unknown> = Promise.resolve();
 stubs["react-native-safe-area-context"] = { SafeAreaProvider: "SafeAreaProvider", useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
 stubs["/store"] = { store: { profiles: () => PROFILES, appLock: () => false, deviceTokenOf: () => null, deviceCalendars: () => ({ calendars: {} }), captureTarget: () => INBOX, setCaptureTarget: () => {}, captureTextOpen: () => false, customHeaders: () => [], instanceAccent: () => null } };
 stubs["/native/suite"] = { connection: () => ({ server: "https://work.example", token: "fpd_1" }), refreshSuite: async () => {}, timeZone: () => "Europe/Berlin" };
@@ -30,7 +33,7 @@ stubs["/native/notifications"] = { askForPush: async () => "granted", pushPermis
 stubs["/native/watch"] = { onWatchState: () => nothing, profileWatchStatus: async () => "none", watchConnected: () => false, watchSupported: () => false };
 stubs["/offline/native"] = { offlineCopy: () => null };
 stubs["/modules/flowplan-android/src"] = { clearShare: () => {}, leaveApp: () => {} };
-stubs["/modules/flowplan-capture/src"] = { pickDocument: async () => null, scanDocument: async () => null, scannerAvailable: () => true, scannerModule: () => true };
+stubs["/modules/flowplan-capture/src"] = { pickDocument: async () => null, scanDocument: async () => ({ uri: "file:///scan.pdf", name: "scan.pdf", text: "" }), scannerAvailable: () => true, scannerModule: () => true };
 stubs["/modules/flowplan-speech/src"] = { onDeviceSpeechLanguage: async () => "en-GB", transcribeOnDevice: () => new Promise(() => {}) };
 stubs["/SettingsPages"] = Object.fromEntries(["AdvancedPage", "NotificationsPage", "OfflinePage", "UpdatesPage", "WidgetsPage"].map((name) => [name, name]));
 stubs["/error-boundary"] = { ErrorBoundary: "ErrorBoundary" };
@@ -41,11 +44,13 @@ stubs["expo-image-picker"] = {};
 const recorder = { uri: "file:///rec.m4a", prepareToRecordAsync: async () => {}, record: () => {}, stop: async () => {} };
 stubs["expo-audio"] = { AudioQuality: {}, IOSOutputFormat: {}, RecordingPresets: {}, requestRecordingPermissionsAsync: async () => ({ granted: true }), setAudioModeAsync: async () => {}, useAudioRecorder: () => recorder };
 Object.assign(stubs["react-native"], { BackHandler: { addEventListener: () => nothing }, Animated: { View: "Animated.View", Value: class {} } });
-Object.assign(stubs["react-native"].AccessibilityInfo as Props, { sendAccessibilityEvent: () => {} });
-globalThis.fetch = (async (url: string | URL | Request) =>
-  String(url).includes("/widgets/data")
+Object.assign(stubs["react-native"].AccessibilityInfo as Props, { sendAccessibilityEvent: (view: unknown) => void focused.push(view) });
+globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+  if (init?.body instanceof FormData) await arrives;
+  return String(url).includes("/widgets/data")
     ? Response.json({ widgets: [{ id: "0", kind: "capture", ok: true, data: { target: INBOX } }] })
-    : Response.json({ targets: [INBOX], share: true, ok: true, url: "/#page=1" })) as typeof fetch;
+    : Response.json({ targets: [INBOX], share: true, ok: true, url: "/#page=1" });
+}) as typeof fetch;
 
 const style = (props: Props) => Object.assign({}, ...[typeof props.style === "function" ? props.style({ pressed: false }) : props.style].flat(3).filter(Boolean)) as Record<string, unknown>;
 const header = (props: Props, os: "ios" | "android" = "ios") => show(load("../src/screens/SheetHeader.tsx", os).SheetHeader, { title: "Sheet", out: "done", onOut: () => {}, ...props } as Props);
@@ -127,7 +132,14 @@ test("a scan and a voice note are lost: Cancel", async () => {
     assert.equal(word(screen), "Cancel");
     alone(screen, name);
   }
-  // Not while the note is handed over.
+  // Not while the scan is sent, nor while the note is handed over.
+  let through = () => {};
+  arrives = new Promise<void>((resolve) => (through = resolve));
+  await scan.press("Scan");
+  assert.equal(scan.button("Cancel")!.disabled, true);
+  through();
+  await scan.settle();
+  assert.equal(scan.button("Done")!.disabled, false);
   await voice.press("Start recording");
   await voice.press("Stop recording");
   assert.ok(!voice.button("Cancel")!.disabled);
@@ -179,7 +191,12 @@ test("the settings and the profiles apply at once: Done; a page of the settings 
   await start.settle();
   assert.equal(word(start), "Done");
   alone(start, "settings");
+  // The screen reader goes to the page's title.
+  const { titleRef } = start.elements().find((each) => (each.type as { name?: string }).name === "SheetHeader")!.props;
+  Object.assign(titleRef as object, { current: "the title" });
   await start.give({ page: "offline" } as Props);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepEqual(focused, ["the title"]);
   assert.equal(word(start), "Back");
   alone(start, "settings page");
   await start.press("Back");
