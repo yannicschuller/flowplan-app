@@ -7,7 +7,7 @@
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
 import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, findNodeHandle, Linking, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
@@ -198,6 +198,41 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
 
 const outputLabel = (o: AudioOutput) => t(o === "speaker" ? "callSpeaker" : o === "earpiece" ? "callEarpiece" : o === "headset" ? "callHeadset" : "callBluetooth");
 
+// What went wrong (calls/network.ts told): a code, else the instance's own
+// words. Said to a screen reader when it appears.
+function errorText(error: string) {
+  if (error === "signedOut") return t("callFailedSignedOut");
+  if (error === "screenUnsupported") return t("callScreenUnsupported");
+  return error === "micDenied" || error === "cameraDenied" || error === "callError" ? t(error) : error;
+}
+function useAnnounced(text: string | null) {
+  useEffect(() => {
+    if (text) AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={local.textButton}>
+      <Text style={local.sheetText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+function Failure({ error }: { error: string | null }) {
+  const title = error === "signedOut" ? errorText(error) : t("callFailed");
+  const why = error && error !== "signedOut" && error !== "callError" ? errorText(error) : "";
+  useAnnounced([title, why].filter(Boolean).join(" "));
+  return (
+    <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center", padding: 32, gap: 16 }}>
+      <Text style={[local.title, { textAlign: "center" }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {why ? <Text style={[local.status, { textAlign: "center" }]}>{why}</Text> : null}
+      <TextButton title={t("close")} onPress={calls.closeFailure} />
+    </View>
+  );
+}
+
 function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const insets = useSafeAreaInsets();
   const [more, setMore] = useState(false);
@@ -220,6 +255,8 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const video = videoAllowed(view.mode);
   const main = stageOf(view.call, view.self.id, view.remote, view.speaking);
   const sharing = !!main?.screen;
+  const error = view.error ? errorText(view.error) : null;
+  useAnnounced(error);
 
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -245,7 +282,8 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
       </View>
       {!view.speaker && view.status === "joined" ? <Text style={local.banner}>{t("callListening")}</Text> : null}
       {view.mode === "audio" ? <Text style={local.banner}>{t("callAudioOnly")}</Text> : null}
-      {view.error ? <Text style={[local.banner, { color: "#ffb3b3" }]}>{view.error === "screenUnsupported" ? t("callScreenUnsupported") : view.error}</Text> : null}
+      {error ? <Text style={[local.banner, { color: "#ffb3b3" }]}>{error}</Text> : null}
+      {view.error === "micDenied" || view.error === "cameraDenied" ? <TextButton title={t("systemSettings")} onPress={() => void Linking.openSettings()} /> : null}
       <View style={{ flex: 1, padding: 8 }}>
         {main ? <Tile person={main.person} media={main.media} big pip={view.video && video} /> : null}
         {others.length > 1 || sharing ? (
@@ -462,24 +500,20 @@ export function CallScreen({ open, onDismiss }: { open: boolean; onDismiss: () =
   const view = snap.view;
   const ringingHere = Platform.OS === "android" && state.phase === "ringing";
   const inCall = showsCallScreen(state) && !snap.minimized && state.phase !== "ended";
-  const failed = state.phase === "ended" && state.reason === "failed";
+  const failed = state.phase === "ended" && state.reason === "failed" ? state : null;
   const pip = useAndroidPip();
   // In Android's small window the call is drawn by CallPip instead.
   const visible = !pip && open;
-  const failure = useMemo(() => (state.phase === "ended" && state.error === "signedOut" ? t("callFailedSignedOut") : t("callFailed")), [state]);
   useEffect(() => {
     if (state.phase === "active") calls.callsSeen = true;
   }, [state.phase]);
   return (
-    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : undefined)} onDismiss={onDismiss} supportedOrientations={["portrait", "landscape"]}>
+    <Modal visible={visible} animationType={modalAnimation(motion)} presentationStyle="fullScreen" onRequestClose={() => (inCall ? calls.setMinimized(true) : ringingHere ? calls.decline() : failed ? calls.closeFailure() : undefined)} onDismiss={onDismiss} supportedOrientations={["portrait", "landscape"]}>
       <StatusBar style="light" />
       {ringingHere ? (
         <Ringing snap={snap} />
       ) : failed ? (
-        <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center", padding: 32, gap: 16 }}>
-          <Text style={[local.title, { textAlign: "center" }]}>{failure}</Text>
-          {state.phase === "ended" && state.error && state.error !== "signedOut" ? <Text style={[local.status, { textAlign: "center" }]}>{state.error}</Text> : null}
-        </View>
+        <Failure error={failed.error} />
       ) : view ? (
         <>
           <InCall snap={snap} view={view} />
@@ -500,6 +534,7 @@ const local = StyleSheet.create({
   title: { color: DARK.text, fontSize: 17, fontWeight: "600" },
   status: { color: DARK.muted, fontSize: 14, marginTop: 2 },
   banner: { color: DARK.text, backgroundColor: "#2b2a33", marginHorizontal: 16, marginTop: 8, padding: 10, borderRadius: 10, fontSize: 14, textAlign: "center" },
+  textButton: { alignSelf: "center", justifyContent: "center", minHeight: 44, minWidth: 120, alignItems: "center", marginTop: 8, paddingHorizontal: 20, borderRadius: 12, backgroundColor: DARK.button },
   tile: { flex: 1, backgroundColor: DARK.tile, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", minHeight: 110 },
   tileBig: { flex: 1 },
   thumb: { width: 110, height: 150 },

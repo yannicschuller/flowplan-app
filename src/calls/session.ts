@@ -11,7 +11,7 @@
 // Pure: network, media, transport and timers are handed in – tests drive it
 // with fakes.
 import { callMode, isReaction, parseCallView, parseJoined, videoAllowed, type CallContext, type CallMode, type CallRight, type CallView } from "./types";
-import type { CallNetwork } from "./network";
+import { told, type CallNetwork } from "./network";
 import { showsVideo, SPEAKER_HOLD_MS } from "./stage";
 import type { CallTransport, LocalTracks, MeshSignal, RemoteMedia, TransportFactory } from "./transport";
 
@@ -367,7 +367,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
         const elsewhere = alreadyInCallOptions(e);
         if (!elsewhere || !deps.alreadyInCall || attempt >= 2) throw e;
         const choice = await deps.alreadyInCall(elsewhere.options, elsewhere.code);
-        if (!choice || !elsewhere.options.includes(choice)) throw new Error("alreadyInCall");
+        // Given up: nothing failed.
+        if (!choice || !elsewhere.options.includes(choice)) return finish("left");
         device = choice;
       }
     }
@@ -376,9 +377,9 @@ export function startCallSession(context: CallContext, given: { id: string; name
   async function join() {
     try {
       const rawJoined = await joinAnswer();
+      if (ended) return;
       const joined = parseJoined(rawJoined);
       if (!joined) throw new Error("answer");
-      if (ended) return;
       callId = joined.call.id;
       // Who this is: the join's answer, else what the caller knew, else asked.
       if (joined.me.id) self = { id: joined.me.id, name: joined.me.name ?? self.name };
@@ -423,11 +424,15 @@ export function startCallSession(context: CallContext, given: { id: string; name
       if (ended) return;
       if (!stateSeen) await applyState(joined.call);
       if (deps.micOnJoin && view.speaker && !tracks.audio) {
-        tracks.audio = await deps.media.microphone();
-        await publish();
+        // Refused, or in use elsewhere: in the call all the same, muted.
+        tracks.audio = await deps.media.microphone().catch((e) => {
+          set({ error: told(e) });
+          return null;
+        });
+        if (tracks.audio) await publish();
       }
     } catch (e) {
-      finish("failed", (e as Error)?.message || String(e));
+      finish("failed", told(e));
     }
   }
   void join();
@@ -436,10 +441,11 @@ export function startCallSession(context: CallContext, given: { id: string; name
     <A extends unknown[]>(fn: (...args: A) => Promise<void>) =>
     async (...args: A) => {
       if (ended) return;
+      if (view.error) set({ error: null });
       try {
         await fn(...args);
       } catch (e) {
-        set({ error: (e as Error)?.message || String(e) });
+        set({ error: told(e) });
       }
     };
 

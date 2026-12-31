@@ -611,6 +611,7 @@
   "callAudioOnly": "A partir de 7 pessoas, só áudio – sem vídeo.",
   "callFailed": "Não foi possível entrar na chamada.",
   "callFailedSignedOut": "Faça login no Flowplan novamente para entrar em chamadas.",
+  "callError": "Não funcionou. Tente novamente.",
   "callFullScreen": "Chamadas em tela cheia",
   "callFullScreenText": "Para que as chamadas recebidas toquem em tela cheia, também na tela de bloqueio, o aplicativo precisa da sua permissão para “Notificações em tela cheia”.",
   "callFullScreenOn": "As chamadas recebidas tocam em tela cheia.",

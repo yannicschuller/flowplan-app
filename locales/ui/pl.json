@@ -611,6 +611,7 @@
   "callAudioOnly": "Od 7 osób tylko dźwięk – bez wideo.",
   "callFailed": "Nie udało się dołączyć do połączenia.",
   "callFailedSignedOut": "Zaloguj się ponownie do Flowplan, aby dołączać do połączeń.",
+  "callError": "Nie udało się. Spróbuj ponownie.",
   "callFullScreen": "Połączenia na pełnym ekranie",
   "callFullScreenText": "Aby połączenia przychodzące dzwoniły na pełnym ekranie, także na ekranie blokady, aplikacja potrzebuje Twojej zgody na „Powiadomienia pełnoekranowe”.",
   "callFullScreenOn": "Połączenia przychodzące dzwonią na pełnym ekranie.",

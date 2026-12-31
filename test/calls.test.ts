@@ -5,11 +5,14 @@
 // connections, and the audio routes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { load, phone, show, stubs } from "./screen";
 import { idle, next, RECONNECT_MS, showsCallScreen, systemEffects, type CallState } from "../src/calls/machine";
 import { fullScreenHint, isTicket, parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, ringWay, RING_SHOW_MS, RING_TTL_MS } from "../src/calls/ring";
 import { callMode, contextKey, contextOfKey, contextPath, parseCallView, parseContext, parseJoined } from "../src/calls/types";
 import { parseSse } from "../src/calls/sse";
-import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, type CallNetwork, type StreamHandlers } from "../src/calls/network";
+import { allowedRequest, CallHttpError, isCallToken, nativeNetwork, told, type CallNetwork, type StreamHandlers } from "../src/calls/network";
 import { PageProxy, parseProxyMessage, proxyScript, requestScript } from "../src/calls/page-proxy";
 import { alreadyInCallOptions, startCallSession, streamRetryMs, type SessionDeps } from "../src/calls/session";
 import { identityUser, liveKitAccess, livekitTransport, type LkParticipant, type LkPublication, type LkRoom } from "../src/calls/livekit";
@@ -376,7 +379,7 @@ test("session: joins, listens before connecting, publishes media, ends with the 
   assert.equal(posts.at(-1)?.body.emoji, "👍");
   // A screen that cannot be shared leaves an error, not a crash.
   await session.setScreen(true);
-  assert.equal(session.snapshot().error, "no screen");
+  assert.equal(session.snapshot().error, "callError", "not the system's English words");
   // The call ends on the server.
   streams[0].handlers.message({ type: "ended" });
   assert.deepEqual(ends, ["remote"]);
@@ -899,4 +902,127 @@ test("LiveKit transport: who speaks, without oneself", async () => {
   assert.equal(changes, 1);
   assert.deepEqual(transport.speaking?.(), [C]);
   transport.close();
+});
+
+// ---- what a failure says ----
+
+test("a failure says what the instance answered, or a text of the app; saying no to the system says nothing", () => {
+  assert.equal(told(new CallHttpError(403, "Only people who can comment here may start a call.")), "Only people who can comment here may start a call.");
+  assert.equal(told(new Error("micDenied")), "micDenied");
+  assert.equal(told(new CallHttpError(401, "signedOut")), "signedOut");
+  // Android: the question about sharing the screen, answered with no.
+  assert.equal(told(new Error("NotAllowedError")), null);
+  for (const technical of [new CallHttpError(502, "HTTP 502"), new CallHttpError(0, "Network request failed"), new Error("Failed to set remote offer sdp"), new Error(""), undefined, "x"]) assert.equal(told(technical), "callError");
+});
+
+const joinWith = (network: CallNetwork, over: Partial<SessionDeps> = {}) => {
+  const ends: [string, string | null][] = [];
+  const session = startCallSession({ kind: "direct", id: DM }, null, {
+    network,
+    media: { microphone: async () => fakeTrack("audio"), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => fakeTransport(),
+    uuid: () => C,
+    onEnd: (reason, error) => ends.push([reason, error]),
+    micOnJoin: true,
+    ...over,
+  });
+  return { session, ends };
+};
+
+test("session: an answered call goes on, muted, when the microphone may not be used; the next tap that works takes the message away", async () => {
+  const { network, posts, streams } = fakeNetwork();
+  let allowed = false;
+  const { session, ends } = joinWith(network, {
+    media: { microphone: async () => (allowed ? fakeTrack("audio") : Promise.reject(new Error("micDenied"))), camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+  });
+  await tick();
+  streams[0].handlers.message({ type: "ready" });
+  await tick();
+  await tick();
+  assert.deepEqual([session.snapshot().status, session.snapshot().mic, session.snapshot().error], ["joined", false, "micDenied"]);
+  assert.equal(posts.some((p) => p.path === "/api/calls/media"), false, "nobody sees a microphone that is not there");
+  allowed = true;
+  await session.setMic(true);
+  assert.deepEqual([session.snapshot().mic, session.snapshot().error], [true, null]);
+  assert.deepEqual(ends, []);
+});
+
+test("session: staying on the other device is no failure", async () => {
+  const { network } = fakeNetwork();
+  const busy = Object.assign(new CallHttpError(409, "Already in this call."), { body: { code: "already_in_call", options: ["add", "transfer"] } });
+  const { ends } = joinWith({ ...network, post: async () => Promise.reject(busy) }, { alreadyInCall: async () => null });
+  await tick();
+  assert.deepEqual(ends, [["left", null]]);
+});
+
+// The call screen (screens/Call.tsx) with a call that says how it is.
+const snap: { state: unknown; view: unknown; outputs: string[]; output: null; minimized: boolean } = { state: idle, view: null, outputs: [], output: null, minimized: false };
+let closedFailures = 0;
+stubs["/native/calls"] = {
+  broadcastAvailable: () => false,
+  calls: { subscribe: () => () => {}, snapshot: () => snap, closeFailure: () => void closedFailures++, setMinimized: () => {}, decline: () => {}, currentSession: () => null, callsSeen: true },
+  inPictureInPicture: () => false,
+  screenShareSupported: () => false,
+  setBroadcastPicker: () => {},
+  startPip: () => {},
+  streamUrl: () => null,
+  useCalls: () => snap,
+};
+stubs["react-native-svg"] = { default: "Svg", Circle: "Circle", Line: "Line", Path: "Path", Rect: "Rect" };
+Object.assign(stubs["react-native-safe-area-context"], { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) });
+
+// The part of the call screen with this name, shown by itself.
+const part = (screen: { elements: () => { type: unknown; props: Record<string, unknown> }[] }, name: string) => {
+  const found = screen.elements().find((each) => (each.type as { name?: string }).name === name);
+  assert.ok(found, name);
+  return show(found.type, found.props);
+};
+
+test("a call that failed says why until it is closed, by its button or Android's back", () => {
+  const { CallScreen, useCallScreen } = load("../src/screens/Call.tsx") as { CallScreen: unknown; useCallScreen: () => boolean };
+  const failed = (error: string) => {
+    Object.assign(snap, { state: { phase: "ended", reason: "failed", error, context: null, key: "k", at: 1 }, view: null });
+    assert.equal(useCallScreen(), true);
+    return show(CallScreen, { open: true, onDismiss: () => {} });
+  };
+  phone.said = [];
+  const refused = part(failed("Only people who can comment here may start a call."), "Failure");
+  assert.deepEqual(refused.texts(), ["The call could not be joined.", "Only people who can comment here may start a call."]);
+  assert.deepEqual(phone.said, ["The call could not be joined. Only people who can comment here may start a call."]);
+  refused.button("Close")!.onPress();
+  assert.equal(closedFailures, 1);
+  assert.deepEqual(part(failed("signedOut"), "Failure").texts(), ["Sign in to Flowplan again to join calls."]);
+  const technical = failed("callError");
+  assert.deepEqual(part(technical, "Failure").texts(), ["The call could not be joined."]);
+  (technical.find("Modal").onRequestClose as () => void)();
+  assert.equal(closedFailures, 2);
+  // Nothing takes it away by itself.
+  assert.match(readFileSync(join(import.meta.dirname, "..", "src/native/calls.ts"), "utf8"), /if \(nextState\.reason !== "failed"\) setTimeout\(/);
+});
+
+test("in the call: a refused microphone or camera is said in the app's words, with the way to the system settings", async () => {
+  const { network } = fakeNetwork();
+  const { session } = joinWith(network, { micOnJoin: false });
+  await tick();
+  const { CallScreen } = load("../src/screens/Call.tsx");
+  const inCall = (error: string | null) => {
+    Object.assign(snap, { state: { phase: "active", context: { kind: "direct", id: DM }, callId: CALL, from: "page", since: 1, key: "k", waiting: null }, view: { ...session.snapshot(), error } });
+    return part(show(CallScreen, { open: true, onDismiss: () => {} }), "InCall");
+  };
+  for (const [error, text] of [
+    ["micDenied", "Flowplan may not use the microphone. Allow it in the system settings."],
+    ["cameraDenied", "Flowplan may not use the camera. Allow it in the system settings."],
+  ]) {
+    phone.said = [];
+    const screen = inCall(error);
+    assert.ok(screen.texts().includes(text));
+    assert.deepEqual(phone.said, [text]);
+    const before = phone.settingsOpened;
+    screen.button("Open system settings")!.onPress();
+    assert.equal(phone.settingsOpened, before + 1);
+  }
+  const technical = inCall("callError");
+  assert.ok(technical.texts().includes("That did not work. Try again."));
+  assert.equal(technical.button("Open system settings"), undefined);
+  assert.equal(inCall(null).texts().some((text) => text.includes("did not work")), false);
 });
