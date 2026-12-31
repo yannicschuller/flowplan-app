@@ -320,6 +320,22 @@ test("fastlane registers the watch's App IDs and profiles; the simulator build h
   assert.ok(!read("package.json").includes("-sdk iphonesimulator"));
 });
 
+// The body of one of the model's functions.
+const modelBody = (name: string) => {
+  const model = read("plugins/watch/app/WatchModel.swift");
+  const start = model.indexOf(`func ${name}(`);
+  assert.ok(start >= 0, name);
+  return model.slice(start, model.indexOf("\n  }\n", start));
+};
+
+test("a refresh without a connection does not end the watch's background refreshes", () => {
+  // Planned before the first way out: no profile yet, no answer, an answer it cannot read.
+  const load = modelBody("load").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("//"));
+  assert.equal(load[1], "FWBackground.schedule()");
+  const app = read("plugins/watch/app/FlowplanWatchApp.swift");
+  assert.match(app, /\.backgroundTask\(\.appRefresh\(FWBackground\.task\)\) \{\s*await FWModel\.shared\.refresh\(\)/);
+});
+
 test("the watch says saved or sent only once the instance took it, else what it waits for or why it was refused", () => {
   const model = read("plugins/watch/app/WatchModel.swift");
   const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("/// Sends the queue."));

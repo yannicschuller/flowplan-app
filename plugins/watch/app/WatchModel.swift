@@ -100,6 +100,10 @@ final class FWModel: ObservableObject {
   }
 
   private func load() async {
+    // Before anything that can fail or take long: a night out of reach, or
+    // watchOS stopping the app while it waits, must not end the refreshes.
+    // A later plan replaces this one.
+    FWBackground.schedule()
     guard let id = profileId else { return }
     loading = true
     defer { loading = false }
@@ -150,7 +154,6 @@ final class FWModel: ObservableObject {
       notice = Self.message(answer)
     }
     WidgetCenter.shared.reloadAllTimelines()
-    FWBackground.schedule()
   }
 
   private func apply(_ next: FWSnapshot) {
