@@ -5,17 +5,20 @@ import Foundation
 // Action Button → Shortcut) on the watch: a new task, a note into the
 // inbox, start and stop the timer, focus, tick off the next task. They run
 // in the watch app and go through its queue like a tap (WatchModel.swift):
-// saved at once, sent through the iPhone or straight to the instance.
+// kept at once, sent through the iPhone or straight to the instance. They
+// say that it is done only when the instance took it (`answer` below).
 // The phrases are in AppShortcuts.strings (plugins/with-watch.js).
 
 enum FWIntentError: Error, CustomLocalizedStringResourceConvertible {
   case notConnected
   case nothing(String)
+  // Why the instance did not take it.
+  case refused(String)
 
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .notConnected: return "Connect the watch in Flowplan on your iPhone first."
-    case .nothing(let message): return "\(message)"
+    case .nothing(let message), .refused(let message): return "\(message)"
     }
   }
 }
@@ -26,6 +29,20 @@ private func connectedModel() throws -> FWModel {
   model.reload()
   guard model.profileId != nil, model.link != .notPaired || model.snapshot != nil else { throw FWIntentError.notConnected }
   return model
+}
+
+/// What Siri says of what was just queued, as the app's own screens do
+/// (FWOutcomeLine): `dialog` once the instance took it, that it will be sent
+/// when no answer came in a few seconds, its reason as an error when it was
+/// refused.
+@MainActor
+private func answer(_ clientId: String?, dialog: IntentDialog) async throws -> IntentDialog {
+  guard let clientId else { throw FWIntentError.notConnected }
+  switch await FWModel.shared.settled(clientId) {
+  case .done: return dialog
+  case .waiting: return "Will be sent when connected."
+  case .refused(let reason): throw FWIntentError.refused(reason)
+  }
 }
 
 struct FWNewTaskIntent: AppIntent {
@@ -42,8 +59,8 @@ struct FWNewTaskIntent: AppIntent {
     let model = try connectedModel()
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if clean.isEmpty { throw $text.needsValueError("What's the task?") }
-    model.capture(clean, target: "task")
-    return .result(dialog: "Task saved")
+    let said = try await answer(model.capture(clean, target: "task"), dialog: "Task saved")
+    return .result(dialog: said)
   }
 }
 
@@ -61,8 +78,8 @@ struct FWCaptureIntent: AppIntent {
     let model = try connectedModel()
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if clean.isEmpty { throw $text.needsValueError("What should the note say?") }
-    model.capture(clean, target: "inbox")
-    return .result(dialog: "Saved to the inbox")
+    let said = try await answer(model.capture(clean, target: "inbox"), dialog: "Saved to the inbox")
+    return .result(dialog: said)
   }
 }
 
@@ -75,8 +92,9 @@ struct FWTickNextTaskIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let model = try connectedModel()
-    guard let task = model.doneNext() else { throw FWIntentError.nothing(L("Nothing due today.")) }
-    return .result(dialog: "Done: \(task.title ?? "")")
+    guard let next = model.doneNext() else { throw FWIntentError.nothing(L("Nothing due today.")) }
+    let said = try await answer(next.clientId, dialog: "Done: \(next.task.title ?? "")")
+    return .result(dialog: said)
   }
 }
 
@@ -91,8 +109,8 @@ struct FWStartTimerIntent: AppIntent {
     let model = try connectedModel()
     if model.snapshot?.timer != nil { return .result(dialog: "The timer is running") }
     guard let recent = model.snapshot?.recentTimers?.first else { throw FWIntentError.nothing(L("Start a timer in Flowplan once; it shows up here.")) }
-    model.startTimer(recent)
-    return .result(dialog: "Timer started: \(recent.title ?? "")")
+    let said = try await answer(model.startTimer(recent), dialog: "Timer started: \(recent.title ?? "")")
+    return .result(dialog: said)
   }
 }
 
@@ -106,8 +124,8 @@ struct FWStopTimerIntent: AppIntent {
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let model = try connectedModel()
     guard model.snapshot?.timer != nil else { throw FWIntentError.nothing(L("No timer is running.")) }
-    model.stopTimer()
-    return .result(dialog: "Timer stopped")
+    let said = try await answer(model.stopTimer(), dialog: "Timer stopped")
+    return .result(dialog: said)
   }
 }
 
@@ -123,8 +141,8 @@ struct FWStartFocusIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let model = try connectedModel()
-    model.startFocus(minutes: minutes)
-    return .result(dialog: "Focus started")
+    let said = try await answer(model.startFocus(minutes: minutes), dialog: "Focus started")
+    return .result(dialog: said)
   }
 }
 

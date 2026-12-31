@@ -359,6 +359,18 @@ test("iOS: widget push, profile and colours are wired into the extension", () =>
   assert.equal(entry[1].apsEnvironment, "production");
 });
 
+test("Android: the window of a widget's settings makes room for the keyboard as the app's does", () => {
+  const { resizeSettings } = require("../plugins/with-android-widget-sizes") as { resizeSettings: (manifest: unknown) => unknown };
+  const manifest = (...names: string[]) => ({ manifest: { application: [{ activity: names.map((name) => ({ $: { "android:name": name } as Record<string, string> })) }] } });
+  const own = manifest(".MainActivity", ".WidgetConfigurationActivity");
+  resizeSettings(own);
+  assert.deepEqual(own.manifest.application[0].activity.map((each) => each.$["android:windowSoftInputMode"]), [undefined, "adjustResize"]);
+  assert.throws(() => resizeSettings(manifest(".MainActivity")), /WidgetConfigurationActivity is missing/);
+  // The plugin does so while the project is made.
+  const { mods } = require("../plugins/with-android-widget-sizes")({ name: "x", slug: "x" }, {}) as { mods: { android: Record<string, unknown> } };
+  assert.ok(mods.android.manifest);
+});
+
 test("Android: widgets can be made small, previews in the picker, added from the app", () => {
   const sizes = require("../plugins/with-android-widget-sizes") as { patch: (xml: string, size: { minResizeWidth?: string; minResizeHeight?: string }) => string };
   const xml = '<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n    android:minWidth="250dp">\n</appwidget-provider>\n';

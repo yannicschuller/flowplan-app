@@ -42,6 +42,8 @@ final class FWModel: ObservableObject {
   @Published var notice: String?
   // Why the instance refused an action (its clientId), for the screen it came from.
   @Published private var refusals: [String: String] = [:]
+  // The actions the instance took (their clientIds).
+  @Published private var taken: Set<String> = []
 
   private var observer: NSObjectProtocol?
   private var refreshing: Task<Void, Never>?
@@ -187,11 +189,26 @@ final class FWModel: ObservableObject {
     return action.clientId
   }
 
-  /// Taken by the instance only once it left the queue without a refusal.
+  /// Done only once the instance said that it took it. It waits in the queue
+  /// of the profile it was written for, also when another one is shown by
+  /// now. In neither: the iPhone disconnected that profile meanwhile and its
+  /// queue went with it (FWConnector), so it will never be sent.
   func outcome(_ clientId: String) -> FWOutcome {
+    if taken.contains(clientId) { return .done }
     if let reason = refusals[clientId] { return .refused(reason) }
-    let waits = profileId.map { FWQueue.all($0).contains { $0.clientId == clientId } } ?? false
-    return waits ? .waiting : .done
+    let waits = profiles.map(\.id).contains { FWQueue.all($0).contains { $0.clientId == clientId } }
+    return waits ? .waiting : .refused(L("Connect the watch in Flowplan on your iPhone first."))
+  }
+
+  /// `outcome` as soon as the instance has answered, at the latest after a
+  /// few seconds: Siri wants an answer (WatchIntents.swift). What still
+  /// waits then is sent later.
+  func settled(_ clientId: String, within seconds: TimeInterval = 5) async -> FWOutcome {
+    let end = Date().addingTimeInterval(seconds)
+    while case .waiting = outcome(clientId), Date() < end, !Task.isCancelled {
+      try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+    return outcome(clientId)
   }
 
   /// Sends the queue. One send at a time; a caller that comes while one
@@ -199,10 +216,15 @@ final class FWModel: ObservableObject {
   /// for after flush() never predates an action of this watch.
   func flush() async {
     while let running = flushing { await running.value }
-    let task = Task { await self.send() }
+    // The send ends the wait itself: whoever waits for it may go on before
+    // the one who started it, and would ask a finished send again and again
+    // without giving the main actor back.
+    let task = Task {
+      await self.send()
+      self.flushing = nil
+    }
     flushing = task
     await task.value
-    flushing = nil
   }
 
   private func send() async {
@@ -259,6 +281,7 @@ final class FWModel: ObservableObject {
         guard let clientId = result["clientId"] as? String else { continue }
         let ok = (result["ok"] as? Bool) == true
         let status = (result["status"] as? Int) ?? (ok ? 200 : 0)
+        if ok { taken.insert(clientId) }
         if ok || Self.isFinal(status) { settled.insert(clientId) }
         if !ok {
           failed = true
@@ -278,9 +301,12 @@ final class FWModel: ObservableObject {
   }
 
   // MARK: What the screens do
+  // Those Siri has too return the action's clientId, for its answer
+  // (WatchIntents.swift).
 
-  func done(_ task: FWTask) {
-    perform(.make("task.done", ["task": task.id])) { snapshot in
+  @discardableResult
+  func done(_ task: FWTask) -> String? {
+    return perform(.make("task.done", ["task": task.id])) { snapshot in
       snapshot.tasks?.items?.removeAll { $0.id == task.id }
       let overdue = snapshot.tasks?.overdue ?? 1, dueToday = snapshot.tasks?.dueToday ?? 1
       if task.group == "overdue" { snapshot.tasks?.overdue = max(0, overdue - 1) }
@@ -298,12 +324,10 @@ final class FWModel: ObservableObject {
     }
   }
 
-  /// The next task of today ticked off (Siri, Action button, Double Tap).
-  @discardableResult
-  func doneNext() -> FWTask? {
-    guard let task = snapshot?.nextTask, task.canEdit != false else { return nil }
-    done(task)
-    return task
+  /// The next task of today ticked off (Siri, Action button).
+  func doneNext() -> (task: FWTask, clientId: String)? {
+    guard let task = snapshot?.nextTask, task.canEdit != false, let clientId = done(task) else { return nil }
+    return (task: task, clientId: clientId)
   }
 
   /// "inbox" or "task"; a task reads "tomorrow 3pm" and #tags.
@@ -322,22 +346,26 @@ final class FWModel: ObservableObject {
     perform(.make("capture", fields, audio: file.lastPathComponent))
   }
 
-  func startTimer(_ recent: FWRecentTimer) {
-    perform(.make("timer.start", ["pageId": recent.pageId, "rowId": recent.rowId, "fieldId": recent.fieldId])) { snapshot in
+  @discardableResult
+  func startTimer(_ recent: FWRecentTimer) -> String? {
+    return perform(.make("timer.start", ["pageId": recent.pageId, "rowId": recent.rowId, "fieldId": recent.fieldId])) { snapshot in
       snapshot.timer = FWTimer(start: Date().timeIntervalSince1970 * 1000, pageId: recent.pageId, rowId: recent.rowId, fieldId: recent.fieldId, title: recent.title, database: recent.database, url: nil)
     }
   }
 
-  func stopTimer() {
-    perform(.make("timer.stop")) { snapshot in snapshot.timer = nil }
+  @discardableResult
+  func stopTimer() -> String? {
+    return perform(.make("timer.stop")) { snapshot in snapshot.timer = nil }
   }
 
-  func startFocus(minutes: Int, breakMinutes: Int = 5) {
+  @discardableResult
+  func startFocus(minutes: Int, breakMinutes: Int = 5) -> String? {
     let now = Date().timeIntervalSince1970 * 1000
     let focus = FWFocus(phase: "focus", startedAt: now, focusEndsAt: now + Double(minutes) * 60_000, breakEndsAt: now + Double(minutes + breakMinutes) * 60_000)
     FWFocusAlerts.ask()
-    perform(.make("focus.start", ["minutes": minutes, "breakMinutes": breakMinutes])) { snapshot in snapshot.focus = focus }
+    let clientId = perform(.make("focus.start", ["minutes": minutes, "breakMinutes": breakMinutes])) { snapshot in snapshot.focus = focus }
     FWFocusAlerts.schedule(focus)
+    return clientId
   }
 
   func stopFocus() {

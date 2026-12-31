@@ -48,7 +48,21 @@ const alerts: { title: string; buttons: { text: string; onPress?: () => unknown 
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
 // Its state is read anew each time: a stub that is replaced after the first
 // screen was loaded reaches no screen.
-export const phone = { os: "ios" as "ios" | "android", scheme: "light" as "light" | "dark", height: 844, keyboard: 0, settingsOpened: 0, deleted: [] as string[], said: [] as string[] };
+export const phone = {
+  os: "ios" as "ios" | "android",
+  scheme: "light" as "light" | "dark",
+  height: 844,
+  keyboard: 0,
+  settingsOpened: 0,
+  deleted: [] as string[],
+  said: [] as string[],
+  // The on-screen keyboard opens (its height) or closes (0).
+  showKeyboard(height: number) {
+    phone.keyboard = height;
+    for (const [name, heard] of keyboards) if (name === (height ? "keyboardDidShow" : "keyboardDidHide")) heard({ endCoordinates: { height } });
+  },
+};
+const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
   react: { ...react, default: react },
@@ -58,6 +72,15 @@ export const stubs: Record<string, Record<string, unknown>> = {
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
     AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
+    Keyboard: {
+      addListener(name: string, heard: (event: unknown) => void) {
+        const own: [string, (event: unknown) => void] = [name, heard];
+        keyboards.add(own);
+        // Open already as a screen starts to listen, if it has a height.
+        if (name === "keyboardDidShow" && phone.keyboard) heard({ endCoordinates: { height: phone.keyboard } });
+        return { remove: () => void keyboards.delete(own) };
+      },
+    },
     Linking: { openSettings: async () => void phone.settingsOpened++ },
     Platform: {
       get OS() {
@@ -69,13 +92,6 @@ export const stubs: Record<string, Record<string, unknown>> = {
     findNodeHandle: () => null,
     useColorScheme: () => phone.scheme,
     useWindowDimensions: () => ({ width: 390, height: phone.height }),
-    // The keyboard opens as a screen starts to listen, if it has a height.
-    Keyboard: {
-      addListener: (event: string, listener: (event: object) => void) => {
-        if (event === "keyboardDidShow" && phone.keyboard) listener({ endCoordinates: { height: phone.keyboard } });
-        return { remove: () => {} };
-      },
-    },
   },
   "expo-status-bar": { StatusBar: "StatusBar" },
   "react-native-safe-area-context": {},

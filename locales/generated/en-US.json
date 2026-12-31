@@ -4,6 +4,7 @@
   "widgetsText": "Each widget shows one thing and has its own settings (long press → edit), profile and colors among them: tasks to check off, today, next appointment, favorites, continue reading, counters, key figure, deadline, journal and habits, time, mentions, forms, quick capture. They update in the background. Administrators also get the state, live numbers and storage of the instance.",
   "widgetsAddText": "Put a widget straight on your home screen. You change its settings, profile and colors there later with a long press.",
   "favoritesEmpty": "No favorites yet",
+  "configFull": "At most {max}. Uncheck one first.",
   "configColor": "Colors",
   "colorProfile": "Profile color",
   "scanText": "The camera finds the pages by itself. Flowplan recognizes the text and saves everything as a searchable PDF.",

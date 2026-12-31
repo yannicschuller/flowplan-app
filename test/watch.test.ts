@@ -325,11 +325,19 @@ test("the watch says saved or sent only once the instance took it, else what it 
   const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("/// Sends the queue."));
   assert.match(outcome, /if let reason = refusals\[clientId\] \{ return \.refused\(reason\) \}/);
   assert.match(outcome, /FWQueue\.all\(\$0\)\.contains \{ \$0\.clientId == clientId \}/);
+  // Out of the queue is not taken: the iPhone may disconnect the profile
+  // meanwhile, and its queue goes with it. Only the instance's "ok" counts.
+  assert.match(outcome, /if taken\.contains\(clientId\) \{ return \.done \}/);
+  assert.equal(outcome.split(".done").length, 2, "nothing else is done");
+  assert.match(outcome, /return waits \? \.waiting : \.refused\(L\("Connect the watch in Flowplan on your iPhone first\."\)\)/);
+  assert.match(read("plugins/watch/app/WatchConnector.swift"), /func forget\(_ profile: String\) \{[^}]*FWQueue\.clear\(profile\)/);
   // Both ways out of the queue without the instance taking it leave a reason, before the action goes.
   const send = model.slice(model.indexOf("private func send("), model.indexOf("// MARK: ", model.indexOf("private func send(")));
   assert.ok(send.indexOf("refusals[action.clientId] = Self.message(answer)") < send.indexOf("FWQueue.remove(Set(batch.map"));
   assert.match(send, /if Self\.isFinal\(status\) \{ refusals\[clientId\] = error \?\? /);
   assert.ok(send.indexOf("refusals[clientId] = ") < send.indexOf("FWQueue.remove(settled"));
+  assert.match(send, /let ok = \(result\["ok"\] as\? Bool\) == true\n[^\n]*\n\s*if ok \{ taken\.insert\(clientId\) \}/);
+  assert.equal(model.split("taken.insert(").length, 2);
   // The screens show what the model says, for what was saved then, and until the next text.
   const capture = read("plugins/watch/app/WatchCaptureView.swift");
   assert.match(capture, /FWOutcomeLine\(clientId: saved, done: savedAs == "task" \? L\("Task saved\."\) : L\("Saved to the inbox\."\)\)/);
@@ -339,6 +347,47 @@ test("the watch says saved or sent only once the instance took it, else what it 
     ["WatchChatView", "sent = nil"],
   ])
     assert.match(read(`plugins/watch/app/${file}.swift`), new RegExp(`\\.onChange\\(of: text\\) \\{ _, now in\\s*if !now\\.isEmpty \\{ ${line} \\}`));
+});
+
+test("Siri on the watch waits a few seconds for the instance and says done only then, else that it will be sent or why it was refused", () => {
+  const intents = read("plugins/watch/app/WatchIntents.swift");
+  const model = read("plugins/watch/app/WatchModel.swift");
+  // A second caller of flush() (the iPhone comes near while Siri's task is
+  // sent) waits for the first one's send. That one ends the wait itself, still
+  // on the main actor: cleared after "await task.value", the second could go
+  // on first and ask the finished send without end, and Siri never answered.
+  const flush = model.slice(model.indexOf("func flush()"), model.indexOf("private func send("));
+  assert.match(flush, /while let running = flushing \{ await running\.value \}/);
+  assert.match(flush, /let task = Task \{\s*await self\.send\(\)\s*self\.flushing = nil\s*\}\s*flushing = task\s*await task\.value\s*\}/);
+  // The same source as the screens, asked for a few seconds: Siri gives an intent up after some more.
+  const settled = model.slice(model.indexOf("func settled("), model.indexOf("/// Sends the queue."));
+  const seconds = Number(/within seconds: TimeInterval = (\d+)\) async -> FWOutcome/.exec(settled)?.[1]);
+  assert.ok(seconds >= 2 && seconds <= 8, String(seconds));
+  assert.match(settled, /while case \.waiting = outcome\(clientId\), Date\(\) < end, !Task\.isCancelled \{\s*try\? await Task\.sleep\(/);
+  assert.match(settled, /\}\s*return outcome\(clientId\)\s*\}/);
+  // A start by Siri may bring another profile from the phone meanwhile: what
+  // waits in the first one's queue is not "done".
+  const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("func settled("));
+  assert.match(outcome, /profiles\.map\(\\\.id\)\.contains \{/);
+  assert.doesNotMatch(outcome, /profileId/);
+
+  const answer = intents.slice(intents.indexOf("private func answer("), intents.indexOf("struct FWNewTaskIntent"));
+  assert.match(answer, /switch await FWModel\.shared\.settled\(clientId\) \{/);
+  assert.match(answer, /case \.done: return dialog\n/);
+  assert.match(answer, /case \.waiting: return "Will be sent when connected\."\n/);
+  assert.match(answer, /case \.refused\(let reason\): throw FWIntentError\.refused\(reason\)\n/);
+  assert.match(intents, /case \.nothing\(let message\), \.refused\(let message\): return "\\\(message\)"/);
+  // Everything that is queued is answered so, and nothing else says it is done.
+  const actions = ["capture(clean, target: \"task\")", "capture(clean, target: \"inbox\")", "doneNext()", "startTimer(recent)", "stopTimer()", "startFocus(minutes: minutes)"];
+  const performs = intents.split("func perform()").slice(1);
+  assert.equal(performs.length, actions.length);
+  for (const [at, action] of actions.entries()) {
+    const body = performs[at];
+    assert.ok(body.includes(`model.${action}`), action);
+    assert.match(body, /let said = try await answer\((?:model\.|next\.clientId)[^\n]*, dialog: "[^\n]*"\)\n\s*return \.result\(dialog: said\)/, action);
+  }
+  assert.deepEqual([...intents.matchAll(/\.result\(dialog: ([^\n]*)\)/g)].map((each) => each[1]).filter((dialog) => dialog !== "said"), ['"The timer is running"']);
+  for (const action of ["done(_ task: FWTask)", "startTimer(_ recent: FWRecentTimer)", "stopTimer()", "startFocus(minutes: Int, breakMinutes: Int = 5)"]) assert.ok(model.includes(`@discardableResult\n  func ${action} -> String? {`), action);
 });
 
 test("the watch: a recording that cannot start says so; what goes on on the iPhone says how", () => {
