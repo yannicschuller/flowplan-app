@@ -137,6 +137,8 @@
   "mailNoSubject": "Notification body for a new mail without a subject.",
   "mailMore": "Notification for more new mails than shown one by one; {count} is the number.",
   "mailUnknownSender": "Notification title for a new mail whose sender is not known.",
+  "captureMore": "Below a list of pages and databases that shows only the first matches; {n} is how many are left.",
   "biometricsAndroid": "Android's ways to unlock, put into appLockText as {method}; \"screen lock\" is Android's own word. iPhone and iPad: biometrics.",
+  "recordStopped": "Read by the screen reader once a voice note's recording has ended.",
   "callMuted": "Read by the screen reader after a person's name in a call: the microphone is off."
 }

@@ -56,11 +56,11 @@ import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
 import { systemScreen } from "../native/sheets";
-import { Button, SheetBody, styles, useAndroidKeyboard, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
-import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
+import { captureEntries, captureTargets, entrySearch, matchingTargets, MAX_TARGETS, NO_ENTRIES, searchSettled, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
 import { store } from "../store";
@@ -391,6 +391,14 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
 
   const applies = (kind === "note" || kind === "task") && shorthandApplies(kind, target?.kind);
   const chips = useMemo(() => (applies ? draftChips(draft, localDay(), locale()) : []), [applies, draft]);
+  const shorthand = chips.length ? `${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}` : "";
+  // Said when they appear: what the instance read from the title, the message,
+  // the captures waiting and the start of a recording (its end is the message
+  // "Uploading").
+  useAnnounced(request && shorthand);
+  useAnnounced(request && message);
+  useAnnounced(request && !!waiting.length && t("captureWaiting", { n: waiting.length }));
+  useAnnounced(request && !!recordingSince && t("recording"));
   // Existing entries, a moment after the last keystroke in the open list.
   const entries = useMemo(
     () =>
@@ -408,6 +416,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     return entries.stop;
   }, [entries, listOpen, query]);
   const shown = useMemo(() => targetMatches(choices ?? [], found, query), [choices, found, query]);
+  const left = useMemo(() => matchingTargets(choices ?? [], query).length - MAX_TARGETS, [choices, query]);
   const choose = (choice: Choice | CaptureEntry) => {
     const next = placeOf(choice);
     // "Save elsewhere" for a refused capture: it waits again, and goes.
@@ -695,7 +704,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
 
   // "Save to": the targets with a search (also for "Save elsewhere").
   const targetList = (current: Target | null) => (
-    <View style={{ marginTop: 10 }}>
+    <View style={{ marginTop: 10, marginBottom: 12 }}>
       <Reveal.Provider value={inTargets}>
         {/* Opened by itself: first the list, without the keyboard over it. */}
         <SearchField value={query} onChangeText={setQuery} label={t("scanSearch")} placeholder={t("scanSearch")} autoFocus={!choosing || !!moving} hits={shown} />
@@ -719,10 +728,12 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                 </Text>
               ) : null}
             </View>
-            {sameTarget(current, choice) ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+            {sameTarget(current, choice) ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
           </Pressable>
         ))}
       </View>
+      {left > 0 ? <ListNote text={t("captureMore", { n: left })} /> : null}
+      {shown.length || !searchSettled(found, query) ? null : <ListNote said text={t(found.failed ? "widgetOffline" : "captureNothingFound")} />}
     </View>
   );
 
@@ -741,7 +752,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
           {/* Above the keyboard, whatever is scrolled. */}
           {message ? (
             <View style={{ marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: good ? p.brand : p.line, backgroundColor: p.card }}>
-              <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLabel={message}>
                 {good ? `✓ ${message}` : message}
               </Text>
               {detail && !busy ? (
@@ -780,7 +791,8 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                   accessibilityRole="button"
                   accessibilityState={{ expanded: picking, disabled: !choices?.length }}
                   accessibilityHint={choices?.length ? t("captureChooseTarget") : undefined}
-                  hitSlop={8}
+                  accessibilityLabel={`${t("configTarget")}: ${target?.name ?? "–"}`}
+                  style={{ minHeight: 44, justifyContent: "center" }}
                 >
                   <Text style={[styles.small, { color: choices?.length ? p.brand : p.muted }]}>{`${t("configTarget")}: ${target?.name ?? "–"}${choices?.length ? (picking ? " ▴" : " ▾") : ""}`}</Text>
                 </Pressable>
@@ -795,12 +807,12 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                     placeholder={t("captureTitleField")}
                     placeholderTextColor={p.muted}
                     autoFocus={knowsTarget}
-                    style={[...input, { marginTop: 18 }]}
+                    style={[...input, { marginTop: 6 }]}
                     accessibilityLabel={t("captureTitleField")}
                     returnKeyType="next"
                   />
                   {chips.length ? (
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={`${t("captureShorthand")}: ${chips.map((chip) => chip.spoken ?? chip.label).join(", ")}`} accessibilityLiveRegion="polite">
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }} accessible accessibilityLabel={shorthand}>
                       {chips.map((chip, index) => (
                         <View key={`${chip.kind}-${index}`} style={{ borderRadius: 999, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, paddingHorizontal: 10, paddingVertical: 4 }}>
                           <Text style={[styles.small, { color: p.text }]}>{chip.label}</Text>
@@ -827,7 +839,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
               ) : null}
               {mode === "voice" ? (
                 <View style={{ alignItems: "center", marginTop: 32 }}>
-                  <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
+                  <Text style={{ fontSize: 44, fontWeight: "700", color: recordingSince ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }}>
                     {recordingSince ? <Elapsed since={recordingSince} /> : "0:00"}
                   </Text>
                   <Button
@@ -847,9 +859,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
               ) : null}
               {waiting.length ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
-                  <Text style={[styles.small, { color: p.muted, flex: 1 }]} accessibilityLiveRegion="polite">
-                    {t("captureWaiting", { n: waiting.length })}
-                  </Text>
+                  <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
                   <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
                 </View>
               ) : null}

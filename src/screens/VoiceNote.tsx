@@ -14,7 +14,7 @@ import { getLocales } from "expo-localization";
 import { onDeviceSpeechLanguage, transcribeOnDevice } from "../../modules/flowplan-speech/src";
 import { t } from "../i18n";
 import { voiceScripts, voiceStamp, wordsToSegments, type VoiceRequest, type VoiceResult, type VoiceTranscript } from "../voice-bridge";
-import { Button, SheetBody, styles, usePalette } from "../ui";
+import { Button, SheetBody, styles, useAnnounced, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 
@@ -163,6 +163,9 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
   };
 
   const recording = phase === "recording";
+  // Said once at its start and end, not with every second of the clock.
+  useAnnounced(request && (recording ? t("recording") : phase === "recorded" ? t("recordStopped") : null));
+  useAnnounced(request && message);
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
@@ -174,7 +177,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
             <Button title={t("cancel")} kind="secondary" disabled={phase === "working"} onPress={close} />
           </View>
           <View style={{ alignItems: "center", marginTop: 32 }}>
-            <Text style={{ fontSize: 44, fontWeight: "700", color: recording ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
+            <Text style={{ fontSize: 44, fontWeight: "700", color: recording ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }}>
               {recording ? <Elapsed since={since.current} /> : clock(phase === "idle" ? 0 : length)}
             </Text>
             <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{t("voiceLimit", { minutes: MAX_MINUTES })}</Text>
@@ -203,11 +206,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
               <Button title={t("voiceDiscard")} kind="secondary" disabled={phase === "working"} onPress={() => discard()} />
             </View>
           ) : null}
-          {message ? (
-            <Text style={[styles.text, { color: p.muted, marginTop: 20 }]} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
+          {message ? <Text style={[styles.text, { color: p.muted, marginTop: 20 }]}>{message}</Text> : null}
           {message === t("micDenied") ? <Button title={t("systemSettings")} kind="secondary" onPress={() => void Linking.openSettings()} style={{ marginTop: 12 }} /> : null}
         </ScrollView>
       </SheetBody>

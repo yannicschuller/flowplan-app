@@ -20,7 +20,7 @@ import { widgetData, widgetOptions } from "../widgets/api";
 import { captureTargets, filePageSpaces, saveFilePages } from "../capture";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { fileSize, hasContent, MAX_SHARE_FILES, saveShare, shareDraft, shareTargetPath, type ShareDraft } from "../android/share";
-import { Button, SheetBody, styles, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, useAnnounced, usePalette } from "../ui";
 import { draftKey, type DraftKey } from "../idempotency";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
@@ -124,10 +124,12 @@ export function ShareCapture({
 
   const chatTargets = useMemo<Target[]>(() => chats.map((c) => ({ id: c.id, name: c.label, detail: [t("shareChat"), c.workspace].filter(Boolean).join(" · "), kind: "chat" })), [chats]);
   const choices = useMemo(() => [...(draft.files.length ? [...targets, ...spaces] : targets), ...chatTargets], [targets, spaces, chatTargets, draft.files.length]);
-  const shown = useMemo(() => {
+  const hits = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return choices.filter((item) => !q || `${item.name} ${item.detail}`.toLowerCase().includes(q)).slice(0, 50);
+    return choices.filter((item) => !q || `${item.name} ${item.detail}`.toLowerCase().includes(q));
   }, [choices, query]);
+  const shown = hits.slice(0, 50);
+  useAnnounced(request && message);
   // A space without files left takes nothing: back to the inbox.
   useEffect(() => {
     if (target?.kind === "space" && !draft.files.length) setTarget(inbox);
@@ -245,6 +247,7 @@ export function ShareCapture({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${t("configTarget")}: ${target?.name ?? "–"}. ${t("shareChange")}`}
+            accessibilityState={{ expanded: picking && !done }}
             disabled={done || !choices.length}
             onPress={() => setPicking((value) => !value)}
             style={{ flexDirection: "row", alignItems: "center", backgroundColor: p.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, marginTop: 4 }}
@@ -284,7 +287,7 @@ export function ShareCapture({
                     }}
                     style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: index ? 1 : 0, borderColor: p.line }}
                   >
-                    <Text style={{ width: 26, color: p.muted }}>{item.kind === "database" ? "▦" : item.kind === "space" ? "▣" : item.kind === "chat" ? "💬" : "▤"}</Text>
+                    <Text aria-hidden style={{ width: 26, color: p.muted }}>{item.kind === "database" ? "▦" : item.kind === "space" ? "▣" : item.kind === "chat" ? "💬" : "▤"}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.text, { color: p.text }]} numberOfLines={1}>
                         {item.name || t("configDefault")}
@@ -295,10 +298,12 @@ export function ShareCapture({
                         </Text>
                       ) : null}
                     </View>
-                    {item.id === target?.id ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+                    {item.id === target?.id ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
                   </Pressable>
                 ))}
               </View>
+              {hits.length > shown.length ? <ListNote text={t("captureMore", { n: hits.length - shown.length })} /> : null}
+              {hits.length ? null : <ListNote said text={t("captureNothingFound")} />}
             </View>
           ) : null}
 
@@ -334,7 +339,7 @@ export function ShareCapture({
                 <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden", marginTop: 12 }}>
                   {draft.files.map((file, index) => (
                     <View key={`${file.uri}-${index}`} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 14, borderTopWidth: index ? 1 : 0, borderColor: p.line }}>
-                      <Text style={{ width: 26, color: p.muted }}>{file.type === "application/pdf" ? "📄" : "🖼"}</Text>
+                      <Text aria-hidden style={{ width: 26, color: p.muted }}>{file.type === "application/pdf" ? "📄" : "🖼"}</Text>
                       <Text style={[styles.text, { color: p.text, flex: 1 }]} numberOfLines={1}>
                         {file.name}
                       </Text>
@@ -371,11 +376,7 @@ export function ShareCapture({
             </>
           ) : null}
 
-          {message ? (
-            <Text style={[styles.text, { color: p.muted, marginTop: 18 }]} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
+          {message ? <Text style={[styles.text, { color: p.muted, marginTop: 18 }]}>{message}</Text> : null}
           {message && detail && !busy ? (
             <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
               {t("errorDetails", { detail })}

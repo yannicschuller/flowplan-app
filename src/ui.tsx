@@ -40,6 +40,14 @@ export function useAnnounced(text: string | null | undefined | false) {
   }, [text]);
 }
 
+// Below a list of hits, or in place of them: more than it shows, or none
+// (`said`: a screen reader hears it as it appears).
+export function ListNote({ text, said = false }: { text: string; said?: boolean }) {
+  const p = usePalette();
+  useAnnounced(said && text);
+  return <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]}>{text}</Text>;
+}
+
 export function Button({
   title,
   accessibilityLabel,

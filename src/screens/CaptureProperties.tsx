@@ -35,7 +35,7 @@ import {
   type Named,
   type TemplateChoice,
 } from "../capture-fields";
-import { styles, usePalette } from "../ui";
+import { ListNote, styles, useAnnounced, usePalette } from "../ui";
 
 // More than this gets a search, and a list shows at most as many as "Save to".
 const SEARCH_FROM = 9;
@@ -95,12 +95,9 @@ export function CaptureProperties({
   }, [targetId, retry]);
 
   const answer = found?.targetId === targetId ? found.offer : null;
-  const hint =
-    !answer && unreachable && database ? (
-      <Text style={[styles.small, { color: p.muted, marginTop: 12 }]} accessibilityLiveRegion="polite">
-        {t("capturePropertiesOffline")}
-      </Text>
-    ) : null;
+  const offline = !answer && unreachable && database && t("capturePropertiesOffline");
+  useAnnounced(offline);
+  const hint = offline ? <Text style={[styles.small, { color: p.muted, marginTop: 12 }]}>{offline}</Text> : null;
   // Without an answer only what a kept draft already has.
   if (!answer && !properties.length) return hint;
   const offer = answer ?? NO_OFFER;
@@ -231,6 +228,8 @@ function Toggle({ label, spoken, expanded, onPress }: { label: string; spoken: s
 function Value({ property, members, added, open, onToggle, onChange }: { property: CaptureProperty; members: Named[]; added: boolean; open: boolean; onToggle: () => void; onChange: (next: CaptureProperty) => void }) {
   const p = usePalette();
   const { field, value, titles } = property;
+  const invalid = numberInvalid(property);
+  useAnnounced(invalid && t("captureNumberInvalid"));
   if (field.type === "checkbox")
     return (
       <View style={{ alignItems: "flex-start" }}>
@@ -255,7 +254,6 @@ function Value({ property, members, added, open, onToggle, onChange }: { propert
     );
   }
   const number = field.type === "number";
-  const invalid = numberInvalid(property);
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -274,11 +272,7 @@ function Value({ property, members, added, open, onToggle, onChange }: { propert
         />
         {field.unit ? <Text style={[styles.small, { color: p.muted, marginLeft: 8 }]}>{field.unit}</Text> : null}
       </View>
-      {invalid ? (
-        <Text style={[styles.small, { color: p.error, marginBottom: 8 }]} accessibilityLiveRegion="polite">
-          {t("captureNumberInvalid")}
-        </Text>
-      ) : null}
+      {invalid ? <Text style={[styles.small, { color: p.error, marginBottom: 8 }]}>{t("captureNumberInvalid")}</Text> : null}
     </>
   );
 }
@@ -397,13 +391,8 @@ function Choices({ items, chosen, several = false, inset = false, onPick }: { it
 
 function Rows({ items, chosen, several, inset, onPick, empty }: { items: Named[]; chosen?: string[]; several: boolean; inset: boolean; onPick: (item: Named) => void; empty: string }) {
   const p = usePalette();
-  if (!items.length)
-    return (
-      <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]} accessibilityLiveRegion="polite">
-        {empty}
-      </Text>
-    );
-  return (
+  if (!items.length) return <ListNote said text={empty} />;
+  const list = (
     <View style={{ backgroundColor: inset ? p.background : p.card, borderRadius: 12, overflow: "hidden" }}>
       {items.slice(0, MAX_SHOWN).map((item, index) => {
         const checked = !!chosen?.includes(item.id);
@@ -418,11 +407,19 @@ function Rows({ items, chosen, several, inset, onPick, empty }: { items: Named[]
             <Text style={[styles.text, { color: p.text, flex: 1 }]} numberOfLines={2}>
               {item.title}
             </Text>
-            {checked ? <Text style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
+            {checked ? <Text aria-hidden style={{ color: p.brand, fontSize: 18 }}>✓</Text> : null}
           </Pressable>
         );
       })}
     </View>
+  );
+  return items.length > MAX_SHOWN ? (
+    <>
+      {list}
+      <ListNote text={t("captureMore", { n: items.length - MAX_SHOWN })} />
+    </>
+  ) : (
+    list
   );
 }
 

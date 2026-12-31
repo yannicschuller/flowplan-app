@@ -175,6 +175,45 @@ test("shared content: the title typed is still there after the app lock; the nex
   assert.equal(title(), "Another");
 });
 
+// A search without a hit, or with more hits than the list shows, says so.
+const notes = (screen: ReturnType<typeof show>) => screen.elements().filter((each) => (each.type as { name?: string }).name === "ListNote").map((each) => [each.props.text, !!each.props.said]);
+const NOTHING = [["Nothing found.", true]];
+
+test("searching a target: no empty box and no silent cut, in the share and the scan sheet", async (t) => {
+  const many = Array.from({ length: 70 }, (_, i) => ({ id: `0f8fad5b-d9cb-469f-a165-7086772895${String(i + 10)}`, name: `Place ${i}`, kind: "database" }));
+  PLACES.push(...(many as typeof PLACES));
+  t.after(() => void PLACES.splice(2));
+  const open = async (file: string, request: object) => {
+    const screen = show(load(`../src/screens/${file}.tsx`)[file], { request, registrations: 0, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+    await screen.settle();
+    return screen;
+  };
+  const target = (screen: ReturnType<typeof show>) => screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props;
+  const expanded = (screen: ReturnType<typeof show>) => (target(screen).accessibilityState as { expanded: boolean }).expanded;
+
+  const share = await open("ShareCapture", { kind: "share", content: { subject: "Page", text: "https://example.org", files: [], skipped: [] } });
+  assert.equal(expanded(share), false);
+  (target(share).onPress as () => void)();
+  await share.settle();
+  assert.equal(expanded(share), true);
+  assert.deepEqual(notes(share), [["22 more – type more to find them.", false]]);
+  await share.type("Search pages and databases", "nowhere");
+  assert.deepEqual(notes(share), NOTHING);
+
+  const scan = await open("Scan", {});
+  assert.deepEqual(notes(scan), [["12 more – type more to find them.", false]]);
+  await scan.type("Search for a page or database", "nowhere");
+  assert.deepEqual(notes(scan), NOTHING);
+});
+
+test("scanning: Cancel until something is saved", async () => {
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const screen = show(Scan, { request: {}, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  assert.ok(screen.button("Cancel"));
+  assert.equal(screen.button("Done"), undefined);
+});
+
 test("scanning: the target chosen stays after the app lock", async () => {
   const { Scan } = load("../src/screens/Scan.tsx");
   const request = {};

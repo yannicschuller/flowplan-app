@@ -8,6 +8,7 @@
   "target": "Guardar en",
   "inbox": "Bandeja de entrada",
   "search": "Busca una página o base de datos",
+  "nothingFound": "No se encontró nada.",
   "database": "Base de datos · nuevo registro",
   "page": "Página · nueva subpágina",
   "space": "Espacio · una página por archivo",

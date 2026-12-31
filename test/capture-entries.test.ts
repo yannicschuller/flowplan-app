@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { captureEntries, entrySearch, NO_ENTRIES, parseEntries, targetMatches, type CaptureEntry, type CaptureResult, type FoundEntries } from "../src/capture";
+import { captureEntries, entrySearch, NO_ENTRIES, parseEntries, searchSettled, targetMatches, type CaptureEntry, type CaptureResult, type FoundEntries } from "../src/capture";
 import { captureParse, parseRememberedTarget, sameTarget, serializeTarget, settledTarget, shorthandApplies } from "../src/capture-draft";
 import { CaptureQueue, entryRefused, outcomeOf, parseQueue, queuedRequest, serializeQueue, type QueuedCapture } from "../src/capture-queue";
 import { captureRequest, uploadCapture } from "../src/widgets/api";
@@ -112,7 +112,18 @@ test("an instance from before (404) is not asked again; another failure is", asy
     }
     assert.equal(asked, times, String(status));
     assert.ok(shown.every((found) => !found.entries.length));
+    // The search is over, with nothing found or without an answer.
+    assert.equal(searchSettled(shown.at(-1)!, "website"), true, String(status));
+    assert.equal(!!shown.at(-1)!.failed, status !== 404, String(status));
   }
+});
+
+test("nothing is called not found before the answer for the text is there", () => {
+  const found: FoundEntries = { query: "web", entries: [] };
+  assert.equal(searchSettled(found, " web "), true);
+  assert.equal(searchSettled(found, "webs"), false);
+  // Fewer than two characters: the instance is not asked.
+  assert.equal(searchSettled(NO_ENTRIES, "x"), true);
 });
 
 test("the requests carry the entry's rowId, and none for a page or database", async () => {

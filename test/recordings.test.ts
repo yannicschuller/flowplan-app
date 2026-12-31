@@ -151,6 +151,41 @@ test("discarded on closing: the recording stops, its file goes, the page hears i
   assert.match(empty.results.join(), /cancelled/);
 });
 
+test("a recording is said at its start and its end, not with every second", async () => {
+  phone.said = [];
+  const { screen } = voiceNote();
+  await screen.press("Start recording");
+  await screen.press("Stop recording");
+  assert.deepEqual(phone.said, ["Recording", "Recording stopped"]);
+  const memo = capture();
+  phone.said = [];
+  await memo.screen.settle();
+  assert.deepEqual(phone.said, ["Recording"]);
+  // Live regions would say the clock.
+  for (const each of [...screen.elements(), ...memo.screen.elements()]) assert.equal(each.props.accessibilityLiveRegion, undefined);
+  await memo.screen.press("Stop recording");
+  assert.equal(phone.said.at(-1), "Saved to Inbox");
+});
+
+test("quick capture: a target search without a hit says so once the instance has answered too", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { screen } = capture({ mode: "note", record: false });
+  await screen.settle();
+  (screen.elements().find((each) => each.props.accessibilityLabel === "Save to: Inbox")!.props.onPress as () => void)();
+  await screen.settle();
+  const named = (name: string) => screen.elements().filter((each) => (each.type as { name?: string }).name === name).map((each) => each.props);
+  const search = async (text: string) => {
+    (named("SearchField")[0].onChangeText as (text: string) => void)(text);
+    await screen.settle();
+  };
+  assert.deepEqual(named("ListNote"), []);
+  await search("nowhere");
+  assert.deepEqual(named("ListNote"), [], "still asking");
+  t.mock.timers.tick(1000);
+  await screen.settle();
+  assert.deepEqual(named("ListNote"), [{ said: true, text: "Nothing found." }]);
+});
+
 test("a finished voice note shows its length", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
   const { screen } = voiceNote();

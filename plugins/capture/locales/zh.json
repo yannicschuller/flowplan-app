@@ -8,6 +8,7 @@
   "target": "保存到",
   "inbox": "收件箱",
   "search": "搜索页面或数据库",
+  "nothingFound": "未找到任何内容。",
   "database": "数据库 · 新记录",
   "page": "页面 · 新子页面",
   "space": "空间 · 每个文件一个页面",

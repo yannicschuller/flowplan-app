@@ -19,8 +19,9 @@ final class FPSShareModel: ObservableObject {
   @Published var files: [FPSFile] = []
   @Published var targets: [FPSTarget] = []
   @Published var target: FPSTarget?
-  @Published var message = ""
-  @Published var notice = ""
+  // Below the form: VoiceOver says them as they appear.
+  @Published var message = "" { didSet { announce(message) } }
+  @Published var notice = "" { didSet { announce(notice) } }
   private var maxFiles = 10
   private var maxUploadMb: Double = 25
   private let session: FPSSession?
@@ -39,6 +40,7 @@ final class FPSShareModel: ObservableObject {
 
   func start(_ items: [NSExtensionItem]) async {
     guard let session = session, session.token != nil else {
+      message = FPSStrings.t("signIn")
       phase = .signedOut
       return
     }
@@ -109,7 +111,9 @@ final class FPSShareModel: ObservableObject {
       try await FPSAPI.save(session: session, target: target, title: cleanTitle, text: cleanText, link: link, files: files, key: key)
       phase = .saved
       UINotificationFeedbackGenerator().notificationOccurred(.success)
-      try? await Task.sleep(nanoseconds: 900_000_000)
+      announce(savedText)
+      // The sheet stays until VoiceOver has said it.
+      try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 3_000_000_000 : 900_000_000)
       done(true)
     } catch {
       phase = .ready
@@ -120,6 +124,14 @@ final class FPSShareModel: ObservableObject {
 
   func cancel() {
     done(false)
+  }
+
+  var savedText: String { FPSStrings.t("saved", ["target": target?.label ?? ""]) }
+
+  /// Queued: what VoiceOver is reading comes first.
+  private func announce(_ text: String) {
+    guard !text.isEmpty else { return }
+    UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: text, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
   }
 
   private func show(_ error: Error) {
@@ -191,7 +203,7 @@ struct FPSShareView: View {
         Image(systemName: "checkmark.circle.fill")
           .font(.system(size: 48))
           .foregroundStyle(.green)
-        Text(FPSStrings.t("saved", ["target": model.target?.label ?? ""]))
+        Text(model.savedText)
           .multilineTextAlignment(.center)
       }
       .padding(24)
@@ -318,12 +330,17 @@ struct FPSTargetList: View {
   }
 
   var body: some View {
-    List(shown) { target in
-      Button {
-        model.target = target
-        dismiss()
-      } label: {
-        FPSTargetRow(target: target, selected: model.target == target)
+    List {
+      ForEach(shown) { target in
+        Button {
+          model.target = target
+          dismiss()
+        } label: {
+          FPSTargetRow(target: target, selected: model.target == target)
+        }
+      }
+      if shown.isEmpty {
+        Text(FPSStrings.t("nothingFound")).foregroundStyle(.secondary)
       }
     }
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: FPSStrings.t("search"))

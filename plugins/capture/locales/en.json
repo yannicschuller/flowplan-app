@@ -8,6 +8,7 @@
   "target": "Save to",
   "inbox": "Inbox",
   "search": "Search for a page or database",
+  "nothingFound": "Nothing found.",
   "database": "Database · new record",
   "page": "Page · new sub page",
   "space": "Space · a page per file",
