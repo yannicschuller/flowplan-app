@@ -10,8 +10,8 @@
 // Live Activities and links from outside belong to it (App.tsx → Root). The
 // others show a page of the active profile's instance
 // (screens/PageWindow.tsx). When the main window is closed, the next one
-// takes over. Profiles and the app lock are shared by all windows
-// (useSharedState).
+// takes over. Profiles (useSharedState) and the app lock (app-lock.ts) are
+// shared by all windows.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 export type WindowProps = {
@@ -86,7 +86,7 @@ export function useAppWindow(props?: WindowProps["flowplanWindow"]): AppWindow {
   return { id, scene: props?.scene || null, main, url: windows.url(id) ?? props?.url ?? null };
 }
 
-// State all windows share (profiles, the app lock); like useState otherwise.
+// State all windows share (profiles); like useState otherwise.
 const shared = new Map<string, unknown>();
 const sharedListeners = new Set<() => void>();
 type SetShared<T> = (next: T | ((previous: T) => T)) => void;
