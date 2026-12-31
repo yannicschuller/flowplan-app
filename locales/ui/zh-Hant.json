@@ -557,6 +557,7 @@
   "voiceOnServer": "使用你的實例的轉寫功能。",
   "voiceSummarize": "然後用 AI 產生摘要",
   "voiceInsert": "插入",
+  "voiceInsertOnly": "不帶文字插入",
   "voiceDiscard": "放棄",
   "voiceDiscardAsk": "放棄這段錄音？它尚未插入。",
   "voiceTranscribing": "正在轉換為文字…",

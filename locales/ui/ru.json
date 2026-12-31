@@ -557,6 +557,7 @@
   "voiceOnServer": "С транскрипцией вашего экземпляра.",
   "voiceSummarize": "Затем кратко изложить с ИИ",
   "voiceInsert": "Вставить",
+  "voiceInsertOnly": "Вставить без текста",
   "voiceDiscard": "Удалить",
   "voiceDiscardAsk": "Удалить эту запись? Она ещё не вставлена.",
   "voiceTranscribing": "Преобразование в текст …",

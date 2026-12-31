@@ -557,6 +557,7 @@
   "voiceOnServer": "Mit der Transkription deiner Instanz.",
   "voiceSummarize": "Danach mit KI zusammenfassen",
   "voiceInsert": "Einfügen",
+  "voiceInsertOnly": "Ohne Text einfügen",
   "voiceDiscard": "Verwerfen",
   "voiceDiscardAsk": "Diese Aufnahme verwerfen? Sie ist noch nicht eingefügt.",
   "voiceTranscribing": "Wandle in Text um …",

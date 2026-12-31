@@ -11,10 +11,11 @@ import { Alert, Linking, Modal, Platform, ScrollView, Switch, Text, View } from 
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import { File } from "expo-file-system";
 import { getLocales } from "expo-localization";
-import { onDeviceSpeechLanguage, transcribeOnDevice } from "../../modules/flowplan-speech/src";
+import { cancelTranscription, onDeviceSpeechLanguage, transcribeOnDevice } from "../../modules/flowplan-speech/src";
 import { t } from "../i18n";
 import { voiceScripts, voiceStamp, wordsToSegments, type VoiceRequest, type VoiceResult, type VoiceTranscript } from "../voice-bridge";
-import { Button, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
+import { percentOf } from "../time-limit";
+import { Button, SheetBody, styles, UploadBar, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 
@@ -45,6 +46,10 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
   const [toText, setToText] = useState(true);
   const [summarize, setSummarize] = useState(false);
   const [message, setMessage] = useState("");
+  // While the phone turns it into text: goes on without the text. Half an
+  // hour of speech takes Android a quarter of an hour.
+  const [skip, setSkip] = useState<(() => void) | null>(null);
+  const [heard, setHeard] = useState<number | null>(null);
   const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The language the phone turns into text itself (null: it cannot; Android
   // asks its recognizer which models are installed, so this comes a moment
@@ -140,23 +145,32 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
     if (!uri || !request) return;
     setPhase("working");
     let transcript: VoiceTranscript | null = null;
+    let text = toText && canText;
     if (toText && onDevice) {
       setMessage(t("voiceTranscribing"));
+      const skipped = new Promise<null>((resolve) => setSkip(() => () => resolve(null)));
       try {
-        const result = await transcribeOnDevice(uri, speech);
-        const segments = wordsToSegments(result.words);
+        const result = await Promise.race([transcribeOnDevice(uri, speech, (seconds) => setHeard(length ? percentOf(seconds, length) : null)), skipped]);
+        if (!result) {
+          text = false;
+          setMessage("");
+          cancelTranscription();
+        }
+        const segments = wordsToSegments(result?.words ?? []);
         const end = segments.length ? segments[segments.length - 1].end : undefined;
-        transcript = result.text.trim() ? { text: result.text, segments, ...(end !== undefined ? { duration: end } : {}) } : null;
+        transcript = result?.text.trim() ? { text: result.text, segments, ...(end !== undefined ? { duration: end } : {}) } : null;
       } catch (error) {
         setMessage(String((error as Error)?.message || "").includes("denied") ? t("voiceSpeechDenied") : t("voiceSpeechFailed"));
       }
+      setSkip(null);
+      setHeard(null);
     }
     try {
       const base64 = await new File(uri).base64();
       deleteFile(uri);
       // Without text from the phone the instance may still transcribe
       // (`text`); it only does so where the person wanted text.
-      send({ status: "done", name: t("voiceFile", { stamp: voiceStamp(new Date()) }), mime: "audio/mp4", transcript, text: toText && canText, summarize: summarize && toText && canText }, base64);
+      send({ status: "done", name: t("voiceFile", { stamp: voiceStamp(new Date()) }), mime: "audio/mp4", transcript, text, summarize: summarize && text }, base64);
     } catch {
       send({ status: "failed", error: t("voiceFailed") });
     }
@@ -204,10 +218,12 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
                 </View>
               ) : null}
               <Button title={t("voiceInsert")} busy={phase === "working"} onPress={() => void insert()} />
+              {skip ? <Button title={t("voiceInsertOnly")} kind="secondary" onPress={skip} /> : null}
               <Button title={t("voiceDiscard")} kind="secondary" disabled={phase === "working"} onPress={() => discard()} />
             </View>
           ) : null}
           {message ? <Text style={[styles.text, { color: p.muted, marginTop: 20 }]}>{message}</Text> : null}
+          <UploadBar percent={heard} label={t("voiceTranscribing")} />
           {message === t("micDenied") ? <Button title={t("systemSettings")} kind="secondary" onPress={() => void Linking.openSettings()} style={{ marginTop: 12 }} /> : null}
         </ScrollView>
       </SheetBody>

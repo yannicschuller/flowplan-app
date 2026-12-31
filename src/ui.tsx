@@ -57,15 +57,16 @@ export function ListNote({ text, said = false }: { text: string; said?: boolean 
   return <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]}>{text}</Text>;
 }
 
-// How far an upload is, in percent; without one nothing.
-export function UploadBar({ percent }: { percent: number | null }) {
+// How far an upload (or what the label says) is, in percent; without one
+// nothing.
+export function UploadBar({ percent, label = t("uploading") }: { percent: number | null; label?: string }) {
   const p = usePalette();
   if (percent === null) return null;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={t("uploading")}
+      accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={{ height: 6, borderRadius: 3, overflow: "hidden", marginTop: 10, backgroundColor: p.line }}
     >

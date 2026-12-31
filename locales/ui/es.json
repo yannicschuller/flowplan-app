@@ -557,6 +557,7 @@
   "voiceOnServer": "Con la transcripción de tu instancia.",
   "voiceSummarize": "Después, resumir con IA",
   "voiceInsert": "Insertar",
+  "voiceInsertOnly": "Insertar sin texto",
   "voiceDiscard": "Descartar",
   "voiceDiscardAsk": "¿Descartar esta grabación? Todavía no se ha insertado.",
   "voiceTranscribing": "Convirtiendo en texto …",

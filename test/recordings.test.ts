@@ -38,7 +38,13 @@ stubs["expo-audio"] = {
   useAudioRecorder: () => recorder,
 };
 let transcribed = async () => ({ text: "", words: [] });
-stubs["/modules/flowplan-speech/src"] = { onDeviceSpeechLanguage: async () => "en-GB", transcribeOnDevice: () => transcribed() };
+// How far into the recording Android's recognizer is; whether it was ended.
+const heard = { seconds: (_seconds: number) => {}, cancelled: 0 };
+stubs["/modules/flowplan-speech/src"] = {
+  onDeviceSpeechLanguage: async () => "en-GB",
+  transcribeOnDevice: (_uri: string, _language: string, onSeconds: (seconds: number) => void) => ((heard.seconds = onSeconds), transcribed()),
+  cancelTranscription: () => void heard.cancelled++,
+};
 stubs["expo-image-picker"] = {
   requestCameraPermissionsAsync: async () => ({ granted: camera.allowed }),
   launchCameraAsync: async () => ({ canceled: true }),
@@ -154,6 +160,38 @@ test("closing or discarding a recording asks first; not while it is handed over"
   await screen.settle();
   assert.equal(results.length, 1);
   assert.match(results[0], /Hello/);
+});
+
+test("turning a long recording into text takes long: how far it is, and the recording goes in without the text", async (t) => {
+  const now = Date.now;
+  t.after(() => void (Date.now = now));
+  const { screen, request, results } = voiceNote("note-4");
+  await screen.give({ request: { ...request, serverTranscription: true, summarize: true } });
+  Date.now = () => 1_000_000;
+  await screen.press("Start recording");
+  Date.now = () => 1_600_000;
+  await screen.press("Stop recording");
+  assert.equal(screen.button("Insert without text"), undefined);
+  (screen.elements().find((each) => each.props.accessibilityLabel === "Then summarise with AI")!.props.onValueChange as (on: boolean) => void)(true);
+  await screen.settle();
+  let fail = (_reason: Error) => {};
+  transcribed = () => new Promise((_resolve, reject) => (fail = reject));
+  await screen.press("Insert");
+  const bar = () => screen.elements().find((each) => (each.type as { name?: string }).name === "UploadBar")!.props;
+  assert.deepEqual([bar().percent, screen.texts().at(-1)], [null, "Turning into text …"]);
+  heard.seconds(150);
+  await screen.settle();
+  assert.deepEqual([bar().percent, bar().label], [25, "Turning into text …"]);
+  assert.deepEqual([heard.cancelled, results], [0, []]);
+  await screen.press("Insert without text");
+  // The phone stops working on it; the instance does not start instead.
+  fail(new Error("cancelled"));
+  await screen.settle();
+  assert.equal(heard.cancelled, 1);
+  assert.equal(results.length, 1);
+  assert.match(results[0], /"transcript":null,"text":false,"summarize":false/);
+  assert.match(results[0], /"status":"done"/);
+  assert.deepEqual([bar().percent, screen.button("Insert without text"), phone.deleted], [null, undefined, ["file:///rec-1.m4a"]]);
 });
 
 test("discarded on closing: the recording stops, its file goes, the page hears it; without one nothing is asked", async () => {

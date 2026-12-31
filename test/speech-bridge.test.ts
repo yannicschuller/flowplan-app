@@ -567,7 +567,7 @@ test("the shell: the bridge only with the module, every recognition ends with th
   assert.doesNotMatch(kotlin, /AudioRecord\(|MediaRecorder|FileOutputStream|Log\.[dievw]\(/);
   for (const name of ["liveSupported", "liveAvailability", "liveStart", "liveAudio", "liveStop", "liveCancel", "liveDownload"])
     assert.match(androidModule, new RegExp(`Function\\("${name}"\\)`), name);
-  assert.match(androidModule, /Events\("onSpeech"\)/);
+  assert.match(androidModule, /Events\("onSpeech"/);
 });
 
 test("the speech recognition permission names voice notes, calls and meeting recordings in every language", () => {

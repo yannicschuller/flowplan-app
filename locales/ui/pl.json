@@ -557,6 +557,7 @@
   "voiceOnServer": "Z transkrypcją Twojej instancji.",
   "voiceSummarize": "Potem podsumuj z AI",
   "voiceInsert": "Wstaw",
+  "voiceInsertOnly": "Wstaw bez tekstu",
   "voiceDiscard": "Odrzuć",
   "voiceDiscardAsk": "Odrzucić to nagranie? Nie jest jeszcze wstawione.",
   "voiceTranscribing": "Zamiana na tekst …",

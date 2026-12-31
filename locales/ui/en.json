@@ -557,6 +557,7 @@
   "voiceOnServer": "With your instance's transcription.",
   "voiceSummarize": "Then summarise with AI",
   "voiceInsert": "Insert",
+  "voiceInsertOnly": "Insert without text",
   "voiceDiscard": "Discard",
   "voiceDiscardAsk": "Discard this recording? It hasn’t been inserted yet.",
   "voiceTranscribing": "Turning into text …",
