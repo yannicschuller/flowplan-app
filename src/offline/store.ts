@@ -10,8 +10,12 @@
 //
 // The index is written after the body, so a body without an entry (an
 // interrupted write) is removed the next time the cache is read, and an
-// entry without its body is forgotten. Every write goes through
-// src/offline/policy.ts.
+// entry without its body is forgotten. It lists every entry, so it is not
+// written for each of them (a copy of thousands would write mostly lists):
+// after a second or INDEX_BATCH changes, and at once before the marker (which
+// says what is stored), before a cache goes and when the app is left. What an
+// end in between loses, the page stores again with its next refresh. Every
+// write goes through src/offline/policy.ts.
 import { DATA_CACHE, MARKER_KEY, SETTINGS_CACHE, base64Bytes, cacheKind, checkEntry, cleanKey, estimate, lookupAllowed, MAX_PROFILE, DISK_RESERVE, type Entry, type Refusal } from "./policy";
 
 export interface OfflineFiles {
@@ -32,7 +36,13 @@ type Meta = { status: number; statusText: string; headers: [string, string][]; s
 type CacheState = {
   name: string;
   entries: Map<string, Meta>;
+  // Of all entries together.
+  bytes: number;
+  // The index on the device is behind; by how many changes, and the timer
+  // that writes it.
   dirty: boolean;
+  changes: number;
+  timer: ReturnType<typeof setTimeout> | null;
   writing: Promise<void> | null;
   removed: boolean;
   // Writes of one cache one after another.
@@ -41,6 +51,8 @@ type CacheState = {
 
 const PROFILE = /^[a-z0-9]{1,32}$/;
 const INDEX = "index.json";
+export const INDEX_DELAY = 1000;
+export const INDEX_BATCH = 50;
 
 export type StoredEntry = Entry;
 export type CopyState = {
@@ -54,6 +66,10 @@ export type CopyState = {
 
 export class OfflineCopy {
   private caches = new Map<string, Promise<CacheState>>();
+  // Every cache on the device, read once (usage()); later ones pass through cache().
+  private everything: Promise<unknown> | null = null;
+  // The app is being left: every change is written at once.
+  private leaving = false;
 
   constructor(
     readonly profile: string,
@@ -78,7 +94,7 @@ export class OfflineCopy {
   }
 
   private async load(name: string): Promise<CacheState> {
-    const state: CacheState = { name, entries: new Map(), dirty: false, writing: null, removed: false, queue: Promise.resolve() };
+    const state: CacheState = { name, entries: new Map(), bytes: 0, dirty: false, changes: 0, timer: null, writing: null, removed: false, queue: Promise.resolve() };
     const listed = new Set(await this.files.list(this.dir(name)).catch(() => [] as string[]));
     let raw: { entries?: Record<string, Meta> } | null = null;
     try {
@@ -88,6 +104,7 @@ export class OfflineCopy {
     for (const [key, meta] of Object.entries(raw?.entries || {})) {
       if (!meta || typeof meta.file !== "string" || !listed.has(meta.file) || cleanKey(key) !== key) continue;
       state.entries.set(key, meta);
+      state.bytes += meta.size;
       kept.add(meta.file);
     }
     // Bodies of interrupted writes.
@@ -95,18 +112,54 @@ export class OfflineCopy {
     return state;
   }
 
-  private flush(state: CacheState): Promise<void> {
+  // An entry in place of the one before (null: none any more).
+  private change(state: CacheState, key: string, meta: Meta | null) {
+    state.bytes += (meta?.size ?? 0) - (state.entries.get(key)?.size ?? 0);
+    if (meta) state.entries.set(key, meta);
+    else state.entries.delete(key);
     state.dirty = true;
-    if (!state.writing)
-      state.writing = (async () => {
-        while (state.dirty && !state.removed) {
-          state.dirty = false;
-          await this.files.writeText(`${this.dir(state.name)}/${INDEX}`, JSON.stringify({ v: 1, entries: Object.fromEntries(state.entries) }));
-        }
-      })().finally(() => {
+    state.changes++;
+  }
+
+  // The index now, with every change so far; nothing to do when it is up to date.
+  private async flush(state: CacheState): Promise<void> {
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = null;
+    while (!state.removed && (state.dirty || state.writing)) {
+      state.writing ??= this.write(state).finally(() => {
         state.writing = null;
       });
-    return state.writing;
+      await state.writing;
+    }
+  }
+
+  private async write(state: CacheState) {
+    state.dirty = false;
+    state.changes = 0;
+    try {
+      await this.files.writeText(`${this.dir(state.name)}/${INDEX}`, JSON.stringify({ v: 1, entries: Object.fromEntries(state.entries) }));
+    } catch (error) {
+      state.dirty = true;
+      throw error;
+    }
+  }
+
+  // The index soon, with the changes that follow; the marker's at once.
+  private async flushSoon(state: CacheState): Promise<void> {
+    if (this.leaving || state.changes >= INDEX_BATCH || cacheKind(state.name) === "settings") return this.flush(state);
+    state.timer ??= setTimeout(() => void this.flush(state).catch(() => {}), INDEX_DELAY);
+  }
+
+  // Everything put so far stays, whatever happens to the app next.
+  async save(): Promise<void> {
+    await Promise.all([...this.caches.values()].map(async (state) => this.flush(await state)));
+  }
+
+  // The app goes to the background (it may be ended there without a word) or
+  // is back.
+  leave(leaving: boolean): Promise<void> {
+    this.leaving = leaving;
+    return leaving ? this.save() : Promise.resolve();
   }
 
   async names(): Promise<string[]> {
@@ -136,8 +189,8 @@ export class OfflineCopy {
     if (!meta) return null;
     const body = await this.files.read(`${this.dir(cache)}/${meta.file}`).catch(() => null);
     if (body === null) {
-      state.entries.delete(key);
-      void this.flush(state).catch(() => {});
+      this.change(state, key, null);
+      void this.flushSoon(state).catch(() => {});
       return null;
     }
     return { status: meta.status, statusText: meta.statusText, headers: meta.headers, body };
@@ -155,8 +208,9 @@ export class OfflineCopy {
   }
 
   async usage(): Promise<number> {
+    await (this.everything ??= this.names().then((names) => Promise.all(names.map((name) => this.cache(name)))));
     let total = 0;
-    for (const name of await this.names()) for (const meta of (await this.cache(name)).entries.values()) total += meta.size;
+    for (const state of this.caches.values()) total += (await state).bytes;
     return total;
   }
 
@@ -181,9 +235,11 @@ export class OfflineCopy {
         // Removed meanwhile: a fresh cache takes it.
         return this.put(cache, key, input);
       }
+      // The marker says what is stored: never before the lists that hold it.
+      if (cacheKind(cache) === "settings") await this.save();
       await this.files.write(`${this.dir(cache)}/${file}`, entry.body);
-      state.entries.set(key, { status: entry.status, statusText: entry.statusText, headers: entry.headers, size, file, at: this.now() });
-      await this.flush(state);
+      this.change(state, key, { status: entry.status, statusText: entry.statusText, headers: entry.headers, size, file, at: this.now() });
+      await this.flushSoon(state);
       return true as const;
     });
     state.queue = run.catch(() => {});
@@ -196,8 +252,8 @@ export class OfflineCopy {
     const run = state.queue.then(async () => {
       const meta = state.entries.get(key);
       if (!meta) return false;
-      state.entries.delete(key);
-      await this.flush(state);
+      this.change(state, key, null);
+      await this.flushSoon(state);
       await this.files.remove(`${this.dir(cache)}/${meta.file}`).catch(() => {});
       return true;
     });
@@ -215,6 +271,8 @@ export class OfflineCopy {
       loaded.removed = true;
       await loaded.writing?.catch(() => {});
     }
+    // The files of an older build go once the new one's are all there: also in its list.
+    await this.save().catch(() => {});
     await this.files.remove(this.dir(cache));
     return existed;
   }
