@@ -27,6 +27,8 @@
   "offlineCopyFailed": "无法打开此设备上的离线副本。请在联网时打开一次 Flowplan 以更新它。",
   "offlineErrorPage": "{server} 返回了错误页面，而不是 Flowplan（HTTP {status}）——通常来自其前面的反向代理。",
   "offlineErrorPageHint": "请重试或切换账户。如果反复出现，可能是代理没有将此地址转发给 Flowplan。",
+  "pageTooHeavy": "此页面在此设备上占用的内存过多",
+  "openAgain": "重新打开",
   "offerTitle": "在此设备上保存页面？",
   "offerText": "这样即使没有连接，你也能阅读和编辑它们。大约需要 60 MB，外加你的页面。你可以随时在 Flowplan 的 设置 → 离线与设备 中更改。",
   "offerSave": "保存",

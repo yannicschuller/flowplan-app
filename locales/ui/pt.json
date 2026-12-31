@@ -27,6 +27,8 @@
   "offlineCopyFailed": "Não foi possível abrir a cópia offline deste dispositivo. Abra o Flowplan uma vez com ligação para a renovar.",
   "offlineErrorPage": "{server} respondeu com uma página de erro em vez do Flowplan (HTTP {status}) – normalmente vinda do proxy inverso à sua frente.",
   "offlineErrorPageHint": "Tente novamente ou mude de perfil. Se continuar a acontecer, o proxy pode não estar a encaminhar este endereço para o Flowplan.",
+  "pageTooHeavy": "Esta página precisa de demasiada memória neste dispositivo",
+  "openAgain": "Abrir novamente",
   "offerTitle": "Guardar páginas neste dispositivo?",
   "offerText": "Assim pode lê-las e editá-las também sem ligação. Ocupa cerca de 60 MB, mais as suas páginas. Pode alterar isto a qualquer momento no Flowplan em Definições → Offline e dispositivos.",
   "offerSave": "Guardar",

@@ -27,6 +27,8 @@
   "offlineCopyFailed": "無法開啟此裝置上的離線副本。請在連上網路時開啟一次 Flowplan 以更新它。",
   "offlineErrorPage": "{server} 返回了錯誤頁面，而不是 Flowplan（HTTP {status}）——通常來自其前面的反向代理。",
   "offlineErrorPageHint": "請重試或切換帳號。如果反覆出現，可能是代理沒有將此地址轉發給 Flowplan。",
+  "pageTooHeavy": "此頁面在此裝置上佔用的記憶體過多",
+  "openAgain": "重新開啟",
   "offerTitle": "在此裝置上儲存頁面？",
   "offerText": "這樣即使沒有連線，你也能閱讀和編輯它們。大約需要 60 MB，外加你的頁面。你可以隨時在 Flowplan 的 設定 → 離線與裝置 中更改。",
   "offerSave": "儲存",

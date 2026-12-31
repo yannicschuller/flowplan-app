@@ -27,6 +27,8 @@
   "offlineCopyFailed": "La copie hors ligne de cet appareil n’a pas pu être ouverte. Ouvrez Flowplan une fois avec une connexion pour la renouveler.",
   "offlineErrorPage": "{server} a répondu par une page d’erreur au lieu de Flowplan (HTTP {status}) – généralement celle du proxy inverse placé devant.",
   "offlineErrorPageHint": "Réessayez ou changez de profil. Si cela se reproduit, le proxy ne transmet peut-être pas cette adresse à Flowplan.",
+  "pageTooHeavy": "Cette page demande trop de mémoire sur cet appareil",
+  "openAgain": "Rouvrir",
   "offerTitle": "Enregistrer les pages sur cet appareil ?",
   "offerText": "Vous pourrez alors les lire et les modifier aussi sans connexion. Cela prend environ 60 Mo, plus vos pages. Vous pouvez changer cela à tout moment dans Flowplan sous Paramètres → Hors ligne et appareils.",
   "offerSave": "Enregistrer",

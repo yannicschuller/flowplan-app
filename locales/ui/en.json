@@ -27,6 +27,8 @@
   "offlineCopyFailed": "The offline copy on this device couldn’t be opened. Open Flowplan once with a connection to renew it.",
   "offlineErrorPage": "{server} answered with an error page instead of Flowplan (HTTP {status}) – usually from the reverse proxy in front of it.",
   "offlineErrorPageHint": "Try again, or switch profile. If it keeps happening, the proxy may not be passing this address on to Flowplan.",
+  "pageTooHeavy": "This page needs too much memory on this device",
+  "openAgain": "Open again",
   "offerTitle": "Save pages on this device?",
   "offerText": "Then you can read and edit them without a connection too. This takes about 60 MB, plus your pages. You can change it any time in Flowplan under Settings → Offline & devices.",
   "offerSave": "Save",

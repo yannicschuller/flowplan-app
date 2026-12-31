@@ -27,6 +27,8 @@
   "offlineCopyFailed": "Die Offline-Kopie auf diesem Gerät ließ sich nicht öffnen. Öffne Flowplan einmal mit Verbindung, dann wird sie erneuert.",
   "offlineErrorPage": "{server} hat mit einer Fehlerseite statt mit Flowplan geantwortet (HTTP {status}) – meist vom Reverse Proxy davor.",
   "offlineErrorPageHint": "Versuch es noch einmal oder wechsle das Profil. Passiert das immer wieder, leitet der Proxy diese Adresse womöglich nicht an Flowplan weiter.",
+  "pageTooHeavy": "Diese Seite braucht auf diesem Gerät zu viel Speicher",
+  "openAgain": "Erneut öffnen",
   "offerTitle": "Seiten auf diesem Gerät speichern?",
   "offerText": "Dann kannst du sie auch ohne Verbindung lesen und bearbeiten. Das braucht etwa 60 MB, dazu deine Seiten. Ändern kannst du das jederzeit in Flowplan unter Einstellungen → Offline & Geräte.",
   "offerSave": "Speichern",
