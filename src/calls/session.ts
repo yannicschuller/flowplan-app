@@ -107,6 +107,32 @@ export function alreadyInCallOptions(error: unknown): { code: ElsewhereCode; opt
   return { code: body.code, options: [...new Set(options)] };
 }
 
+// A call that is being joined, before anything is known of it.
+export const joiningView = (context: CallContext, self: { id: string; name: string } = { id: "", name: "" }): SessionView => ({
+  status: "joining",
+  error: null,
+  context,
+  self,
+  right: "listen",
+  speaker: false,
+  call: null,
+  mode: "full",
+  mic: false,
+  cam: false,
+  screen: false,
+  facing: "front",
+  hand: false,
+  preview: null,
+  remote: [],
+  speaking: null,
+  video: false,
+  chat: [],
+  unread: 0,
+  reactions: [],
+  turn: false,
+  offline: false,
+});
+
 const REACTION_MS = 4000;
 const CHAT_KEEP = 200;
 // The stream again after 1, 2, 4 … s, at most every 15 s.
@@ -139,30 +165,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
   const client = deps.uuid();
   const listeners = new Set<() => void>();
   let self = given ?? { id: "", name: "" };
-  let view: SessionView = {
-    status: "joining",
-    error: null,
-    context,
-    self,
-    right: "listen",
-    speaker: false,
-    call: null,
-    mode: "full",
-    mic: false,
-    cam: false,
-    screen: false,
-    facing: "front",
-    hand: false,
-    preview: null,
-    remote: [],
-    speaking: null,
-    video: false,
-    chat: [],
-    unread: 0,
-    reactions: [],
-    turn: false,
-    offline: false,
-  };
+  let view = joiningView(context, self);
   let transport: CallTransport | null = null;
   let callId: string | null = null;
   let tracks: LocalTracks = { audio: null, camera: null, screen: null };
@@ -589,7 +592,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
     },
     readChat: () => set({ unread: 0 }),
     wake(moved = false) {
-      if (ended || !callId) return;
+      // Before the first stream there is nothing to open anew: the join does.
+      if (ended || !streamOpened) return;
       if (closeStream && !moved) return transport?.restartIce();
       if (retryTimer) {
         cancel(retryTimer);

@@ -214,6 +214,27 @@ test("machine: whatever the system knows of ends there under its own key: a wait
   assert.deepEqual(viaPage(B)[0], { kind: "reportEnded", key: CALL, reason: "unanswered" });
 });
 
+test("machine: a ring that comes while a call still connects waits like in a running one", () => {
+  const other = parseRing({ type: "call", call: C, context: `direct:${B}`, by: "Ben" }, 0)!;
+  const joining = next(next(idle, { type: "ring", ring, now: 1 }), { type: "accept", now: 2 });
+  const waiting = next(joining, { type: "ring", ring: other, now: 3 });
+  assert.deepEqual([waiting.phase, waiting.phase === "joining" && waiting.waiting], ["joining", other]);
+  assert.equal(next(waiting, { type: "ring", ring, now: 3 }), waiting, "its own ring once more");
+  const joined = next(waiting, { type: "joined", context: { kind: "direct", id: DM }, callId: CALL, now: 4 });
+  assert.deepEqual([joined.phase, joined.phase === "active" && joined.waiting], ["active", other]);
+  for (const [event, phase, ended] of [
+    [{ type: "accept", key: C, now: 4 }, "joining", CALL],
+    [{ type: "leave", now: 4 }, "ringing", CALL],
+    [{ type: "ended", reason: "failed", now: 4 }, "ringing", CALL],
+    [{ type: "decline", key: C, now: 4 }, "joining", C],
+    [{ type: "ringTimeout", key: C, now: 4 }, "joining", C],
+    [{ type: "ringEnded", key: C, reason: "answered", now: 4 }, "joining", C],
+  ] as const) {
+    const after = next(waiting, event);
+    assert.deepEqual([after.phase, systemEffects(waiting, after).flatMap((e) => (e.kind === "reportEnded" ? [e.key] : []))], [phase, [ended]], event.type);
+  }
+});
+
 // ---- the event stream ----
 
 test("server-sent events: data lines as JSON, comments and junk dropped, chunks joined", () => {
@@ -638,6 +659,24 @@ test("session: the network changes before the first stream listens: the join goe
   await tick();
   assert.equal(session.snapshot().mic, true, "without waiting for the time limit");
   assert.ok(posts.some((p) => p.path === "/api/calls/media"));
+  await session.leave();
+});
+
+test("session: the app comes to the front or the network changes before the first stream: the join opens it, once", async () => {
+  const { network, streams } = fakeNetwork();
+  const transport = fakeTransport();
+  let made = (_: typeof transport) => {};
+  const { session } = joinWith(network, { transport: () => new Promise<typeof transport>((resolve) => void (made = resolve)) });
+  await tick();
+  session.wake();
+  session.wake(true);
+  assert.equal(streams.length, 0);
+  made(transport);
+  await tick();
+  streams[0].handlers.message({ type: "ready" });
+  await tick();
+  await tick();
+  assert.deepEqual([streams.length, transport.restarted, session.snapshot().mic], [1, 0, true]);
   await session.leave();
 });
 
@@ -1571,6 +1610,107 @@ test("a second ring in a call: accepted it takes over, also after the first was 
   await phone.event("onEnd", { key: C });
   assert.equal(phone.phase(), "active");
   assert.deepEqual(phone.since("asked"), ["decline"]);
+});
+
+test("a ring while a call still connects: it waits, and is accepted, declined or missed like any other", async (t) => {
+  // The first call's ticket is still being answered when the second rings.
+  const connecting = async () => {
+    t.mock.timers.reset();
+    const phone = startManager(t);
+    const { answer } = native.answers;
+    let answered = () => {};
+    native.answers.answer = () => {
+      const first = answer() as { body: unknown };
+      native.answers.answer = answer;
+      return new Promise((resolve) => void (answered = () => resolve(first)));
+    };
+    await phone.event("onRing", nativeRing(CALL, DM, "b"));
+    await phone.event("onAnswer", { key: CALL });
+    await phone.event("onRing", nativeRing(C, B, "c"));
+    assert.deepEqual([phone.phase(), phone.since("told"), phone.since("asked")], ["joining", [], ["answer"]]);
+    return { phone, answered: async () => (answered(), await settle(), await phone.hear('data: {"type":"ready"}\n\n')) };
+  };
+  {
+    const { phone, answered } = await connecting();
+    await phone.event("onEnd", { key: C });
+    assert.deepEqual([phone.phase(), phone.since("asked")], ["joining", ["decline"]], "the instance hears the no");
+    await answered();
+    assert.equal(phone.phase(), "active", "the first goes on");
+  }
+  {
+    const { phone, answered } = await connecting();
+    await answered();
+    assert.equal(phone.phase(), "active", "also while the other rings");
+    t.mock.timers.tick(30_000);
+    await phone.hear(": ping\n\n");
+    t.mock.timers.tick(RING_SHOW_MS - 30_000);
+    assert.deepEqual([phone.phase(), phone.since("told").filter((line) => line.startsWith("ended"))], ["active", [`ended ${C} unanswered`]]);
+    await phone.calls.leave();
+    await settle();
+  }
+  for (const endedFirst of [false, true]) {
+    const { phone } = await connecting();
+    if (endedFirst) await phone.event("onEnd", { key: CALL });
+    await phone.event("onAnswer", { key: C });
+    await phone.hear('data: {"type":"ready"}\n\n');
+    const state = phone.calls.snapshot().state;
+    assert.deepEqual([state.phase, state.phase === "active" && state.callId, phone.since("told").filter((line) => line.startsWith("ended"))], ["active", C, [`ended ${CALL} local`]]);
+  }
+});
+
+test("a ring nothing here can answer ends in the system all the same: another instance's, one of the call this phone is in, one whose end was faster", async (t) => {
+  const phone = startManager(t);
+  await phone.event("onRing", { ...nativeRing(C, B, "c"), origin: "https://other.example" });
+  assert.deepEqual([phone.phase(), phone.since("told")], ["idle", []]);
+  t.mock.timers.tick(RING_SHOW_MS);
+  assert.deepEqual(phone.since("told"), [`ended ${C} unanswered`]);
+  // Over elsewhere before it came.
+  await phone.event("onRingEnded", { key: A, reason: "answered" });
+  await phone.event("onRing", nativeRing(A, B, "c"));
+  assert.deepEqual([phone.phase(), phone.since("told")], ["idle", [`ended ${A} answeredElsewhere`]]);
+  // Joined from the page while the ring was on its way.
+  phone.calls.joinFromPage({ kind: "direct", id: DM, token: `fpc_${"c".repeat(40)}` });
+  await settle();
+  await phone.hear('data: {"type":"ready"}\n\n');
+  phone.since("told");
+  await phone.event("onRing", nativeRing(CALL, DM, "b"));
+  assert.deepEqual([phone.phase(), phone.since("told")], ["active", [`ended ${CALL} answeredElsewhere`]]);
+  // The one that rings, told twice, rings on.
+  await phone.calls.leave();
+  t.mock.timers.tick(5000);
+  phone.since("told");
+  await phone.event("onRing", nativeRing(B, B, "c"));
+  await phone.event("onRing", nativeRing(B, B, "c"));
+  assert.deepEqual([phone.phase(), phone.since("told")], ["ringing", []]);
+});
+
+test("hung up twice, the ring that waited rings on; another call shows nothing of the one before", async (t) => {
+  const phone = startManager(t, "android");
+  await phone.answered();
+  phone.calls.setMinimized(true);
+  await phone.event("onRing", nativeRing(C, B, "c"));
+  phone.since("asked");
+  void phone.calls.leave();
+  await phone.calls.leave();
+  assert.deepEqual([phone.phase(), phone.since("asked")], ["ringing", [`leave ${CALL}`]]);
+  assert.equal(phone.calls.snapshot().view?.call?.id, CALL);
+  native.answers.answer = () => new Promise(() => {});
+  await phone.event("onAnswer", { key: C });
+  const { view, minimized } = phone.calls.snapshot();
+  assert.deepEqual([view?.status, view?.call, view?.context, minimized], ["joining", null, { kind: "direct", id: B }, false]);
+});
+
+test("another profile while a ring's ticket is still being answered: the call of the old one is not joined", async (t) => {
+  const phone = startManager(t);
+  let answered = () => {};
+  const { answer } = native.answers;
+  native.answers.answer = () => new Promise((resolve) => void (answered = () => resolve(answer() as { body: unknown })));
+  await phone.event("onRing", nativeRing(CALL, DM, "b"));
+  await phone.event("onAnswer", { key: CALL });
+  phone.calls.setOrigin("https://other.example");
+  answered();
+  await settle();
+  assert.deepEqual([phone.phase(), phone.since("told"), phone.since("asked")], ["ended", [`ended ${CALL} local`, "serviceStopped"], ["answer"]]);
 });
 
 test("answered before JavaScript ran (the app was closed): joined with the ring, which stays the system's call", async (t) => {

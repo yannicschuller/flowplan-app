@@ -30,7 +30,7 @@ export type JoinedFrom = "ring" | "page" | "link" | "share";
 export type CallState =
   | { phase: "idle" }
   | { phase: "ringing"; ring: Ring; key: string; systemKey: string; since: number }
-  | { phase: "joining"; context: CallContext | null; ring: Ring | null; from: JoinedFrom; since: number; key: string; systemKey: string }
+  | { phase: "joining"; context: CallContext | null; ring: Ring | null; from: JoinedFrom; since: number; key: string; systemKey: string; waiting: Ring | null }
   | { phase: "active"; context: CallContext; callId: string; from: JoinedFrom; since: number; key: string; systemKey: string; waiting: Ring | null }
   | { phase: "reconnecting"; context: CallContext; callId: string; from: JoinedFrom; since: number; lostAt: number; key: string; systemKey: string; waiting: Ring | null }
   | { phase: "ended"; reason: EndReason; context: CallContext | null; error: string | null; at: number; key: string; systemKey: string };
@@ -57,7 +57,7 @@ export const RECONNECT_MS = 60_000;
 export const idle: CallState = { phase: "idle" };
 const keyOf = (context: CallContext) => `${context.kind}:${context.id}`;
 const rings = (ring: Ring, now: number): CallState => ({ phase: "ringing", ring, key: ringKey(ring), systemKey: ringKey(ring), since: now });
-const joins = (ring: Ring, now: number): CallState => ({ phase: "joining", context: ring.context, ring, from: "ring", since: now, key: ringKey(ring), systemKey: ringKey(ring) });
+const joins = (ring: Ring, now: number): CallState => ({ phase: "joining", context: ring.context, ring, from: "ring", since: now, key: ringKey(ring), systemKey: ringKey(ring), waiting: null });
 type Ringing = Extract<CallState, { phase: "ringing" }>;
 type InCall = Extract<CallState, { phase: "joining" | "active" | "reconnecting" }>;
 const end = (state: Ringing | InCall, reason: EndReason, now: number, error: string | null = null): CallState => ({
@@ -72,7 +72,7 @@ const end = (state: Ringing | InCall, reason: EndReason, now: number, error: str
 const inCall = (s: CallState): s is InCall => s.phase === "joining" || s.phase === "active" || s.phase === "reconnecting";
 // The call is over: a ring that waited meanwhile rings on ("End & Accept"
 // ends the call first and answers then).
-const over = (state: InCall, reason: EndReason, now: number, error: string | null = null) => ("waiting" in state && state.waiting ? rings(state.waiting, now) : end(state, reason, now, error));
+const over = (state: InCall, reason: EndReason, now: number, error: string | null = null) => (state.waiting ? rings(state.waiting, now) : end(state, reason, now, error));
 
 export function next(state: CallState, event: CallEvent): CallState {
   switch (event.type) {
@@ -83,39 +83,39 @@ export function next(state: CallState, event: CallEvent): CallState {
       if (inCall(state)) {
         if (state.systemKey === key || (event.ring.context && keyOf(event.ring.context) === state.key)) return state;
         // In another call: the system shows it as waiting (CallKit's call waiting).
-        return state.phase === "joining" ? state : { ...state, waiting: event.ring };
+        return { ...state, waiting: event.ring };
       }
       return rings(event.ring, event.now);
     }
     case "accept": {
       if (state.phase === "ringing" && (!event.key || event.key === state.key)) return joins(state.ring, event.now);
       // Accepting the waiting call: this one ends, the other joins.
-      if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && (!event.key || event.key === ringKey(state.waiting))) return joins(state.waiting, event.now);
+      if (inCall(state) && state.waiting && (!event.key || event.key === ringKey(state.waiting))) return joins(state.waiting, event.now);
       return state;
     }
     case "decline":
       if (state.phase === "ringing" && (!event.key || event.key === state.key)) return end(state, "declined", event.now);
-      if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && (!event.key || event.key === ringKey(state.waiting))) return { ...state, waiting: null };
+      if (inCall(state) && state.waiting && (!event.key || event.key === ringKey(state.waiting))) return { ...state, waiting: null };
       return state;
     case "ringTimeout":
       if (state.phase === "ringing" && state.key === event.key) return end(state, "missed", event.now);
-      if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
+      if (inCall(state) && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
       return state;
     case "ringEnded":
       // Only a ring still ringing here: a call this phone answered goes on.
       if (state.phase === "ringing" && state.key === event.key)
         return end(state, event.reason === "answered" ? "replaced" : event.reason === "declined" ? "declined" : "remote", event.now);
-      if ((state.phase === "active" || state.phase === "reconnecting") && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
+      if (inCall(state) && state.waiting && ringKey(state.waiting) === event.key) return { ...state, waiting: null };
       return state;
     case "join": {
       const key = keyOf(event.context);
       if ((state.phase === "active" || state.phase === "reconnecting") && state.key === key) return state;
       if (state.phase === "joining" && state.key === key) return state;
-      return { phase: "joining", context: event.context, ring: null, from: event.from, since: event.now, key, systemKey: key };
+      return { phase: "joining", context: event.context, ring: null, from: event.from, since: event.now, key, systemKey: key, waiting: null };
     }
     case "joined":
       if (state.phase !== "joining") return state;
-      return { phase: "active", context: event.context, callId: event.callId, from: state.from, since: event.now, key: keyOf(event.context), systemKey: state.systemKey, waiting: null };
+      return { phase: "active", context: event.context, callId: event.callId, from: state.from, since: event.now, key: keyOf(event.context), systemKey: state.systemKey, waiting: state.waiting };
     case "lost":
       if (state.phase !== "active") return state;
       return { ...state, phase: "reconnecting", lostAt: event.now };
@@ -149,7 +149,7 @@ export type SystemEffect =
 
 // The calls the system knows from this state: the one that rings or runs,
 // and the one that waits.
-const systemKeys = (s: CallState) => (s.phase === "idle" || s.phase === "ended" ? [] : [s.systemKey, ...("waiting" in s && s.waiting ? [ringKey(s.waiting)] : [])]);
+const systemKeys = (s: CallState) => (s.phase === "idle" || s.phase === "ended" ? [] : [s.systemKey, ...(inCall(s) && s.waiting ? [ringKey(s.waiting)] : [])]);
 
 function endReason(prev: CallState, nextState: CallState, key: string): Extract<SystemEffect, { kind: "reportEnded" }>["reason"] {
   if (nextState.phase === "ended") {
