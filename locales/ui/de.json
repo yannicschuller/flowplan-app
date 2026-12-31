@@ -649,6 +649,8 @@
   "linkAddInstance": "Hinzufügen",
   "linkInBrowser": "Im Browser öffnen",
   "markDone": "Erledigt",
+  "taskMarkDone": "Als erledigt markieren: {text}",
+  "habitOpen": "Offen",
   "inboxEmpty": "Nichts Neues im Eingang",
   "suiteInbox": "Eingang",
   "suiteStatus": "Instanz-Status",

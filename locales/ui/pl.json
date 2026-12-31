@@ -649,6 +649,8 @@
   "linkAddInstance": "Dodaj",
   "linkInBrowser": "Otwórz w przeglądarce",
   "markDone": "Gotowe",
+  "taskMarkDone": "Oznacz jako wykonane: {text}",
+  "habitOpen": "Do zrobienia",
   "inboxEmpty": "Nic nowego w skrzynce odbiorczej",
   "suiteInbox": "Skrzynka odbiorcza",
   "suiteStatus": "Stan instancji",

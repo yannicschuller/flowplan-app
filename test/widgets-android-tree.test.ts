@@ -9,6 +9,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { SUITE_KINDS } from "../src/widgets/suite";
 import { sampleConfig, sampleExtras, sampleResult, suiteView, type SuiteView } from "../src/widgets/present";
+import { actionMarks, emptyActions, tapItem, tapped } from "../src/widgets/actions";
 import { adminLiveWidget, adminStatusWidget, adminStorageWidget } from "../src/admin";
 import { inboxWidget, tasksWidget } from "../src/summary";
 import { buildWidgetTree, legacy, renderSuite, type Tree } from "./android-widget-tree";
@@ -60,6 +61,29 @@ test("the widgets of flowplan#1634 show their data; a hint shows when there is o
     assert.ok(hinted.includes("Not saved"), kind);
     assert.equal(hinted.length, plain.length + 1, kind);
   }
+});
+
+// Only what can be tapped has a name for TalkBack: the widget is a picture.
+test("what a tap does is said: which task a checkbox checks off, whether a habit is done", () => {
+  type Target = { action: string; label: string; props: Tree["props"] };
+  const targets = (tree: Tree): Target[] => [
+    ...(tree.props.clickAction ? [{ action: String(tree.props.clickAction), label: String(tree.props.accessibilityLabel), props: tree.props }] : []),
+    ...(tree.children ?? []).flatMap(targets),
+  ];
+  const drawn = (kind: "tasks" | "journal" | "myday" | "inbox", more: Partial<Parameters<typeof suiteView>[3]> = {}) =>
+    targets(build(renderSuite(suiteView(kind, sampleConfig(kind), sampleResult(kind, "en", today, now), { ...options, extras: sampleExtras(kind, "en", today, now), ...more }), SIZES[2], 7))[0]);
+  const labels = (all: Target[], action: string) => all.filter((each) => each.action === action).map((each) => each.label);
+  for (const kind of ["tasks", "myday"] as const) assert.equal(labels(drawn(kind), "SUITE_COMPLETE")[0], "Mark as done: Send offer to Miller", kind);
+  assert.deepEqual(labels(drawn("journal"), "SUITE_HABIT"), ["Run, Done", "Read, Done", "No sugar, Open"]);
+  // Just checked off: no checkbox left, its row says it.
+  const row = (sampleResult("tasks", "en", today, now) as unknown as { data: { items: Record<string, unknown>[] } }).data.items[0];
+  const marks = actionMarks(tapped(emptyActions(), tapItem("task.complete", { ...row }), now));
+  const after = drawn("tasks", { marks });
+  assert.ok(!labels(after, "SUITE_COMPLETE").includes("Mark as done: Send offer to Miller"));
+  assert.ok(labels(after, "OPEN_URI").some((label) => label.startsWith("Send offer to Miller, Done")), labels(after, "OPEN_URI").join(" | "));
+  // Every tap beside a row is 40 dp, also "Mark all read" in the header.
+  for (const target of [...drawn("tasks"), ...drawn("journal"), ...drawn("inbox")].filter((each) => each.action !== "OPEN_URI")) assert.deepEqual([target.props.width, target.props.height], [40, 40], target.label);
+  assert.deepEqual(labels(drawn("inbox"), "SUITE_INBOX_READ_ALL"), ["Mark all read"]);
 });
 
 test("a chart with too few values is left out", () => {

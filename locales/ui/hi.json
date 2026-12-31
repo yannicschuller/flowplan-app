@@ -649,6 +649,8 @@
   "linkAddInstance": "जोड़ें",
   "linkInBrowser": "ब्राउज़र में खोलें",
   "markDone": "हो गया",
+  "taskMarkDone": "पूरा मार्क करें: {text}",
+  "habitOpen": "बाकी",
   "inboxEmpty": "आपके इनबॉक्स में कुछ नया नहीं",
   "suiteInbox": "इनबॉक्स",
   "suiteStatus": "इंस्टेंस की स्थिति",

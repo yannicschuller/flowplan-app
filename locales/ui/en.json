@@ -649,6 +649,8 @@
   "linkAddInstance": "Add",
   "linkInBrowser": "Open in browser",
   "markDone": "Done",
+  "taskMarkDone": "Mark as done: {text}",
+  "habitOpen": "Open",
   "inboxEmpty": "Nothing new in your inbox",
   "suiteInbox": "Inbox",
   "suiteStatus": "Instance status",

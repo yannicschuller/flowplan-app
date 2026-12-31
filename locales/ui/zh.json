@@ -649,6 +649,8 @@
   "linkAddInstance": "添加",
   "linkInBrowser": "在浏览器中打开",
   "markDone": "完成",
+  "taskMarkDone": "标记为完成：{text}",
+  "habitOpen": "未完成",
   "inboxEmpty": "收件箱中没有新内容",
   "suiteInbox": "收件箱",
   "suiteStatus": "实例状态",

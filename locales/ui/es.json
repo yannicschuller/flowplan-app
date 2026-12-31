@@ -649,6 +649,8 @@
   "linkAddInstance": "Añadir",
   "linkInBrowser": "Abrir en el navegador",
   "markDone": "Hecho",
+  "taskMarkDone": "Marcar como hecha: {text}",
+  "habitOpen": "Pendiente",
   "inboxEmpty": "No hay nada nuevo en tu bandeja de entrada",
   "suiteInbox": "Bandeja de entrada",
   "suiteStatus": "Estado de la instancia",
