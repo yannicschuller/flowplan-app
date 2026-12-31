@@ -16,3 +16,53 @@ export function withTimeLimit<T>(answer: Promise<T>, ms: number, fallback: T): P
     );
   });
 }
+
+// How far an upload is: bytes that went out, of all.
+export type SentBytes = (sent: number, total: number) => void;
+
+// A request's time limit: `ms` in which nothing happened, counted anew
+// whenever bytes of its body went out (`report`) – a large file on a slow line
+// goes through, a line gone silent ends. The end reaches the request as an
+// abort, and whoever waits for it `within` the limit also where the network
+// stack does not listen to the signal. `clear` once there is an answer.
+export function requestLimit(ms: number) {
+  const controller = new AbortController();
+  let bytes = 0;
+  let passed = false;
+  let timer: ReturnType<typeof setTimeout>;
+  let end: (error: Error) => void = () => {};
+  const over = new Promise<never>((_resolve, reject) => (end = reject));
+  over.catch(() => {});
+  const start = () => {
+    timer = setTimeout(() => {
+      passed = true;
+      controller.abort();
+      end(new Error("timeout"));
+    }, ms);
+  };
+  start();
+  return {
+    signal: controller.signal,
+    within: <T>(answer: Promise<T>): Promise<T> => Promise.race([answer, over]),
+    // Passed to the upload; the bytes go on to `then`.
+    report:
+      (then?: SentBytes): SentBytes =>
+      (sent, total) => {
+        if (passed) return;
+        if (sent > bytes) {
+          bytes = sent;
+          clearTimeout(timer);
+          start();
+        }
+        then?.(sent, total);
+      },
+    clear: () => clearTimeout(timer),
+    // Whether it ended the request, and whether bytes had gone out by then.
+    get passed() {
+      return passed;
+    },
+    get begun() {
+      return bytes > 0;
+    },
+  };
+}

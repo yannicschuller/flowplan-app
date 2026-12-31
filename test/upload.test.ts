@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanDetail, detailOf, errorDetail, platformUploader, uploadFile, type NativeUploadRequest } from "../src/upload";
-import { uploadCapture, widgetAction } from "../src/widgets/api";
-import { saveScan } from "../src/capture";
+import { uploadCapture, widgetAction, widgetOptions } from "../src/widgets/api";
+import { captureTargets, saveScan } from "../src/capture";
+import { saveShare } from "../src/android/share";
 import { strings } from "../src/i18n";
 
 const SERVER = "https://notes.example.com";
@@ -117,6 +118,79 @@ test("an upload that takes longer than its timeout is aborted and says so", asyn
   assert.equal(errorDetail(new Error("x"), "", 120_000), "timeout (120 s)");
 });
 
+const settled = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+test("a file on a slow line goes through as long as bytes go out; once nothing moves for two minutes it ends", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const seen: [number, number][] = [];
+  const started: { move: (sent: number) => void; done: () => void; signal: AbortSignal }[] = [];
+  const uploader = (request: NativeUploadRequest) =>
+    new Promise<{ status: number; body: string }>((resolve) =>
+      started.push({ move: (sent) => request.onProgress?.(sent, 1000), done: () => resolve({ status: 200, body: JSON.stringify({ ok: true }) }), signal: request.signal! }),
+    );
+  const connection = { server: SERVER, token: "t", lang: "en" };
+  const input = { targetId: "p", type: "voice" as const, file: { uri: "file:///memo.m4a", name: "memo.m4a", type: "audio/m4a" } };
+  const through = uploadCapture(connection, input, undefined, "voice-key", uploader, (sent, total) => seen.push([sent, total]));
+  // Five times 100 seconds, then the answer: far longer than any fixed limit here.
+  for (const sent of [200, 400, 600, 800, 1000]) {
+    t.mock.timers.tick(100_000);
+    started[0].move(sent);
+  }
+  started[0].done();
+  assert.ok((await through).ok);
+  assert.equal(started.length, 1);
+  assert.deepEqual(seen, [200, 400, 600, 800, 1000].map((sent) => [sent, 1000]));
+  // Gone silent halfway: ended after 120 s, once more, and what is known of it.
+  let result: unknown;
+  void uploadCapture(connection, input, undefined, "voice-key", uploader).then((value) => (result = value));
+  for (const attempt of [1, 2]) {
+    started[attempt].move(500);
+    // The same count again is no byte.
+    t.mock.timers.tick(119_000);
+    started[attempt].move(500);
+    assert.equal(started[attempt].signal.aborted, false);
+    t.mock.timers.tick(1_000);
+    assert.equal(started[attempt].signal.aborted, true);
+    await settled();
+    t.mock.timers.tick(500);
+    await settled();
+  }
+  assert.deepEqual(result, { ok: false, status: 0, error: "", detail: "timeout (120 s)", begun: true });
+});
+
+test("requests end by themselves where the network stack does not: 20 s, with files 120 s without a byte", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const connection = { server: SERVER, token: "t", lang: "en" };
+  // Neither an answer nor an ear for the signal.
+  const deaf = () => new Promise<never>(() => {});
+  const file = { uri: "file:///x.jpg", name: "x.jpg", type: "image/jpeg" };
+  const draft = { title: "", text: "", url: "", files: [file, file].map((each) => ({ ...each, size: 1 })) };
+  for (const [ms, ask] of [
+    [20_000, () => widgetOptions(connection, "capture", undefined, deaf)],
+    [20_000, () => captureTargets(connection, deaf)],
+    [120_000, () => uploadCapture(connection, { targetId: "p", type: "photo", file }, deaf, "k", null)],
+    [120_000, () => saveScan(connection, { targetId: "p", title: "S", text: "", file }, deaf, "k", null)],
+    [120_000, () => saveShare(connection, "p", draft, deaf, "k", null)],
+  ] as const) {
+    let result: { ok: boolean } | undefined;
+    void ask().then((value: { ok: boolean }) => (result = value));
+    const attempts = ms === 20_000 ? 1 : 2;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await settled();
+      t.mock.timers.tick(ms - 1);
+      await settled();
+      assert.equal(result, undefined);
+      t.mock.timers.tick(1);
+      await settled();
+      t.mock.timers.tick(500);
+    }
+    await settled();
+    assert.deepEqual(result, { ok: false, status: 0, error: "", detail: `timeout (${ms / 1000} s)` });
+  }
+});
+
 test("photos and voice memos (capture.upload) go with the native uploader, with their key", async () => {
   const { calls, uploader } = fakeUploader([new Error("reset"), { status: 200, body: { ok: true, action: "capture.upload", url: "/#page=p" } }]);
   const file = { uri: "file:///cache/recording-1.m4a", name: "voice-1.m4a", type: "audio/m4a" };
@@ -152,6 +226,7 @@ test("only the app has a native uploader; it is Android's expo-file-system multi
   assert.match(native, /fieldName: "file"/);
   assert.match(native, /parameters: fields/);
   assert.match(native, /httpMethod: "POST"/);
+  assert.match(native, /onProgress: \(\{ bytesSent, totalBytes \}\) => onProgress\?\.\(bytesSent, totalBytes\)/);
   // A pinned certificate (src/certs/pins.ts) keeps React Native's client.
   assert.match(native, /certificatePins\(\)/);
 });

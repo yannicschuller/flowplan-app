@@ -12,26 +12,22 @@ import { t, type Locale } from "./i18n";
 import type { SpotlightEntry } from "../modules/flowplan-capture/src";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "./idempotency";
 import { instanceFetch } from "./custom-headers";
-import { errorDetail, platformUploader, statusDetail, uploadFile, type NativeUploader } from "./upload";
+import { isForm } from "./form-request";
+import { requestLimit, type SentBytes } from "./time-limit";
+import { errorDetail, platformUploader, statusDetail, UPLOAD_LIMIT, uploadFile, type NativeUploader } from "./upload";
 
 export type CaptureConnection = { server: string; token: string; lang: string };
 // `detail`: what actually went wrong (src/upload.ts), shown under "Details".
-export type CaptureResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | { ok: false; status: number; error: string; detail?: string };
+// `begun`: a file was on its way when the connection broke off.
+export type CaptureResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | { ok: false; status: number; error: string; detail?: string; begun?: true };
 
-type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<{
+type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal; onProgress?: SentBytes }) => Promise<{
   status: number;
   ok: boolean;
   json(): Promise<unknown>;
 }>;
 // With the instance's custom headers (custom-headers.ts, flowplan#860).
 const defaultFetch: Fetch = (url, init) => instanceFetch(url, init);
-const timeout = (ms: number) => {
-  try {
-    return AbortSignal.timeout(ms);
-  } catch {
-    return undefined;
-  }
-};
 
 const captureUrl = (connection: CaptureConnection, action: string) =>
   `${connection.server}/api/mobile/capture/${action}${action.includes("?") ? "&" : "?"}lang=${encodeURIComponent(connection.lang)}`;
@@ -41,21 +37,21 @@ const captureUrl = (connection: CaptureConnection, action: string) =>
 async function call<T>(
   connection: CaptureConnection,
   action: string,
-  init: { method?: string; body?: FormData; idempotencyKey?: string },
+  init: { method?: string; body?: FormData; idempotencyKey?: string; onProgress?: SentBytes },
   fetcher: Fetch,
   ms = 20_000,
 ): Promise<CaptureResult<T>> {
-  const { idempotencyKey, ...request } = init;
+  const { idempotencyKey, onProgress, ...request } = init;
   const headers: Record<string, string> = { Authorization: `Bearer ${connection.token}`, Accept: "application/json" };
   if (idempotencyKey) headers[IDEMPOTENCY_HEADER] = idempotencyKey;
   let result: CaptureResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const signal = timeout(ms);
+    const limit = requestLimit(ms);
     try {
-      const response = await fetcher(captureUrl(connection, action), { ...request, headers, signal });
+      const response = await limit.within(fetcher(captureUrl(connection, action), { ...request, headers, signal: limit.signal, ...(isForm(request.body) ? { onProgress: limit.report(onProgress) } : {}) }));
       if (response.status === 401) return { ok: false, signedOut: true };
-      body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      body = (await limit.within(response.json().catch(() => null))) as Record<string, unknown> | null;
       if (response.ok && body) return { ok: true, value: body as T };
       result = {
         ok: false,
@@ -64,7 +60,9 @@ async function call<T>(
         detail: response.ok ? `HTTP ${response.status}: no JSON answer` : statusDetail(response.status || 0, body),
       };
     } catch (error) {
-      result = { ok: false, status: 0, error: "", detail: errorDetail(error, connection.server, signal?.aborted ? ms : undefined) };
+      result = { ok: false, status: 0, error: "", detail: errorDetail(error, connection.server, limit.passed ? ms : undefined), ...(limit.begun ? { begun: true } : {}) };
+    } finally {
+      limit.clear();
     }
     if (!retryable("status" in result ? result.status : 401, body) || attempt > 0) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -85,7 +83,6 @@ export function captureTargets(connection: CaptureConnection, fetcher: Fetch = d
 }
 
 type Saved = { pageId: string; rowId?: string; url: string; title: string; pages?: { pageId: string; title: string; url: string }[] };
-const SAVE_TIMEOUT = 120_000;
 
 // The file with its fields to capture/save: with the platform's uploader
 // where there is one (Android, src/upload.ts), else React Native's FormData,
@@ -97,16 +94,17 @@ function save(
   fetcher: Fetch,
   idempotencyKey: string,
   uploader: NativeUploader | null,
+  onProgress?: SentBytes,
 ): Promise<CaptureResult<Saved>> {
   if (uploader)
     return uploadFile<Saved>(
-      { url: captureUrl(connection, "save"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: SAVE_TIMEOUT },
+      { url: captureUrl(connection, "save"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress },
       uploader,
     );
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append("file", file as unknown as Blob);
-  return call<Saved>(connection, "save", { method: "POST", body: form, idempotencyKey }, fetcher, SAVE_TIMEOUT);
+  return call<Saved>(connection, "save", { method: "POST", body: form, idempotencyKey, onProgress }, fetcher, UPLOAD_LIMIT);
 }
 
 // A scan into a page: at its end (a document, or a record's document with
@@ -118,6 +116,7 @@ export function saveScan(
   fetcher: Fetch = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
+  onProgress?: SentBytes,
 ) {
   const fields: Record<string, string> = { targetId: input.targetId };
   if (input.rowId) fields.rowId = input.rowId;
@@ -125,7 +124,7 @@ export function saveScan(
   fields.scan = "1";
   fields.title = input.title.slice(0, 300);
   if (input.text.trim()) fields.recognized = input.text.slice(0, 100_000);
-  return save(connection, fields, { uri: input.file.uri, name: input.file.name, type: "application/pdf" }, fetcher, idempotencyKey, uploader);
+  return save(connection, fields, { uri: input.file.uri, name: input.file.name, type: "application/pdf" }, fetcher, idempotencyKey, uploader, onProgress);
 }
 
 // Android without Google Play services: a PDF or photo picked instead of a
@@ -137,6 +136,7 @@ export function saveImport(
   fetcher: Fetch = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
+  onProgress?: SentBytes,
 ) {
   const fields: Record<string, string> = { targetId: input.targetId };
   if (input.rowId) fields.rowId = input.rowId;
@@ -144,7 +144,7 @@ export function saveImport(
   const title = input.file.name.replace(/\.[a-z0-9]+$/i, "").trim();
   if (title) fields.title = title.slice(0, 300);
   const file = { uri: input.file.uri, name: input.file.name, type: input.file.type || "application/octet-stream" };
-  return save(connection, fields, file, fetcher, idempotencyKey, uploader);
+  return save(connection, fields, file, fetcher, idempotencyKey, uploader, onProgress);
 }
 
 // ---- Files as pages of their own (Flowplan #569) ----
@@ -166,11 +166,12 @@ export function saveFilePage(
   fetcher: Fetch = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
+  onProgress?: SentBytes,
 ) {
   const fields: Record<string, string> = { place: "pages", spaceId: input.spaceId };
   if (input.parentId) fields.parentId = input.parentId;
   const file = { uri: input.file.uri, name: input.file.name, type: input.file.type || "application/octet-stream" };
-  return save(connection, fields, file, fetcher, idempotencyKey, uploader);
+  return save(connection, fields, file, fetcher, idempotencyKey, uploader, onProgress);
 }
 
 // Several files one after the other. `keys` keeps each file's

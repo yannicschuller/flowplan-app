@@ -9,6 +9,7 @@ import { call, postFile, type Connection } from "../widgets/api";
 import { newIdempotencyKey } from "../idempotency";
 import { instanceFetch } from "../custom-headers";
 import { platformUploader, type NativeUploader } from "../upload";
+import type { SentBytes } from "../time-limit";
 
 export const MAX_SHARE_FILES = 10;
 // What the instance keeps (photos, PDFs); other types are named as skipped.
@@ -79,17 +80,18 @@ export function saveShare(
   fetcher: Fetcher = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
+  onProgress?: SentBytes,
 ) {
   const fields = shareFields(targetId, draft);
   type Answer = { ok: true; action: string; url?: string; files?: string[] };
   if (!draft.files.length) return call<Answer>(connection, "/api/mobile/widgets/action", { method: "POST", body: JSON.stringify(fields), idempotencyKey }, fetcher);
   if (draft.files.length === 1) {
     const [file] = draft.files;
-    return postFile<Answer>(connection, fields, { uri: file.uri, name: file.name, type: file.type }, fetcher, idempotencyKey, uploader);
+    return postFile<Answer>(connection, fields, { uri: file.uri, name: file.name, type: file.type }, fetcher, idempotencyKey, uploader, onProgress);
   }
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   // React Native's FormData takes { uri, name, type } for a file.
   for (const file of draft.files) form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-  return call<Answer>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey }, fetcher);
+  return call<Answer>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey, onProgress }, fetcher);
 }
