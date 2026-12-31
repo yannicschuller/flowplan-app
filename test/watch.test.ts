@@ -341,6 +341,40 @@ test("the watch says saved or sent only once the instance took it, else what it 
     assert.match(read(`plugins/watch/app/${file}.swift`), new RegExp(`\\.onChange\\(of: text\\) \\{ _, now in\\s*if !now\\.isEmpty \\{ ${line} \\}`));
 });
 
+test("Siri on the watch waits a few seconds for the instance and says done only then, else that it will be sent or why it was refused", () => {
+  const intents = read("plugins/watch/app/WatchIntents.swift");
+  const model = read("plugins/watch/app/WatchModel.swift");
+  // The same source as the screens, asked for a few seconds: Siri gives an intent up after some more.
+  const settled = model.slice(model.indexOf("func settled("), model.indexOf("/// Sends the queue."));
+  const seconds = Number(/within seconds: TimeInterval = (\d+)\) async -> FWOutcome/.exec(settled)?.[1]);
+  assert.ok(seconds >= 2 && seconds <= 8, String(seconds));
+  assert.match(settled, /while case \.waiting = outcome\(clientId\), Date\(\) < end, !Task\.isCancelled \{\s*try\? await Task\.sleep\(/);
+  assert.match(settled, /\}\s*return outcome\(clientId\)\s*\}/);
+  // A start by Siri may bring another profile from the phone meanwhile: what
+  // waits in the first one's queue is not "done".
+  const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("func settled("));
+  assert.match(outcome, /profiles\.map\(\\\.id\)\.contains \{/);
+  assert.doesNotMatch(outcome, /profileId/);
+
+  const answer = intents.slice(intents.indexOf("private func answer("), intents.indexOf("struct FWNewTaskIntent"));
+  assert.match(answer, /switch await FWModel\.shared\.settled\(clientId\) \{/);
+  assert.match(answer, /case \.done: return dialog\n/);
+  assert.match(answer, /case \.waiting: return "Will be sent when connected\."\n/);
+  assert.match(answer, /case \.refused\(let reason\): throw FWIntentError\.refused\(reason\)\n/);
+  assert.match(intents, /case \.nothing\(let message\), \.refused\(let message\): return "\\\(message\)"/);
+  // Everything that is queued is answered so, and nothing else says it is done.
+  const actions = ["capture(clean, target: \"task\")", "capture(clean, target: \"inbox\")", "doneNext()", "startTimer(recent)", "stopTimer()", "startFocus(minutes: minutes)"];
+  const performs = intents.split("func perform()").slice(1);
+  assert.equal(performs.length, actions.length);
+  for (const [at, action] of actions.entries()) {
+    const body = performs[at];
+    assert.ok(body.includes(`model.${action}`), action);
+    assert.match(body, /let said = try await answer\((?:model\.|next\.clientId)[^\n]*, dialog: "[^\n]*"\)\n\s*return \.result\(dialog: said\)/, action);
+  }
+  assert.deepEqual([...intents.matchAll(/\.result\(dialog: ([^\n]*)\)/g)].map((each) => each[1]).filter((dialog) => dialog !== "said"), ['"The timer is running"']);
+  for (const action of ["done(_ task: FWTask)", "startTimer(_ recent: FWRecentTimer)", "stopTimer()", "startFocus(minutes: Int, breakMinutes: Int = 5)"]) assert.ok(model.includes(`@discardableResult\n  func ${action} -> String? {`), action);
+});
+
 test("the watch: a recording that cannot start says so; what goes on on the iPhone says how", () => {
   const capture = read("plugins/watch/app/WatchCaptureView.swift");
   const begin = capture.slice(capture.indexOf("private func begin()"), capture.indexOf("nonisolated", capture.indexOf("private func begin()")));
