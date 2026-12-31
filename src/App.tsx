@@ -366,11 +366,13 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       const meeting = meetingLink(link);
       if (meeting) {
         const target = connection();
-        if (target)
-          void widgetAction<{ url?: string }>(target, "meeting.note", { ...meeting, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then((result) => {
-            const path = result.ok ? pathOfAppLink(`flowplan://open?path=${encodeURIComponent(result.value.url ?? "")}`) : null;
-            if (path) open(path);
-          });
+        const failed = (why: string) => Alert.alert(t("meetingNotes"), why);
+        if (!target) return failed(t("widgetSignIn"));
+        void widgetAction<{ url?: string }>(target, "meeting.note", { ...meeting, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then((result) => {
+          if (!result.ok) return failed("error" in result ? result.error || t("widgetOffline") : t("widgetSignIn"));
+          const path = pathOfAppLink(`flowplan://open?path=${encodeURIComponent(result.value.url ?? "")}`);
+          if (path) open(path);
+        });
         return;
       }
       const path = pathOfAppLink(link);
