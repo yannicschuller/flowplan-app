@@ -620,6 +620,7 @@
   "callAudioOnly": "A partir de 7 personas, solo audio, sin vídeo.",
   "callFailed": "No ha sido posible unirse a la llamada.",
   "callFailedSignedOut": "Vuelve a iniciar sesión en Flowplan para unirte a llamadas.",
+  "callFailedLost": "Se ha perdido la conexión con la llamada.",
   "callError": "No ha funcionado. Vuelve a intentarlo.",
   "callFullScreen": "Llamadas a pantalla completa",
   "callFullScreenText": "Para que las llamadas entrantes suenen a pantalla completa, también en la pantalla bloqueada, la app necesita tu permiso para “Notificaciones a pantalla completa”.",

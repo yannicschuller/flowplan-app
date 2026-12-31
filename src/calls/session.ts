@@ -6,12 +6,14 @@
 //
 // The event stream is opened again when it drops (the app went to the
 // background, a changed network): the server keeps a participant 70 s
-// without it (STALE_MS); `lost` / `back` tell the state machine.
+// without it (STALE_MS); `lost` / `back` tell the state machine. It ends the
+// call when the instance refuses it or it stays away (RECONNECT_MS).
 //
 // Pure: network, media, transport and timers are handed in – tests drive it
 // with fakes.
 import { callMode, isReaction, parseCallView, parseJoined, videoAllowed, type CallContext, type CallMode, type CallRight, type CallView } from "./types";
 import { told, type CallNetwork } from "./network";
+import { RECONNECT_MS } from "./machine";
 import { showsVideo, SPEAKER_HOLD_MS } from "./stage";
 import type { CallTransport, LocalTracks, MeshSignal, RemoteMedia, TransportFactory } from "./transport";
 
@@ -166,6 +168,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
   let ended = false;
   let closeStream: (() => void) | null = null;
   let streamFailures = 0;
+  let lostAt = 0;
   // A state came over the stream (newer than the join's answer).
   let stateSeen = false;
   let retryTimer: unknown = null;
@@ -337,13 +340,22 @@ export function startCallSession(context: CallContext, given: { id: string; name
         }
         onEvent(data);
       },
-      closed: () => {
+      closed: (_reason, status) => {
         closeStream = null;
         if (ended) return;
+        // Refused: this device is no longer in the call – away too long (409),
+        // or the call is over and its token with it. Not joined again: with
+        // the others gone, that would start a call of its own.
+        if (status === 409) return finish("failed", "callLost");
+        if (status === 401 || status === 403 || status === 410) return finish("remote");
         streamFailures++;
         if (!view.offline) {
+          lostAt = now();
           set({ offline: true });
           deps.onLost?.();
+        } else if (now() - lostAt >= RECONNECT_MS) {
+          if (callId) void sayLeft(callId);
+          return finish("failed", "callLost");
         }
         retryTimer = setTimer(() => {
           retryTimer = null;

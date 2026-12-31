@@ -192,7 +192,7 @@ export function streamUrl(source: MediaStream | MediaStreamTrack | null): string
 // ---- the network ----
 
 // A streamed GET with React Native's XMLHttpRequest: the text as it comes.
-function streamText(url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean) => void) {
+function streamText(url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean, status?: number) => void) {
   const xhr = new XMLHttpRequest();
   let seen = 0,
     over = false;
@@ -212,7 +212,7 @@ function streamText(url: string, headers: Record<string, string>, onText: (text:
   const end = (ok: boolean) => {
     if (over) return;
     over = true;
-    onEnd(ok);
+    onEnd(ok, xhr.status);
   };
   xhr.open("GET", url);
   xhr.withCredentials = false;

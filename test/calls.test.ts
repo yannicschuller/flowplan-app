@@ -470,6 +470,95 @@ test("session: the stream drops and comes back (lost / back, new paths); losing 
   assert.equal(streamRetryMs(10), 15_000);
 });
 
+// A call that runs with the microphone on, its timers and clock in the test's hands.
+async function runningCall(over: Partial<SessionDeps> = {}) {
+  const { network, streams, posts } = fakeNetwork();
+  const transport = fakeTransport();
+  const timers: { fn: () => void; ms: number }[] = [];
+  const clock = { now: 1_000_000 };
+  const mic = fakeTrack("audio");
+  const log: string[] = [];
+  const session = startCallSession({ kind: "direct", id: DM }, null, {
+    network,
+    media: { microphone: async () => mic, camera: async () => fakeTrack("video"), screen: async () => fakeTrack("video") },
+    transport: () => transport,
+    uuid: () => C,
+    now: () => clock.now,
+    setTimeout: (fn, ms) => {
+      const timer = { fn, ms };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimeout: (timer) => void timers.splice(timers.indexOf(timer as (typeof timers)[number]) >>> 0, 1),
+    onLost: () => log.push("lost"),
+    onBack: () => log.push("back"),
+    onEnd: (reason, error) => log.push([reason, error].filter(Boolean).join(" ")),
+    micOnJoin: true,
+    ...over,
+  });
+  await tick();
+  streams[0].handlers.message({ type: "ready" });
+  await tick();
+  await tick();
+  posts.length = 0;
+  // The next attempt at the stream, when its time has come.
+  const retry = () => {
+    const [timer] = timers.splice(0);
+    clock.now += timer.ms;
+    timer.fn();
+  };
+  return { session, streams, posts, transport, timers, clock, mic, log, retry };
+}
+
+test("session: a stream the instance refuses ends the call, with the microphone off; a proxy's answer or none does not", async () => {
+  for (const [status, end] of [
+    [409, "failed callLost"],
+    [401, "remote"],
+    [403, "remote"],
+    [410, "remote"],
+  ] as const) {
+    const call = await runningCall();
+    assert.equal(call.session.snapshot().mic, true);
+    call.streams[0].handlers.closed("error");
+    call.retry();
+    call.streams[1].handlers.closed("error", status);
+    assert.deepEqual([call.log, call.session.snapshot().status, call.mic.stopped, call.transport.closed], [["lost", end], "ended", true, true]);
+    assert.deepEqual([call.timers.length, call.streams.length, call.posts.length], [0, 2, 0], "neither tried again nor joined anew");
+  }
+  for (const status of [undefined, 0, 404, 502, 503]) {
+    const call = await runningCall();
+    call.streams[0].handlers.closed("error", status);
+    call.retry();
+    call.streams[1].handlers.message({ type: "ready" });
+    assert.deepEqual([call.log, call.mic.stopped], [["lost", "back"], false], String(status));
+    await call.session.leave();
+  }
+});
+
+test("session: a stream that stays away for a minute ends the call; one that comes back in time starts the minute anew", async () => {
+  const call = await runningCall();
+  call.streams[0].handlers.closed("error");
+  const from = call.clock.now;
+  while (call.clock.now - from < 45_000) {
+    call.retry();
+    call.streams.at(-1)!.handlers.closed("error");
+  }
+  assert.deepEqual(call.log, ["lost"]);
+  call.retry();
+  call.streams.at(-1)!.handlers.message({ type: "ready" });
+  call.streams.at(-1)!.handlers.closed("ended", 200);
+  assert.deepEqual(call.log, ["lost", "back", "lost"]);
+  const again = call.clock.now;
+  for (let i = 0; i < 20 && call.session.snapshot().status !== "ended"; i++) {
+    call.retry();
+    call.streams.at(-1)!.handlers.closed("error");
+  }
+  assert.deepEqual([call.log.at(-1), call.mic.stopped, call.timers.length], ["failed callLost", true, 0]);
+  assert.ok(call.clock.now - again >= RECONNECT_MS && call.clock.now - again < RECONNECT_MS + 15_000);
+  await tick();
+  assert.deepEqual(call.posts.map((p) => p.path), ["/api/calls/leave"], "the instance hears it, if it can");
+});
+
 test("session: a failed join ends it with the reason", async () => {
   const ends: [string, string | null][] = [];
   startCallSession({ kind: "page", id: A }, null, {
@@ -1086,6 +1175,7 @@ test("a call that failed says why until it is closed, by its button or Android's
   refused.button("Close")!.onPress();
   assert.equal(closedFailures, 1);
   assert.deepEqual(part(failed("signedOut"), "Failure").texts(), ["Sign in to Flowplan again to join calls."]);
+  assert.deepEqual(part(failed("callLost"), "Failure").texts(), ["The connection to the call was lost."]);
   const technical = failed("callError");
   assert.deepEqual(part(technical, "Failure").texts(), ["The call could not be joined."]);
   (technical.find("Modal").onRequestClose as () => void)();
@@ -1362,6 +1452,30 @@ test("a second ring in a call: accepted it takes over, also after the first was 
   await phone.event("onEnd", { key: C });
   assert.equal(phone.phase(), "active");
   assert.deepEqual(phone.since("asked"), ["decline"]);
+});
+
+test("a call the instance no longer knows this phone in ends, for the system as well", async (t) => {
+  const phone = startManager(t, "android");
+  await phone.answered();
+  const refused = (status: number) => {
+    const stream = native.streams.at(-1)!;
+    stream.status = status;
+    stream.onload();
+  };
+  native.streams.at(-1)!.status = 0;
+  native.streams.at(-1)!.onerror();
+  assert.equal(phone.phase(), "reconnecting");
+  t.mock.timers.tick(1000);
+  await settle();
+  refused(502);
+  assert.equal(phone.phase(), "reconnecting", "the instance restarts");
+  t.mock.timers.tick(2000);
+  await settle();
+  refused(409);
+  const state = phone.calls.snapshot().state;
+  assert.deepEqual([state.phase === "ended" && [state.reason, state.error], native.streams.length], [["failed", "callLost"], 3]);
+  assert.deepEqual(phone.since("told").filter((line) => !line.startsWith("service ")), [`connected ${CALL}`, `ended ${CALL} failed`, "serviceStopped"]);
+  assert.ok(native.microphones.every((track) => track.stopped));
 });
 
 test("hung up while a ring's ticket is still being answered: the call is not joined behind the person's back", async (t) => {

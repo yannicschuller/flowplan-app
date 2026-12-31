@@ -620,6 +620,7 @@
   "callAudioOnly": "From 7 people on, audio only – no video.",
   "callFailed": "The call could not be joined.",
   "callFailedSignedOut": "Sign in to Flowplan again to join calls.",
+  "callFailedLost": "The connection to the call was lost.",
   "callError": "That did not work. Try again.",
   "callFullScreen": "Calls full screen",
   "callFullScreenText": "For incoming calls to ring full screen, also on the lock screen, the app needs your permission for “Full-screen notifications”.",
