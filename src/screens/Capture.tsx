@@ -44,7 +44,7 @@
 // flowplan#1119: the text field is folded into "+ Text" under the title
 // until opened (src/screens/CaptureText.tsx); the device remembers it open.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, AppState, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
@@ -55,15 +55,16 @@ import { draftKey, newIdempotencyKey, type DraftKey } from "../idempotency";
 import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
-import { Button, SheetBody, styles, usePalette } from "../ui";
+import { Button, SheetBody, styles, useAndroidKeyboard, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
 import { captureEntries, captureTargets, entrySearch, NO_ENTRIES, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
+import { LOW_WINDOW, searchNeedsHeading } from "../safe-areas";
 import { store } from "../store";
 import { CaptureText } from "./CaptureText";
-import { CaptureProperties, Reveal } from "./CaptureProperties";
+import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
 import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
@@ -144,6 +145,13 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   const reveal = useCallback((view: ComponentRef<typeof View>) => {
     if (content.current) view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 8) }));
   }, []);
+  // "Save to" stands near the top: its search moves there only where little
+  // is left above the keyboard (landscape).
+  const { height } = useWindowDimensions();
+  const low = Platform.OS === "android" && height < LOW_WINDOW;
+  const [searching, setSearching] = useState(false);
+  const inSheet = useMemo(() => ({ reveal, searching: setSearching }), [reveal]);
+  const inTargets = useMemo(() => ({ reveal: low ? reveal : () => {}, searching: setSearching }), [low, reveal]);
   // The title has the keyboard at once only when the target is known: else
   // the sheet would jump past the list of targets that opens by itself.
   const knowsTarget = useMemo(() => !!request && (!!request.target || !!store.captureTarget()), [request]);
@@ -630,20 +638,10 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   // "Save to": the targets with a search (also for "Save elsewhere").
   const targetList = (current: Target | null) => (
     <View style={{ marginTop: 10 }}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t("scanSearch")}
-        placeholderTextColor={p.muted}
-        style={[...input, { marginBottom: 10 }]}
-        accessibilityLabel={t("scanSearch")}
-        autoCorrect={false}
-        // Android, landscape: no full-screen keyboard over the hits.
-        disableFullscreenUI
-        // Opened by itself: first the list, without the keyboard over it.
-        autoFocus={!choosing || !!moving}
-        clearButtonMode="while-editing"
-      />
+      <Reveal.Provider value={inTargets}>
+        {/* Opened by itself: first the list, without the keyboard over it. */}
+        <SearchField value={query} onChangeText={setQuery} label={t("scanSearch")} placeholder={t("scanSearch")} autoFocus={!choosing || !!moving} hits={shown} />
+      </Reveal.Provider>
       <View style={{ backgroundColor: p.card, borderRadius: 12, overflow: "hidden" }}>
         {shown.map((choice, index) => (
           <Pressable
@@ -675,7 +673,7 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
   return (
     <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close}>
       <SheetBody style={{ backgroundColor: p.background }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>
+        <Heading searching={searching}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4, marginBottom: 0 }]} accessibilityRole="header">
               {heading}
@@ -706,9 +704,9 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
               ) : null}
             </View>
           ) : null}
-        </View>
+        </Heading>
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-          <Reveal.Provider value={reveal}>
+          <Reveal.Provider value={inSheet}>
             <View ref={content} collapsable={false}>
               {target || choosing ? (
                 <Pressable
@@ -823,6 +821,15 @@ export function Capture({ request, onClose, onOpen }: { request: CaptureRequest 
       </SheetBody>
     </Modal>
   );
+}
+
+// The sheet's title, Close and message; away while a search on a phone in
+// landscape needs their room (back with the keyboard gone).
+function Heading({ searching, children }: { searching: boolean; children: React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const keyboard = useAndroidKeyboard();
+  if (searchNeedsHeading({ platform: Platform.OS, height, keyboard, searching })) return null;
+  return <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}>{children}</View>;
 }
 
 // The running time of a recording ("1:05"), ticking every second.
