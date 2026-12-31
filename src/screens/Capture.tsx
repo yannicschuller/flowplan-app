@@ -44,7 +44,7 @@
 // flowplan#1119: the text field is folded into "+ Text" under the title
 // until opened (src/screens/CaptureText.tsx); the device remembers it open.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, AppState, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import * as ImagePicker from "expo-image-picker";
 import { donateShortcut } from "../../modules/flowplan-native/src";
@@ -218,11 +218,20 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setTitle(kept ? kept.title : before?.emptied ? "" : (request.text ?? ""));
     setText(kept?.text ?? "");
     setExtras(kept ? { place: placeKey(kept.target), properties: kept.properties, template: kept.template } : NO_EXTRAS);
-    setGood(false);
-    setMessage("");
-    setDetail("");
-    setSaved(null);
-    saveKey.current = null;
+    // Behind the lock a memo went on, or was stopped from the Live Activity
+    // and saved: its target, key and message stay.
+    const going = !!before && (underWay.current || good);
+    if (!going) {
+      setGood(false);
+      setMessage("");
+      setDetail("");
+      setSaved(null);
+    }
+    if (!before) {
+      saveKey.current = null;
+      queued.current = null;
+      started.current = false;
+    }
     setDue({ on: request.mode === "task", auto: false });
     setAsTask(kept ? kept.asTask : request.mode === "task");
     setParses(true);
@@ -234,14 +243,14 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setChoosing(false);
     chose.current = false;
     setMoving(null);
-    queued.current = null;
-    started.current = false;
-    const remembered = kept?.target ?? (request.target ? null : store.captureTarget());
+    const same = going ? form.current.target : null;
+    const remembered = kept?.target ?? same ?? (request.target ? null : store.captureTarget());
     setTarget(remembered);
     if (kept && !before) setMessage(t("captureDraft"));
     const target = connection();
     refused.current = !target;
     if (!target) {
+      setGood(false);
       setMessage(t("widgetSignIn"));
       return keepDraft;
     }
@@ -305,7 +314,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       list = loaded;
       setChoices(loaded);
       if (profile) cacheTargets(profile, { ...cachedTargets(profile), choices: loaded });
-      if (remembered) setTarget((chosen) => settledTarget(chosen, remembered, loaded));
+      if (remembered && !same) setTarget((chosen) => settledTarget(chosen, remembered, loaded));
       else setTarget((chosen) => (chosen && !chosen.kind ? { ...chosen, kind: loaded.find((choice) => choice.id === chosen.id)?.kind } : chosen));
       askTarget();
     });
@@ -585,11 +594,13 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setMessage(t("uploading"));
     setDetail("");
     const input = { targetId: target.id, ...(target.rowId ? { rowId: target.rowId } : {}), type, title: title.trim() || undefined, file };
-    saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input]));
+    // Its own key: the sheet may be closed and opened for something else
+    // before the answer is there, and the memo must still be kept.
+    const { key } = (saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input])));
     const item = { mode: type, title: title.trim(), text: "", dueToday: false, file };
-    if (keepFirst() && (await keep(item, saveKey.current.key))) return;
-    const result = await uploadCapture(target_, input, undefined, saveKey.current.key);
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, saveKey.current.key))) return;
+    if (keepFirst() && (await keep(item, key))) return;
+    const result = await uploadCapture(target_, input, undefined, key);
+    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, key))) return;
     if (result.ok) {
       saveKey.current = null;
       finish(result.value.url, target.name);
@@ -611,17 +622,29 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     if (uri) await upload("voice", { uri, name: `voice-${Date.now()}.m4a`, type: "audio/m4a" });
   }, [recordingSince, recorder, target]);
 
+  // Why there is no recording or photo, in place of what was saved before.
+  const refuse = useCallback((text: string) => {
+    setGood(false);
+    setSaved(null);
+    setDetail("");
+    setMessage(text);
+  }, []);
   const record = useCallback(async () => {
     const permission = await requestRecordingPermissionsAsync();
-    if (!permission.granted) return setMessage(t("micDenied"));
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
+    if (!permission.granted) return refuse(t("micDenied"));
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch {
+      return refuse(t("recordFailed"));
+    }
+    setMessage((now) => (now === t("micDenied") || now === t("recordFailed") ? "" : now));
     const since = Date.now();
     setRecordingSince(since);
     setRecording(since);
     donateShortcut("voice");
-  }, [recorder]);
+  }, [recorder, refuse]);
 
   // "Stop" in the Live Activity or the notification.
   useEffect(() => {
@@ -629,17 +652,18 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     return () => onStopRecording(null);
   }, [recordingSince, stop]);
 
-  // Siri / the control "Voice memo": recording starts at once.
+  // Siri / the control "Voice memo": recording starts at once; one that
+  // runs goes on.
   useEffect(() => {
     if (request?.mode === "voice" && request.record && target && !started.current) {
       started.current = true;
-      void record();
+      if (!recordingSince) void record();
     }
   }, [request, target, record]);
 
   // ---- Photo ----
   const photo = async (camera: boolean) => {
-    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return refuse(t("cameraDenied"));
     const result = camera
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
@@ -710,6 +734,9 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                 <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
                   {t("errorDetails", { detail })}
                 </Text>
+              ) : null}
+              {message === t("micDenied") || message === t("cameraDenied") ? (
+                <Button title={t("systemSettings")} kind="secondary" onPress={() => void Linking.openSettings()} style={{ marginTop: 10 }} />
               ) : null}
               {saved ? (
                 <Button

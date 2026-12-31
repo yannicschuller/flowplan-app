@@ -7,7 +7,7 @@
 // the audio and inserts the text below it; the instance transcribes instead
 // where the phone cannot, and its AI summarises when asked.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import { File } from "expo-file-system";
 import { getLocales } from "expo-localization";
@@ -38,7 +38,9 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
   const motion = useMotion();
   const recorder = useAudioRecorder(VOICE);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [since, setSince] = useState(0);
+  const since = useRef(0);
+  // How long the finished recording is, in seconds.
+  const [length, setLength] = useState(0);
   const [uri, setUri] = useState<string | null>(null);
   const [toText, setToText] = useState(true);
   const [summarize, setSummarize] = useState(false);
@@ -63,8 +65,12 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
     };
   }, [request]);
 
+  // A new note starts empty. The same one comes back from behind the app
+  // lock or a call as it was: its recording went on meanwhile.
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (!request) return;
+    if (!request || shown.current === request.id) return;
+    shown.current = request.id;
     setPhase("idle");
     setUri(null);
     setToText(true);
@@ -77,6 +83,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
     try {
       await recorder.stop();
     } catch {}
+    setLength(secondsSince(since.current));
     setUri(recorder.uri);
     setPhase(recorder.uri ? "recorded" : "idle");
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
@@ -91,9 +98,9 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
-      return setMessage(t("voiceFailed"));
+      return setMessage(t("recordFailed"));
     }
-    setSince(Date.now());
+    since.current = Date.now();
     setPhase("recording");
     limit.current = setTimeout(() => void stop(), MAX_MINUTES * 60_000);
   };
@@ -102,10 +109,29 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
     if (request) onResult(request.id, voiceScripts(request.id, result, base64));
   };
 
-  const close = async () => {
-    if (phase === "recording") await stop();
-    if (uri) deleteFile(uri);
-    send({ status: "cancelled" });
+  // Up to half an hour of speech: gone only after a question.
+  const discard = (then?: () => void) =>
+    Alert.alert(t("voiceDiscardAsk"), undefined, [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("voiceDiscard"),
+        style: "destructive",
+        onPress: async () => {
+          await stop();
+          if (recorder.uri) deleteFile(recorder.uri);
+          setUri(null);
+          setPhase("idle");
+          then?.();
+        },
+      },
+    ]);
+
+  // Cancel, a swipe down, Android's back; not while the note is handed over.
+  const close = () => {
+    if (phase === "working") return;
+    const cancel = () => send({ status: "cancelled" });
+    if (phase === "idle") cancel();
+    else discard(cancel);
   };
 
   const insert = async () => {
@@ -136,18 +162,18 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
 
   const recording = phase === "recording";
   return (
-    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={() => void close()} onDismiss={onDismiss}>
+    <Modal visible={!!request} animationType={modalAnimation(motion)} presentationStyle="pageSheet" onRequestClose={close} onDismiss={onDismiss}>
       <SheetBody style={{ backgroundColor: p.background }}>
         <ScrollView contentContainerStyle={{ padding: 20 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[styles.title, { color: p.text, textAlign: "left", flex: 1, marginTop: 4 }]} accessibilityRole="header">
               {t("voiceTitle")}
             </Text>
-            <Button title={t("cancel")} kind="secondary" disabled={phase === "working"} onPress={() => void close()} />
+            <Button title={t("cancel")} kind="secondary" disabled={phase === "working"} onPress={close} />
           </View>
           <View style={{ alignItems: "center", marginTop: 32 }}>
             <Text style={{ fontSize: 44, fontWeight: "700", color: recording ? "#e5484d" : p.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">
-              {recording ? <Elapsed since={since} /> : "0:00"}
+              {recording ? <Elapsed since={since.current} /> : clock(phase === "idle" ? 0 : length)}
             </Text>
             <Text style={[styles.small, { color: p.muted, marginTop: 6 }]}>{t("voiceLimit", { minutes: MAX_MINUTES })}</Text>
             {phase === "idle" || recording ? (
@@ -172,16 +198,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
                 </View>
               ) : null}
               <Button title={t("voiceInsert")} busy={phase === "working"} onPress={() => void insert()} />
-              <Button
-                title={t("voiceDiscard")}
-                kind="secondary"
-                disabled={phase === "working"}
-                onPress={() => {
-                  if (uri) deleteFile(uri);
-                  setUri(null);
-                  setPhase("idle");
-                }}
-              />
+              <Button title={t("voiceDiscard")} kind="secondary" disabled={phase === "working"} onPress={() => discard()} />
             </View>
           ) : null}
           {message ? (
@@ -189,6 +206,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
               {message}
             </Text>
           ) : null}
+          {message === t("micDenied") ? <Button title={t("systemSettings")} kind="secondary" onPress={() => void Linking.openSettings()} style={{ marginTop: 12 }} /> : null}
         </ScrollView>
       </SheetBody>
     </Modal>
@@ -201,13 +219,16 @@ function deleteFile(uri: string) {
   } catch {}
 }
 
-// The running time of the recording ("1:05"), ticking every second.
+const secondsSince = (since: number) => Math.max(0, Math.floor((Date.now() - since) / 1000));
+// "1:05".
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+// The running time of the recording, ticking every second.
 function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now());
+  const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => tick((value) => value + 1), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.max(0, Math.floor((now - since) / 1000));
-  return <>{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</>;
+  return <>{clock(secondsSince(since))}</>;
 }
