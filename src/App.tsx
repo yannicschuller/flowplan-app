@@ -57,7 +57,7 @@ import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
-import { CallBar, CallScreen } from "./screens/Call";
+import { CallBar, CallPip, CallScreen } from "./screens/Call";
 import { shouldAskFullScreen } from "./screens/CallSettings";
 import { openFullScreenSettings } from "../modules/flowplan-calls/src";
 import { relayMismatch, widgetPushField, type PushFields } from "./push-relay";
@@ -1207,11 +1207,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       ) : null}
       {/* Calls (flowplan#955): the call screen, and its bar while it runs behind the window. */}
       {server ? <CallScreen /> : null}
-      {server && !locked && !covered ? <CallBar /> : null}
+      {server && (Platform.OS === "ios" || (!locked && !covered)) ? <CallBar hidden={locked || covered} /> : null}
       {/* Android outside the stores: the update downloading in the app. */}
       {Platform.OS === "android" ? <UpdateProgress hidden={locked || covered} /> : null}
       {locked ? <Lock /> : null}
       {covered ? <Cover /> : null}
+      {server && Platform.OS === "android" ? <CallPip /> : null}
     </>
   );
 }

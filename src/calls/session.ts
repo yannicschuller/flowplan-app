@@ -12,6 +12,7 @@
 // with fakes.
 import { callMode, isReaction, parseCallView, parseJoined, videoAllowed, type CallContext, type CallMode, type CallRight, type CallView } from "./types";
 import type { CallNetwork } from "./network";
+import { showsVideo, SPEAKER_HOLD_MS } from "./stage";
 import type { CallTransport, LocalTracks, MeshSignal, RemoteMedia, TransportFactory } from "./transport";
 
 export type Facing = "front" | "back";
@@ -45,6 +46,10 @@ export type SessionView = {
   hand: boolean;
   preview: MediaStreamTrack | null;
   remote: RemoteMedia[];
+  // Who of the others spoke last (SPEAKER_HOLD_MS in stage.ts), and whether
+  // anyone's camera or screen has been on in this call.
+  speaking: string | null;
+  video: boolean;
   chat: ChatLine[];
   unread: number;
   reactions: ReactionShown[];
@@ -147,6 +152,8 @@ export function startCallSession(context: CallContext, given: { id: string; name
     hand: false,
     preview: null,
     remote: [],
+    speaking: null,
+    video: false,
     chat: [],
     unread: 0,
     reactions: [],
@@ -174,6 +181,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
 
   const set = (change: Partial<SessionView>) => {
     view = { ...view, ...change };
+    if (!view.video && showsVideo(view.call, view, view.mode)) view.video = true;
     for (const listener of [...listeners]) listener();
   };
 
@@ -208,6 +216,19 @@ export function startCallSession(context: CallContext, given: { id: string; name
     }
     tracks = { audio: null, camera: null, screen: null };
   };
+
+  // The picture follows whoever speaks, once they did for a moment.
+  let louder: string | null = null;
+  let speakerTimer: unknown = null;
+  function followSpeaker(id: string | null) {
+    if (id === louder) return;
+    louder = id;
+    if (speakerTimer) {
+      cancel(speakerTimer);
+      timers.delete(speakerTimer);
+    }
+    speakerTimer = id && id !== view.speaking ? setTimer(() => set({ speaking: id }), SPEAKER_HOLD_MS) : null;
+  }
 
   function finish(reason: SessionEnd, error: string | null = null) {
     if (ended) return;
@@ -385,6 +406,7 @@ export function startCallSession(context: CallContext, given: { id: string; name
             void post("failed", { peer: r.userId }).catch(() => {});
           }
         set({ remote });
+        followSpeaker(transport?.speaking?.()[0] ?? null);
       });
       set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
       deps.onJoined?.(joined.call.id);

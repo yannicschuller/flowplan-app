@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
 import { bridgeScript, parsePageMessage } from "../src/bridge-script";
-import { animatesStatusBar, effectiveMotion, fadeDuration, modalAnimation, parseMotion, showsSpinner, switchTransition } from "../src/motion";
+import { animatesStatusBar, effectiveMotion, fadeDuration, modalAnimation, parseMotion, sheetMotion, showsSpinner, switchTransition } from "../src/motion";
 
 // #260: the app's own motion follows the system's "Reduce motion" always
 // and the person's "Animations" in Flowplan as the page reports it.
@@ -20,6 +20,9 @@ test("the system's Reduce motion always wins; the person's choice otherwise, nor
 });
 
 test("off: nothing animates; reduced: short fades only; normal: as before", () => {
+  assert.deepEqual(sheetMotion("normal", true), { duration: 280, slides: true });
+  assert.deepEqual(sheetMotion("reduced", true), { duration: 120, slides: false });
+  assert.deepEqual(sheetMotion("off", false), { duration: 0, slides: false });
   assert.deepEqual([modalAnimation("normal"), modalAnimation("reduced"), modalAnimation("off")], ["slide", "fade", "none"]);
   assert.deepEqual([showsSpinner("normal"), showsSpinner("reduced"), showsSpinner("off")], [true, false, false]);
   assert.equal(fadeDuration("off"), 0);
@@ -98,15 +101,18 @@ test("no workspace (the sign-in page), no report: the remembered choice stays", 
 test("the app's sheets, spinners, the Connecting cover and the status bar follow it", () => {
   for (const file of readdirSync(new URL("../src/screens", import.meta.url))) {
     const text = src(`src/screens/${file}`);
+    if (file.endsWith("BottomSheet.tsx")) continue;
     assert.doesNotMatch(text, /animationType="/, `${file}: a fixed modal animation`);
     if (/<Modal\b[^>]*animationType/.test(text)) assert.match(text, /animationType=\{modalAnimation\(motion\)\}/, file);
+    // A dimmed page behind a sheet: BottomSheet, whose dimming stays in place.
+    assert.doesNotMatch(text, /<Modal\b[^>]*\btransparent\b/, file);
   }
   const connecting = src("src/screens/Connecting.tsx");
   assert.match(connecting, /<Mark size=\{size\} animation=\{markAnimation\(motion, animation\)\} \/>/);
   assert.doesNotMatch(connecting, /ActivityIndicator/);
   assert.match(connecting, /fadeDuration\(motionRef\.current\)/);
   const shell = src("src/screens/Shell.tsx");
-  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{connecting && !showingCopy\}/);
+  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{\(connecting && !showingCopy\) \|\| leaving\}/);
   assert.match(shell, /<StatusBar style=\{statusStyle\} animated=\{animatesStatusBar\(motion\)\} \/>/);
   assert.match(src("src/ui.tsx"), /const spinner = busy && showsSpinner\(motion\)/);
   // System setting and its change; the page's report per profile.
@@ -142,7 +148,12 @@ test("the window waits for the cover before it loads the next instance, and the 
   const shell = src("src/screens/Shell.tsx");
   assert.match(shell, /switchTransition\(loadedProfile\.current, id, currentMotion\(\)\)/);
   assert.match(shell, /const timer = transition\.fadeIn \? setTimeout\(load, transition\.fadeIn\) : null;/);
-  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{connecting && !showingCopy\}\s+switchingTo=\{switching\?\.name \?\? null\}\s+fadeIn=\{switching\?\.fadeIn \?\? 0\}\s+started=\{started\}/);
+  assert.match(shell, /<Connecting\s+server=\{server\}\s+visible=\{\(connecting && !showingCopy\) \|\| leaving\}\s+switchingTo=\{switching\?\.name \?\? null\}\s+fadeIn=\{switching\?\.fadeIn \?\? 0\}\s+started=\{started\}/);
+  // The page being left never shows again while the next one is slow: the
+  // cover goes with a loaded page of the next instance or the offline screen.
+  assert.match(shell, /setLeaving\(transition\.switching\);/);
+  assert.match(shell, /if \(!leavingRef\.current \|\| !loading\) arrived\(\);/);
+  assert.match(shell, /if \(offline\) setLeaving\(false\);/);
   assert.match(src("src/App.tsx"), /profileName=\{activeProfile\(profiles\)\?\.name \?\? ""\}/);
   const cover = src("src/screens/Connecting.tsx");
   assert.match(cover, /Animated\.timing\(opacity, \{ toValue: 1, duration: fadeIn, useNativeDriver: true \}\)/);

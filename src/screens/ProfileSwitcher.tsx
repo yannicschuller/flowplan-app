@@ -8,13 +8,14 @@
 // action and ⇧⌘P; the page learns nothing of it. Another profile can be
 // removed here (#651: long press, swipe on iOS, the screen reader's action;
 // confirmed first – App.tsx removeOther), the active one in the settings.
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import type { ProfileState } from "../profiles";
 import { Button, SheetBody, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
+import { BottomSheet } from "./BottomSheet";
 import { ProfileList } from "./Profiles";
 
 export function ProfileSwitcher({
@@ -72,27 +73,20 @@ export function ProfileSwitcher({
     );
   // Phone: a sheet from the bottom over the dimmed page; a tap beside it closes.
   return (
-    <Modal visible={visible} transparent animationType={modalAnimation(motion)} onRequestClose={onClose} onDismiss={onDismiss} statusBarTranslucent navigationBarTranslucent>
-      <View style={sheetStyles.backdrop}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("done")} onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View
-          accessibilityViewIsModal
-          style={[
-            sheetStyles.sheet,
-            { backgroundColor: p.background, borderColor: p.line, paddingLeft: insets.left, paddingRight: insets.right, maxHeight: "85%" },
-          ]}
-        >
-          <View style={[sheetStyles.grabber, { backgroundColor: p.line }]} />
-          {content}
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet
+      visible={visible}
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+      closeLabel={t("done")}
+      style={{ backgroundColor: p.background, borderColor: p.line, paddingTop: 8, paddingLeft: insets.left, paddingRight: insets.right, maxHeight: "85%" }}
+    >
+      <View style={[sheetStyles.grabber, { backgroundColor: p.line }]} />
+      {content}
+    </BottomSheet>
   );
 }
 
 const sheetStyles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0, paddingTop: 8, width: "100%", maxWidth: 640, alignSelf: "center" },
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: "center", marginBottom: 6 },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12 },
   title: { fontSize: 17, fontWeight: "700" },

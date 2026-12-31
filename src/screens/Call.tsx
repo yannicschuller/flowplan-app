@@ -6,13 +6,14 @@
 // the hand, reactions, sharing the screen (Android), picture in picture and
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { findNodeHandle, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { t } from "../i18n";
-import { broadcastAvailable, calls, screenShareSupported, setBroadcastPicker, streamUrl, useCalls, type CallSnapshot } from "../native/calls";
+import { broadcastAvailable, calls, inPictureInPicture, screenShareSupported, setBroadcastPicker, startPip, streamUrl, useCalls, type CallSnapshot } from "../native/calls";
+import { stageOf } from "../calls/stage";
 import { REACTIONS, videoAllowed, type Participant } from "../calls/types";
 import type { AudioOutput } from "../calls/audio";
 import type { RemoteMedia } from "../calls/transport";
@@ -132,19 +133,52 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "?";
 
+// The picture of the call that goes into the small window (flowplan#2010).
+// iOS: the window belongs to this one view – it stays when the person or
+// the picture changes, and shows name and initials without a picture (its
+// child; laid out from the top left, the window's size is the system's).
+const PIP = { enabled: true, startAutomatically: true, stopAutomatically: true, preferredSize: { width: 720, height: 1280 } };
+const PipPicture = forwardRef<unknown, { person: Participant; url: string | null; fit: "contain" | "cover" }>(function PipPicture({ person, url, fit }, ref) {
+  const RTCPIPView = rtcViews()?.RTCPIPView;
+  if (!RTCPIPView) return null;
+  return (
+    <RTCPIPView
+      ref={ref}
+      streamURL={url ?? undefined}
+      style={StyleSheet.absoluteFill}
+      objectFit={fit}
+      iosPIP={{
+        ...PIP,
+        fallbackView: (
+          <View style={local.pipFallback}>
+            <View style={[local.avatar, local.pipAvatar]}>
+              <Text style={local.pipInitials}>{initials(person.name)}</Text>
+            </View>
+            <Text numberOfLines={2} style={local.pipName}>
+              {person.name}
+            </Text>
+          </View>
+        ),
+      }}
+    />
+  );
+});
+
 function Tile({ person, media, big, mirror, self, pip }: { person: Participant; media: MediaStream | MediaStreamTrack | null; big?: boolean; mirror?: boolean; self?: boolean; pip?: boolean }) {
   const v = rtcViews();
   const url = streamUrl(media);
-  const View_ = pip && Platform.OS === "ios" && v?.RTCPIPView ? v.RTCPIPView : v?.RTCView;
+  const View_ = v?.RTCView;
+  // A call with pictures: iOS keeps the view for the small window.
+  const forPip = !!pip && Platform.OS === "ios" && !!v?.RTCPIPView;
   return (
     <View style={[local.tile, big ? local.tileBig : null]}>
-      {url && View_ ? (
+      {forPip ? <PipPicture person={person} url={url} fit={big ? "contain" : "cover"} /> : null}
+      {url && forPip ? null : url && View_ ? (
         <View_
           streamURL={url}
           style={StyleSheet.absoluteFill}
           objectFit={big ? "contain" : "cover"}
           mirror={mirror}
-          {...(pip ? { iosPIP: { enabled: true, startAutomatically: true, stopAutomatically: true, preferredSize: { width: 720, height: 1280 } } } : {})}
         />
       ) : (
         <View style={local.avatar}>
@@ -166,9 +200,6 @@ const outputLabel = (o: AudioOutput) => t(o === "speaker" ? "callSpeaker" : o ==
 
 function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  // Android's picture in picture: the window shrinks – only the main picture.
-  const pip = Platform.OS === "android" && Math.min(width, height) < 260;
   const [more, setMore] = useState(false);
   const [routes, setRoutes] = useState(false);
   const session = calls.currentSession();
@@ -176,7 +207,6 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const others = people.filter((p) => p.id !== view.self.id);
   const me = people.find((p) => p.id === view.self.id);
   const remoteOf = (id: string): RemoteMedia | undefined => view.remote.find((r) => r.userId === id);
-  const sharing = others.find((p) => p.media.screen && remoteOf(p.id)?.screen);
   const state = snap.state;
   const status =
     view.status === "joining" || state.phase === "joining"
@@ -188,9 +218,8 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
           : t("callAlone");
   const title = others.map((p) => p.name).join(", ") || t("callTitle");
   const video = videoAllowed(view.mode);
-  const main = sharing ? { person: sharing, media: remoteOf(sharing.id)?.screen ?? null } : others[0] ? { person: others[0], media: remoteOf(others[0].id)?.camera ?? null } : null;
-
-  if (pip) return <View style={{ flex: 1, backgroundColor: DARK.bg }}>{main ? <Tile person={main.person} media={main.media} big /> : null}</View>;
+  const main = stageOf(view.call, view.self.id, view.remote, view.speaking);
+  const sharing = !!main?.screen;
 
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -206,7 +235,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
             {status}
           </Text>
         </View>
-        {Platform.OS === "android" ? (
+        {Platform.OS === "android" || (view.video && video && main) ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("callPip")} onPress={() => calls.pictureInPicture()} style={local.headerButton}>
             <Icon name="pip" color={DARK.text} />
           </Pressable>
@@ -218,11 +247,11 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
       {view.mode === "audio" ? <Text style={local.banner}>{t("callAudioOnly")}</Text> : null}
       {view.error ? <Text style={[local.banner, { color: "#ffb3b3" }]}>{view.error === "screenUnsupported" ? t("callScreenUnsupported") : view.error}</Text> : null}
       <View style={{ flex: 1, padding: 8 }}>
-        {main ? <Tile person={main.person} media={main.media} big pip /> : null}
+        {main ? <Tile person={main.person} media={main.media} big pip={view.video && video} /> : null}
         {others.length > 1 || sharing ? (
           <ScrollView horizontal style={{ flexGrow: 0, marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
             {others
-              .filter((p) => !main || p !== main.person || !!sharing)
+              .filter((p) => !main || p !== main.person || sharing)
               .map((p) => (
                 <View key={p.id} style={local.thumb}>
                   <Tile person={p} media={remoteOf(p.id)?.camera ?? null} />
@@ -351,21 +380,69 @@ function Ringing({ snap }: { snap: CallSnapshot }) {
   );
 }
 
-// The bar over the window while the call runs behind it.
-export function CallBar() {
+// Android's picture in picture shrinks the whole app: whether it is the
+// small window now (its size changes with it).
+function useAndroidPip(): boolean {
+  const { width, height } = useWindowDimensions();
+  return useMemo(() => Platform.OS === "android" && Math.min(width, height) < 320 && inPictureInPicture(), [width, height]);
+}
+
+// The call in Android's small window, also when it was minimised before
+// (flowplan#2010): only the picture, over everything else of the app.
+export function CallPip() {
   const snap = useCalls();
+  const pip = useAndroidPip();
+  const view = snap.view;
+  if (!pip || !view || !showsCallScreen(snap.state) || snap.state.phase === "ended") return null;
+  const main = stageOf(view.call, view.self.id, view.remote, view.speaking);
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: DARK.bg, zIndex: 20, elevation: 20 }]}>
+      {main ? (
+        <Tile person={main.person} media={main.media} big />
+      ) : (
+        <View style={{ flex: 1, justifyContent: "center", padding: 8 }}>
+          <Text style={[local.status, { textAlign: "center" }]}>{t("callAlone")}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// The bar over the window while the call runs behind it. With pictures the
+// iPhone shows the call's small in it: the small window starts from there
+// when the app is left. `hidden`: under the lock or the cover – the picture
+// must stay for the small window.
+export function CallBar({ hidden = false }: { hidden?: boolean }) {
+  const snap = useCalls();
+  const picture = useRef<unknown>(null);
+  const shown = snap.minimized && !!snap.view;
+  // The button in the call screen: the window grows out of the picture once
+  // that is there.
+  useEffect(() => {
+    if (!shown || Platform.OS !== "ios" || !calls.takePipRequest()) return;
+    const timer = setTimeout(() => startPip(picture), 700);
+    return () => clearTimeout(timer);
+  }, [shown]);
   const insets = useSafeAreaInsets();
   const state = snap.state;
   const live = state.phase === "active" || state.phase === "reconnecting" || state.phase === "joining";
   if (!live || !snap.minimized) return null;
   const count = snap.view?.call?.people.length ?? 0;
+  const view = snap.view;
+  const main = Platform.OS === "ios" && view?.video && videoAllowed(view.mode) ? stageOf(view.call, view.self.id, view.remote, view.speaking) : null;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t("callReturn")}
       onPress={() => calls.setMinimized(false)}
-      style={[local.bar, { top: insets.top + 4 }]}
+      accessibilityElementsHidden={hidden}
+      style={[local.bar, { top: insets.top + 4 }, hidden ? { zIndex: 0 } : null]}
     >
+      {main ? (
+        <View style={local.barPicture}>
+          <PipPicture ref={picture} person={main.person} url={streamUrl(main.media)} fit="cover" />
+        </View>
+      ) : null}
       <View style={[local.dot, { backgroundColor: state.phase === "reconnecting" ? "#f5a524" : DARK.green }]} />
       <Text style={local.barText} numberOfLines={1}>
         {t("callBar", { count: String(count || 1) })} · {t("callReturn")}
@@ -382,7 +459,9 @@ export function CallScreen() {
   const ringingHere = Platform.OS === "android" && state.phase === "ringing";
   const inCall = showsCallScreen(state) && !snap.minimized && state.phase !== "ended";
   const failed = state.phase === "ended" && state.reason === "failed";
-  const visible = ringingHere || inCall || failed;
+  const pip = useAndroidPip();
+  // In Android's small window the call is drawn by CallPip instead.
+  const visible = !pip && (ringingHere || inCall || failed);
   const failure = useMemo(() => (state.phase === "ended" && state.error === "signedOut" ? t("callFailedSignedOut") : t("callFailed")), [state]);
   useEffect(() => {
     if (state.phase === "active") calls.callsSeen = true;
@@ -437,6 +516,11 @@ const local = StyleSheet.create({
   reactionRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-around", paddingVertical: 4 },
   reactionButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   bar: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#1f1e25", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 10, elevation: 6 },
+  barPicture: { width: 27, height: 40, borderRadius: 6, overflow: "hidden", backgroundColor: DARK.tile },
+  pipFallback: { position: "absolute", top: 0, left: 0, width: 1000, height: 1000, padding: 16, gap: 8, backgroundColor: DARK.tile },
+  pipAvatar: { width: 56, height: 56, borderRadius: 28 },
+  pipInitials: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  pipName: { color: DARK.text, fontSize: 15, fontWeight: "600", maxWidth: 120 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   barText: { color: DARK.text, fontSize: 14, fontWeight: "600" },
 });

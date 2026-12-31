@@ -47,6 +47,13 @@ export type MeshOptions = {
 export const OFFER_RESEND_MS = 2000;
 export const OFFER_RETRY_MS = 8000;
 
+// Who speaks: the sound's level from every connection's statistics, asked
+// this often while there is more than one other person; a short pause
+// between two words still counts as speaking.
+export const LEVEL_EVERY_MS = 400;
+const SPEAKS_FROM = 0.02;
+const PAUSE_MS = 900;
+
 export function meshTransport(options: MeshOptions): CallTransport {
   const later = options.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const cancel = options.clearTimeout ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>));
@@ -69,6 +76,39 @@ export function meshTransport(options: MeshOptions): CallTransport {
   const changed = () => {
     for (const listener of [...listeners]) listener();
   };
+
+  const levels = new Map<string, { level: number; at: number }>();
+  let loudest: string[] = [];
+  let measuring = false;
+  function measure() {
+    if (measuring || closed || peers.size < 2) return;
+    measuring = true;
+    setTimer(() => {
+      void (async () => {
+        await Promise.all(
+          [...peers.values()].map(async (peer) => {
+            if (typeof peer.pc.getStats !== "function") return;
+            const stats = await peer.pc.getStats().catch(() => null);
+            let level = 0;
+            stats?.forEach((report: { type?: string; kind?: string; audioLevel?: number }) => {
+              if (report.type === "inbound-rtp" && report.kind === "audio" && typeof report.audioLevel === "number") level = Math.max(level, report.audioLevel);
+            });
+            if (level >= SPEAKS_FROM) levels.set(peer.id, { level, at: Date.now() });
+          }),
+        );
+        measuring = false;
+        if (closed) return;
+        const next = [...levels]
+          .filter(([id, l]) => peers.has(id) && Date.now() - l.at < PAUSE_MS)
+          .sort((a, b) => b[1].level - a[1].level)
+          .map(([id]) => id);
+        const first = next[0] !== loudest[0];
+        loudest = next;
+        if (first) changed();
+        measure();
+      })();
+    }, LEVEL_EVERY_MS);
+  }
 
   function applyQuality(peer: Peer) {
     for (const [slot, table] of [
@@ -150,6 +190,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       queue: Promise.resolve(),
     };
     peers.set(id, peer);
+    measure();
     pc.onnegotiationneeded = async () => {
       if (closed) return;
       try {
@@ -277,6 +318,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
         return { userId: peer.id, audio: peer.audio, camera, screen, state: peer.state };
       });
     },
+    speaking: () => (peers.size < 2 ? [] : loudest),
     onChange(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

@@ -1,7 +1,6 @@
 Co nowego:
-• Szybkie przechwytywanie: zapisuj prosto do istniejącego rekordu bazy danych, wybierz szablon i od razu uzupełnij właściwości (serwer 0.17.1 lub nowszy).
-• Szybkie przechwytywanie zachowuje tekst, nawet gdy je zamkniesz.
-• Blokada aplikacji: aplikacja prosi o Face ID lub odcisk palca tylko raz.
-• Linki do innej instancji Flowplan otwierają się w odpowiednim profilu.
-• Nowa poczta jest sprawdzana także w tle, a dla kalendarzy urządzenia możesz wybrać przestrzeń (serwer 0.17.1 lub nowszy).
-• Portugalski brazylijski jest teraz osobnym językiem.
+• Rozmowy wideo trwają dalej w trybie „Obraz w obrazie”, gdy opuścisz aplikację, także przy zminimalizowanej rozmowie. Małe okno pokazuje udostępniany ekran lub osobę, która mówi.
+• Na iPhonie „Obraz w obrazie” można teraz włączyć także przyciskiem.
+• Gdy żadna kamera nie jest włączona, małe okno pokazuje imię i nazwisko oraz inicjały.
+• Przy zmianie instancji stara strona nie pozostaje już na ekranie do czasu wczytania nowej.
+• Wybór profilu otwiera się spokojniej, bez ciemnego paska.

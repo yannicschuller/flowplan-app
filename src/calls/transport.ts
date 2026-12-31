@@ -29,6 +29,8 @@ export interface CallTransport {
   setMode(mode: CallMode): void;
   receive(from: string, signal: IncomingSignal): void;
   remote(): RemoteMedia[];
+  // Who of the others speaks right now, the loudest first (their ids).
+  speaking?(): string[];
   onChange(listener: () => void): () => void;
   // A changed network (Wi-Fi ↔ mobile): new paths for every connection.
   restartIce(): void;

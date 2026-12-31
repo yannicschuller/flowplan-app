@@ -1,7 +1,6 @@
 Novedades:
-• Captura rápida: guarda directamente en un registro existente de una base de datos, elige una plantilla y rellena las propiedades al momento (servidor 0.17.1 o posterior).
-• La captura rápida conserva tu texto, incluso si la cierras.
-• Bloqueo de la app: la app pide Face ID o la huella una sola vez.
-• Los enlaces a otra instancia de Flowplan se abren en el perfil correspondiente.
-• El correo nuevo también se comprueba en segundo plano, y puedes elegir el espacio de los calendarios del dispositivo (servidor 0.17.1 o posterior).
-• El portugués de Brasil ya es un idioma propio.
+• Las videollamadas continúan en imagen dentro de imagen cuando sales de la app, también si la llamada está minimizada. La ventana pequeña muestra la pantalla compartida o a quien está hablando.
+• En el iPhone, ahora también hay un botón para iniciar la imagen dentro de imagen.
+• Si no hay ninguna cámara activada, la ventana pequeña muestra el nombre y las iniciales.
+• Al cambiar de instancia ya no se queda la página anterior hasta que se carga la nueva.
+• El selector de perfiles se abre con más suavidad, sin barra oscura.

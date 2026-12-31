@@ -26,6 +26,13 @@ export function modalAnimation(motion: Motion): "slide" | "fade" | "none" {
   return motion === "normal" ? "slide" : motion === "reduced" ? "fade" : "none";
 }
 
+// The app's own sheets from the bottom (screens/BottomSheet.tsx): the page
+// dims in place, the sheet slides (normal) or fades with it (reduced).
+export function sheetMotion(motion: Motion, opening: boolean): { duration: number; slides: boolean } {
+  if (motion === "normal") return { duration: opening ? 280 : 200, slides: true };
+  return { duration: fadeDuration(motion), slides: false };
+}
+
 // A turning spinner is motion; without it the text says what happens.
 export const showsSpinner = (motion: Motion) => motion === "normal";
 

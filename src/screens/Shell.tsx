@@ -229,6 +229,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // Another profile (#428, motion.ts switchTransition): the cover names it
   // and fades in over the leaving page before the next instance loads.
   const [switching, setSwitching] = useState<{ name: string; fadeIn: number } | null>(null);
+  // The window still shows the page of the profile being left: the cover
+  // stays over it, also when the next instance is slow, until a page of the
+  // next one (or its stored copy, or the offline screen) is there.
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(leaving);
+  leavingRef.current = leaving;
   const loadedProfile = useRef<string | null>(null);
   const profileRef = useRef({ id: profile, name: profileName });
   profileRef.current = { id: profile, name: profileName };
@@ -625,6 +631,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     const transition = switchTransition(loadedProfile.current, id, currentMotion());
     loadedProfile.current = id;
     setSwitching(transition.switching ? { name: name || shortServer(server), fadeIn: transition.fadeIn } : null);
+    setLeaving(transition.switching);
     setOffline(false);
     setShowingCopy(false);
     let stale = false;
@@ -695,6 +702,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       if (connectEvent.current === apply) connectEvent.current = null;
     };
   }, [server, attempt, connectRun]);
+  // The offline screen replaces the old page.
+  useEffect(() => {
+    if (offline) setLeaving(false);
+  }, [offline]);
+  // The next page has loaded while the web view still calls itself loading
+  // (iOS): that ends in a moment, and never keeps the cover for good.
+  const lateArrival = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(lateArrival.current), [server]);
   // The stored copy or the offline screen took over: nothing to wait for.
   useEffect(() => {
     if (offline || showingCopy) settle();
@@ -1268,8 +1283,20 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           // A page is there (also a foreign one, an error page): no longer
           // "Connecting". Failed loads end in onError, which decides.
           onLoad={(event) => {
-            if (left(event.nativeEvent.url)) return;
-            if (showingCopyRef.current || !/^about:blank/.test(event.nativeEvent.url || "")) settle();
+            const { url } = event.nativeEvent;
+            if (left(url)) return;
+            const arrived = () => {
+              clearTimeout(lateArrival.current);
+              setLeaving(false);
+              if (showingCopyRef.current || !/^about:blank/.test(url || "")) settle();
+            };
+            // The old page's last event may carry the next one's address.
+            const loading = Platform.OS === "ios" && event.nativeEvent.loading;
+            if (!leavingRef.current || !loading) arrived();
+            else {
+              clearTimeout(lateArrival.current);
+              lateArrival.current = setTimeout(arrived, 1500);
+            }
           }}
           onLoadEnd={(event) => {
             const url = event.nativeEvent.url;
@@ -1408,7 +1435,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
         ) : null}
         <Connecting
           server={server}
-          visible={connecting && !showingCopy}
+          visible={(connecting && !showingCopy) || leaving}
           switchingTo={switching?.name ?? null}
           fadeIn={switching?.fadeIn ?? 0}
           started={started}

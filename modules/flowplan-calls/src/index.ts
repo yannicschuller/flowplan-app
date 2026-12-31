@@ -45,6 +45,7 @@ type NativeModule = {
   stopForeground(): void;
   enterPictureInPicture(width: number, height: number): boolean;
   setAutoPictureInPicture(enabled: boolean): void;
+  inPictureInPicture(): boolean;
   openFullScreenSettings(): void;
   showRing(ring: NativeRing): void;
   setOverLockScreen(on: boolean): void;
@@ -73,6 +74,8 @@ export const setSystemVideo = (key: string, video: boolean) => safe(() => native
 export const startCallService = (key: string, title: string, kinds: ("microphone" | "camera")[]) => safe(() => native!.startForeground(key, title, kinds), undefined);
 export const stopCallService = () => safe(() => native!.stopForeground(), undefined);
 export const enterPictureInPicture = (width: number, height: number) => safe(() => native!.enterPictureInPicture(width, height), false);
+// Android: the app is the small window now.
+export const inPictureInPicture = () => safe(() => native!.inPictureInPicture(), false);
 export const setAutoPictureInPicture = (enabled: boolean) => safe(() => native!.setAutoPictureInPicture(enabled), undefined);
 export const openFullScreenSettings = () => safe(() => native!.openFullScreenSettings(), undefined);
 export const setOverLockScreen = (on: boolean) => safe(() => native!.setOverLockScreen(on), undefined);
