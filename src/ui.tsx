@@ -1,7 +1,7 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { showsSpinner } from "./motion";
@@ -28,6 +28,16 @@ export function Logo({ size = 76 }: { size?: number }) {
       accessibilityIgnoresInvertColors
     />
   );
+}
+
+// A message that appears or changes, said by the screen reader: a live region
+// speaks on Android alone, and there not reliably as it appears. Queued: a
+// focus that moves meanwhile does not cut it off.
+export const announce = (text: string) => AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+export function useAnnounced(text: string | null | undefined | false) {
+  useEffect(() => {
+    if (text) announce(text);
+  }, [text]);
 }
 
 export function Button({

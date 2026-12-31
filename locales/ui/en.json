@@ -586,6 +586,8 @@
   "callPeople": "{count} in the call",
   "callAlone": "Waiting for the others …",
   "callYou": "You",
+  "callMuted": "Muted",
+  "callHandRaised": "Hand raised",
   "callMute": "Mute",
   "callUnmute": "Unmute",
   "callCameraOn": "Turn camera on",

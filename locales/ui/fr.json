@@ -586,6 +586,8 @@
   "callPeople": "{count} dans l’appel",
   "callAlone": "En attente des autres …",
   "callYou": "Vous",
+  "callMuted": "Micro coupé",
+  "callHandRaised": "Main levée",
   "callMute": "Couper le micro",
   "callUnmute": "Activer le micro",
   "callCameraOn": "Activer la caméra",

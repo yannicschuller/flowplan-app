@@ -54,7 +54,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
   "react-native": {
     ...Object.fromEntries(names.split(" ").map((name) => [name, name])),
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
-    AccessibilityInfo: { announceForAccessibility: (text: string) => void phone.said.push(text) },
+    AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
     Linking: { openSettings: async () => void phone.settingsOpened++ },
     Platform: {

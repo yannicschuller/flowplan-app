@@ -1045,7 +1045,7 @@ test("in the call: a refused microphone or camera is said in the app's words, wi
     phone.said = [];
     const screen = inCall(error);
     assert.ok(screen.texts().includes(text));
-    assert.deepEqual(phone.said, [text]);
+    assert.deepEqual(phone.said, ["Waiting for the others …", text]);
     const before = phone.settingsOpened;
     screen.button("Open system settings")!.onPress();
     assert.equal(phone.settingsOpened, before + 1);
@@ -1054,4 +1054,61 @@ test("in the call: a refused microphone or camera is said in the app's words, wi
   assert.ok(technical.texts().includes("That did not work. Try again."));
   assert.equal(technical.button("Open system settings"), undefined);
   assert.equal(inCall(null).texts().some((text) => text.includes("did not work")), false);
+});
+
+test("in the call: a tile says who it is, muted or with a raised hand; a hand raised meanwhile is said once", async () => {
+  const { network } = fakeNetwork();
+  const { session } = joinWith(network);
+  await tick();
+  const { CallScreen } = load("../src/screens/Call.tsx");
+  const people = (hands: Record<string, number>, muted: string[] = []) =>
+    [{ id: A, name: "Anna" }, { id: B, name: "Ben" }, { id: C, name: "Cleo" }].map((person) => ({
+      ...person,
+      speaker: true,
+      hand: hands[person.id] ?? null,
+      media: { mic: !muted.includes(person.id), cam: false, screen: false },
+      joinedAt: 1,
+    }));
+  const view = (hands: Record<string, number>, muted?: string[]) => {
+    const now = session.snapshot();
+    return { ...now, status: "joined", call: { ...now.call!, people: people(hands, muted) } };
+  };
+  Object.assign(snap, { state: { phase: "active", context: { kind: "direct", id: DM }, callId: CALL, from: "page", since: 1, key: "k", waiting: null }, view: view({ [B]: 1 }, [C]) });
+  phone.said = [];
+  const screen = part(show(CallScreen, { open: true, onDismiss: () => {} }), "InCall");
+  const tiles = () =>
+    screen
+      .elements()
+      .filter((each) => (each.type as { name?: string }).name === "Tile")
+      .map((each) => show(each.type, each.props).find("View"));
+  assert.deepEqual(tiles().map((tile) => tile.accessibilityLabel).sort(), ["Ben, Hand raised", "Cleo, Muted"]);
+  assert.ok(tiles().every((tile) => tile.accessible), "one element each");
+  assert.deepEqual(phone.said, ["3 in the call"], "the hand was up before");
+  await screen.give({ view: view({ [B]: 1, [C]: 2 }) });
+  await screen.give({ view: view({ [B]: 1, [C]: 2 }, [B]) });
+  assert.deepEqual(phone.said.slice(1), ["Cleo, Hand raised"]);
+  // Its own hand is what one does oneself.
+  await screen.give({ view: view({ [A]: 3, [B]: 1, [C]: 2 }) });
+  assert.equal(phone.said.length, 2);
+});
+
+test("in the call: a button is named after what a tap does, without an opposite state; those with a list say whether it is open", async () => {
+  const { network } = fakeNetwork();
+  const { session } = joinWith(network, { micOnJoin: false });
+  await tick();
+  const { CallScreen } = load("../src/screens/Call.tsx");
+  Object.assign(snap, { state: { phase: "active", context: { kind: "direct", id: DM }, callId: CALL, from: "page", since: 1, key: "k", waiting: null }, view: session.snapshot() });
+  const screen = part(show(CallScreen, { open: true, onDismiss: () => {} }), "InCall");
+  const button = (label: string) => {
+    const found = screen.elements().find((each) => (each.type as { name?: string }).name === "RoundButton" && String(each.props.label).startsWith(label));
+    assert.ok(found, label);
+    return show(found.type, found.props).find("Pressable");
+  };
+  const state = (label: string) => button(label).accessibilityState as { selected?: boolean; expanded?: boolean };
+  assert.equal(state("Unmute").selected, undefined);
+  assert.equal(state("Unmute").expanded, undefined);
+  assert.deepEqual([state("Audio output").expanded, state("More").expanded], [false, false]);
+  (button("More").onPress as () => void)();
+  await screen.settle();
+  assert.deepEqual([state("Audio output").expanded, state("More").expanded], [false, true]);
 });

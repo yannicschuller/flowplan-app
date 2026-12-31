@@ -586,6 +586,8 @@
   "callPeople": "В звонке: {count}",
   "callAlone": "Ожидание остальных …",
   "callYou": "Вы",
+  "callMuted": "Микрофон выключен",
+  "callHandRaised": "Рука поднята",
   "callMute": "Выключить микрофон",
   "callUnmute": "Включить микрофон",
   "callCameraOn": "Включить камеру",

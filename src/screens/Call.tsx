@@ -7,7 +7,7 @@
 // leaving. "Back to Flowplan" leaves the call running and shows a bar over
 // the window to come back.
 import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AccessibilityInfo, findNodeHandle, Linking, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { findNodeHandle, Linking, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
@@ -21,6 +21,7 @@ import type { SessionView } from "../calls/session";
 import { showsCallScreen } from "../calls/machine";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
+import { announce, useAnnounced } from "../ui";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 type Views = { RTCView: React.ComponentType<Record<string, unknown>>; RTCPIPView?: React.ComponentType<Record<string, unknown>> };
@@ -110,12 +111,13 @@ function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?
   );
 }
 
-function RoundButton({ icon, label, onPress, on = true, danger = false, disabled = false }: { icon: IconName; label: string; onPress: () => void; on?: boolean; danger?: boolean; disabled?: boolean }) {
+// The label names what a tap does; `expanded`: whether the list it opens is there.
+function RoundButton({ icon, label, onPress, on = true, danger = false, disabled = false, expanded }: { icon: IconName; label: string; onPress: () => void; on?: boolean; danger?: boolean; disabled?: boolean; expanded?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled, selected: !on }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [local.round, { backgroundColor: danger ? DARK.red : on ? DARK.button : DARK.active, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
@@ -170,8 +172,9 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
   const View_ = v?.RTCView;
   // A call with pictures: iOS keeps the view for the small window.
   const forPip = !!pip && Platform.OS === "ios" && !!v?.RTCPIPView;
+  const name = self ? t("callYou") : person.name;
   return (
-    <View style={[local.tile, big ? local.tileBig : null]}>
+    <View accessible accessibilityLabel={[name, person.media.mic ? "" : t("callMuted"), person.hand ? t("callHandRaised") : ""].filter(Boolean).join(", ")} style={[local.tile, big ? local.tileBig : null]}>
       {forPip ? <PipPicture person={person} url={url} fit={big ? "contain" : "cover"} /> : null}
       {url && forPip ? null : url && View_ ? (
         <View_
@@ -189,7 +192,7 @@ function Tile({ person, media, big, mirror, self, pip }: { person: Participant; 
         {person.hand ? <Text style={local.badge}>✋</Text> : null}
         {!person.media.mic ? <Icon name="micOff" color={DARK.muted} size={14} /> : null}
         <Text numberOfLines={1} style={local.name}>
-          {self ? t("callYou") : person.name}
+          {name}
         </Text>
       </View>
     </View>
@@ -204,11 +207,6 @@ function errorText(error: string) {
   if (error === "signedOut") return t("callFailedSignedOut");
   if (error === "screenUnsupported") return t("callScreenUnsupported");
   return error === "micDenied" || error === "cameraDenied" || error === "callError" ? t(error) : error;
-}
-function useAnnounced(text: string | null) {
-  useEffect(() => {
-    if (text) AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
 }
 function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
   return (
@@ -231,6 +229,17 @@ function Failure({ error }: { error: string | null }) {
       <TextButton title={t("close")} onPress={calls.closeFailure} />
     </View>
   );
+}
+
+// Someone raises a hand: said once, not again when one comes back to the call.
+function useRaisedHands(people: Participant[]) {
+  const raised = people.filter((person) => person.hand);
+  const known = useRef(raised.map((person) => person.id));
+  useEffect(() => {
+    const anew = raised.filter((person) => !known.current.includes(person.id));
+    known.current = raised.map((person) => person.id);
+    for (const person of anew) announce(`${person.name}, ${t("callHandRaised")}`);
+  }, [raised.map((person) => person.id).join()]);
 }
 
 function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
@@ -256,7 +265,9 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
   const main = stageOf(view.call, view.self.id, view.remote, view.speaking);
   const sharing = !!main?.screen;
   const error = view.error ? errorText(view.error) : null;
+  useAnnounced(status);
   useAnnounced(error);
+  useRaisedHands(others);
 
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -268,9 +279,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
           <Text numberOfLines={1} style={local.title}>
             {title}
           </Text>
-          <Text style={local.status} accessibilityLiveRegion="polite">
-            {status}
-          </Text>
+          <Text style={local.status}>{status}</Text>
         </View>
         {Platform.OS === "android" || (view.video && video && main) ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("callPip")} onPress={() => calls.pictureInPicture()} style={local.headerButton}>
@@ -362,6 +371,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
           icon="speaker"
           label={`${t("callAudioRoute")}: ${snap.output ? outputLabel(snap.output) : ""}`}
           on={snap.output !== "speaker"}
+          expanded={routes}
           onPress={() => {
             setMore(false);
             void calls.refreshOutputs();
@@ -371,6 +381,7 @@ function InCall({ snap, view }: { snap: CallSnapshot; view: SessionView }) {
         <RoundButton
           icon="more"
           label={t("callMore")}
+          expanded={more}
           onPress={() => {
             setRoutes(false);
             setMore(!more);
@@ -558,7 +569,7 @@ const local = StyleSheet.create({
   sheetText: { color: DARK.text, fontSize: 16 },
   reactionRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-around", paddingVertical: 4 },
   reactionButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  bar: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#1f1e25", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 10, elevation: 6 },
+  bar: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#1f1e25", paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, borderRadius: 22, maxWidth: "90%", zIndex: 10, elevation: 6 },
   barPicture: { width: 27, height: 40, borderRadius: 6, overflow: "hidden", backgroundColor: DARK.tile },
   pipFallback: { position: "absolute", top: 0, left: 0, width: 1000, height: 1000, padding: 16, gap: 8, backgroundColor: DARK.tile },
   pipAvatar: { width: 56, height: 56, borderRadius: 28 },

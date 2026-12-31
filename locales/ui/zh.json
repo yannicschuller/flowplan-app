@@ -586,6 +586,8 @@
   "callPeople": "通话中 {count} 人",
   "callAlone": "正在等待其他人…",
   "callYou": "你",
+  "callMuted": "已静音",
+  "callHandRaised": "已举手",
   "callMute": "静音",
   "callUnmute": "取消静音",
   "callCameraOn": "打开摄像头",

@@ -586,6 +586,8 @@
   "callPeople": "कॉल में {count}",
   "callAlone": "दूसरों का इंतज़ार …",
   "callYou": "आप",
+  "callMuted": "माइक बंद",
+  "callHandRaised": "हाथ उठाया",
   "callMute": "म्यूट करें",
   "callUnmute": "अनम्यूट करें",
   "callCameraOn": "कैमरा चालू करें",
