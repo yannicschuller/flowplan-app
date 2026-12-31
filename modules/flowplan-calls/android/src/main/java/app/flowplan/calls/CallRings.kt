@@ -40,12 +40,40 @@ object CallRings {
 
   @Volatile var listener: ((String, Map<String, Any?>) -> Unit)? = null
   private val rings = LinkedHashMap<String, Ring>()
-  private val answered = ArrayList<String>()
+  // Answered here, with the ring: JavaScript joins with it, also when it starts only now.
+  private val answered = LinkedHashMap<String, Ring?>()
   private val seen = LinkedHashMap<String, Long>()
   private val main = Handler(Looper.getMainLooper())
-  internal val connections = HashMap<String, CallConnectionService.FlowplanConnection>()
+  private val connections = HashMap<String, CallConnectionService.FlowplanConnection>()
+  // The calls the telecom framework was told of; true: it runs. Their connections come a moment
+  // later – a call that is over by then gets none.
+  private val calls = HashMap<String, Boolean>()
 
   fun ring(key: String): Ring? = synchronized(this) { rings[key] }
+
+  /** Whether the call runs (answered or connected), not only rings. */
+  fun runs(key: String): Boolean = synchronized(this) { calls[key] == true }
+
+  /** The system made the call's connection. False: the call is over already. */
+  internal fun connect(connection: CallConnectionService.FlowplanConnection): Boolean = synchronized(this) {
+    val told = calls.containsKey(connection.key)
+    if (told) connections[connection.key] = connection
+    told
+  }
+
+  private fun running(key: String) {
+    val connection = synchronized(this) {
+      if (calls.containsKey(key)) calls[key] = true
+      connections[key]
+    }
+    connection?.answered()
+  }
+
+  /** The call is over: its connection to end, if the system has made it. */
+  private fun over(key: String) = synchronized(this) {
+    calls.remove(key)
+    connections.remove(key)
+  }
 
   private fun emit(event: String, body: Map<String, Any?>) {
     main.post { listener?.invoke(event, body) }
@@ -90,7 +118,10 @@ object CallRings {
       sentAt = intent.getLongExtra("sentAt", now / 1000),
       ticket = intent.getStringExtra("ticket"),
     )
-    synchronized(this) { rings[key] = ring }
+    synchronized(this) {
+      rings[key] = ring
+      calls[key] = false
+    }
     emit("onRing", ring.toMap())
     val manager = telecom(context)
     val placed = manager != null && try {
@@ -111,9 +142,14 @@ object CallRings {
   }
 
   private fun timeout(context: Context, key: String) {
-    val ring = synchronized(this) { rings.remove(key) } ?: return
-    connections.remove(key)?.missed()
-    CallNotifications.cancelIncoming(context, ring.key)
+    synchronized(this) {
+      // Answered: the call's own end counts – unless the app never started to take it (a headset's
+      // button while it was closed): then nobody is in a call.
+      if (rings.remove(key) == null && (listener != null || !answered.containsKey(key))) return
+      answered.remove(key)
+    }
+    over(key)?.missed()
+    CallNotifications.cancelIncoming(context, key)
     emit("onEnd", mapOf("key" to key, "reason" to "missed"))
   }
 
@@ -121,22 +157,22 @@ object CallRings {
     // Without the ring (the app's process was restarted in between) the key alone: JavaScript
     // asks the instance which call runs there.
     val ring = synchronized(this) { rings.remove(key) }
-    synchronized(this) { if (key !in answered) answered.add(key) }
-    connections[key]?.answered()
+    synchronized(this) { if (key !in answered) answered[key] = ring }
+    running(key)
     CallNotifications.cancelIncoming(context, key)
     emit("onAnswer", (ring?.toMap() ?: emptyMap()) + mapOf("key" to key))
   }
 
   fun decline(context: Context, key: String) {
     synchronized(this) { rings.remove(key) }
-    connections.remove(key)?.declined()
+    over(key)?.declined()
     CallNotifications.cancelIncoming(context, key)
     emit("onDecline", mapOf("key" to key))
   }
 
   /** Hung up from the system (a headset button, the ongoing notification, the car). */
   fun hangUp(context: Context, key: String) {
-    connections.remove(key)?.ended()
+    over(key)?.ended()
     emit("onEnd", mapOf("key" to key, "reason" to "local"))
   }
 
@@ -148,7 +184,9 @@ object CallRings {
         putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account(context))
         putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, Bundle().apply { putString("key", key); putString("title", title) })
       }
-      if (manager.isOutgoingCallPermitted(account(context))) manager.placeCall(Uri.fromParts("flowplan", key, null), extras)
+      if (!manager.isOutgoingCallPermitted(account(context))) return
+      synchronized(this) { calls[key] = false }
+      manager.placeCall(Uri.fromParts("flowplan", key, null), extras)
     } catch (e: Throwable) {
     }
   }
@@ -158,15 +196,18 @@ object CallRings {
    * then rings no longer, and is not missed when its 45 s are over.
    */
   fun connected(context: Context, key: String) {
-    synchronized(this) { if (rings.remove(key) != null && key !in answered) answered.add(key) }
-    connections[key]?.answered()
+    synchronized(this) { rings.remove(key)?.let { if (key !in answered) answered[key] = it } }
+    running(key)
     CallNotifications.cancelIncoming(context, key)
   }
 
   /** The call ended in the app or on the server. */
   fun ended(context: Context, key: String, reason: String) {
-    synchronized(this) { rings.remove(key) }
-    val connection = connections.remove(key)
+    synchronized(this) {
+      rings.remove(key)
+      answered.remove(key)
+    }
+    val connection = over(key)
     when (reason) {
       "unanswered" -> connection?.missed()
       "declined" -> connection?.declined()
@@ -184,14 +225,13 @@ object CallRings {
     val key = intent.getStringExtra("call") ?: return
     val reason = intent.getStringExtra("reason") ?: "ended"
     synchronized(this) {
-      if (key in answered) return
+      if (key in answered || calls[key] == true) return
       // Not rung yet (the end overtook the ring): it is not shown when it comes.
       seen[key] = System.currentTimeMillis()
     }
     val ring = synchronized(this) { rings.remove(key) }
-    val connection = connections[key]
+    val connection = over(key)
     if (ring == null && connection == null) return
-    connections.remove(key)
     when (reason) {
       "declined" -> connection?.declined()
       "cancelled", "ended" -> connection?.missed()
@@ -202,7 +242,7 @@ object CallRings {
   }
 
   fun takePending(): Map<String, Any?> = synchronized(this) {
-    val out = mapOf("rings" to rings.values.map { it.toMap() }, "answers" to ArrayList(answered))
+    val out = mapOf("rings" to (rings.values + answered.values.filterNotNull()).map { it.toMap() }, "answers" to ArrayList(answered.keys))
     answered.clear()
     out
   }

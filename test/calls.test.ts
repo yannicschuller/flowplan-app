@@ -1398,6 +1398,8 @@ const native = {
   answers: {} as Record<string, () => { status?: number; body: unknown } | Promise<{ status?: number; body: unknown }>>,
   streams: [] as { status: number; responseText: string; aborted: boolean; onload: () => void; onerror: () => void; onprogress: () => void }[],
   microphones: [] as (MediaStreamTrack & { stopped: boolean })[],
+  // What happened before JavaScript ran.
+  pending: { rings: [] as unknown[], answers: [] as string[] },
   network: (() => {}) as (state: unknown) => void,
 };
 const realRequests = { fetch: globalThis.fetch, XMLHttpRequest: globalThis.XMLHttpRequest };
@@ -1405,7 +1407,7 @@ const say = (what: string) => (...args: unknown[]) => void native.told.push([wha
 stubs["/modules/flowplan-calls/src"] = {
   addCallsListener: (listener: typeof native.emit) => ((native.emit = listener), { remove: () => {} }),
   callsLinked: () => true,
-  takePending: () => ({ rings: [], answers: [] }),
+  takePending: () => native.pending,
   platformInfo: () => ({ sdk: 34, fullScreenAllowed: true, callKit: false }),
   inPictureInPicture: () => false,
   enterPictureInPicture: () => false,
@@ -1448,9 +1450,9 @@ const settle = async () => {
 
 // The manager as the app starts it, for one test: rings are for CALL (in DM)
 // and for C (in B), told apart by their ticket.
-function startManager(t: TestContext, os: "ios" | "android" = "ios") {
+function startManager(t: TestContext, os: "ios" | "android" = "ios", pending = { rings: [] as unknown[], answers: [] as string[] }) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
-  Object.assign(native, { told: [], asked: [], streams: [], microphones: [] });
+  Object.assign(native, { told: [], asked: [], streams: [], microphones: [], pending });
   const contextOf = (body: { ticket?: string; id?: string }) => (body.ticket ? (body.ticket === ticketOf("b") ? { call: CALL, id: DM } : { call: C, id: B }) : { call: body.id === DM ? CALL : C, id: body.id! });
   let body: { ticket?: string; id?: string } = {};
   native.answers = {
@@ -1569,6 +1571,31 @@ test("a second ring in a call: accepted it takes over, also after the first was 
   await phone.event("onEnd", { key: C });
   assert.equal(phone.phase(), "active");
   assert.deepEqual(phone.since("asked"), ["decline"]);
+});
+
+test("answered before JavaScript ran (the app was closed): joined with the ring, which stays the system's call", async (t) => {
+  const answered = nativeRing(CALL, DM, "b");
+  const phone = startManager(t, "android", { rings: [answered], answers: [CALL] });
+  // The event of the same tap comes after that.
+  await phone.event("onAnswer", answered);
+  await phone.hear('data: {"type":"ready"}\n\n');
+  assert.deepEqual([phone.phase(), phone.since("told").filter((line) => !line.startsWith("service"))], ["active", [`connected ${CALL}`]]);
+  assert.deepEqual(phone.since("asked").filter((line) => line === "answer" || line === "join"), ["answer", "join"]);
+  // What Android hands over is the rings still open and the answered ones.
+  const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
+  assert.match(kotlin, /"rings" to \(rings\.values \+ answered\.values\.filterNotNull\(\)\)\.map/);
+});
+
+test("a call that is over before the system has made it is not left behind there", () => {
+  const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls", file), "utf8");
+  const android = "android/src/main/java/app/flowplan/calls";
+  const service = read(`${android}/CallConnectionService.kt`);
+  assert.equal(service.match(/CallRings\.connect\(connection\)/g)?.length, 2, "incoming and outgoing ask whether it is still wanted");
+  // Every end forgets the call, also one without a connection yet.
+  const rings = read(`${android}/CallRings.kt`);
+  for (const name of ["timeout", "decline", "hangUp", "ended", "remoteEnded"]) assert.match(new RegExp(`fun ${name}\\(([\\s\\S]*?)\\n  \\}\\n`).exec(rings)?.[1] ?? "", /\bover\(key\)/, name);
+  assert.equal(rings.match(/connections\.remove\(/g)?.length, 1);
+  assert.match(read("ios/FPCalls.swift"), /perform action: CXStartCallAction\) \{\s+(\/\/.*\s+)*guard keys\[action\.callUUID\] != nil else \{ return action\.fail\(\) \}/);
 });
 
 test("a call the instance no longer knows this phone in ends, for the system as well", async (t) => {
@@ -1716,6 +1743,6 @@ test("Android: a ring answered on the app's own screen is taken from the system'
   const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
   const connected = /fun connected\(context: Context, key: String\) \{([\s\S]*?)\n  \}/.exec(kotlin)?.[1] ?? "";
   assert.match(connected, /rings\.remove\(key\)/);
-  assert.match(connected, /answered\.add\(key\)/);
+  assert.match(connected, /answered\[key\] = it/);
   assert.match(connected, /cancelIncoming\(context, key\)/);
 });
