@@ -1354,6 +1354,16 @@ test("Android: a ring nobody answers is missed, one declined is declined; only t
   assert.match(kotlin, /emit\("onEnd", mapOf\("key" to key, "reason" to "missed"\)\)/);
 });
 
+test("Android 14: the ring's notification always asks for the full screen, and one the system refuses does not end the app", () => {
+  const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallNotifications.kt"), "utf8");
+  const shown = /fun showIncoming\(([\s\S]*?)\n  \}\n/.exec(kotlin)?.[1] ?? "";
+  // A call-style notification without a full-screen intent throws, whether the person allows the full screen or not.
+  assert.match(shown, /if \(showIntent != null\) builder\.setFullScreenIntent\(showIntent, true\)/);
+  assert.doesNotMatch(shown, /fullScreenAllowed/);
+  assert.match(shown, /try \{\n\s+manager\.notify\(id\(ring\.key\), ringing\(true\)\)\n\s+\} catch/);
+  assert.equal(shown.match(/\.notify\(/g)?.length, 2, "the call style, then the plain one");
+});
+
 test("Android: a ring answered on the app's own screen is taken from the system's list, or it is missed after 45 s in the middle of the call", () => {
   const kotlin = readFileSync(join(import.meta.dirname, "..", "modules/flowplan-calls/android/src/main/java/app/flowplan/calls/CallRings.kt"), "utf8");
   const connected = /fun connected\(context: Context, key: String\) \{([\s\S]*?)\n  \}/.exec(kotlin)?.[1] ?? "";
