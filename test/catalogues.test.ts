@@ -61,6 +61,20 @@ test("the native catalogues key their plain texts by the English text", () => {
   }
 });
 
+// The web app's words: the journal is a "Journal", the notifications are the
+// "Posteingang" and the database quick capture saves to is the "Eingang".
+test("German names the journal and the two inboxes as the web app does", () => {
+  for (const folder of FOLDERS) for (const [key, text] of Object.entries(read(folder, "de"))) assert.doesNotMatch(text, /Tagebuch/, `${folder}: ${key}`);
+  const ui = read("locales/ui", "de");
+  const suite = read("plugins/widget-suite/locales", "de");
+  assert.deepEqual([ui.suiteInbox, suite.Inbox, suite["gallery.FlowplanInboxList.label"]], ["Posteingang", "Posteingang", "Posteingang"]);
+  for (const text of [ui.inboxEmpty, ui.inboxAll, suite["Everything in the inbox"], suite["Nothing new in your inbox"], suite["gallery.FlowplanInboxList.description"]]) assert.match(text, /Posteingang/);
+  assert.deepEqual([ui.shareInbox, ui.scanInbox, suite["Capture inbox"], read("plugins/capture/locales", "de").inbox], ["Eingang", "Eingang", "Eingang", "Eingang"]);
+  const sample = (kind: "inbox" | "capture") => JSON.stringify(sampleResult(kind, "de", "2026-10-22", Date.parse("2026-10-22T10:00:00Z")));
+  assert.match(sample("inbox"), /"title":"Posteingang"/);
+  assert.match(sample("capture"), /"name":"Eingang"/);
+});
+
 test("French says vous", () => {
   // tu, te, t’, toi, ton, ta, tes as words (\b would see "tes" in "êtes").
   const informal = /(?<!\p{L})(?:tu|te|toi|ton|ta|tes)(?!\p{L})|(?<!\p{L})t’/iu;

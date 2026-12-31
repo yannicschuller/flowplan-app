@@ -1586,7 +1586,7 @@ export function sampleResult(kind: SuiteKind, locale: Locale, today: string, now
       ],
     },
     inbox: {
-      title: L("Eingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada", "इनबॉक्स", "收件匣"),
+      title: L("Posteingang", "Inbox", "Boîte de réception", "收件箱", "Skrzynka odbiorcza", "Caixa de entrada", "Входящие", "Bandeja de entrada", "इनबॉक्स", "收件匣"),
       unread: 3,
       items: [
         { id: "1", title: L("Ada hat dich erwähnt", "Ada mentioned you", "Ada vous a mentionné", "Ada 提及了你", "Ada wspomniała Cię", "A Ada mencionou-o", "Ада упомянула вас", "Ada te ha mencionado", "अदा ने आपका उल्लेख किया", "Ada 提及了你", "Ada mencionou você"), text: "Roadmap", at: now - 20 * 60_000, link: "/", read: false },
