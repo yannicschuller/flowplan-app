@@ -161,6 +161,21 @@ test("Admin status: health, errors in the last hour, backup age, free disk – t
   assert.equal(fine.lightLabel, "Alles in Ordnung");
 });
 
+test("iOS: an instance that did not answer is not asked once more for each further answer", () => {
+  const provider = readFileSync(join(root, "plugins/widget-suite/ios/SuiteProvider.swift"), "utf8");
+  const loop = provider.slice(provider.indexOf("var silent = stale"), provider.indexOf("entry.relevance = FPRelevance.of(", provider.indexOf("var silent = stale")));
+  // After an old main answer the kept ones; otherwise asked, until one of them comes back old or not at all.
+  assert.match(loop, /if silent \{\s*load = await FPRefresher\.shared\.kept\(extra\)\s*\} else \{\s*load = await FPRefresher\.shared\.load\(extra, maxAge: maxAge\)/);
+  assert.match(loop, /case \.answer\(let answer, let old\):\s*if answer\.ok \{ entry\.extras\[extra\.kind\] = answer\.data \}\s*if old \{ silent = true \}/);
+  assert.match(loop, /case \.unavailable:\s*silent = true/);
+  // The kept answer needs no request, and nothing of a session that was refused.
+  const shared = readFileSync(join(root, "modules/flowplan-native/ios/WidgetShared.swift"), "utf8");
+  const kept = shared.slice(shared.indexOf("func kept(_ request: FPRequest)"), shared.indexOf("private func isFresh("));
+  assert.match(kept, /!FPStore\.signedOut\(session\) else \{ return \.signedOut \}/);
+  assert.match(kept, /FPStore\.cached\(request\.key, profile: session\.profile\)/);
+  assert.doesNotMatch(kept, /fetchAll|FPAPI/);
+});
+
 test("iOS: one header, card and footer for every widget; the footer counts on its own", () => {
   const views = readFileSync(join(root, "plugins/widget-suite/ios/SuiteViews.swift"), "utf8");
   // The footer (flowplan#1147): "Updated 14:05" as on Android, the fetch
