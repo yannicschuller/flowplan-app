@@ -172,11 +172,27 @@ test("the windows are told, once per change", async () => {
   stop();
 });
 
-test("the lock screen never asks by itself; only the main window tells the lock the app's state", () => {
+test("two windows telling the same change: one lock, one prompt", async () => {
+  const { lock, phone, answer } = setUp();
+  const both = (state: string) => (lock.change(state), lock.change(state));
+  both("active");
+  await tick();
+  assert.equal(phone.asked, 1);
+  await answer(0, true);
+  both("inactive");
+  both("background");
+  phone.now += LOCK_AFTER_MS + 1;
+  both("active");
+  await tick();
+  assert.deepEqual([lock.locked(), phone.asked, phone.most], [true, 2, 1]);
+});
+
+test("the lock screen never asks by itself; every window tells the lock the app's state", () => {
   const read = (path: string) => readFileSync(join(import.meta.dirname, "..", "src", path), "utf8");
   const screen = read("screens/Lock.tsx");
   assert.doesNotMatch(screen, /useEffect|onUnlocked/);
-  assert.match(read("App.tsx"), /appLock\.change\(state\)/);
-  for (const file of ["App.tsx", "screens/PageWindow.tsx"]) assert.match(read(file), /\{locked \? <Lock \/> : null\}/);
-  assert.doesNotMatch(read("screens/PageWindow.tsx"), /appLock\.change/);
+  for (const file of ["App.tsx", "screens/PageWindow.tsx"]) {
+    assert.match(read(file), /appLock\.change\(state\)/);
+    assert.match(read(file), /\{locked \? <Lock \/> : null\}/);
+  }
 });

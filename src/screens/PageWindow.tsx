@@ -20,7 +20,7 @@ import { activeProfile, type ProfileState } from "../profiles";
 import { store } from "../store";
 import { usePalette } from "../ui";
 import { mainRequests, useSharedState, type MainRequest } from "../windows";
-import { Cover, Lock, useLocked } from "./Lock";
+import { appLock, Cover, Lock, useLocked } from "./Lock";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 import { Shell, type ShellHandle } from "./Shell";
 
@@ -41,9 +41,15 @@ export function PageWindow({ url }: { url: string | null }) {
   useEffect(() => {
     // expo-splash-screen covers every new window until it is told.
     void SplashScreen.hideAsync().catch(() => {});
-    const subscription = AppState.addEventListener("change", setAppState);
+    // The lock hears it from every window (twice does nothing more): the main
+    // one may be closed.
+    const follow = (state: AppStateStatus) => {
+      appLock.change(state);
+      setAppState(state);
+    };
+    const subscription = AppState.addEventListener("change", follow);
     // Changed since the first render: no event any more.
-    setAppState((AppState.currentState as AppStateStatus | null) || "active");
+    follow((AppState.currentState as AppStateStatus | null) || "active");
     return () => subscription.remove();
   }, []);
   const covered = store.appLock() && appState !== "active";
