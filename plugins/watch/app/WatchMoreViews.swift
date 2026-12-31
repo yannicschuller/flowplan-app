@@ -89,7 +89,7 @@ struct FWJournalView: View {
       if let journal {
         Section(journal.name ?? L("Journal")) {
           if journal.encrypted == true {
-            Label(L("Open on iPhone"), systemImage: "lock")
+            Label(L("Encrypted: write on your iPhone."), systemImage: "lock")
               .foregroundStyle(.secondary)
           } else if journal.written == true {
             Label(L("Written today"), systemImage: "checkmark.circle")

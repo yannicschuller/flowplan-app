@@ -98,6 +98,7 @@ struct FWMentionView: View {
         FWReplyField { text in
           model.reply(mention: mention, text: text)
           dismiss()
+          return nil
         }
       }
       Button {
@@ -111,29 +112,29 @@ struct FWMentionView: View {
   }
 }
 
-/// An answer: the text field (dictation, Scribble, keyboard) and the quick replies.
+/// An answer: the text field (dictation, Scribble, keyboard) and the quick
+/// replies. `send` returns the answer's clientId.
 struct FWReplyField: View {
-  let send: (String) -> Void
+  let send: (String) -> String?
   @State private var text = ""
-  @State private var sent = false
+  // The last answer, until the next is written.
+  @State private var sent: String?
 
   var body: some View {
     Section(L("Reply")) {
       TextField(L("Your answer"), text: $text, axis: .vertical)
         .lineLimit(1...4)
         .onSubmit(submit)
+        .onChange(of: text) { _, now in
+          if !now.isEmpty { sent = nil }
+        }
       if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         Button(action: submit) { Label(L("Send"), systemImage: "paperplane") }
           .fwPrimaryAction()
       }
-      if sent {
-        Text(L("Sent.")).font(.footnote).foregroundStyle(.secondary)
-      }
+      if let sent { FWOutcomeLine(clientId: sent, done: L("Sent.")) }
       ForEach(FWQuickReplies.all, id: \.self) { reply in
-        Button(reply) {
-          send(reply)
-          sent = true
-        }
+        Button(reply) { sent = send(reply) }
       }
     }
   }
@@ -141,8 +142,7 @@ struct FWReplyField: View {
   private func submit() {
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { return }
-    send(clean)
+    sent = send(clean)
     text = ""
-    sent = true
   }
 }
