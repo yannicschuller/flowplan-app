@@ -9,9 +9,12 @@
 import type { Ref } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 import { t } from "../i18n";
-import { TEXT_SCALE_MAX } from "../text-scale";
 import { usePalette } from "../ui";
 import { BackIcon } from "./SettingsParts";
+
+// "Abbrechen" beside "Sprachnotiz" on 320 points: from 1.34 on the title breaks
+// in the middle of a word.
+const SCALE_MAX = 1.3;
 
 const WORDS = { cancel: "cancel", done: "done", close: "close", back: "settingsBack" } as const;
 
@@ -37,7 +40,7 @@ export function SheetHeader({
       {back ? <BackIcon android={android} /> : null}
       {/* Android's arrow stands alone. */}
       {back && android ? null : (
-        <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_MAX} style={[headerStyles.word, { color: p.brand }]}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={SCALE_MAX} style={[headerStyles.word, { color: p.brand }]}>
           {word}
         </Text>
       )}
@@ -54,7 +57,7 @@ export function SheetHeader({
       >
         {way}
       </Pressable>
-      <Text ref={titleRef} accessibilityRole="header" maxFontSizeMultiplier={TEXT_SCALE_MAX} style={[headerStyles.title, { color: p.text }, android ? { flexGrow: 1 } : { textAlign: "center" }]}>
+      <Text ref={titleRef} accessibilityRole="header" maxFontSizeMultiplier={SCALE_MAX} style={[headerStyles.title, { color: p.text }, android ? { flexGrow: 1 } : { textAlign: "center" }]}>
         {title}
       </Text>
       {/* As wide as the way out, so that the title is in the middle; gives its

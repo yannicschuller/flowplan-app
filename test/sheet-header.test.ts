@@ -82,6 +82,13 @@ test("the title is in the middle on iOS, balanced without a second way out; besi
   for (const screen of [ios, android]) assert.equal(screen.elements().filter((each) => each.type === "Pressable").length, 1);
 });
 
+test("with the largest text the title's words stay whole beside the word on a narrow phone", () => {
+  // Measured on 320 points in all 11 languages: from 1.34 on "Abbrechen" and
+  // "Sprachnotiz" no longer fit side by side, and the title breaks in a word.
+  for (const os of ["ios", "android"] as const)
+    for (const each of header({}, os).elements().filter((one) => one.type === "Text")) assert.ok(Number(each.props.maxFontSizeMultiplier) <= 1.3);
+});
+
 test("while something is handed over the way out waits", () => {
   assert.equal(wayOut(header({ disabled: true }).elements()).disabled, true);
   assert.equal(wayOut(header({}).elements()).disabled, false);
