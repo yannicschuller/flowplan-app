@@ -212,10 +212,15 @@ final class FWModel: ObservableObject {
   /// for after flush() never predates an action of this watch.
   func flush() async {
     while let running = flushing { await running.value }
-    let task = Task { await self.send() }
+    // The send ends the wait itself: whoever waits for it may go on before
+    // the one who started it, and would ask a finished send again and again
+    // without giving the main actor back.
+    let task = Task {
+      await self.send()
+      self.flushing = nil
+    }
     flushing = task
     await task.value
-    flushing = nil
   }
 
   private func send() async {

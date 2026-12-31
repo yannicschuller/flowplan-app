@@ -344,6 +344,13 @@ test("the watch says saved or sent only once the instance took it, else what it 
 test("Siri on the watch waits a few seconds for the instance and says done only then, else that it will be sent or why it was refused", () => {
   const intents = read("plugins/watch/app/WatchIntents.swift");
   const model = read("plugins/watch/app/WatchModel.swift");
+  // A second caller of flush() (the iPhone comes near while Siri's task is
+  // sent) waits for the first one's send. That one ends the wait itself, still
+  // on the main actor: cleared after "await task.value", the second could go
+  // on first and ask the finished send without end, and Siri never answered.
+  const flush = model.slice(model.indexOf("func flush()"), model.indexOf("private func send("));
+  assert.match(flush, /while let running = flushing \{ await running\.value \}/);
+  assert.match(flush, /let task = Task \{\s*await self\.send\(\)\s*self\.flushing = nil\s*\}\s*flushing = task\s*await task\.value\s*\}/);
   // The same source as the screens, asked for a few seconds: Siri gives an intent up after some more.
   const settled = model.slice(model.indexOf("func settled("), model.indexOf("/// Sends the queue."));
   const seconds = Number(/within seconds: TimeInterval = (\d+)\) async -> FWOutcome/.exec(settled)?.[1]);
