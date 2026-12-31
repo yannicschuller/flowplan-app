@@ -13,7 +13,7 @@ import type { SpotlightEntry } from "../modules/flowplan-capture/src";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "./idempotency";
 import { instanceFetch } from "./custom-headers";
 import { isForm } from "./form-request";
-import { requestLimit, type SentBytes } from "./time-limit";
+import { percentOf, requestLimit, type SentBytes } from "./time-limit";
 import { errorDetail, platformUploader, statusDetail, UPLOAD_LIMIT, uploadFile, type NativeUploader } from "./upload";
 
 export type CaptureConnection = { server: string; token: string; lang: string };
@@ -174,7 +174,8 @@ export function saveFilePage(
   return save(connection, fields, file, fetcher, idempotencyKey, uploader, onProgress);
 }
 
-// Several files one after the other. `keys` keeps each file's
+// Several files one after the other; `onProgress` counts parts of a file too
+// (1.5 of 3). `keys` keeps each file's
 // Idempotency-Key and `saved` the files already through, across attempts:
 // saving again after a failure sends only the rest, each with its key (the
 // first attempt may have arrived). The answer: the first page's path.
@@ -191,7 +192,7 @@ export async function saveFilePages(
     if (memory.saved.has(file.uri)) continue;
     onProgress(index, files.length);
     if (!memory.keys.has(file.uri)) memory.keys.set(file.uri, newIdempotencyKey());
-    const result = await saveFilePage(connection, { spaceId, file }, fetcher, memory.keys.get(file.uri)!, uploader);
+    const result = await saveFilePage(connection, { spaceId, file }, fetcher, memory.keys.get(file.uri)!, uploader, (sent, total) => onProgress(index + percentOf(sent, total) / 100, files.length));
     if (!result.ok) return result;
     memory.saved.set(file.uri, result.value.url);
   }

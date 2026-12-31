@@ -176,6 +176,90 @@ test("shared content: the title typed is still there after the app lock; the nex
   assert.equal(title(), "Another");
 });
 
+test("shared content: the target loads with a spinner; without an answer it can be tried again, and nothing typed is lost", async (t) => {
+  const { ShareCapture } = load("../src/screens/ShareCapture.tsx");
+  const answering = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = answering));
+  let silent: ((reason: Error) => void)[] = [];
+  globalThis.fetch = (() => new Promise((_resolve, reject) => silent.push(reject))) as typeof fetch;
+  const request = { kind: "share", content: { subject: "Page", text: "https://example.org", files: [], skipped: [] } };
+  const screen = show(ShareCapture, { request, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  const spins = () => screen.elements().some((each) => each.type === "ActivityIndicator");
+  const target = () => screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props.accessibilityLabel;
+  const button = () => screen.button("Try again");
+  assert.deepEqual([spins(), target(), button()], [true, "Save to: Loading …. Change", undefined]);
+  await screen.type("Title", "Page to read");
+  for (const end of silent.splice(0)) end(new TypeError("Network request failed"));
+  for (let i = 0; i < 40 && spins(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await screen.settle();
+  }
+  assert.deepEqual([spins(), target()], [false, "Save to: –. Change"]);
+  assert.ok(screen.texts().includes("Can’t be reached right now"));
+  globalThis.fetch = answering;
+  await screen.press("Try again");
+  assert.deepEqual([target(), button()], ["Save to: Inbox. Change", undefined]);
+  assert.ok(!screen.texts().includes("Can’t be reached right now"));
+  assert.equal(screen.elements().find((each) => each.props.accessibilityLabel === "Title")?.props.value, "Page to read");
+});
+
+test("shared files: the bar moves over all of them", async (t) => {
+  const file = (name: string) => ({ uri: `file:///${name}`, name, type: "application/pdf", size: 1 });
+  const { ShareCapture } = load("../src/screens/ShareCapture.tsx");
+  // The files go through React Native's networking (src/form-request.ts).
+  let upload = { upload: { onprogress: null as ((event: object) => void) | null }, onload: () => {}, status: 0, responseText: "" };
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const before = { fetch: globals.fetch, FormData: globals.FormData, XMLHttpRequest: globals.XMLHttpRequest };
+  t.after(() => void Object.assign(globals, before));
+  globals.FormData = class {
+    append() {}
+    getParts = () => [];
+  };
+  globals.XMLHttpRequest = class {
+    upload = { onprogress: null };
+    open() {}
+    setRequestHeader() {}
+    send() {
+      upload = this as unknown as typeof upload;
+    }
+  };
+  globals.fetch = (url: string) => (url.includes("/capture/targets") ? Promise.resolve(Response.json({ targets: [], spaces: [{ id: "2c7a2d2f-7baf-4d9d-9b62-4a2e3c8daf21", name: "Team" }] })) : (before.fetch as typeof fetch)(url));
+  const request = { kind: "share", content: { subject: "", text: "", files: [file("a.pdf"), file("b.pdf")], skipped: [] } };
+  const screen = show(ShareCapture, { request, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  const bar = () => screen.elements().find((each) => (each.type as { name?: string }).name === "UploadBar")!.props.percent;
+  const moves = async (loaded: number) => {
+    upload.upload.onprogress!({ loaded, total: 200 });
+    await screen.settle();
+    return bar();
+  };
+  const answer = async (status: number, body: object) => {
+    Object.assign(upload, { status, responseText: JSON.stringify(body) });
+    upload.onload();
+    await screen.settle();
+  };
+  // One request with both.
+  assert.equal(bar(), null);
+  await screen.press("Save");
+  assert.deepEqual([bar(), await moves(50)], [0, 25]);
+  await answer(413, { error: "The storage is full." });
+  assert.equal(bar(), null);
+  // A page each: the first is half of it.
+  (screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props.onPress as () => void)();
+  await screen.settle();
+  (screen.elements().filter((each) => each.props.accessibilityRole === "radio").at(-1)!.props.onPress as () => void)();
+  await screen.settle();
+  await screen.press("Save");
+  assert.deepEqual([bar(), await moves(100)], [0, 25]);
+  assert.ok(screen.texts().includes("Uploading file 1 of 2 …"), screen.texts().join(" | "));
+  await answer(200, { ok: true, pageId: PLACES[0].id, url: "/#page=1", title: "a" });
+  assert.deepEqual([bar(), await moves(100)], [50, 75]);
+  assert.ok(screen.texts().includes("Uploading file 2 of 2 …"));
+  await answer(200, { ok: true, pageId: PLACES[0].id, url: "/#page=2", title: "b" });
+  assert.ok(screen.button("Done"));
+});
+
 // A search without a hit, or with more hits than the list shows, says so.
 const notes = (screen: ReturnType<typeof show>) => screen.elements().filter((each) => (each.type as { name?: string }).name === "ListNote").map((each) => [each.props.text, !!each.props.said]);
 const NOTHING = [["Nothing found.", true]];
