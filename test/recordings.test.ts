@@ -201,6 +201,9 @@ test("turning a long recording into text takes long: how far it is, and the reco
   assert.equal(results.length, 1);
   assert.match(results[0], /"transcript":null,"text":false,"summarize":false/);
   assert.match(results[0], /"status":"done"/);
+  // What the phone still says about it is not for the next note.
+  heard.seconds(300);
+  await screen.settle();
   assert.deepEqual([bar().percent, screen.button("Insert without text"), phone.deleted], [null, undefined, ["file:///rec-1.m4a"]]);
 });
 

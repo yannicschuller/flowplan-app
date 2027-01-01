@@ -149,8 +149,10 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
     if (toText && onDevice) {
       setMessage(t("voiceTranscribing"));
       const skipped = new Promise<null>((resolve) => setSkip(() => () => resolve(null)));
+      // How far it was may still be on its way once it has ended.
+      let listening = true;
       try {
-        const result = await Promise.race([transcribeOnDevice(uri, speech, (seconds) => setHeard(length ? percentOf(seconds, length) : null)), skipped]);
+        const result = await Promise.race([transcribeOnDevice(uri, speech, (seconds) => listening && setHeard(length ? percentOf(seconds, length) : null)), skipped]);
         if (!result) {
           text = false;
           setMessage("");
@@ -162,6 +164,7 @@ export function VoiceNote({ request, onDismiss, onResult }: { request: VoiceRequ
       } catch (error) {
         setMessage(String((error as Error)?.message || "").includes("denied") ? t("voiceSpeechDenied") : t("voiceSpeechFailed"));
       }
+      listening = false;
       setSkip(null);
       setHeard(null);
     }
