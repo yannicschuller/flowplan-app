@@ -401,6 +401,8 @@
   "captureElsewhere": "Enregistrer ailleurs",
   "captureDiscard": "Supprimer",
   "captureDiscardAsk": "Supprimer cette saisie ? Elle n’est encore enregistrée nulle part.",
+  "captureWaitingDiscardAsk": "Supprimer cette saisie ? Elle ne sera plus envoyée.",
+  "captureSendingDiscardAsk": "Supprimer cette saisie ? Elle est en cours d’envoi et peut déjà être arrivée.",
   "captureDraft": "Votre dernier brouillon, pas encore enregistré.",
   "captureDraftDiscard": "Supprimer le brouillon",
   "captureDraftDiscardAsk": "Supprimer ce brouillon ? Il n’est pas encore enregistré.",

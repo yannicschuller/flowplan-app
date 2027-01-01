@@ -299,6 +299,54 @@ test("a file that breaks off halfway holds up nothing else, and goes last the ne
   }
 });
 
+test("discarded while it waits or is on its way: the upload ends, and the others go on", async () => {
+  const { files, dropped } = memoryFiles();
+  const titles: string[] = [];
+  const ended: string[] = [];
+  let begun = () => {};
+  const queue = new CaptureQueue(files, (_profile, item, _onProgress, stop) => {
+    titles.push(item.title || item.key);
+    if (!item.file) return Promise.resolve({ ok: true, value: {} });
+    return new Promise((resolve) => {
+      stop!.addEventListener("abort", () => (ended.push(item.key), resolve({ ok: false, status: 0, error: "", begun: true })));
+      begun();
+    });
+  });
+  const outcomes: string[] = [];
+  queue.onOutcome((_profile, outcome) => void outcomes.push(outcome));
+  const long = memo("long.m4a"),
+    never = capture("Never");
+  for (const item of [long, never, capture("B")]) await queue.add("p1", item);
+  await queue.discard("p1", never.key);
+  const uploading = new Promise<void>((resolve) => (begun = resolve));
+  const run = queue.flush("p1");
+  await uploading;
+  // A registration waits for it only as long as it is wanted.
+  const settled = queue.settled("p1");
+  await queue.discard("p1", long.key);
+  const { sent, stopped } = await run;
+  await settled;
+  assert.deepEqual([ended, sent.length, stopped], [[long.key], 1, null]);
+  assert.deepEqual(titles, [long.key, "B"]);
+  assert.deepEqual(outcomes, ["sent"], "nothing is left to try again");
+  assert.deepEqual(await queue.items("p1"), []);
+  assert.equal(dropped.length, 1);
+  assert.match(dropped[0], new RegExp(long.key));
+
+  // It arrived all the same: nobody is told "Saved to".
+  let arrive: (answer: ApiResult<{ url?: string }>) => void = () => {};
+  const late = new CaptureQueue(memoryFiles().files, () => new Promise((resolve) => (arrive = resolve)));
+  const told: unknown[] = [];
+  await late.add("p1", never);
+  late.onChange((_profile, _items, arrived) => void told.push(...arrived));
+  const other = late.flush("p1");
+  await new Promise((resolve) => setImmediate(resolve));
+  await late.discard("p1", never.key);
+  arrive({ ok: true, value: { url: "/#page=p" } });
+  assert.deepEqual(await other, { sent: [], refused: [], stopped: null });
+  assert.deepEqual(told, []);
+});
+
 test("a file goes only once the list without it is written: the app may end in between", async () => {
   for (const end of ["sent", "discarded", "gone"]) {
     const { files, stored } = memoryFiles();

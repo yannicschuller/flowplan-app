@@ -37,17 +37,17 @@ const captureUrl = (connection: CaptureConnection, action: string) =>
 async function call<T>(
   connection: CaptureConnection,
   action: string,
-  init: { method?: string; body?: FormData; idempotencyKey?: string; onProgress?: SentBytes },
+  init: { method?: string; body?: FormData; idempotencyKey?: string; onProgress?: SentBytes; stop?: AbortSignal },
   fetcher: Fetch,
   ms = 20_000,
 ): Promise<CaptureResult<T>> {
-  const { idempotencyKey, onProgress, ...request } = init;
+  const { idempotencyKey, onProgress, stop, ...request } = init;
   const headers: Record<string, string> = { Authorization: `Bearer ${connection.token}`, Accept: "application/json" };
   if (idempotencyKey) headers[IDEMPOTENCY_HEADER] = idempotencyKey;
   let result: CaptureResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const limit = requestLimit(ms);
+    const limit = requestLimit(ms, stop);
     try {
       const response = await limit.within(fetcher(captureUrl(connection, action), { ...request, headers, signal: limit.signal, ...(isForm(request.body) ? { onProgress: limit.report(onProgress) } : {}) }));
       if (response.status === 401) return { ok: false, signedOut: true };
@@ -64,7 +64,7 @@ async function call<T>(
     } finally {
       limit.clear();
     }
-    if (!retryable("status" in result ? result.status : 401, body) || attempt > 0) break;
+    if (!retryable("status" in result ? result.status : 401, body) || attempt > 0 || stop?.aborted) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return result;
@@ -95,16 +95,17 @@ function save(
   idempotencyKey: string,
   uploader: NativeUploader | null,
   onProgress?: SentBytes,
+  stop?: AbortSignal,
 ): Promise<CaptureResult<Saved>> {
   if (uploader)
     return uploadFile<Saved>(
-      { url: captureUrl(connection, "save"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress },
+      { url: captureUrl(connection, "save"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress, stop },
       uploader,
     );
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append("file", file as unknown as Blob);
-  return call<Saved>(connection, "save", { method: "POST", body: form, idempotencyKey, onProgress }, fetcher, UPLOAD_LIMIT);
+  return call<Saved>(connection, "save", { method: "POST", body: form, idempotencyKey, onProgress, stop }, fetcher, UPLOAD_LIMIT);
 }
 
 // A scan into a page: at its end (a document, or a record's document with
@@ -117,6 +118,7 @@ export function saveScan(
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
   onProgress?: SentBytes,
+  stop?: AbortSignal,
 ) {
   const fields: Record<string, string> = { targetId: input.targetId };
   if (input.rowId) fields.rowId = input.rowId;
@@ -124,7 +126,7 @@ export function saveScan(
   fields.scan = "1";
   fields.title = input.title.slice(0, 300);
   if (input.text.trim()) fields.recognized = input.text.slice(0, 100_000);
-  return save(connection, fields, { uri: input.file.uri, name: input.file.name, type: "application/pdf" }, fetcher, idempotencyKey, uploader, onProgress);
+  return save(connection, fields, { uri: input.file.uri, name: input.file.name, type: "application/pdf" }, fetcher, idempotencyKey, uploader, onProgress, stop);
 }
 
 // Android without Google Play services: a PDF or photo picked instead of a
@@ -137,6 +139,7 @@ export function saveImport(
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
   onProgress?: SentBytes,
+  stop?: AbortSignal,
 ) {
   const fields: Record<string, string> = { targetId: input.targetId };
   if (input.rowId) fields.rowId = input.rowId;
@@ -144,7 +147,7 @@ export function saveImport(
   const title = input.file.name.replace(/\.[a-z0-9]+$/i, "").trim();
   if (title) fields.title = title.slice(0, 300);
   const file = { uri: input.file.uri, name: input.file.name, type: input.file.type || "application/octet-stream" };
-  return save(connection, fields, file, fetcher, idempotencyKey, uploader, onProgress);
+  return save(connection, fields, file, fetcher, idempotencyKey, uploader, onProgress, stop);
 }
 
 // ---- Files as pages of their own (Flowplan #569) ----
