@@ -8,10 +8,12 @@ import type { Downloads } from "../downloads";
 import { t } from "../i18n";
 import { sheetMotion } from "../motion";
 import { useMotion } from "../native/motion";
-import { Button, useAnnounced, usePalette } from "../ui";
+import { Button, useAnnounced, useIosKeyboard, usePalette } from "../ui";
 import { Progress } from "./Progress";
 
-// bottom: the keyboard's height; padding: the system's own bar below.
+// bottom: the keyboard's height on Android, where the window makes room for it.
+// On iOS the page does so itself, and the card over the page asks for it here.
+// padding: the system's own bar below.
 export function DownloadProgress({ downloads, bottom, padding }: { downloads: Downloads; bottom: number; padding: { left: number; right: number; bottom: number } }) {
   const p = usePalette();
   const motion = useMotion();
@@ -19,6 +21,7 @@ export function DownloadProgress({ downloads, bottom, padding }: { downloads: Do
   const visible = !!shown;
   const reason = shown?.failed === "noSpace" ? t("fileNoSpace") : null;
   useAnnounced(visible && (shown.failed ? [t("fileFailed"), reason].filter(Boolean).join(". ") : t("filePreparing")));
+  const keyboard = useIosKeyboard();
   const { duration, slides } = sheetMotion(motion, true);
   const moved = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -33,7 +36,7 @@ export function DownloadProgress({ downloads, bottom, padding }: { downloads: Do
     <Animated.View
       style={[
         styles.sheet,
-        { bottom, backgroundColor: p.background, borderColor: p.line, paddingLeft: padding.left + 16, paddingRight: padding.right + 16, paddingBottom: padding.bottom + 16 },
+        { bottom: bottom || keyboard, backgroundColor: p.background, borderColor: p.line, paddingLeft: padding.left + 16, paddingRight: padding.right + 16, paddingBottom: (keyboard ? 0 : padding.bottom) + 16 },
         slides ? { transform: [{ translateY: moved.interpolate({ inputRange: [0, 1], outputRange: [240, 0] }) }] } : { opacity: moved },
       ]}
     >

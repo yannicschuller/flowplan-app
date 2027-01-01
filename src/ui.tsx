@@ -1,13 +1,13 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Dimensions, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { t } from "./i18n";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
-import { sheetPadding } from "./safe-areas";
+import { keyboardCover, sheetPadding } from "./safe-areas";
 import { keyboardStillOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
@@ -174,6 +174,22 @@ export function useAndroidKeyboard() {
     };
   }, []);
   useKeyboardRelease(height > 0, () => setHeight(0));
+  return height;
+}
+
+// iPhone and iPad: what the open keyboard covers, as soon as it begins to
+// move; 0 elsewhere.
+export function useIosKeyboard() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const moves = Keyboard.addListener("keyboardWillChangeFrame", ({ endCoordinates }) => setHeight(keyboardCover(endCoordinates, Dimensions.get("screen"))));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setHeight(0));
+    return () => {
+      moves.remove();
+      hide.remove();
+    };
+  }, []);
   return height;
 }
 

@@ -8,6 +8,9 @@ const nothing = () => {};
 const listener = () => ({ remove: nothing });
 const no = () => false;
 
+// The system's own bars.
+export const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 type State = "active" | "inactive" | "background";
 const appListeners = new Set<(state: State) => void>();
 const appState = {
@@ -55,7 +58,6 @@ class Value {
 Object.assign(stubs["react-native"], {
   AppState: appState,
   BackHandler: { addEventListener: listener, exitApp: nothing },
-  Keyboard: { addListener: listener },
   Animated: { Value, View: "Animated.View", timing: () => ({ start: nothing, stop: nothing }) },
   Easing: { out: nothing, cubic: nothing },
 });
@@ -123,7 +125,7 @@ Object.assign(stubs, {
     openBrowserAsync: async (url: string) => void (device.signIn = url),
     openAuthSessionAsync: async (url: string) => ((device.signIn = url), { type: "dismiss" }),
   },
-  "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) },
+  "react-native-safe-area-context": { useSafeAreaInsets: () => insets },
   "/modules/flowplan-native/src": { addEdgeSwipeListener: listener, setEdgeSwipe: nothing, setEdgeSwipeHold: nothing, armWebViews: nothing, keyboardStillOpen: no },
   "/modules/flowplan-android/src": { addBackProgressListener: listener, setLeftEdgeExclusion: nothing, setPredictiveBack: nothing, setRightEdgeExclusion: nothing },
   "/modules/flowplan-capture/src": { scannerAvailable: no, scannerModule: no },

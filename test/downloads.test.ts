@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { device, disk, openWindow, SERVER } from "./window";
+import { device, disk, insets, openWindow, SERVER } from "./window";
 import { load, phone, show } from "./screen";
 import { ANSWERS_MS, fileName, madeAt, QUIET_MS, type Downloads } from "../src/downloads";
 
@@ -107,6 +107,30 @@ for (const os of ["ios", "android"] as const)
     mock.timers.tick(61 * 60 * 1000);
     openWindow(os);
     assert.equal(disk.files.size, 0);
+  });
+
+for (const os of ["ios", "android"] as const)
+  test(`${os}: the card lies above the keyboard, which a tap on a file opens`, async (t) => {
+    const BAR = 24;
+    insets.bottom = BAR;
+    t.after(() => void (insets.bottom = 0));
+    const window = openWindow(os);
+    await window.arrives(`${SERVER}/`);
+    const shown = { name: "a.pdf", received: 1, total: 2 };
+    const place = () => {
+      const { type, props } = window.elements().find((each) => each.props.downloads)!;
+      const card = show(type, { ...props, downloads: { subscribe: () => () => {}, snapshot: () => shown } });
+      const { bottom, paddingBottom } = Object.assign({}, ...(card.elements()[0].props.style as object[])) as Record<string, number>;
+      card.leave();
+      return [bottom, paddingBottom - 16];
+    };
+    assert.deepEqual(place(), [0, BAR]);
+    phone.showKeyboard(300);
+    await window.settle();
+    assert.deepEqual(place(), [os === "ios" ? 300 : 300 + BAR, 0]);
+    phone.showKeyboard(0);
+    await window.settle();
+    assert.deepEqual(place(), [0, BAR]);
   });
 
 test("the window says from the tap on what happens, and Cancel ends it", async () => {

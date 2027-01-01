@@ -59,7 +59,9 @@ export const phone = {
   // The on-screen keyboard opens (its height) or closes (0).
   showKeyboard(height: number) {
     phone.keyboard = height;
-    for (const [name, heard] of keyboards) if (name === (height ? "keyboardDidShow" : "keyboardDidHide")) heard({ endCoordinates: { height } });
+    // iOS says where its frame goes before it moves.
+    const names = [height ? "keyboardDidShow" : "keyboardDidHide", ...(phone.os === "ios" ? ["keyboardWillChangeFrame"] : [])];
+    for (const [name, heard] of keyboards) if (names.includes(name)) heard({ endCoordinates: { height, width: 390, screenX: 0, screenY: phone.height - height } });
   },
 };
 const keyboards = new Set<[string, (event: unknown) => void]>();
@@ -81,6 +83,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
         return { remove: () => void keyboards.delete(own) };
       },
     },
+    Dimensions: { get: () => ({ width: 390, height: phone.height }) },
     Linking: { openSettings: async () => void phone.settingsOpened++ },
     Platform: {
       get OS() {

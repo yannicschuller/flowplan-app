@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { bridgeScript, parsePageMessage, safeAreasScript } from "../src/bridge-script";
 import { readFileSync } from "node:fs";
-import { keyboardSpace, parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
+import { keyboardCover, keyboardSpace, parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
 
 const server = "https://flowplan.example.com";
 const none: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -256,6 +256,17 @@ test("the keyboard's room reaches down to the window's edge", () => {
   assert.equal(keyboardSpace(300, 0), 300);
   // A floating keyboard: no edge covered.
   assert.equal(keyboardSpace(-24, 24), 0);
+});
+
+test("what an iPhone's keyboard covers, by its frame", () => {
+  const portrait = { width: 402, height: 874 };
+  assert.equal(keyboardCover({ screenY: 538, width: 402 }, portrait), 336);
+  assert.equal(keyboardCover({ screenY: 196, width: 874 }, { width: 874, height: 402 }), 206);
+  // Closed: below the screen, or at the top with "Prefer Cross-Fade Transitions".
+  assert.equal(keyboardCover({ screenY: 874, width: 402 }, portrait), 0);
+  assert.equal(keyboardCover({ screenY: 0, width: 0 }, portrait), 0);
+  // An iPad's that floats covers no edge.
+  assert.equal(keyboardCover({ screenY: 700, width: 320 }, { width: 1024, height: 1366 }), 0);
 });
 
 test("the window, the setup screen and the sheets make room for the keyboard and let go of it", () => {
