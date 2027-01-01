@@ -48,10 +48,12 @@ test("a scanner that cannot be loaded on Android is explained like missing Play 
 
 test("an iPhone whose camera is off for Flowplan says so; other failures keep their own words", () => {
   assert.equal(scannerRefused({ code: "ERR_CAMERA_DENIED" }, "ios"), "cameraDenied");
+  // No camera, or one that does not start.
+  assert.equal(scannerRefused({ code: "ERR_CAMERA_UNAVAILABLE" }, "ios"), "cameraUnavailable");
   for (const error of [{ code: "ERR_SCANNER_UNAVAILABLE" }, { code: "ERR_SCAN_FAILED" }, null, new Error("x")]) assert.equal(scannerRefused(error, "ios"), null);
   const swift = read("modules/flowplan-capture/ios/FlowplanCaptureModule.swift");
-  assert.match(swift, /failure\.domain == "AVFoundationErrorDomain" && failure\.code == -11852/);
-  assert.match(swift, /promise\.reject\(denied \? "ERR_CAMERA_DENIED" : "ERR_SCAN_FAILED"/);
+  assert.match(swift, /let camera: Bool = failure\.domain == "AVFoundationErrorDomain"\n\s*let denied: Bool = camera && failure\.code == -11852/);
+  assert.match(swift, /promise\.reject\(denied \? "ERR_CAMERA_DENIED" : camera \? "ERR_CAMERA_UNAVAILABLE" : "ERR_SCAN_FAILED"/);
 });
 
 test("a picked file goes to the same place as a scan, without recognised text (Android: the native uploader)", async () => {

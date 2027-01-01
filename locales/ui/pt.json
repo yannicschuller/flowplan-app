@@ -429,6 +429,7 @@
   "recordStopped": "Gravação parada",
   "micDenied": "O Flowplan não tem permissão para usar o microfone. Permita-o nas definições do sistema.",
   "cameraDenied": "O Flowplan não tem permissão para usar a câmara. Permita-o nas definições do sistema.",
+  "cameraUnavailable": "De momento, não é possível usar a câmara. Em alternativa, pode adicionar um PDF ou uma fotografia como ficheiro.",
   "recordFailed": "Não foi possível iniciar a gravação. Talvez outra app ou uma chamada esteja a usar o microfone.",
   "takePhoto": "Tirar uma fotografia",
   "choosePhoto": "Escolher das fotografias",

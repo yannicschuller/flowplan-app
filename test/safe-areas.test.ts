@@ -278,7 +278,7 @@ test("the window, the setup screen and the sheets make room for the keyboard and
   const setup = read("src/screens/Setup.tsx");
   assert.match(setup, /keyboardSpace\(useAndroidKeyboard\(\), insets\.bottom\)/);
   assert.match(setup, /<KeyboardAvoidingView style=\{\{ flex: 1, paddingBottom: keyboard \}\}/);
-  assert.match(read("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/FlowplanNativeModule.kt"), /if \(!open\) root\.viewTreeObserver\.dispatchOnGlobalLayout\(\)/);
+  assert.match(read("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/FlowplanNativeModule.kt"), /if \(open != \(known != 0\.0\)\) root\.viewTreeObserver\.dispatchOnGlobalLayout\(\)/);
 });
 
 // #1041 in Flowplan: Android shows the app's sheets full screen, edge to edge.

@@ -429,6 +429,7 @@
   "recordStopped": "录音已停止",
   "micDenied": "Flowplan 无权使用麦克风。请在系统设置中允许。",
   "cameraDenied": "Flowplan 无权使用相机。请在系统设置中允许。",
+  "cameraUnavailable": "相机目前无法使用。你可以改为将 PDF 或照片作为文件添加。",
   "recordFailed": "无法开始录音。可能有其他应用或通话正在使用麦克风。",
   "takePhoto": "拍照",
   "choosePhoto": "从照片中选择",

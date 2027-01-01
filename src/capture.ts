@@ -356,12 +356,13 @@ export const scanEntryShown = (mode: ScanMode) => mode !== "none";
 // The scanner refused to start, and a file goes instead: the sentence that
 // says why, null for any other failure. Android: ML Kit's scanner module
 // cannot be loaded on this device although Play services are there, which
-// reads like missing ones. iPhone: Flowplan may not use the camera.
-export type NoScan = "scanNeedsPlayServices" | "cameraDenied";
+// reads like missing ones. iPhone: Flowplan may not use the camera, or there
+// is none that starts.
+export type NoScan = "scanNeedsPlayServices" | "cameraDenied" | "cameraUnavailable";
 export function scannerRefused(error: unknown, platform: string): NoScan | null {
   const code = error && typeof error === "object" ? (error as { code?: unknown }).code : null;
   if (platform === "android") return code === "ERR_SCANNER_UNAVAILABLE" ? "scanNeedsPlayServices" : null;
-  return code === "ERR_CAMERA_DENIED" ? "cameraDenied" : null;
+  return code === "ERR_CAMERA_DENIED" ? "cameraDenied" : code === "ERR_CAMERA_UNAVAILABLE" ? "cameraUnavailable" : null;
 }
 
 // "Scan 2026-10-24 16.30" in the person's language.

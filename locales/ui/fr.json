@@ -429,6 +429,7 @@
   "recordStopped": "Enregistrement arrêté",
   "micDenied": "Flowplan n’a pas accès au micro. Autorisez-le dans les réglages du système.",
   "cameraDenied": "Flowplan n’a pas accès à l’appareil photo. Autorisez-le dans les réglages du système.",
+  "cameraUnavailable": "L’appareil photo n’est pas utilisable pour le moment. Vous pouvez ajouter un PDF ou une photo en tant que fichier à la place.",
   "recordFailed": "L’enregistrement n’a pas pu démarrer. Une autre app ou un appel utilise peut-être le micro.",
   "takePhoto": "Prendre une photo",
   "choosePhoto": "Choisir dans les photos",

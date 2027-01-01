@@ -183,7 +183,10 @@ final class FPSShareModel: ObservableObject {
 /// A compact sheet: title, text, link and files at the top, the target
 /// below (a searchable list), Save in the corner.
 struct FPSShareView: View {
+  private enum Field { case title, text }
+
   @ObservedObject var model: FPSShareModel
+  @FocusState private var field: Field?
 
   var body: some View {
     NavigationStack {
@@ -249,6 +252,7 @@ struct FPSShareView: View {
     Form {
       Section {
         TextField(FPSStrings.t("titleField"), text: $model.title)
+          .focused($field, equals: .title)
         if !model.link.isEmpty {
           Label(model.link, systemImage: "link")
             .font(.callout)
@@ -257,6 +261,7 @@ struct FPSShareView: View {
         }
         TextField(FPSStrings.t("textField"), text: $model.text, axis: .vertical)
           .lineLimit(2...6)
+          .focused($field, equals: .text)
         if !model.files.isEmpty {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -279,10 +284,10 @@ struct FPSShareView: View {
       if model.phase == .saving, let sent = model.sent {
         Section { ProgressView(value: sent) }
       }
-      if !model.message.isEmpty || !model.notice.isEmpty {
+      if !formMessage.isEmpty || !model.notice.isEmpty {
         Section {
-          if !model.message.isEmpty {
-            Text(model.message).foregroundStyle(.red)
+          if !formMessage.isEmpty {
+            Text(formMessage).foregroundStyle(.red)
           }
           if !model.notice.isEmpty {
             Text(model.notice).foregroundStyle(.secondary)
@@ -290,23 +295,42 @@ struct FPSShareView: View {
         }
         .font(.footnote)
       }
-      if model.targetsFailed {
-        Section {
-          Button {
-            Task { await model.loadTargets() }
-          } label: {
-            HStack {
-              Text(FPSStrings.t("retry"))
-              Spacer()
-              if model.loadingTargets { ProgressView() }
-            }
-            .frame(minHeight: 44)
-          }
-          .disabled(model.loadingTargets)
-        }
-      }
     }
     .disabled(model.phase == .saving)
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if model.targetsFailed { retryBar }
+    }
+  }
+
+  /// Without the targets the bar says why, in place of the form.
+  private var formMessage: String { model.targetsFailed ? "" : model.message }
+
+  /// The targets are missing: why, and "Try again". At the sheet's lower edge,
+  /// which the keyboard and its suggestions push up: in the form they were
+  /// over it, with a picture between the fields and the target.
+  private var retryBar: some View {
+    HStack(spacing: 12) {
+      Text(model.message)
+        .font(.footnote)
+        .foregroundStyle(.red)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button {
+        field = nil
+        Task { await model.loadTargets() }
+      } label: {
+        if model.loadingTargets {
+          ProgressView()
+        } else {
+          Text(FPSStrings.t("retry")).fontWeight(.semibold)
+        }
+      }
+      .frame(minWidth: 44, minHeight: 44)
+      .layoutPriority(1)
+      .disabled(model.loadingTargets)
+    }
+    .padding(.horizontal, 20)
+    .padding(.vertical, 4)
+    .background(.bar)
   }
 }
 

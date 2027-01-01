@@ -8,7 +8,7 @@ import { t } from "./i18n";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
 import { keyboardCover, sheetPadding } from "./safe-areas";
-import { keyboardStillOpen } from "../modules/flowplan-native/src";
+import { keyboardHeight } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 // `line` parts cards and rows; `fieldLine` goes round what one types into, so
@@ -162,7 +162,7 @@ function SheetInsets({ children, style, edges }: { children: React.ReactNode; st
 
 // Android: the keyboard's height while it is open – an edge-to-edge window
 // does not shrink for it; 0 elsewhere. `seeded`: also of one that was open
-// before the component was there.
+// before the component was there, or opens with the page behind it.
 export function useAndroidKeyboard(seeded = false) {
   const [height, setHeight] = useState(() => (seeded && Platform.OS === "android" ? (Keyboard.metrics()?.height ?? 0) : 0));
   useEffect(() => {
@@ -175,6 +175,23 @@ export function useAndroidKeyboard(seeded = false) {
     };
   }, []);
   useKeyboardRelease(height > 0, () => setHeight(0));
+  // Nor does React Native notice one that opens again once the file picker
+  // is gone: looked for while nothing is known of one. The answer counts
+  // itself: React Native may know of it already and says nothing then.
+  const look = seeded && !height;
+  useEffect(() => {
+    if (Platform.OS !== "android" || !look) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      void keyboardHeight(0).then((open) => {
+        if (open && !stopped) setHeight(open);
+      });
+    }, KEYBOARD_LOOK_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [look]);
   return height;
 }
 
@@ -202,16 +219,23 @@ export function useIosKeyboard() {
 // alone. When a page reloads while one types (signing in), its room could
 // stay reserved: empty space below the page until something else moved
 // (flowplan#1572). So while the keyboard counts as open, Android is asked.
+// React Native looks again then and says so itself. An answer on its way while
+// the keyboard opens again closes nothing: React Native knows of the new one.
+// Only closed twice in a row counts without its word.
 const KEYBOARD_CHECK_MS = 700;
+const KEYBOARD_LOOK_MS = 250;
 export function useKeyboardRelease(open: boolean, closed: () => void) {
   const latest = useRef(closed);
   latest.current = closed;
   useEffect(() => {
     if (Platform.OS !== "android" || !open) return;
     let stopped = false;
+    let before = false;
     const timer = setInterval(() => {
-      void keyboardStillOpen().then((still) => {
-        if (!still && !stopped) latest.current();
+      void keyboardHeight(1).then((height) => {
+        if (stopped) return;
+        if (!height && (before || !Keyboard.metrics())) latest.current();
+        before = !height;
       });
     }, KEYBOARD_CHECK_MS);
     return () => {

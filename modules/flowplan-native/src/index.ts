@@ -114,7 +114,7 @@ type NativeModule = {
   inspectCertificate?(origin: string): Promise<InspectedCertificate | null>;
   setCertificatePins?(pins: { host: string; sha256: string }[]): void;
   armWebViews?(): Promise<number>;
-  keyboardStillOpen?(): Promise<boolean>;
+  keyboardHeight?(known: number): Promise<number>;
   forgetWebSession?(origin: string): Promise<boolean>;
   canInstallUpdates?(): boolean;
   openInstallSettings?(): Promise<boolean>;
@@ -386,15 +386,16 @@ export function setCertificatePins(pins: { host: string; sha256: string }[]) {
   } catch {}
 }
 
-// Android: whether the on-screen keyboard is still showing (flowplan#1572);
-// when it is not, React Native looks again too (keyboardDidHide). true where
-// it cannot be told.
-export async function keyboardStillOpen(): Promise<boolean> {
-  if (Platform.OS !== "android") return true;
+// Android: the on-screen keyboard's height, 0 without one (flowplan#1572);
+// where one is open and none was `known`, or the other way round, React Native
+// looks again too and says so (keyboardDidHide, keyboardDidShow), unless it
+// knew already. `known` where it cannot be told.
+export async function keyboardHeight(known: number): Promise<number> {
+  if (Platform.OS !== "android") return known;
   try {
-    return (await native?.keyboardStillOpen?.()) ?? true;
+    return (await native?.keyboardHeight?.(known)) ?? known;
   } catch {
-    return true;
+    return known;
   }
 }
 
