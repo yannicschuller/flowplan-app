@@ -1,0 +1,2017 @@
+{
+  "failed" : [
+
+  ],
+  "files" : [
+    {
+      "case" : "myday",
+      "family" : "small",
+      "file" : "myday--small-light.png",
+      "kind" : "myday",
+      "variant" : "light"
+    },
+    {
+      "case" : "myday",
+      "family" : "small",
+      "file" : "myday--small-dark.png",
+      "kind" : "myday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "myday",
+      "family" : "medium",
+      "file" : "myday--medium-light.png",
+      "kind" : "myday",
+      "variant" : "light"
+    },
+    {
+      "case" : "myday",
+      "family" : "medium",
+      "file" : "myday--medium-dark.png",
+      "kind" : "myday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "myday",
+      "family" : "medium",
+      "file" : "myday--medium-light-instance.png",
+      "kind" : "myday",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "myday",
+      "family" : "medium",
+      "file" : "myday--medium-dark-instance.png",
+      "kind" : "myday",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "myday",
+      "family" : "large",
+      "file" : "myday--large-light.png",
+      "kind" : "myday",
+      "variant" : "light"
+    },
+    {
+      "case" : "myday",
+      "family" : "large",
+      "file" : "myday--large-dark.png",
+      "kind" : "myday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "myday",
+      "family" : "circular",
+      "file" : "myday--circular-lock.png",
+      "kind" : "myday",
+      "variant" : "lock"
+    },
+    {
+      "case" : "myday",
+      "family" : "rectangular",
+      "file" : "myday--rectangular-lock.png",
+      "kind" : "myday",
+      "variant" : "lock"
+    },
+    {
+      "case" : "myday",
+      "family" : "inline",
+      "file" : "myday--inline-lock.png",
+      "kind" : "myday",
+      "variant" : "lock"
+    },
+    {
+      "case" : "tasks",
+      "family" : "small",
+      "file" : "tasks--small-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "tasks",
+      "family" : "small",
+      "file" : "tasks--small-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "tasks",
+      "family" : "medium",
+      "file" : "tasks--medium-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "tasks",
+      "family" : "medium",
+      "file" : "tasks--medium-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "tasks",
+      "family" : "medium",
+      "file" : "tasks--medium-light-instance.png",
+      "kind" : "tasks",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "tasks",
+      "family" : "medium",
+      "file" : "tasks--medium-dark-instance.png",
+      "kind" : "tasks",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "tasks",
+      "family" : "large",
+      "file" : "tasks--large-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "tasks",
+      "family" : "large",
+      "file" : "tasks--large-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "tasks",
+      "family" : "xl",
+      "file" : "tasks--xl-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "tasks",
+      "family" : "xl",
+      "file" : "tasks--xl-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "tasks",
+      "family" : "circular",
+      "file" : "tasks--circular-lock.png",
+      "kind" : "tasks",
+      "variant" : "lock"
+    },
+    {
+      "case" : "tasks",
+      "family" : "rectangular",
+      "file" : "tasks--rectangular-lock.png",
+      "kind" : "tasks",
+      "variant" : "lock"
+    },
+    {
+      "case" : "tasks",
+      "family" : "inline",
+      "file" : "tasks--inline-lock.png",
+      "kind" : "tasks",
+      "variant" : "lock"
+    },
+    {
+      "case" : "calendar",
+      "family" : "small",
+      "file" : "calendar--small-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "calendar",
+      "family" : "small",
+      "file" : "calendar--small-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    },
+    {
+      "case" : "calendar",
+      "family" : "medium",
+      "file" : "calendar--medium-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "calendar",
+      "family" : "medium",
+      "file" : "calendar--medium-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    },
+    {
+      "case" : "calendar",
+      "family" : "medium",
+      "file" : "calendar--medium-light-instance.png",
+      "kind" : "calendar",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "calendar",
+      "family" : "medium",
+      "file" : "calendar--medium-dark-instance.png",
+      "kind" : "calendar",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "calendar",
+      "family" : "large",
+      "file" : "calendar--large-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "calendar",
+      "family" : "large",
+      "file" : "calendar--large-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    },
+    {
+      "case" : "calendar",
+      "family" : "xl",
+      "file" : "calendar--xl-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "calendar",
+      "family" : "xl",
+      "file" : "calendar--xl-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    },
+    {
+      "case" : "calendar",
+      "family" : "circular",
+      "file" : "calendar--circular-lock.png",
+      "kind" : "calendar",
+      "variant" : "lock"
+    },
+    {
+      "case" : "calendar",
+      "family" : "rectangular",
+      "file" : "calendar--rectangular-lock.png",
+      "kind" : "calendar",
+      "variant" : "lock"
+    },
+    {
+      "case" : "calendar",
+      "family" : "inline",
+      "file" : "calendar--inline-lock.png",
+      "kind" : "calendar",
+      "variant" : "lock"
+    },
+    {
+      "case" : "pinned",
+      "family" : "small",
+      "file" : "pinned--small-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned",
+      "family" : "small",
+      "file" : "pinned--small-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned",
+      "family" : "medium",
+      "file" : "pinned--medium-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned",
+      "family" : "medium",
+      "file" : "pinned--medium-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned",
+      "family" : "medium",
+      "file" : "pinned--medium-light-instance.png",
+      "kind" : "pinned",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "pinned",
+      "family" : "medium",
+      "file" : "pinned--medium-dark-instance.png",
+      "kind" : "pinned",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "pinned",
+      "family" : "large",
+      "file" : "pinned--large-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned",
+      "family" : "large",
+      "file" : "pinned--large-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned",
+      "family" : "xl",
+      "file" : "pinned--xl-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned",
+      "family" : "xl",
+      "file" : "pinned--xl-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned",
+      "family" : "circular",
+      "file" : "pinned--circular-lock.png",
+      "kind" : "pinned",
+      "variant" : "lock"
+    },
+    {
+      "case" : "pinned",
+      "family" : "rectangular",
+      "file" : "pinned--rectangular-lock.png",
+      "kind" : "pinned",
+      "variant" : "lock"
+    },
+    {
+      "case" : "pinned",
+      "family" : "inline",
+      "file" : "pinned--inline-lock.png",
+      "kind" : "pinned",
+      "variant" : "lock"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "small",
+      "file" : "pinned-recent--small-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "small",
+      "file" : "pinned-recent--small-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "medium",
+      "file" : "pinned-recent--medium-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "medium",
+      "file" : "pinned-recent--medium-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "medium",
+      "file" : "pinned-recent--medium-light-instance.png",
+      "kind" : "pinned",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "medium",
+      "file" : "pinned-recent--medium-dark-instance.png",
+      "kind" : "pinned",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "large",
+      "file" : "pinned-recent--large-light.png",
+      "kind" : "pinned",
+      "variant" : "light"
+    },
+    {
+      "case" : "pinned-recent",
+      "family" : "large",
+      "file" : "pinned-recent--large-dark.png",
+      "kind" : "pinned",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric",
+      "family" : "small",
+      "file" : "metric--small-light.png",
+      "kind" : "metric",
+      "variant" : "light"
+    },
+    {
+      "case" : "metric",
+      "family" : "small",
+      "file" : "metric--small-dark.png",
+      "kind" : "metric",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric",
+      "family" : "medium",
+      "file" : "metric--medium-light.png",
+      "kind" : "metric",
+      "variant" : "light"
+    },
+    {
+      "case" : "metric",
+      "family" : "medium",
+      "file" : "metric--medium-dark.png",
+      "kind" : "metric",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric",
+      "family" : "medium",
+      "file" : "metric--medium-light-instance.png",
+      "kind" : "metric",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "metric",
+      "family" : "medium",
+      "file" : "metric--medium-dark-instance.png",
+      "kind" : "metric",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "metric",
+      "family" : "large",
+      "file" : "metric--large-light.png",
+      "kind" : "metric",
+      "variant" : "light"
+    },
+    {
+      "case" : "metric",
+      "family" : "large",
+      "file" : "metric--large-dark.png",
+      "kind" : "metric",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric",
+      "family" : "circular",
+      "file" : "metric--circular-lock.png",
+      "kind" : "metric",
+      "variant" : "lock"
+    },
+    {
+      "case" : "metric",
+      "family" : "rectangular",
+      "file" : "metric--rectangular-lock.png",
+      "kind" : "metric",
+      "variant" : "lock"
+    },
+    {
+      "case" : "metric",
+      "family" : "inline",
+      "file" : "metric--inline-lock.png",
+      "kind" : "metric",
+      "variant" : "lock"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "small",
+      "file" : "metric-counter--small-light.png",
+      "kind" : "metric",
+      "variant" : "light"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "small",
+      "file" : "metric-counter--small-dark.png",
+      "kind" : "metric",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "medium",
+      "file" : "metric-counter--medium-light.png",
+      "kind" : "metric",
+      "variant" : "light"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "medium",
+      "file" : "metric-counter--medium-dark.png",
+      "kind" : "metric",
+      "variant" : "dark"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "medium",
+      "file" : "metric-counter--medium-light-instance.png",
+      "kind" : "metric",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "metric-counter",
+      "family" : "medium",
+      "file" : "metric-counter--medium-dark-instance.png",
+      "kind" : "metric",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "journal",
+      "family" : "small",
+      "file" : "journal--small-light.png",
+      "kind" : "journal",
+      "variant" : "light"
+    },
+    {
+      "case" : "journal",
+      "family" : "small",
+      "file" : "journal--small-dark.png",
+      "kind" : "journal",
+      "variant" : "dark"
+    },
+    {
+      "case" : "journal",
+      "family" : "medium",
+      "file" : "journal--medium-light.png",
+      "kind" : "journal",
+      "variant" : "light"
+    },
+    {
+      "case" : "journal",
+      "family" : "medium",
+      "file" : "journal--medium-dark.png",
+      "kind" : "journal",
+      "variant" : "dark"
+    },
+    {
+      "case" : "journal",
+      "family" : "medium",
+      "file" : "journal--medium-light-instance.png",
+      "kind" : "journal",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "journal",
+      "family" : "medium",
+      "file" : "journal--medium-dark-instance.png",
+      "kind" : "journal",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "journal",
+      "family" : "large",
+      "file" : "journal--large-light.png",
+      "kind" : "journal",
+      "variant" : "light"
+    },
+    {
+      "case" : "journal",
+      "family" : "large",
+      "file" : "journal--large-dark.png",
+      "kind" : "journal",
+      "variant" : "dark"
+    },
+    {
+      "case" : "journal",
+      "family" : "circular",
+      "file" : "journal--circular-lock.png",
+      "kind" : "journal",
+      "variant" : "lock"
+    },
+    {
+      "case" : "journal",
+      "family" : "rectangular",
+      "file" : "journal--rectangular-lock.png",
+      "kind" : "journal",
+      "variant" : "lock"
+    },
+    {
+      "case" : "journal",
+      "family" : "inline",
+      "file" : "journal--inline-lock.png",
+      "kind" : "journal",
+      "variant" : "lock"
+    },
+    {
+      "case" : "time",
+      "family" : "small",
+      "file" : "time--small-light.png",
+      "kind" : "time",
+      "variant" : "light"
+    },
+    {
+      "case" : "time",
+      "family" : "small",
+      "file" : "time--small-dark.png",
+      "kind" : "time",
+      "variant" : "dark"
+    },
+    {
+      "case" : "time",
+      "family" : "medium",
+      "file" : "time--medium-light.png",
+      "kind" : "time",
+      "variant" : "light"
+    },
+    {
+      "case" : "time",
+      "family" : "medium",
+      "file" : "time--medium-dark.png",
+      "kind" : "time",
+      "variant" : "dark"
+    },
+    {
+      "case" : "time",
+      "family" : "medium",
+      "file" : "time--medium-light-instance.png",
+      "kind" : "time",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "time",
+      "family" : "medium",
+      "file" : "time--medium-dark-instance.png",
+      "kind" : "time",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "time",
+      "family" : "circular",
+      "file" : "time--circular-lock.png",
+      "kind" : "time",
+      "variant" : "lock"
+    },
+    {
+      "case" : "time",
+      "family" : "rectangular",
+      "file" : "time--rectangular-lock.png",
+      "kind" : "time",
+      "variant" : "lock"
+    },
+    {
+      "case" : "study",
+      "family" : "small",
+      "file" : "study--small-light.png",
+      "kind" : "study",
+      "variant" : "light"
+    },
+    {
+      "case" : "study",
+      "family" : "small",
+      "file" : "study--small-dark.png",
+      "kind" : "study",
+      "variant" : "dark"
+    },
+    {
+      "case" : "study",
+      "family" : "medium",
+      "file" : "study--medium-light.png",
+      "kind" : "study",
+      "variant" : "light"
+    },
+    {
+      "case" : "study",
+      "family" : "medium",
+      "file" : "study--medium-dark.png",
+      "kind" : "study",
+      "variant" : "dark"
+    },
+    {
+      "case" : "study",
+      "family" : "medium",
+      "file" : "study--medium-light-instance.png",
+      "kind" : "study",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "study",
+      "family" : "medium",
+      "file" : "study--medium-dark-instance.png",
+      "kind" : "study",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "study",
+      "family" : "circular",
+      "file" : "study--circular-lock.png",
+      "kind" : "study",
+      "variant" : "lock"
+    },
+    {
+      "case" : "study",
+      "family" : "rectangular",
+      "file" : "study--rectangular-lock.png",
+      "kind" : "study",
+      "variant" : "lock"
+    },
+    {
+      "case" : "study",
+      "family" : "inline",
+      "file" : "study--inline-lock.png",
+      "kind" : "study",
+      "variant" : "lock"
+    },
+    {
+      "case" : "deadline",
+      "family" : "small",
+      "file" : "deadline--small-light.png",
+      "kind" : "deadline",
+      "variant" : "light"
+    },
+    {
+      "case" : "deadline",
+      "family" : "small",
+      "file" : "deadline--small-dark.png",
+      "kind" : "deadline",
+      "variant" : "dark"
+    },
+    {
+      "case" : "deadline",
+      "family" : "medium",
+      "file" : "deadline--medium-light.png",
+      "kind" : "deadline",
+      "variant" : "light"
+    },
+    {
+      "case" : "deadline",
+      "family" : "medium",
+      "file" : "deadline--medium-dark.png",
+      "kind" : "deadline",
+      "variant" : "dark"
+    },
+    {
+      "case" : "deadline",
+      "family" : "medium",
+      "file" : "deadline--medium-light-instance.png",
+      "kind" : "deadline",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "deadline",
+      "family" : "medium",
+      "file" : "deadline--medium-dark-instance.png",
+      "kind" : "deadline",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "deadline",
+      "family" : "rectangular",
+      "file" : "deadline--rectangular-lock.png",
+      "kind" : "deadline",
+      "variant" : "lock"
+    },
+    {
+      "case" : "deadline",
+      "family" : "inline",
+      "file" : "deadline--inline-lock.png",
+      "kind" : "deadline",
+      "variant" : "lock"
+    },
+    {
+      "case" : "inbox",
+      "family" : "small",
+      "file" : "inbox--small-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox",
+      "family" : "small",
+      "file" : "inbox--small-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox",
+      "family" : "medium",
+      "file" : "inbox--medium-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox",
+      "family" : "medium",
+      "file" : "inbox--medium-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox",
+      "family" : "medium",
+      "file" : "inbox--medium-light-instance.png",
+      "kind" : "inbox",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "inbox",
+      "family" : "medium",
+      "file" : "inbox--medium-dark-instance.png",
+      "kind" : "inbox",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "inbox",
+      "family" : "large",
+      "file" : "inbox--large-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox",
+      "family" : "large",
+      "file" : "inbox--large-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox",
+      "family" : "xl",
+      "file" : "inbox--xl-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox",
+      "family" : "xl",
+      "file" : "inbox--xl-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox",
+      "family" : "circular",
+      "file" : "inbox--circular-lock.png",
+      "kind" : "inbox",
+      "variant" : "lock"
+    },
+    {
+      "case" : "inbox",
+      "family" : "rectangular",
+      "file" : "inbox--rectangular-lock.png",
+      "kind" : "inbox",
+      "variant" : "lock"
+    },
+    {
+      "case" : "inbox",
+      "family" : "inline",
+      "file" : "inbox--inline-lock.png",
+      "kind" : "inbox",
+      "variant" : "lock"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "small",
+      "file" : "inbox-mentions--small-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "small",
+      "file" : "inbox-mentions--small-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "medium",
+      "file" : "inbox-mentions--medium-light.png",
+      "kind" : "inbox",
+      "variant" : "light"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "medium",
+      "file" : "inbox-mentions--medium-dark.png",
+      "kind" : "inbox",
+      "variant" : "dark"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "medium",
+      "file" : "inbox-mentions--medium-light-instance.png",
+      "kind" : "inbox",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "inbox-mentions",
+      "family" : "medium",
+      "file" : "inbox-mentions--medium-dark-instance.png",
+      "kind" : "inbox",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "status-health",
+      "family" : "small",
+      "file" : "status-health--small-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-health",
+      "family" : "small",
+      "file" : "status-health--small-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-health",
+      "family" : "medium",
+      "file" : "status-health--medium-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-health",
+      "family" : "medium",
+      "file" : "status-health--medium-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-health",
+      "family" : "medium",
+      "file" : "status-health--medium-light-instance.png",
+      "kind" : "status",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "status-health",
+      "family" : "medium",
+      "file" : "status-health--medium-dark-instance.png",
+      "kind" : "status",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "status-health",
+      "family" : "circular",
+      "file" : "status-health--circular-lock.png",
+      "kind" : "status",
+      "variant" : "lock"
+    },
+    {
+      "case" : "status-health",
+      "family" : "rectangular",
+      "file" : "status-health--rectangular-lock.png",
+      "kind" : "status",
+      "variant" : "lock"
+    },
+    {
+      "case" : "status-health",
+      "family" : "inline",
+      "file" : "status-health--inline-lock.png",
+      "kind" : "status",
+      "variant" : "lock"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "small",
+      "file" : "status-problem--small-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "small",
+      "file" : "status-problem--small-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "medium",
+      "file" : "status-problem--medium-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "medium",
+      "file" : "status-problem--medium-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "medium",
+      "file" : "status-problem--medium-light-instance.png",
+      "kind" : "status",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "status-problem",
+      "family" : "medium",
+      "file" : "status-problem--medium-dark-instance.png",
+      "kind" : "status",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "small",
+      "file" : "status-backup--small-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "small",
+      "file" : "status-backup--small-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "medium",
+      "file" : "status-backup--medium-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "medium",
+      "file" : "status-backup--medium-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "medium",
+      "file" : "status-backup--medium-light-instance.png",
+      "kind" : "status",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "status-backup",
+      "family" : "medium",
+      "file" : "status-backup--medium-dark-instance.png",
+      "kind" : "status",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "small",
+      "file" : "status-disk--small-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "small",
+      "file" : "status-disk--small-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "medium",
+      "file" : "status-disk--medium-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "medium",
+      "file" : "status-disk--medium-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "medium",
+      "file" : "status-disk--medium-light-instance.png",
+      "kind" : "status",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "medium",
+      "file" : "status-disk--medium-dark-instance.png",
+      "kind" : "status",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "status-disk",
+      "family" : "circular",
+      "file" : "status-disk--circular-lock.png",
+      "kind" : "status",
+      "variant" : "lock"
+    },
+    {
+      "case" : "status-live",
+      "family" : "small",
+      "file" : "status-live--small-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-live",
+      "family" : "small",
+      "file" : "status-live--small-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-live",
+      "family" : "medium",
+      "file" : "status-live--medium-light.png",
+      "kind" : "status",
+      "variant" : "light"
+    },
+    {
+      "case" : "status-live",
+      "family" : "medium",
+      "file" : "status-live--medium-dark.png",
+      "kind" : "status",
+      "variant" : "dark"
+    },
+    {
+      "case" : "status-live",
+      "family" : "medium",
+      "file" : "status-live--medium-light-instance.png",
+      "kind" : "status",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "status-live",
+      "family" : "medium",
+      "file" : "status-live--medium-dark-instance.png",
+      "kind" : "status",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "capture",
+      "family" : "small",
+      "file" : "capture--small-light.png",
+      "kind" : "capture",
+      "variant" : "light"
+    },
+    {
+      "case" : "capture",
+      "family" : "small",
+      "file" : "capture--small-dark.png",
+      "kind" : "capture",
+      "variant" : "dark"
+    },
+    {
+      "case" : "capture",
+      "family" : "medium",
+      "file" : "capture--medium-light.png",
+      "kind" : "capture",
+      "variant" : "light"
+    },
+    {
+      "case" : "capture",
+      "family" : "medium",
+      "file" : "capture--medium-dark.png",
+      "kind" : "capture",
+      "variant" : "dark"
+    },
+    {
+      "case" : "capture",
+      "family" : "medium",
+      "file" : "capture--medium-light-instance.png",
+      "kind" : "capture",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "capture",
+      "family" : "medium",
+      "file" : "capture--medium-dark-instance.png",
+      "kind" : "capture",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "capture",
+      "family" : "circular",
+      "file" : "capture--circular-lock.png",
+      "kind" : "capture",
+      "variant" : "lock"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "small",
+      "file" : "cockpit--small-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "small",
+      "file" : "cockpit--small-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "medium",
+      "file" : "cockpit--medium-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "medium",
+      "file" : "cockpit--medium-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "medium",
+      "file" : "cockpit--medium-light-instance.png",
+      "kind" : "cockpit",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "medium",
+      "file" : "cockpit--medium-dark-instance.png",
+      "kind" : "cockpit",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "large",
+      "file" : "cockpit--large-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "large",
+      "file" : "cockpit--large-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "xl",
+      "file" : "cockpit--xl-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit",
+      "family" : "xl",
+      "file" : "cockpit--xl-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "small",
+      "file" : "cockpit-problem--small-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "small",
+      "file" : "cockpit-problem--small-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "medium",
+      "file" : "cockpit-problem--medium-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "medium",
+      "file" : "cockpit-problem--medium-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "medium",
+      "file" : "cockpit-problem--medium-light-instance.png",
+      "kind" : "cockpit",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "medium",
+      "file" : "cockpit-problem--medium-dark-instance.png",
+      "kind" : "cockpit",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "large",
+      "file" : "cockpit-problem--large-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-problem",
+      "family" : "large",
+      "file" : "cockpit-problem--large-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "small",
+      "file" : "cockpit-all--small-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "small",
+      "file" : "cockpit-all--small-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "medium",
+      "file" : "cockpit-all--medium-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "medium",
+      "file" : "cockpit-all--medium-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "medium",
+      "file" : "cockpit-all--medium-light-instance.png",
+      "kind" : "cockpit",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "medium",
+      "file" : "cockpit-all--medium-dark-instance.png",
+      "kind" : "cockpit",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "large",
+      "file" : "cockpit-all--large-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-all",
+      "family" : "large",
+      "file" : "cockpit-all--large-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "cockpit-admin-only",
+      "family" : "small",
+      "file" : "cockpit-admin-only--small-light.png",
+      "kind" : "cockpit",
+      "variant" : "light"
+    },
+    {
+      "case" : "cockpit-admin-only",
+      "family" : "small",
+      "file" : "cockpit-admin-only--small-dark.png",
+      "kind" : "cockpit",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat",
+      "family" : "small",
+      "file" : "chat--small-light.png",
+      "kind" : "chat",
+      "variant" : "light"
+    },
+    {
+      "case" : "chat",
+      "family" : "small",
+      "file" : "chat--small-dark.png",
+      "kind" : "chat",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat",
+      "family" : "medium",
+      "file" : "chat--medium-light.png",
+      "kind" : "chat",
+      "variant" : "light"
+    },
+    {
+      "case" : "chat",
+      "family" : "medium",
+      "file" : "chat--medium-dark.png",
+      "kind" : "chat",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat",
+      "family" : "medium",
+      "file" : "chat--medium-light-instance.png",
+      "kind" : "chat",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "chat",
+      "family" : "medium",
+      "file" : "chat--medium-dark-instance.png",
+      "kind" : "chat",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "chat",
+      "family" : "large",
+      "file" : "chat--large-light.png",
+      "kind" : "chat",
+      "variant" : "light"
+    },
+    {
+      "case" : "chat",
+      "family" : "large",
+      "file" : "chat--large-dark.png",
+      "kind" : "chat",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "small",
+      "file" : "chat-empty--small-light.png",
+      "kind" : "chat",
+      "variant" : "light"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "small",
+      "file" : "chat-empty--small-dark.png",
+      "kind" : "chat",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "medium",
+      "file" : "chat-empty--medium-light.png",
+      "kind" : "chat",
+      "variant" : "light"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "medium",
+      "file" : "chat-empty--medium-dark.png",
+      "kind" : "chat",
+      "variant" : "dark"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "medium",
+      "file" : "chat-empty--medium-light-instance.png",
+      "kind" : "chat",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "chat-empty",
+      "family" : "medium",
+      "file" : "chat-empty--medium-dark-instance.png",
+      "kind" : "chat",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "call",
+      "family" : "small",
+      "file" : "call--small-light.png",
+      "kind" : "call",
+      "variant" : "light"
+    },
+    {
+      "case" : "call",
+      "family" : "small",
+      "file" : "call--small-dark.png",
+      "kind" : "call",
+      "variant" : "dark"
+    },
+    {
+      "case" : "call",
+      "family" : "medium",
+      "file" : "call--medium-light.png",
+      "kind" : "call",
+      "variant" : "light"
+    },
+    {
+      "case" : "call",
+      "family" : "medium",
+      "file" : "call--medium-dark.png",
+      "kind" : "call",
+      "variant" : "dark"
+    },
+    {
+      "case" : "call",
+      "family" : "medium",
+      "file" : "call--medium-light-instance.png",
+      "kind" : "call",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "call",
+      "family" : "medium",
+      "file" : "call--medium-dark-instance.png",
+      "kind" : "call",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "call",
+      "family" : "rectangular",
+      "file" : "call--rectangular-lock.png",
+      "kind" : "call",
+      "variant" : "lock"
+    },
+    {
+      "case" : "call",
+      "family" : "inline",
+      "file" : "call--inline-lock.png",
+      "kind" : "call",
+      "variant" : "lock"
+    },
+    {
+      "case" : "call-room",
+      "family" : "small",
+      "file" : "call-room--small-light.png",
+      "kind" : "call",
+      "variant" : "light"
+    },
+    {
+      "case" : "call-room",
+      "family" : "small",
+      "file" : "call-room--small-dark.png",
+      "kind" : "call",
+      "variant" : "dark"
+    },
+    {
+      "case" : "call-room",
+      "family" : "medium",
+      "file" : "call-room--medium-light.png",
+      "kind" : "call",
+      "variant" : "light"
+    },
+    {
+      "case" : "call-room",
+      "family" : "medium",
+      "file" : "call-room--medium-dark.png",
+      "kind" : "call",
+      "variant" : "dark"
+    },
+    {
+      "case" : "call-room",
+      "family" : "medium",
+      "file" : "call-room--medium-light-instance.png",
+      "kind" : "call",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "call-room",
+      "family" : "medium",
+      "file" : "call-room--medium-dark-instance.png",
+      "kind" : "call",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "call-none",
+      "family" : "medium",
+      "file" : "call-none--medium-light.png",
+      "kind" : "call",
+      "variant" : "light"
+    },
+    {
+      "case" : "call-none",
+      "family" : "medium",
+      "file" : "call-none--medium-dark.png",
+      "kind" : "call",
+      "variant" : "dark"
+    },
+    {
+      "case" : "call-none",
+      "family" : "medium",
+      "file" : "call-none--medium-light-instance.png",
+      "kind" : "call",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "call-none",
+      "family" : "medium",
+      "file" : "call-none--medium-dark-instance.png",
+      "kind" : "call",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "call-none",
+      "family" : "rectangular",
+      "file" : "call-none--rectangular-lock.png",
+      "kind" : "call",
+      "variant" : "lock"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "medium",
+      "file" : "onthisday--medium-light.png",
+      "kind" : "onthisday",
+      "variant" : "light"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "medium",
+      "file" : "onthisday--medium-dark.png",
+      "kind" : "onthisday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "medium",
+      "file" : "onthisday--medium-light-instance.png",
+      "kind" : "onthisday",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "medium",
+      "file" : "onthisday--medium-dark-instance.png",
+      "kind" : "onthisday",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "large",
+      "file" : "onthisday--large-light.png",
+      "kind" : "onthisday",
+      "variant" : "light"
+    },
+    {
+      "case" : "onthisday",
+      "family" : "large",
+      "file" : "onthisday--large-dark.png",
+      "kind" : "onthisday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "onthisday-empty",
+      "family" : "medium",
+      "file" : "onthisday-empty--medium-light.png",
+      "kind" : "onthisday",
+      "variant" : "light"
+    },
+    {
+      "case" : "onthisday-empty",
+      "family" : "medium",
+      "file" : "onthisday-empty--medium-dark.png",
+      "kind" : "onthisday",
+      "variant" : "dark"
+    },
+    {
+      "case" : "onthisday-empty",
+      "family" : "medium",
+      "file" : "onthisday-empty--medium-light-instance.png",
+      "kind" : "onthisday",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "onthisday-empty",
+      "family" : "medium",
+      "file" : "onthisday-empty--medium-dark-instance.png",
+      "kind" : "onthisday",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "progress",
+      "family" : "small",
+      "file" : "progress--small-light.png",
+      "kind" : "progress",
+      "variant" : "light"
+    },
+    {
+      "case" : "progress",
+      "family" : "small",
+      "file" : "progress--small-dark.png",
+      "kind" : "progress",
+      "variant" : "dark"
+    },
+    {
+      "case" : "progress",
+      "family" : "medium",
+      "file" : "progress--medium-light.png",
+      "kind" : "progress",
+      "variant" : "light"
+    },
+    {
+      "case" : "progress",
+      "family" : "medium",
+      "file" : "progress--medium-dark.png",
+      "kind" : "progress",
+      "variant" : "dark"
+    },
+    {
+      "case" : "progress",
+      "family" : "medium",
+      "file" : "progress--medium-light-instance.png",
+      "kind" : "progress",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "progress",
+      "family" : "medium",
+      "file" : "progress--medium-dark-instance.png",
+      "kind" : "progress",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "progress",
+      "family" : "circular",
+      "file" : "progress--circular-lock.png",
+      "kind" : "progress",
+      "variant" : "lock"
+    },
+    {
+      "case" : "progress",
+      "family" : "rectangular",
+      "file" : "progress--rectangular-lock.png",
+      "kind" : "progress",
+      "variant" : "lock"
+    },
+    {
+      "case" : "progress",
+      "family" : "inline",
+      "file" : "progress--inline-lock.png",
+      "kind" : "progress",
+      "variant" : "lock"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "small",
+      "file" : "old-counter--small-light.png",
+      "kind" : "counter",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "small",
+      "file" : "old-counter--small-dark.png",
+      "kind" : "counter",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "medium",
+      "file" : "old-counter--medium-light.png",
+      "kind" : "counter",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "medium",
+      "file" : "old-counter--medium-dark.png",
+      "kind" : "counter",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "medium",
+      "file" : "old-counter--medium-light-instance.png",
+      "kind" : "counter",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "medium",
+      "file" : "old-counter--medium-dark-instance.png",
+      "kind" : "counter",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "large",
+      "file" : "old-counter--large-light.png",
+      "kind" : "counter",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "large",
+      "file" : "old-counter--large-dark.png",
+      "kind" : "counter",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "circular",
+      "file" : "old-counter--circular-lock.png",
+      "kind" : "counter",
+      "variant" : "lock"
+    },
+    {
+      "case" : "old-counter",
+      "family" : "rectangular",
+      "file" : "old-counter--rectangular-lock.png",
+      "kind" : "counter",
+      "variant" : "lock"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "small",
+      "file" : "old-reading--small-light.png",
+      "kind" : "reading",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "small",
+      "file" : "old-reading--small-dark.png",
+      "kind" : "reading",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "medium",
+      "file" : "old-reading--medium-light.png",
+      "kind" : "reading",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "medium",
+      "file" : "old-reading--medium-dark.png",
+      "kind" : "reading",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "medium",
+      "file" : "old-reading--medium-light-instance.png",
+      "kind" : "reading",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "medium",
+      "file" : "old-reading--medium-dark-instance.png",
+      "kind" : "reading",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "large",
+      "file" : "old-reading--large-light.png",
+      "kind" : "reading",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-reading",
+      "family" : "large",
+      "file" : "old-reading--large-dark.png",
+      "kind" : "reading",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-event",
+      "family" : "small",
+      "file" : "old-event--small-light.png",
+      "kind" : "event",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-event",
+      "family" : "small",
+      "file" : "old-event--small-dark.png",
+      "kind" : "event",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-event",
+      "family" : "medium",
+      "file" : "old-event--medium-light.png",
+      "kind" : "event",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-event",
+      "family" : "medium",
+      "file" : "old-event--medium-dark.png",
+      "kind" : "event",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-event",
+      "family" : "medium",
+      "file" : "old-event--medium-light-instance.png",
+      "kind" : "event",
+      "variant" : "light-instance"
+    },
+    {
+      "case" : "old-event",
+      "family" : "medium",
+      "file" : "old-event--medium-dark-instance.png",
+      "kind" : "event",
+      "variant" : "dark-instance"
+    },
+    {
+      "case" : "old-event",
+      "family" : "large",
+      "file" : "old-event--large-light.png",
+      "kind" : "event",
+      "variant" : "light"
+    },
+    {
+      "case" : "old-event",
+      "family" : "large",
+      "file" : "old-event--large-dark.png",
+      "kind" : "event",
+      "variant" : "dark"
+    },
+    {
+      "case" : "old-event",
+      "family" : "rectangular",
+      "file" : "old-event--rectangular-lock.png",
+      "kind" : "event",
+      "variant" : "lock"
+    },
+    {
+      "case" : "old-event",
+      "family" : "inline",
+      "file" : "old-event--inline-lock.png",
+      "kind" : "event",
+      "variant" : "lock"
+    },
+    {
+      "case" : "state-signed-out",
+      "family" : "small",
+      "file" : "state-signed-out--small-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "state-signed-out",
+      "family" : "small",
+      "file" : "state-signed-out--small-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "state-signed-out",
+      "family" : "medium",
+      "file" : "state-signed-out--medium-light.png",
+      "kind" : "tasks",
+      "variant" : "light"
+    },
+    {
+      "case" : "state-signed-out",
+      "family" : "medium",
+      "file" : "state-signed-out--medium-dark.png",
+      "kind" : "tasks",
+      "variant" : "dark"
+    },
+    {
+      "case" : "state-offline",
+      "family" : "small",
+      "file" : "state-offline--small-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "state-offline",
+      "family" : "small",
+      "file" : "state-offline--small-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    },
+    {
+      "case" : "state-offline",
+      "family" : "medium",
+      "file" : "state-offline--medium-light.png",
+      "kind" : "calendar",
+      "variant" : "light"
+    },
+    {
+      "case" : "state-offline",
+      "family" : "medium",
+      "file" : "state-offline--medium-dark.png",
+      "kind" : "calendar",
+      "variant" : "dark"
+    }
+  ],
+  "language" : "de"
+}
