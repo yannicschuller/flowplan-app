@@ -424,6 +424,8 @@ struct SentCallTests {
         call.answerConsent(true)
         await until { !call.microphone }
         #expect(!call.microphone && !call.sendsMicrophone)
+        // The connection follows in a task of its own.
+        await until { engine.microphone.last == false }
         #expect(engine.microphone.last == false)
         #expect(call.offersMedia && call.microphoneUsable && !call.listenOnly, "a press may switch it on again")
         #expect(transport.count(Self.speakPath) == 1)
