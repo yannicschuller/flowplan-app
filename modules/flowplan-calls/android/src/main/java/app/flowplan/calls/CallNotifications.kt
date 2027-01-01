@@ -73,25 +73,39 @@ object CallNotifications {
     val showIntent = show?.let { PendingIntent.getActivity(context, id(ring.key) + 1, it, flags()) }
     val decline = Intent(context, CallActionReceiver::class.java).setAction(ACTION_DECLINE).putExtra("key", ring.key)
     val declineIntent = PendingIntent.getBroadcast(context, id(ring.key) + 2, decline, flags())
-    val builder = Notification.Builder(context, CHANNEL_RING)
-      .setSmallIcon(context.applicationInfo.icon)
-      .setContentTitle(ring.by)
-      .setContentText(context.getString(R.string.flowplan_calls_incoming))
-      .setCategory(Notification.CATEGORY_CALL)
-      .setVisibility(Notification.VISIBILITY_PUBLIC)
-      .setOngoing(true)
-      .setAutoCancel(false)
-      .setTimeoutAfter(45_000)
-      .setContentIntent(showIntent ?: answerIntent)
-    if (fullScreenAllowed(context) && showIntent != null) builder.setFullScreenIntent(showIntent, true)
-    if (Build.VERSION.SDK_INT >= 31) {
-      val caller = Person.Builder().setName(ring.by).setImportant(true).build()
-      builder.setStyle(Notification.CallStyle.forIncomingCall(caller, declineIntent, answerIntent))
-    } else {
-      builder.addAction(Notification.Action.Builder(null, context.getString(R.string.flowplan_calls_decline), declineIntent).build())
-      builder.addAction(Notification.Action.Builder(null, context.getString(R.string.flowplan_calls_accept), answerIntent).build())
+    fun ringing(callStyle: Boolean): Notification {
+      val builder = Notification.Builder(context, CHANNEL_RING)
+        .setSmallIcon(context.applicationInfo.icon)
+        .setContentTitle(ring.by)
+        .setContentText(context.getString(R.string.flowplan_calls_incoming))
+        .setCategory(Notification.CATEGORY_CALL)
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setOngoing(true)
+        .setAutoCancel(false)
+        .setTimeoutAfter(45_000)
+        .setContentIntent(showIntent ?: answerIntent)
+      // Always asked for: without the person's OK Android shows the ring as a heads-up notification
+      // instead – but refuses a call-style one that never asked, with an exception.
+      if (showIntent != null) builder.setFullScreenIntent(showIntent, true)
+      if (callStyle && Build.VERSION.SDK_INT >= 31) {
+        val caller = Person.Builder().setName(ring.by).setImportant(true).build()
+        builder.setStyle(Notification.CallStyle.forIncomingCall(caller, declineIntent, answerIntent))
+      } else {
+        builder.addAction(Notification.Action.Builder(null, context.getString(R.string.flowplan_calls_decline), declineIntent).build())
+        builder.addAction(Notification.Action.Builder(null, context.getString(R.string.flowplan_calls_accept), answerIntent).build())
+      }
+      return builder.build()
     }
-    context.getSystemService(NotificationManager::class.java)?.notify(id(ring.key), builder.build())
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    try {
+      manager.notify(id(ring.key), ringing(true))
+    } catch (e: Exception) {
+      // A phone that takes no call style after all: two plain buttons. A ring never ends the app.
+      try {
+        manager.notify(id(ring.key), ringing(false))
+      } catch (e: Exception) {
+      }
+    }
   }
 
   fun cancelIncoming(context: Context, key: String) {

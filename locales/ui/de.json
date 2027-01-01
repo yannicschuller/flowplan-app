@@ -622,6 +622,7 @@
   "callAudioOnly": "Ab 7 Personen nur Ton – ohne Video.",
   "callFailed": "Dem Anruf konnte nicht beigetreten werden.",
   "callFailedSignedOut": "Melde dich in Flowplan wieder an, um an Anrufen teilzunehmen.",
+  "callFailedLost": "Die Verbindung zum Anruf ist abgebrochen.",
   "callError": "Das hat nicht geklappt. Versuche es noch einmal.",
   "callFullScreen": "Anrufe im Vollbild",
   "callFullScreenText": "Damit eingehende Anrufe auch bei gesperrtem Bildschirm im Vollbild klingeln, braucht die App deine Erlaubnis für „Vollbildbenachrichtigungen“.",

@@ -676,6 +676,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       }
       // On its way already.
       if (late && last === key) return;
+      // A ring's ticket and the running call belong to the device token that
+      // a registration ends, and the app registers with every start (also one
+      // by a ring): only once they are over.
+      if (store.deviceToken() && calls.busy()) return calls.whenOver(() => void register());
       last = key;
       sent.current = key;
       shell.current?.register({

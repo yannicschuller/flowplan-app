@@ -622,6 +622,7 @@
   "callAudioOnly": "7 人及以上僅音訊 – 無影片。",
   "callFailed": "無法加入通話。",
   "callFailedSignedOut": "請重新登入 Flowplan 以加入通話。",
+  "callFailedLost": "與通話的連線已中斷。",
   "callError": "操作未成功。請重試。",
   "callFullScreen": "全螢幕顯示來電",
   "callFullScreenText": "要讓來電在鎖定畫面時也以全螢幕方式響鈴，應用程式需要你允許「全螢幕通知」。",

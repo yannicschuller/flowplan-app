@@ -622,6 +622,7 @@
   "callAudioOnly": "À partir de 7 personnes, audio uniquement – sans vidéo.",
   "callFailed": "Impossible de rejoindre l’appel.",
   "callFailedSignedOut": "Reconnectez-vous à Flowplan pour rejoindre des appels.",
+  "callFailedLost": "La connexion à l’appel a été perdue.",
   "callError": "Cela n’a pas fonctionné. Réessayez.",
   "callFullScreen": "Appels en plein écran",
   "callFullScreenText": "Pour que les appels entrants sonnent en plein écran, même sur l’écran verrouillé, l’app a besoin de votre autorisation pour les « Notifications plein écran ».",

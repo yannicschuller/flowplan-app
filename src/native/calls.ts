@@ -47,8 +47,8 @@ import {
 import { idle, next, systemEffects, type CallEvent, type CallState, type JoinedFrom } from "../calls/machine";
 import { CallHttpError, errorText, isCallToken, nativeNetwork, told, type CallCredentials, type CallNetwork } from "../calls/network";
 import type { PageProxy } from "../calls/page-proxy";
-import { parseRing, parseRingEnd, ringFresh, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
-import { startCallSession, type CallSession, type ElsewhereCode, type Facing, type JoinDevice, type SessionView } from "../calls/session";
+import { parseRing, parseRingEnd, ringFresh, RING_SHOW_MS, ringKey, ringLeft, RingMemory, type Ring } from "../calls/ring";
+import { joiningView, startCallSession, type CallSession, type ElsewhereCode, type Facing, type JoinDevice, type SessionView } from "../calls/session";
 import { liveKitAccess, livekitTransport } from "../calls/livekit";
 import { store } from "../store";
 import { t } from "../i18n";
@@ -57,6 +57,8 @@ import type { TransportFactory } from "../calls/transport";
 import { contextKey, contextOfKey, parseContext, videoAllowed, type CallContext, type CallMode } from "../calls/types";
 import { parseOutputs, routeAfterChange, startRoute, type AudioOutput } from "../calls/audio";
 import { instanceFetch, instanceHeadersFor } from "../custom-headers";
+import { networkConnected, onNetworkChange } from "../network-changes";
+import { timeoutSignal } from "../server";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 type WebRtc = typeof import("@livekit/react-native-webrtc");
@@ -192,7 +194,7 @@ export function streamUrl(source: MediaStream | MediaStreamTrack | null): string
 // ---- the network ----
 
 // A streamed GET with React Native's XMLHttpRequest: the text as it comes.
-function streamText(url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean) => void) {
+function streamText(url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean, status?: number) => void) {
   const xhr = new XMLHttpRequest();
   let seen = 0,
     over = false;
@@ -212,7 +214,7 @@ function streamText(url: string, headers: Record<string, string>, onText: (text:
   const end = (ok: boolean) => {
     if (over) return;
     over = true;
-    onEnd(ok);
+    onEnd(ok, xhr.status);
   };
   xhr.open("GET", url);
   xhr.withCredentials = false;
@@ -237,6 +239,10 @@ export function setPageProxy(proxy: PageProxy | null) {
   pageProxy = proxy;
 }
 
+// A request without an answer is given up: the call's messages go one after
+// another, and the ones behind it wait. (Android has no limit of its own.)
+const REQUEST_MS = 15_000;
+
 // The way to the active profile's instance for one call: its call token
 // with this installation's device token, else (an older instance) its page.
 export async function callNetwork(origin: string, credentials: CallCredentials | null): Promise<CallNetwork> {
@@ -244,7 +250,7 @@ export async function callNetwork(origin: string, credentials: CallCredentials |
     return nativeNetwork({
       origin,
       credentials: () => credentials,
-      fetch: (url, init) => instanceFetch(url, init as RequestInit),
+      fetch: (url, init) => instanceFetch(url, { ...init, signal: timeoutSignal(REQUEST_MS) } as RequestInit),
       streamText,
     });
   if (pageProxy) return pageProxy.network();
@@ -262,6 +268,7 @@ async function ticketRequest(origin: string, action: "answer" | "decline", ticke
     headers: { Authorization: `Bearer ${device}`, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ ticket }),
     credentials: "omit",
+    signal: timeoutSignal(REQUEST_MS),
   });
   const body = await answer.json().catch(() => null);
   if (!answer.ok) throw new CallHttpError(answer.status, errorText(body, answer.status));
@@ -294,8 +301,15 @@ function askAlreadyInCall(options: JoinDevice[], code: ElsewhereCode): Promise<J
 
 // ---- the manager ----
 
+// The instance still has to hear that this device left or declined.
+const AFTER_MS = 3000;
+
 export type CallSnapshot = { state: CallState; view: SessionView | null; outputs: AudioOutput[]; output: AudioOutput | null; minimized: boolean };
 type Listener = () => void;
+
+// Whether the app is still joining what it was: not hung up, no other call
+// meanwhile. (A ring that has come to wait changes nothing about it.)
+const sameJoin = (a: CallState, b: CallState) => a.phase === "joining" && b.phase === "joining" && a.ring === b.ring && a.context === b.context;
 
 class CallManager {
   private state: CallState = idle;
@@ -321,7 +335,7 @@ class CallManager {
       if (event === "onRing") this.ring(body as NativeRing);
       else if (event === "onAnswer") this.accept((body as NativeRing).key, body as NativeRing);
       else if (event === "onDecline") this.decline((body as { key: string }).key);
-      else if (event === "onEnd") this.systemEnded((body as { key: string; reason?: string }).key);
+      else if (event === "onEnd") this.systemEnded((body as { key: string }).key, (body as { reason?: string }).reason);
       else if (event === "onRingEnded") this.ringEnded(body as { key?: unknown; call?: unknown; reason?: unknown });
       else if (event === "onMute") void this.session?.setMic(!(body as { muted: boolean }).muted);
       else if (event === "onAudioSession") {
@@ -337,12 +351,22 @@ class CallManager {
     AppState.addEventListener("change", (s) => {
       if (s === "active") this.session?.wake();
     });
+    // Another network, or one again after none: what was open on the old one
+    // is dead. (Android reports every change of the same one, too.)
+    let network: string | null = null;
+    onNetworkChange((state) => {
+      const before = network;
+      network = networkConnected(state) ? (state.type ?? "") : null;
+      if (network !== null && network !== before) this.session?.wake(true);
+    });
   }
 
   setOrigin(origin: string | null) {
     if (origin === this.origin) return;
     // Another profile: a running call ends (its session belongs to the old instance).
-    if (this.origin && this.session) void this.leave();
+    if (this.origin) void this.leave();
+    // So does a ring of the old one: its ticket is not for the new instance.
+    if (this.origin && this.state.phase === "ringing") this.dispatch({ type: "ringTimeout", key: this.state.key, now: Date.now() });
     this.origin = origin;
   }
 
@@ -366,6 +390,11 @@ class CallManager {
         case "reportOutgoing":
           reportOutgoing(effect.key, effect.title, false);
           break;
+        case "reportAnswered":
+          // Android: answered on the app's own screen, the phone rings no
+          // longer. CallKit is where an iPhone answers, it knows.
+          if (Platform.OS === "android") reportConnected(effect.key);
+          break;
         case "reportConnected":
           reportConnected(effect.key);
           break;
@@ -388,27 +417,69 @@ class CallManager {
     // Android: over the lock screen only while a call rings or runs.
     if (Platform.OS === "android" && (prev.phase === "idle" || prev.phase === "ended") !== (nextState.phase === "idle" || nextState.phase === "ended"))
       setOverLockScreen(nextState.phase !== "idle" && nextState.phase !== "ended");
+    // A ring that waited for this call's end gets the whole screen.
+    if (nextState.phase === "ringing") this.minimized = false;
+    // So does another call, and nothing of the one before shows in it.
+    if (nextState.phase === "joining" && !sameJoin(prev, nextState)) {
+      this.minimized = false;
+      this.view = nextState.context && joiningView(nextState.context);
+    }
     if (nextState.phase === "ended") {
       this.minimized = false;
       // Why it failed stays until the person closes it.
       if (nextState.reason !== "failed") setTimeout(() => this.state === nextState && this.dispatch({ type: "reset" }), 1500);
+      setTimeout(() => this.runAfter(), AFTER_MS);
     }
     this.emit();
+  }
+
+  // Whether something rings or runs here.
+  busy = () => this.state.phase !== "idle" && this.state.phase !== "ended";
+  // What waits until that is over and the instance has heard of it: the
+  // newest only.
+  private after: (() => void) | null = null;
+  whenOver(then: () => void) {
+    this.after = then;
+    if (!this.busy()) this.runAfter();
+  }
+  private runAfter() {
+    if (this.busy()) return;
+    const then = this.after;
+    this.after = null;
+    then?.();
   }
 
   // ---- rings ----
 
   ring(raw: NativeRing | Record<string, unknown>) {
     const ring = parseRing({ ...raw, type: "call" });
-    if (!ring || !ringFresh(ring)) return;
-    // Only the active profile's instance rings here.
-    if (ring.origin && this.origin && ring.origin !== this.origin) return;
-    const key = (raw as NativeRing).key || ringKey(ring);
-    if (!this.memory.remember(key)) return;
+    const key = (raw as NativeRing).key || (ring ? ringKey(ring) : "");
+    // Only the active profile's instance rings here. The system shows the
+    // ring all the same and does not end it by itself (CallKit).
+    if (!ring || !ringFresh(ring) || (ring.origin && this.origin && ring.origin !== this.origin)) return void setTimeout(() => this.endUnknown(key, "unanswered"), RING_SHOW_MS);
+    // Seen before: over here already, or its end was faster.
+    if (!this.memory.remember(key)) return this.endUnknown(key, "answeredElsewhere");
     this.callsSeen = true;
     this.dispatch({ type: "ring", ring: { ...ring, call: ring.call }, now: Date.now() });
+    // The call this phone is in already.
+    if (!this.knows(ringKey(ring))) return this.endUnknown(key, "answeredElsewhere");
     if (this.ringTimer) clearTimeout(this.ringTimer);
     this.ringTimer = setTimeout(() => this.dispatch({ type: "ringTimeout", key: ringKey(ring), now: Date.now() }), ringLeft(ring));
+  }
+
+  // Whether the system's `key` rings, waits or runs here.
+  private knows(key: string) {
+    const ring = this.ringing();
+    return this.runs(key) || (!!ring && ringKey(ring) === key);
+  }
+  // A ring the system shows that nothing here can answer.
+  private endUnknown(key: string, reason: "unanswered" | "answeredElsewhere") {
+    if (key && !this.knows(key)) reportEnded(key, reason);
+  }
+  // The ring that rings, or waits in a call.
+  private ringing(): Ring | null {
+    const s = this.state;
+    return s.phase === "ringing" ? s.ring : s.phase === "joining" || s.phase === "active" || s.phase === "reconnecting" ? s.waiting : null;
   }
 
   // A tapped notification of a ring (an older relay's alert): answering it.
@@ -424,20 +495,23 @@ class CallManager {
   accept(key?: string, extra?: NativeRing) {
     // Answered before the ring reached JavaScript (a cold start from CallKit).
     if (this.state.phase !== "ringing" && extra && parseRing({ ...extra, type: "call" })) this.ring({ ...extra });
+    const before = this.state;
     this.dispatch({ type: "accept", key, now: Date.now() });
     const s = this.state;
-    if (s.phase !== "joining" || s.from !== "ring") {
+    if (s === before || s.phase !== "joining") {
       // Nothing rings here any more (over, or another instance's): the system's call ends.
-      if (key && s.phase !== "active" && s.phase !== "reconnecting") reportEnded(key, "failed");
+      if (key && !this.runs(key)) reportEnded(key, "failed");
       return;
     }
     if (this.ringTimer) clearTimeout(this.ringTimer);
+    // Answered while in another call: that one is left.
+    void this.endSession();
     void this.joinRing(s.ring);
   }
 
   decline(key?: string) {
-    const s = this.state;
-    const ring = s.phase === "ringing" && (!key || key === s.key) ? s.ring : null;
+    const rings = this.ringing();
+    const ring = rings && (!key || key === ringKey(rings)) ? rings : null;
     this.dispatch({ type: "decline", key, now: Date.now() });
     // The instance hears it (its ticket): the person's other devices stop
     // ringing, the caller sees the "no".
@@ -453,23 +527,35 @@ class CallManager {
     this.dispatch({ type: "ringEnded", key: end.call, reason: end.reason, now: Date.now() });
   }
 
-  private systemEnded(key: string) {
+  // Whether the system's `key` is the call this phone is in (or joining).
+  private runs(key: string) {
     const s = this.state;
-    if (s.phase === "ringing" && s.key === key) return this.decline(key);
-    if ((s.phase === "active" || s.phase === "reconnecting" || s.phase === "joining") && s.key === key) void this.leave();
+    return (s.phase === "active" || s.phase === "reconnecting" || s.phase === "joining") && s.systemKey === key;
+  }
+
+  private systemEnded(key: string, reason?: string) {
+    // Nobody answered in time (Android's own 45 s): missed, which is no "no" –
+    // the instance is not told, and the person's other devices ring on.
+    if (reason === "missed") this.dispatch({ type: "ringTimeout", key, now: Date.now() });
+    else if (this.runs(key)) void this.leave();
+    else this.decline(key);
   }
 
   private async joinRing(ring: Ring | null) {
     if (!ring || !this.origin) return this.dispatch({ type: "ended", reason: "failed", error: "signedOut", now: Date.now() });
     const origin = this.origin;
+    // Hung up, or another call meanwhile: this one is not joined any more.
+    const joining = this.state;
+    const over = () => !sameJoin(this.state, joining);
     let context = ring.context;
     try {
       // The ring's ticket for a call token of this installation (no web view).
       const device = store.deviceToken();
       const answered = ring.ticket && device ? await redeemTicket(origin, ring.ticket) : null;
-      if (answered && device) return this.startSession(answered.context, "ring", await callNetwork(origin, { token: answered.token, device }));
-      // An older instance: through the page.
-      const network = await callNetwork(origin, null);
+      // Without an answer: an older instance, through the page.
+      const network = await callNetwork(origin, answered && device ? { token: answered.token, device } : null);
+      if (over()) return;
+      if (answered) return this.startSession(answered.context, "ring", network);
       // An older instance names only the conversation: which call runs there.
       if (!context)
         for (const candidate of ring.candidates) {
@@ -479,10 +565,11 @@ class CallManager {
             break;
           }
         }
+      if (over()) return;
       if (!context) return this.dispatch({ type: "ended", reason: "remote", now: Date.now() });
       this.startSession(context, "ring", network);
     } catch (e) {
-      this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() });
+      if (!over()) this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() });
     }
   }
 
@@ -506,16 +593,18 @@ class CallManager {
     if (this.session) void this.leave();
     this.dispatch({ type: "join", context, from, now: Date.now() });
     const origin = this.origin;
+    const joining = this.state;
     void callNetwork(origin, credentials).then(
-      (network) => this.startSession(context, from, network),
-      (e) => this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() }),
+      (network) => void (sameJoin(this.state, joining) && this.startSession(context, from, network)),
+      (e) => sameJoin(this.state, joining) && this.dispatch({ type: "ended", reason: "failed", error: told(e), now: Date.now() }),
     );
     return true;
   }
 
   private startSession(context: CallContext, from: JoinedFrom, network: CallNetwork) {
-    this.session?.leave().catch(() => {});
-    const key = contextKey(context);
+    void this.endSession();
+    // The system's key of this call, for as long as the session lives.
+    const key = this.state.phase === "joining" ? this.state.systemKey : contextKey(context);
     const session = startCallSession(context, null, {
       network,
       media,
@@ -573,7 +662,7 @@ class CallManager {
     const kinds: ("microphone" | "camera")[] = [];
     if (view?.mic) kinds.push("microphone");
     if (view?.cam) kinds.push("camera");
-    startCallService(s.key, view?.call?.people.filter((p) => p.id !== view.self.id).map((p) => p.name).join(", ") ?? "", kinds);
+    startCallService(s.systemKey, view?.call?.people.filter((p) => p.id !== view.self.id).map((p) => p.name).join(", ") ?? "", kinds);
     setAutoPictureInPicture(this.pictured(view));
   }
 
@@ -581,10 +670,18 @@ class CallManager {
   // of voices only does not (flowplan#2010).
   private pictured = (view: SessionView | null) => !!view?.video && videoAllowed(view.mode);
 
+  // The call only: a ring that waited for its end is no longer part of it.
   async leave() {
+    const left = this.endSession();
+    if (this.state.phase !== "ringing") this.dispatch({ type: "leave", now: Date.now() });
+    await left;
+  }
+
+  // The session ends on its own: what it still says no longer moves the
+  // state, which belongs to the next call by then.
+  private async endSession() {
     const session = this.session;
     this.session = null;
-    this.dispatch({ type: "leave", now: Date.now() });
     await session?.leave().catch(() => {});
   }
 
