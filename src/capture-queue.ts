@@ -186,10 +186,14 @@ type Listener = (profile: string, items: QueuedCapture[], sent: SentCapture[]) =
 type ProgressListener = (profile: string, key: string, percent: number | null) => void;
 
 // A file the instance can be reached for but that did not get through: the
-// line is too slow for it, or the instance still works on it. What comes
-// after it goes first then; without a connection everything waits.
+// line is too slow for it, or the instance still works on it or fails at it.
+// What comes after it goes first then; without a connection, or while the
+// instance restarts, everything waits.
 const heldUp = (item: QueuedCapture, answer: Answer) =>
-  !!item.file && !answer.ok && "status" in answer && (answer.begun === true || answer.status === 408 || answer.status === 409 || answer.status === 504);
+  !!item.file &&
+  !answer.ok &&
+  "status" in answer &&
+  (answer.begun === true || answer.status === 408 || answer.status === 409 || (answer.status >= 500 && answer.status !== 502 && answer.status !== 503));
 
 function sentOf(key: string, answer: Answer): SentCapture {
   const url = answer.ok && typeof answer.value.url === "string" ? answer.value.url : undefined;

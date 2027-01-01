@@ -265,7 +265,8 @@ test("every kind of capture goes where it belongs, with the key it got when it w
 
 test("a file that breaks off halfway holds up nothing else, and goes last the next time", async () => {
   const slow: Answer = { ok: false, status: 0, error: "", detail: "timeout (120 s)", begun: true };
-  for (const held of [slow, refused(409, ""), refused(504, "")]) {
+  // 500: the instance fails at this one, each time it is sent.
+  for (const held of [slow, refused(409, ""), refused(500, "Error"), refused(504, "")]) {
     const { files } = memoryFiles();
     const instance = fakeSender([ok(), held, ok(), ok(), ok()]);
     const queue = new CaptureQueue(files, instance.send);
@@ -283,13 +284,16 @@ test("a file that breaks off halfway holds up nothing else, and goes last the ne
     assert.deepEqual(instance.calls.slice(3).map((call) => call.title || call.key), ["C", long.key]);
     assert.deepEqual(await queue.items("p1"), []);
   }
-  // No connection at all: everything waits, in its order.
-  const offline = fakeSender(["network"]);
-  const queue = new CaptureQueue(memoryFiles().files, offline.send);
-  for (const item of [memo("a.m4a"), capture("B")]) await queue.add("p1", item);
-  assert.equal((await queue.flush("p1")).stopped, "wait");
-  assert.equal(offline.calls.length, 1);
-  assert.equal(queue.behind(await queue.items("p1")), true);
+  // No connection at all, or the instance restarts: everything waits, in its
+  // order.
+  for (const answer of ["network", refused(502, ""), refused(503, "")] as Answer[]) {
+    const offline = fakeSender([answer]);
+    const queue = new CaptureQueue(memoryFiles().files, offline.send);
+    for (const item of [memo("a.m4a"), capture("B")]) await queue.add("p1", item);
+    assert.equal((await queue.flush("p1")).stopped, "wait");
+    assert.equal(offline.calls.length, 1);
+    assert.equal(queue.behind(await queue.items("p1")), true);
+  }
 });
 
 test("a photo, memo or scan is on the device before it is sent, and until it arrived", async () => {
