@@ -21,6 +21,8 @@ class CallConnectionService : ConnectionService() {
     }
 
     override fun onShowIncomingCallUi() {
+      // Answered in the app before the system had this connection.
+      if (CallRings.runs(key)) return answered()
       val ring = CallRings.ring(key) ?: return
       CallNotifications.showIncoming(applicationContext, ring)
     }
@@ -59,8 +61,7 @@ class CallConnectionService : ConnectionService() {
     connection.setAddress(request.address, TelecomManager.PRESENTATION_ALLOWED)
     connection.setCallerDisplayName(ring?.by ?: "Flowplan", TelecomManager.PRESENTATION_ALLOWED)
     connection.setRinging()
-    CallRings.connections[key] = connection
-    return connection
+    return if (CallRings.connect(connection)) connection else over()
   }
 
   override fun onCreateIncomingConnectionFailed(account: PhoneAccountHandle?, request: ConnectionRequest) {
@@ -76,7 +77,11 @@ class CallConnectionService : ConnectionService() {
     connection.setAddress(request.address, TelecomManager.PRESENTATION_ALLOWED)
     connection.setCallerDisplayName(extras.getString("title")?.ifEmpty { null } ?: "Flowplan", TelecomManager.PRESENTATION_ALLOWED)
     connection.setDialing()
-    CallRings.connections[key] = connection
+    if (!CallRings.connect(connection)) return over()
+    if (CallRings.runs(key)) connection.answered()
     return connection
   }
+
+  // The call ended before the system had its connection.
+  private fun over(): Connection = Connection.createFailedConnection(DisconnectCause(DisconnectCause.CANCELED))
 }

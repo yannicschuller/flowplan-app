@@ -23,7 +23,17 @@ stubs["/native/chat-share"] = { loadShareChannels: async () => [], sendToChat: a
 stubs["/native/capture-queue"] = {
   cachedTargets: () => ({ choices: [], fallback: null }),
   cacheTargets: () => {},
-  captureQueue: { add: async () => true, items: async () => [], onChange: () => () => {}, flush: async () => {} },
+  captureQueue: {
+    add: async () => true,
+    items: async () => [],
+    onChange: () => () => {},
+    onProgress: () => () => {},
+    flush: async () => {},
+    sendNow: async () => {
+      await arrives;
+      return { ok: true, value: { url: "/#page=1" } };
+    },
+  },
   dropKept: () => {},
   keepCapture: () => {},
   keptCaptures: () => [],

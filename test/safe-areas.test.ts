@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { bridgeScript, parsePageMessage, safeAreasScript } from "../src/bridge-script";
 import { readFileSync } from "node:fs";
-import { keyboardSpace, parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
+import { keyboardCover, keyboardSpace, parseInsets, safeAreaMode, sheetPadding, type Insets, type SafeAreaMode } from "../src/safe-areas";
 
 const server = "https://flowplan.example.com";
 const none: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -76,6 +76,9 @@ function runBridge(platform: "ios" | "android", options: { stored?: string; env?
   const frames: (() => void)[] = [];
   const env = options.env || none;
   const appended: unknown[] = [];
+  // The clock, the timers and the page's own scrolling, moved by a test.
+  const clock = { now: 1000, timers: new Map<number, { at: number; run: () => void }>(), hits: 0 };
+  const scrolling = { scrollTop: 0, scrollHeight: 5000, colour: "rgb(255, 255, 255)" };
   const root = {
     setAttribute: (name: string, value: string) => attributes.set(name, value),
     removeAttribute: (name: string) => attributes.delete(name),
@@ -103,12 +106,25 @@ function runBridge(platform: "ios" | "android", options: { stored?: string; env?
       body: null,
       createElement: () => ({ style: {}, setAttribute() {}, remove() {} }),
       querySelector: () => ({ content: "width=device-width, initial-scale=1, viewport-fit=cover" }),
-      elementFromPoint: () => null,
+      elementFromPoint: () => {
+        clock.hits++;
+        return { nodeType: 1, colour: scrolling.colour };
+      },
+      get scrollingElement() {
+        return options.noRoot ? undefined : scrolling;
+      },
     },
-    getComputedStyle: (element: { style?: { cssText?: string } }) =>
+    Date: { now: () => clock.now },
+    setTimeout: (run: () => void, ms: number) => {
+      const id = clock.timers.size + clock.now * 100;
+      clock.timers.set(id, { at: clock.now + ms, run });
+      return id;
+    },
+    clearTimeout: (id: number) => clock.timers.delete(id),
+    getComputedStyle: (element: { style?: { cssText?: string }; colour?: string }) =>
       element?.style?.cssText?.includes("env(safe-area-inset-top")
         ? { paddingTop: `${env.top}px`, paddingRight: `${env.right}px`, paddingBottom: `${env.bottom}px`, paddingLeft: `${env.left}px` }
-        : { backgroundColor: "rgb(255, 255, 255)" },
+        : { backgroundColor: element?.colour ?? "rgb(255, 255, 255)" },
     matchMedia: () => ({ addEventListener() {} }),
     requestAnimationFrame: (callback: () => void) => frames.push(callback),
     MutationObserver: class {
@@ -126,7 +142,14 @@ function runBridge(platform: "ios" | "android", options: { stored?: string; env?
     return posted.filter((message) => message.type === "edges").at(-1);
   };
   const attach = () => ((page.document as Record<string, unknown>).documentElement = root);
-  return { attributes, storage, report, appended, attach, run: (code: string) => vm.runInNewContext(code, page) };
+  // One frame of the page, `ms` later: what happened in it, then the report.
+  const frame = (ms: number, event?: { type: string; target?: unknown }) => {
+    clock.now += ms;
+    for (const [id, timer] of clock.timers) if (timer.at <= clock.now && clock.timers.delete(id)) timer.run();
+    if (event) (listeners.get(event.type) || []).forEach((listener) => listener(event as never));
+    return report();
+  };
+  return { attributes, storage, report, appended, attach, clock, scrolling, frame, document: page.document, run: (code: string) => vm.runInNewContext(code, page) };
 }
 
 test("Android bridge: reports the web view's safe areas and follows the app's decision", () => {
@@ -166,6 +189,52 @@ test("Android bridge: reports the web view's safe areas and follows the app's de
   assert.equal(loading.report()!.insets, null);
 });
 
+// What lies at the edges takes 14 hit tests and the styles of every parent.
+for (const platform of ["ios", "android"] as const)
+  test(`${platform} bridge: scrolling looks at the edges now and then, and once at rest`, () => {
+    const bridge = runBridge(platform, { env: phone });
+    const looks = () => bridge.clock.hits / 14;
+    bridge.report();
+    assert.equal(looks(), 1);
+    // A pane inside the page, two seconds at 60 frames.
+    const pane = { type: "scroll", target: {} };
+    for (let i = 0; i < 125; i++) bridge.frame(16, pane);
+    assert.ok(looks() <= 1 + 2000 / 150, `${looks()} looks in 125 frames`);
+    assert.ok(looks() >= 10);
+    const probes = bridge.appended.length;
+    // At rest: once more, with the colour that lies there now.
+    bridge.scrolling.colour = "rgb(10, 20, 30)";
+    const before = looks();
+    assert.equal(bridge.frame(150)!.top, "rgb(10, 20, 30)");
+    bridge.frame(500);
+    assert.equal(looks(), before + 1);
+    assert.equal(bridge.appended.length, platform === "android" ? probes + 1 : 0);
+  });
+
+test("the bridge says with the frame that the page reached or left an end", () => {
+  const bridge = runBridge("android", { env: phone });
+  const scrolls = { type: "scroll", target: bridge.document };
+  assert.equal(bridge.report()!.atTop, true);
+  bridge.scrolling.scrollTop = 40;
+  assert.equal(bridge.frame(16, scrolls)!.atTop, false);
+  const looks = bridge.clock.hits;
+  bridge.scrolling.colour = "rgb(1, 2, 3)";
+  bridge.scrolling.scrollTop = 80;
+  assert.notEqual(bridge.frame(16, scrolls)!.top, "rgb(1, 2, 3)");
+  assert.equal(bridge.clock.hits, looks);
+  // Back at the top the app takes the colour from this report: a fresh one.
+  bridge.scrolling.scrollTop = 0;
+  const top = bridge.frame(16, scrolls)!;
+  assert.deepEqual([top.atTop, top.top], [true, "rgb(1, 2, 3)"]);
+  // Everything else is looked at as it happens; the insets not with every key.
+  const probes = bridge.appended.length;
+  bridge.scrolling.colour = "rgb(4, 5, 6)";
+  assert.equal(bridge.frame(16, { type: "keyup" })!.top, "rgb(4, 5, 6)");
+  assert.equal(bridge.appended.length, probes);
+  bridge.frame(16, { type: "resize" });
+  assert.equal(bridge.appended.length, probes + 1);
+});
+
 test("iOS bridge: unchanged – no measuring, no attribute", () => {
   const bridge = runBridge("ios", { env: phone, stored: "page" });
   const edges = bridge.report()!;
@@ -187,6 +256,17 @@ test("the keyboard's room reaches down to the window's edge", () => {
   assert.equal(keyboardSpace(300, 0), 300);
   // A floating keyboard: no edge covered.
   assert.equal(keyboardSpace(-24, 24), 0);
+});
+
+test("what an iPhone's keyboard covers, by its frame", () => {
+  const portrait = { width: 402, height: 874 };
+  assert.equal(keyboardCover({ screenY: 538, width: 402 }, portrait), 336);
+  assert.equal(keyboardCover({ screenY: 196, width: 874 }, { width: 874, height: 402 }), 206);
+  // Closed: below the screen, or at the top with "Prefer Cross-Fade Transitions".
+  assert.equal(keyboardCover({ screenY: 874, width: 402 }, portrait), 0);
+  assert.equal(keyboardCover({ screenY: 0, width: 0 }, portrait), 0);
+  // An iPad's that floats covers no edge.
+  assert.equal(keyboardCover({ screenY: 700, width: 320 }, { width: 1024, height: 1366 }), 0);
 });
 
 test("the window, the setup screen and the sheets make room for the keyboard and let go of it", () => {

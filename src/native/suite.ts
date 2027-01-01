@@ -111,7 +111,7 @@ export function widgetSession(): WidgetSession | null {
 // keychain holds and writes (and reloads the widgets) only when needed.
 // With it every profile's own session, for widgets set to another profile.
 export function syncWidgetSession() {
-  if (Platform.OS !== "ios" || !withWidgets) return false;
+  if (Platform.OS !== "ios" || !withWidgets || !store.profilesRead()) return false;
   const state = store.profiles();
   // What the extension learnt of the instances' accents (colour dots).
   for (const [id, accent] of Object.entries(widgetAccents())) if (state.profiles.some((p) => p.id === id)) store.setInstanceAccent(id, accent);
@@ -277,17 +277,28 @@ export function suiteRender(kind: SuiteKind, widgetId: number, size: { width: nu
   return renderSuite(view, size, widgetId, accent);
 }
 
+// Each on its own: one that cannot be drawn does not keep the others, and is
+// reported instead of silently keeping its last look (flowplan#1634).
+const draw = (widgets: AndroidWidget[]) =>
+  Promise.all(
+    widgets.map((w) =>
+      requestWidgetUpdateById({ widgetName: w.name, widgetId: w.id, renderWidget: (info) => suiteRender(w.kind, w.id, { width: info.width, height: info.height }) })
+        .catch((error: unknown) => console.warn(`Flowplan: ${w.name} not drawn`, error)),
+    ),
+  );
+
 // One batched request per profile for the configurable widgets showing it,
-// then draws them all. fetch false: draws from the last answers (signed
-// out, offline, resize). Android asks each widget for its update on its own:
-// within a minute the first request answers them all (force: after an
-// action or new settings).
+// all at the same time, and draws them as the answers come. fetch false:
+// draws from the last answers (signed out, offline, resize). Android asks
+// each widget for its update on its own: within a minute the first request
+// answers them all (force: after an action or new settings).
 let lastFetch = 0;
 export async function refreshAndroidSuite(options: { fetch: boolean; force?: boolean }) {
   if (Platform.OS !== "android") return;
   const widgets = await androidWidgets();
   if (!widgets.length) return;
   const configs = readConfigs();
+  const drawn = new Set<number>();
   if (options.fetch && (options.force || Date.now() - lastFetch > 60_000)) {
     lastFetch = Date.now();
     const started = lastFetch;
@@ -295,9 +306,10 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
     const everywhere = widgets.filter((w) => w.profile && allInstances(w.kind, configFor(configs, w.profile, w.id, w.kind)));
     const profiles = [...new Set([...widgets.map((w) => w.profile), ...(everywhere.length ? store.profiles().profiles.map((p) => p.id) : [])].filter((p): p is string => !!p))];
     let fresh = false;
-    for (const profile of profiles) {
+    const themes: Record<string, WidgetTheme> = {};
+    const ask = async (profile: string) => {
       const target = connectionFor(profile);
-      if (!target) continue;
+      if (!target) return;
       const requests = [
         ...widgets
           .filter((w) => w.profile === profile)
@@ -309,7 +321,7 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
           ]),
         ...everywhere.map((w) => ({ id: `${w.id}:all`, kind: "cockpit" as const, config: {} })),
       ];
-      if (!requests.length) continue;
+      if (!requests.length) return;
       const result = await widgetData(target, requests, { today: localDay(), zone: timeZone() });
       if (!result.ok) {
         // That profile's token died with its session: its widgets ask to
@@ -318,7 +330,7 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
           store.setDeviceTokenOf(profile, null);
           await writeText(answersFile(profile), null);
         }
-        continue;
+        return;
       }
       fresh = true;
       const answers = readAnswers(profile);
@@ -333,24 +345,29 @@ export async function refreshAndroidSuite(options: { fetch: boolean; force?: boo
         if (theme) store.setInstanceAccent(profile, theme.accent);
       }
       const newest = lastTheme(answers);
-      if (newest) {
-        const themes = readThemes();
-        if (JSON.stringify(themes[profile]) !== JSON.stringify(newest)) await writeText(themesFile(), JSON.stringify({ ...themes, [profile]: newest }));
-      }
+      if (newest) themes[profile] = newest;
       const live = new Set([...widgets.filter((w) => w.profile === profile), ...everywhere].map((w) => String(w.id)));
       await writeText(answersFile(profile), JSON.stringify(Object.fromEntries(Object.entries(answers).filter(([id]) => live.has(id.split(":")[0])))));
-    }
+      // Another instance may take until its timeout: these are shown now, a
+      // cockpit of all instances with what is there, and again at the end.
+      if (profiles.length < 2) return;
+      const own = widgets.filter((w) => w.profile === profile && !everywhere.includes(w));
+      for (const w of own) drawn.add(w.id);
+      await draw([...own, ...everywhere]);
+    };
+    await Promise.all(profiles.map(ask));
+    // One file for all profiles: written once, when every answer is there.
+    const looks = readThemes();
+    if (Object.entries(themes).some(([id, theme]) => JSON.stringify(looks[id]) !== JSON.stringify(theme))) await writeText(themesFile(), JSON.stringify({ ...looks, ...themes }));
     // Fresh answers: what was tapped before is shown as the instance says.
-    if (fresh) await writeActions(settled(readActions(), started));
+    if (fresh) {
+      const before = readActions(),
+        after = settled(before, started);
+      if (Object.keys(after.confirmed).length < Object.keys(before.confirmed).length) drawn.clear();
+      await writeActions(after);
+    }
   }
-  // Each on its own: one that cannot be drawn does not keep the others, and
-  // is reported instead of silently keeping its last look (flowplan#1634).
-  await Promise.all(
-    widgets.map((w) =>
-      requestWidgetUpdateById({ widgetName: w.name, widgetId: w.id, renderWidget: (info) => suiteRender(w.kind, w.id, { width: info.width, height: info.height }) })
-        .catch((error: unknown) => console.warn(`Flowplan: ${w.name} not drawn`, error)),
-    ),
-  );
+  await draw(widgets.filter((w) => !drawn.has(w.id)));
 }
 
 // A tap on a checkbox, "read", or the timer (widget-task.ts): with the

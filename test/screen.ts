@@ -45,6 +45,14 @@ const react = {
 const element = (type: unknown, props: unknown) => ({ type, props });
 
 const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
+class Value {
+  constructor(public value: number) {}
+  setValue(value: number) {
+    this.value = value;
+  }
+  stopAnimation = () => {};
+  interpolate = () => this.value;
+}
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
 // Its state is read anew each time: a stub that is replaced after the first
 // screen was loaded reaches no screen.
@@ -59,9 +67,21 @@ export const phone = {
   // The on-screen keyboard opens (its height) or closes (0).
   showKeyboard(height: number) {
     phone.keyboard = height;
-    for (const [name, heard] of keyboards) if (name === (height ? "keyboardDidShow" : "keyboardDidHide")) heard({ endCoordinates: { height } });
+    // iOS says where its frame goes before it moves.
+    const names = [height ? "keyboardDidShow" : "keyboardDidHide", ...(phone.os === "ios" ? ["keyboardWillChangeFrame"] : [])];
+    for (const [name, heard] of keyboards) if (names.includes(name)) heard({ endCoordinates: frame(height) });
   },
 };
+// Android 13 to 15 with the predictive back: the gesture and the button are the
+// app's only while it has said so, otherwise the system leaves the app.
+const back = { taken: false, heard: new Set<(event: unknown) => void>() };
+// Whether it came to the app.
+export function goBack() {
+  if (!back.taken) return false;
+  for (const heard of [...back.heard]) heard({ phase: "commit", progress: 1, edge: "left" });
+  return true;
+}
+const frame = (height: number) => ({ height, width: 390, screenX: 0, screenY: phone.height - height });
 const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
@@ -69,6 +89,9 @@ export const stubs: Record<string, Record<string, unknown>> = {
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
   "react-native": {
     ...Object.fromEntries(names.split(" ").map((name) => [name, name])),
+    Animated: { Value, View: "Animated.View", timing: () => ({ start: () => {}, stop: () => {} }) },
+    Easing: { out: () => {}, cubic: () => {} },
+    BackHandler: { addEventListener: () => ({ remove: () => {} }), exitApp: () => {} },
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
     AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
@@ -80,7 +103,9 @@ export const stubs: Record<string, Record<string, unknown>> = {
         if (name === "keyboardDidShow" && phone.keyboard) heard({ endCoordinates: { height: phone.keyboard } });
         return { remove: () => void keyboards.delete(own) };
       },
+      metrics: () => (phone.keyboard ? frame(phone.keyboard) : undefined),
     },
+    Dimensions: { get: () => ({ width: 390, height: phone.height }) },
     Linking: { openSettings: async () => void phone.settingsOpened++ },
     Platform: {
       get OS() {
@@ -105,6 +130,15 @@ export const stubs: Record<string, Record<string, unknown>> = {
     },
   },
   "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
+  "/modules/flowplan-android/src": {
+    addBackProgressListener: (heard: (event: unknown) => void) => {
+      back.heard.add(heard);
+      return { remove: () => void back.heard.delete(heard) };
+    },
+    setLeftEdgeExclusion: () => {},
+    setPredictiveBack: (taken: boolean) => void (back.taken = taken),
+    setRightEdgeExclusion: () => {},
+  },
   "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => phone.keyboard > 0 },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
@@ -193,7 +227,7 @@ export function show<P extends object>(component: unknown, first: P) {
     find: (type: string) => all().find((each) => each.type === type)!.props,
     // The way out in the sheet's header (SheetHeader.tsx) is found by its word.
     button: (title: string) =>
-      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean } | undefined,
+      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean; busy?: boolean } | undefined,
     header: inHeader,
     async press(title: string) {
       const button = screen.button(title);

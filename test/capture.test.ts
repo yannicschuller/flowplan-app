@@ -187,6 +187,38 @@ test("a page per file (Flowplan #569): spaces only from instances that list them
   assert.match(model, /field\("spaceId", target\.id\)/);
 });
 
+test("the share extension never holds a file in memory: copied, shrunk from disk, sent in pieces", () => {
+  const model = readFileSync(join(root, "plugins/capture/ShareModel.swift"), "utf8");
+  const view = readFileSync(join(root, "plugins/capture/ShareView.swift"), "utf8");
+  const file = /struct FPSFile: Identifiable \{[^}]*\}/.exec(model)![0];
+  assert.match(file, /let url: URL/);
+  assert.doesNotMatch(file, /: Data/);
+  assert.doesNotMatch(model + view, /Data\(contentsOf:|UIImage\(data:|file\.data/);
+  // Other formats: at most maxPixels long, without decoding them in full.
+  assert.match(model, /CGImageSourceCreateWithURL\(url as CFURL/);
+  assert.match(model, /kCGImageSourceThumbnailMaxPixelSize: pixels/);
+  assert.match(model, /scaled\(copy, to: maxPixels\)/);
+  // The request's body: a file, written in pieces, with a bar for its way.
+  assert.match(model, /try append\(file\.url, to: out\)/);
+  assert.match(model, /input\.read\(upToCount: /);
+  assert.equal(model.split("upload(for: request, fromFile: file, delegate: progress)").length, 3);
+  assert.match(view, /ProgressView\(value: sent\)/);
+  // The copies go with the sheet, saved or not.
+  assert.equal([...view.matchAll(/\bdone\(/g)].length, 1);
+  assert.match(view, /removeItem\(at: folder\) \}\n    done\(saved\)/);
+});
+
+test("the share extension asks again where to save when the instance did not answer", () => {
+  const view = readFileSync(join(root, "plugins/capture/ShareView.swift"), "utf8");
+  const load = view.slice(view.indexOf("func loadTargets()"), view.indexOf("var canSave"));
+  assert.match(load, /catch \{\s+show\(error\)[\s\S]*targetsFailed = true\s+phase = \.ready/);
+  // The sheet stays as it is meanwhile, with what was typed.
+  assert.doesNotMatch(load, /phase = \.loading|\b(title|text|link|files) = /);
+  assert.match(view, /if model\.targetsFailed \{[\s\S]{0,120}await model\.loadTargets\(\)[\s\S]{0,120}FPSStrings\.t\("retry"\)[\s\S]{0,200}minHeight: 44/);
+  // Like the app's own button.
+  LANGS.forEach((lang, index) => assert.equal(strings.retry[index], (appStrings as Record<string, Record<string, string>>)[lang].retry, lang));
+});
+
 test("targets: the inbox first, protected pages left out, searchable", () => {
   const choices = targetChoices({
     inbox: { id: "a", name: "Inbox", kind: "database" },

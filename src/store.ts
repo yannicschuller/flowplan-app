@@ -72,9 +72,20 @@ function write(key: string, value: string | null) {
 }
 
 // Read once (the first read moves a single address of an older version into
-// the first profile), then kept here and written through.
+// the first profile), then kept here and written through. A keychain that
+// cannot be read now (an iPhone not unlocked since it started, a Keystore
+// error that passes) says nothing about the profiles: the list reads as empty,
+// nothing is kept or written for it, and whoever asks next reads again.
 let profiles: ProfileState | null = null;
-const state = () => (profiles ??= loadProfiles(read, write));
+const UNREAD: ProfileState = { profiles: [], active: null };
+const state = () => {
+  if (profiles) return profiles;
+  try {
+    return (profiles = loadProfiles((key) => SecureStore.getItem(key, options), write));
+  } catch {
+    return UNREAD;
+  }
+};
 // The custom headers of each profile's instance (custom-headers.ts), read
 // once per profile: every request to an instance asks for them.
 const headerCache = new Map<string, CustomHeader[]>();
@@ -101,6 +112,8 @@ const activeKey = (key: ProfileKey) => {
 
 export const store = {
   profiles: () => state(),
+  // Whether the list is known. While it is not, nothing is cleaned up by it.
+  profilesRead: () => state() !== UNREAD,
   setProfiles(next: ProfileState) {
     profiles = next;
     write(PROFILES_KEY, serializeProfiles(next));

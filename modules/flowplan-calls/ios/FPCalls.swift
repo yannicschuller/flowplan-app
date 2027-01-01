@@ -267,6 +267,8 @@ final class FPCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
   }
 
   func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+    // Over before the system started it (hung up at once, a refused join): it does not start.
+    guard keys[action.callUUID] != nil else { return action.fail() }
     action.fulfill()
   }
 

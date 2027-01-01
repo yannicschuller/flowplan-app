@@ -93,6 +93,16 @@ export function keyboardSpace(reported: number, navigationBar: number) {
   return reported > 0 ? reported + Math.max(0, navigationBar) : 0;
 }
 
+// What the keyboard of an iPhone or iPad covers of the screen, from its lower
+// edge, by the frame it reports. The page makes room for it itself; this is
+// for what the app draws over the page. 0 for a closed one (its frame lies
+// below the screen, or at the top with "Prefer Cross-Fade Transitions") and
+// for one that floats on an iPad.
+export function keyboardCover(frame: { screenY: number; width: number }, screen: { width: number; height: number }) {
+  if (frame.screenY <= 0 || frame.width < screen.width) return 0;
+  return Math.max(0, screen.height - frame.screenY);
+}
+
 // Android, a phone in landscape (Android's "compact" height): above the
 // keyboard are only some 125 dp. While one searches there, a sheet gives its
 // heading's room to the search and its hits (round 5, F-11).

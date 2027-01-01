@@ -1,12 +1,13 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Dimensions, Image, Keyboard, type KeyboardMetrics, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
+import { t } from "./i18n";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
-import { sheetPadding } from "./safe-areas";
+import { keyboardCover, sheetPadding } from "./safe-areas";
 import { keyboardStillOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
@@ -56,6 +57,24 @@ export function ListNote({ text, said = false }: { text: string; said?: boolean 
   const p = usePalette();
   useAnnounced(said && text);
   return <Text style={[styles.small, { color: p.muted, paddingVertical: 8 }]}>{text}</Text>;
+}
+
+// How far an upload (or what the label says) is, in percent; without one
+// nothing.
+export function UploadBar({ percent, label = t("uploading") }: { percent: number | null; label?: string }) {
+  const p = usePalette();
+  if (percent === null) return null;
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+      style={{ height: 6, borderRadius: 3, overflow: "hidden", marginTop: 10, backgroundColor: p.line }}
+    >
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: p.brand, width: `${percent}%` }} />
+    </View>
+  );
 }
 
 export function Button({
@@ -142,9 +161,10 @@ function SheetInsets({ children, style, edges }: { children: React.ReactNode; st
 }
 
 // Android: the keyboard's height while it is open – an edge-to-edge window
-// does not shrink for it; 0 elsewhere.
-export function useAndroidKeyboard() {
-  const [height, setHeight] = useState(0);
+// does not shrink for it; 0 elsewhere. `seeded`: also of one that was open
+// before the component was there.
+export function useAndroidKeyboard(seeded = false) {
+  const [height, setHeight] = useState(() => (seeded && Platform.OS === "android" ? (Keyboard.metrics()?.height ?? 0) : 0));
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const show = Keyboard.addListener("keyboardDidShow", (event) => setHeight(event.endCoordinates.height));
@@ -156,6 +176,25 @@ export function useAndroidKeyboard() {
   }, []);
   useKeyboardRelease(height > 0, () => setHeight(0));
   return height;
+}
+
+// iPhone and iPad: what the open keyboard covers, as soon as it begins to
+// move, also of one that was open before; 0 elsewhere.
+export function useIosKeyboard() {
+  const [frame, setFrame] = useState<KeyboardMetrics | null>(() => Keyboard.metrics() ?? null);
+  // Again when the device is turned: the keyboard may tell of it before the
+  // screen does.
+  useWindowDimensions();
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const moves = Keyboard.addListener("keyboardWillChangeFrame", ({ endCoordinates }) => setFrame(endCoordinates));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setFrame(null));
+    return () => {
+      moves.remove();
+      hide.remove();
+    };
+  }, []);
+  return Platform.OS === "ios" && frame ? keyboardCover(frame, Dimensions.get("screen")) : 0;
 }
 
 // Android: React Native notices a closed keyboard only when the window is

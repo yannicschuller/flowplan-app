@@ -7,7 +7,7 @@
 // the stored page shown a second time never heard the network come back).
 // The app therefore listens to expo-network once, for good, and hands the
 // changes on to its own listeners.
-export type NetworkChange = { isConnected?: boolean | null; isInternetReachable?: boolean | null };
+export type NetworkChange = { isConnected?: boolean | null; isInternetReachable?: boolean | null; type?: string | null };
 type Listener = (state: NetworkChange) => void;
 
 export class NetworkFanOut {

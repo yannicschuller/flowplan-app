@@ -18,6 +18,7 @@
   "failed": "Não salvo: {error}",
   "signIn": "Abra o Flowplan e faça login; depois você pode compartilhar aqui.",
   "offline": "Não é possível acessar o Flowplan no momento.",
+  "retry": "Tentar novamente",
   "nothing": "Não há nada para salvar aqui.",
   "noTargets": "Não há onde salvar: crie uma página ou banco de dados no Flowplan.",
   "skipped": "Alguns arquivos ficaram de fora: só imagens e PDF.",

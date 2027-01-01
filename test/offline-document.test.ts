@@ -103,6 +103,8 @@ test("the bridge offers the copy on iOS only when asked, and stays valid script"
   assert.doesNotMatch(plain, /FlowplanApp\.offline|offlineCall/);
   assert.match(offline, /\n    offline,\n/);
   for (const script of [plain, offline]) assert.doesNotThrow(() => new Function(script));
+  // The page asks for what the app offers: an app without "sizes" reads the entries instead.
+  for (const op of ["names", "keys", "sizes", "match", "put", "delete", "remove", "estimate"]) assert.match(offline, new RegExp(`\\n    ${op}: \\([^)]*\\) => offlineCall\\("${op}"`), op);
   // Answers are one event with the call's id.
   const answer = answerScript(7, { ok: true, value: { body: "</script> " } });
   assert.doesNotThrow(() => new Function(answer));

@@ -62,7 +62,7 @@ class FlowplanCallsModule : Module() {
       CallRings.outgoing(context, key, title)
     }
 
-    Function("reportConnected") { key: String -> CallRings.connected(key) }
+    Function("reportConnected") { key: String -> CallRings.connected(context, key) }
 
     Function("reportEnded") { key: String, reason: String -> CallRings.ended(context, key, reason) }
 

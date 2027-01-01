@@ -18,6 +18,7 @@
   "failed": "Not saved: {error}",
   "signIn": "Open Flowplan and sign in, then you can share here.",
   "offline": "Flowplan cannot be reached right now.",
+  "retry": "Try again",
   "nothing": "There is nothing to save here.",
   "noTargets": "Nowhere to save: create a page or database in Flowplan.",
   "skipped": "Some files were left out: only images and PDFs.",

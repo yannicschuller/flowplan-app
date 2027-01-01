@@ -18,6 +18,7 @@
   "failed": "未保存：{error}",
   "signIn": "请打开 Flowplan 并登录，然后就可以分享到这里。",
   "offline": "暂时无法访问 Flowplan。",
+  "retry": "重试",
   "nothing": "这里没有可保存的内容。",
   "noTargets": "没有可保存的位置：请在 Flowplan 中创建一个页面或数据库。",
   "skipped": "部分文件被略过：仅支持图片和 PDF。",

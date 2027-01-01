@@ -1,28 +1,12 @@
-// Small native services for the page: files to the share sheet, haptic taps,
-// and the quick actions on the app icon.
+// Small native services for the page: printing, haptic taps, and the quick
+// actions on the app icon.
 import { Alert, Platform } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as QuickActions from "expo-quick-actions";
-import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
 import { getLocales } from "expo-localization";
-import { File, Paths } from "expo-file-system";
 import { t } from "../i18n";
 import { printFromPage } from "../print";
-
-// A file from the page (export, backup, download) goes to the share sheet:
-// "Save to Files", AirDrop, other apps.
-export async function saveFile(name: string, base64: string, mime: string) {
-  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "download";
-  const file = new File(Paths.cache, safe);
-  try {
-    if (file.exists) file.delete();
-    file.create();
-    file.write(base64, { encoding: "base64" });
-    if (await Sharing.isAvailableAsync())
-      await Sharing.shareAsync(file.uri, { mimeType: mime || undefined, dialogTitle: t("saveFile") });
-  } catch {}
-}
 
 // "Print / PDF" in the page (#424, src/print.ts): the system's print dialog
 // – a printer, or "Save as PDF".

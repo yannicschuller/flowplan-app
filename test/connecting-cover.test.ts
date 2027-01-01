@@ -49,8 +49,9 @@ Object.assign(stubs, {
   "/native/actions": { printPage: none },
   "/native/background": { scheduleBackgroundRefresh: none },
   "/native/biometric-unlock": { biometricStore: {} },
-  "/native/calls": { calls: {}, callsAvailable: () => false, setPageProxy: none },
+  "/native/calls": { calls: { subscribe: () => none }, callsAvailable: () => false, setPageProxy: none },
   "/native/device-locale": { applyDeviceClock: none },
+  "/native/downloads": { useDownloads: () => ({ subscribe: () => none, snapshot: () => null }) },
   "/native/mail-watch": { answerMailWatch: none, mailWatchAvailable: () => false },
   "/native/speech": { nativeSpeech: none, speechLinked: false },
 });
@@ -167,7 +168,7 @@ test("the cover: under the app lock and behind a sheet nothing can be pressed", 
   assert.deepEqual(phone.said, [], "and nothing is said");
   // What the windows say of it (App.tsx, a further window).
   const source = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-  assert.match(source("App.tsx"), /active=\{!settings && !switcher && !locked && !covered\}/);
+  assert.match(source("App.tsx"), /active=\{!setup && !settings && !switcher && !locked && !covered\}/);
   assert.match(source("screens/PageWindow.tsx"), /active=\{!locked && !covered && !switcher\}/);
 });
 

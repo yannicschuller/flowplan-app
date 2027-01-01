@@ -42,11 +42,16 @@ test("the page gets 'Scan document' on Android too, also without Play services",
 });
 
 test("a scanner that cannot be loaded on Android is explained like missing Play services", () => {
-  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "android"), true);
-  assert.equal(scannerRefused({ code: "ERR_SCAN_FAILED" }, "android"), false);
-  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "ios"), false);
-  assert.equal(scannerRefused(null, "android"), false);
-  assert.equal(scannerRefused(new Error("x"), "android"), false);
+  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "android"), "scanNeedsPlayServices");
+  for (const error of [{ code: "ERR_SCAN_FAILED" }, { code: "ERR_CAMERA_DENIED" }, null, new Error("x")]) assert.equal(scannerRefused(error, "android"), null);
+});
+
+test("an iPhone whose camera is off for Flowplan says so; other failures keep their own words", () => {
+  assert.equal(scannerRefused({ code: "ERR_CAMERA_DENIED" }, "ios"), "cameraDenied");
+  for (const error of [{ code: "ERR_SCANNER_UNAVAILABLE" }, { code: "ERR_SCAN_FAILED" }, null, new Error("x")]) assert.equal(scannerRefused(error, "ios"), null);
+  const swift = read("modules/flowplan-capture/ios/FlowplanCaptureModule.swift");
+  assert.match(swift, /failure\.domain == "AVFoundationErrorDomain" && failure\.code == -11852/);
+  assert.match(swift, /promise\.reject\(denied \? "ERR_CAMERA_DENIED" : "ERR_SCAN_FAILED"/);
 });
 
 test("a picked file goes to the same place as a scan, without recognised text (Android: the native uploader)", async () => {
@@ -106,6 +111,10 @@ test("the explanation names Google Play services in every language", () => {
   }
 });
 
+test("where a scan that was not taken is found: under the name the app gives it, in every language", () => {
+  for (const [lang, texts] of Object.entries(strings)) assert.ok(texts.scanKept.includes(texts.quickCaptureTitle), lang);
+});
+
 test("Android's module is autolinked and answers like the iOS one", () => {
   const config = JSON.parse(read("modules/flowplan-capture/expo-module.config.json")) as { platforms: string[]; android: { modules: string[] } };
   assert.deepEqual(config.platforms, ["apple", "android"]);
@@ -123,6 +132,11 @@ test("Android's module is autolinked and answers like the iOS one", () => {
   const kotlinKeys = [...scan.matchAll(/"(\w+)" to /g)].map((m) => m[1]);
   assert.deepEqual(kotlinKeys, swiftKeys);
   assert.match(module, /"ERR_SCANNER_UNAVAILABLE"/);
+  // Both say when the pages are taken and their text is read.
+  for (const source of [module, read("modules/flowplan-capture/ios/FlowplanCaptureModule.swift")]) {
+    assert.match(source, /Events\([^)]*"onReading"\)/);
+    assert.match(source, /sendEvent\("onReading"/);
+  }
   // Its own request codes, not those of modules/flowplan-native.
   const updates = read("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/AppUpdates.kt");
   for (const [, code] of module.matchAll(/const val REQUEST_\w+ = (0x[0-9a-f]+)/gi)) assert.doesNotMatch(updates, new RegExp(`= ${code}\\b`));

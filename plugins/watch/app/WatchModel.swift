@@ -47,6 +47,9 @@ final class FWModel: ObservableObject {
 
   private var observer: NSObjectProtocol?
   private var refreshing: Task<Void, Never>?
+  // How many actions this watch has performed: an answer asked for before
+  // the latest one does not know it yet.
+  private var performed = 0
   private var flushing: Task<Void, Never>?
 
   init() {
@@ -95,16 +98,24 @@ final class FWModel: ObservableObject {
 
   func refresh() async {
     if let running = refreshing { return await running.value }
-    let task = Task { await self.load() }
+    let task = Task<Void, Never> {
+      await self.load()
+      // Before anyone who waited goes on: who refreshes then asks anew.
+      self.refreshing = nil
+    }
     refreshing = task
     await task.value
-    refreshing = nil
   }
 
   private func load() async {
+    // Before anything that can fail or take long: a night out of reach, or
+    // watchOS stopping the app while it waits, must not end the refreshes.
+    // A later plan replaces this one.
+    FWBackground.schedule()
     guard let id = profileId else { return }
     loading = true
     defer { loading = false }
+    let known = performed
     await flush()
     let etag = FWCache.etag(id)
     var answer: FWAnswer?
@@ -131,6 +142,12 @@ final class FWModel: ObservableObject {
     switch answer.status {
     case 200:
       guard let data = answer.data, let next = FWSnapshot.decode(data) else { return }
+      // Something was tapped meanwhile: this may be from before, and would
+      // bring the task back. perform() asks once more.
+      guard known == performed else {
+        link = via
+        break
+      }
       FWCache.save(data, etag: answer.etag, profile: id)
       apply(next)
       link = via
@@ -138,6 +155,8 @@ final class FWModel: ObservableObject {
       FWCache.touch(id)
       updatedAt = Date()
       link = via
+      // Unchanged and nothing on its way: what a refused action drew goes.
+      if known == performed, pending == 0, let kept = FWCache.snapshot(id), kept != snapshot { apply(kept) }
     case 401:
       // The watch token was revoked or ended with the phone's session.
       if via == .direct {
@@ -152,7 +171,6 @@ final class FWModel: ObservableObject {
       notice = Self.message(answer)
     }
     WidgetCenter.shared.reloadAllTimelines()
-    FWBackground.schedule()
   }
 
   private func apply(_ next: FWSnapshot) {
@@ -177,6 +195,7 @@ final class FWModel: ObservableObject {
     guard let id = profileId else { return nil }
     FWQueue.add(action, profile: id)
     pending = FWQueue.count(id)
+    performed += 1
     if let change, var current = snapshot {
       change(&current)
       snapshot = current
@@ -184,6 +203,8 @@ final class FWModel: ObservableObject {
     WKInterfaceDevice.current().play(.click)
     Task {
       await flush()
+      // One that was running may have asked before this action: once more after it.
+      if let running = refreshing { await running.value }
       await refresh()
     }
     return action.clientId

@@ -26,7 +26,8 @@ export type CallNetwork = {
   // A server-sent event stream: every data line's JSON, and when it ends.
   stream: (path: string, handlers: StreamHandlers) => () => void;
 };
-export type StreamHandlers = { message: (data: Record<string, unknown>) => void; closed: (reason: "ended" | "error") => void };
+// `status`: what the instance answered, where the way to it says (not the page's).
+export type StreamHandlers = { message: (data: Record<string, unknown>) => void; closed: (reason: "ended" | "error", status?: number) => void };
 
 export class CallHttpError extends Error {
   status: number;
@@ -84,8 +85,12 @@ export type NativeNetworkDeps = {
   fetch: (url: string, init: { method: string; headers: Record<string, string>; body?: string; credentials: "omit" }) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
   // A streamed GET: hands every chunk of text as it arrives (XMLHttpRequest
   // with onprogress in React Native), and ends.
-  streamText: (url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean) => void) => () => void;
+  streamText: (url: string, headers: Record<string, string>, onText: (text: string) => void, onEnd: (ok: boolean, status?: number) => void) => () => void;
 };
+
+// The instance pings its stream every 15 s: silent for this long, the
+// connection is dead and nobody told the phone (it changed its network).
+export const SILENT_MS = 40_000;
 
 const TOKEN = /^fpc_[A-Za-z0-9_-]{40}$/;
 export const isCallToken = (value: unknown): value is string => typeof value === "string" && TOKEN.test(value);
@@ -120,21 +125,37 @@ export function nativeNetwork(deps: NativeNetworkDeps): CallNetwork {
     stream(path, handlers) {
       let stop: (() => void) | null = null;
       let stopped = false;
+      let silent: ReturnType<typeof setTimeout> | undefined;
+      const close = () => {
+        stopped = true;
+        clearTimeout(silent);
+        stop?.();
+      };
+      const closed = (reason: "ended" | "error", status?: number) => {
+        if (stopped) return;
+        close();
+        handlers.closed(reason, status);
+      };
+      const heard = () => {
+        clearTimeout(silent);
+        silent = setTimeout(() => closed("error"), SILENT_MS);
+      };
       const parse = parseSse((data) => handlers.message(data));
       void headers(false).then(
         (h) => {
           if (stopped) return;
-          if (!allowedRequest("GET", path) || !callTokenPath(path)) return handlers.closed("error");
-          stop = deps.streamText(`${deps.origin}${path}`, { ...h, Accept: "text/event-stream" }, parse, (ok) => {
-            if (!stopped) handlers.closed(ok ? "ended" : "error");
-          });
+          if (!allowedRequest("GET", path) || !callTokenPath(path)) return closed("error");
+          heard();
+          const onText = (text: string) => {
+            if (stopped) return;
+            heard();
+            parse(text);
+          };
+          stop = deps.streamText(`${deps.origin}${path}`, { ...h, Accept: "text/event-stream" }, onText, (ok, status) => closed(ok ? "ended" : "error", status));
         },
-        () => !stopped && handlers.closed("error"),
+        () => closed("error"),
       );
-      return () => {
-        stopped = true;
-        stop?.();
-      };
+      return close;
     },
   };
 }

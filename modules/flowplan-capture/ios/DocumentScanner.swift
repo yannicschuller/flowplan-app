@@ -27,11 +27,14 @@ enum FPCScanError: LocalizedError {
 final class DocumentScanner: NSObject, VNDocumentCameraViewControllerDelegate {
   private let title: String
   private let languages: [String]
+  // The pages are taken, their text comes next.
+  private let reading: () -> Void
   private var completion: ((Result<FPCScanResult?, Error>) -> Void)?
 
-  init(title: String, languages: [String]) {
+  init(title: String, languages: [String], reading: @escaping () -> Void) {
     self.title = title
     self.languages = languages
+    self.reading = reading
   }
 
   func present(from presenter: UIViewController, completion: @escaping (Result<FPCScanResult?, Error>) -> Void) {
@@ -62,6 +65,7 @@ final class DocumentScanner: NSObject, VNDocumentCameraViewControllerDelegate {
       images.append(scan.imageOfPage(at: index))
     }
     controller.dismiss(animated: true)
+    reading()
     let title = self.title
     let languages = self.languages
     DispatchQueue.global(qos: .userInitiated).async {

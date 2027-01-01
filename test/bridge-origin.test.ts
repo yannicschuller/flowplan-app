@@ -80,7 +80,7 @@ test("the app's own scripts post with the window's token", () => {
     { type: "back", handled: null, token },
     { type: "offlineReturn", token },
   ]);
-  for (const script of [registerScript({ installationId: "x" }, token), signOutScript(token), downloadScript(`${server}/api/files/1`, token), returnScript(token)]) {
+  for (const script of [registerScript({ installationId: "x" }, token), signOutScript(token), downloadScript(`${server}/api/files/1`, token, "file-1"), returnScript(token)]) {
     assert.doesNotThrow(() => new Function(script));
     assert.ok(script.includes(JSON.stringify({ token })), script.slice(0, 60));
   }
@@ -102,7 +102,7 @@ test("the app takes a page's message only with the window's token", () => {
   // The window checks it before anything else.
   const shell = readFileSync(new URL("../src/screens/Shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /const message = parsePageMessage\(event\.nativeEvent\.data\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!message \|\| !fromBridge\(message, switcherToken\)\) return;/);
-  assert.match(shell, /case "download":\s*run\(downloadScript\(decision\.url, switcherToken\)\);\s*return false;/);
+  assert.match(shell, /case "download":\s*downloads\.start\(decision\.url\);\s*return false;/);
 });
 
 test("the instance's API is never the window's document", () => {

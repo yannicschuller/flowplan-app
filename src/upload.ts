@@ -16,6 +16,11 @@
 // fake one.
 import { languageHeader } from "./custom-headers";
 import { IDEMPOTENCY_HEADER, retryable } from "./idempotency";
+import { requestLimit, type SentBytes } from "./time-limit";
+
+// How long a request with files may stand still: no byte went out, no answer
+// came. Some instances turn a voice memo into text before they answer.
+export const UPLOAD_LIMIT = 120_000;
 
 export type UploadFile = { uri: string; name: string; type: string };
 export type NativeUploadRequest = {
@@ -25,11 +30,12 @@ export type NativeUploadRequest = {
   fields: Record<string, string>;
   headers: Record<string, string>;
   signal?: AbortSignal;
+  onProgress?: SentBytes;
 };
 // Resolves with any HTTP answer (also 4xx/5xx), rejects when nothing came back.
 export type NativeUploader = (request: NativeUploadRequest) => Promise<{ status: number; body: string }>;
 
-export type Failure = { ok: false; status: number; error: string; detail: string };
+export type Failure = { ok: false; status: number; error: string; detail: string; begun?: true };
 export type UploadResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | Failure;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -92,7 +98,9 @@ export async function uploadFile<T>(
     file: UploadFile;
     fields: Record<string, string>;
     idempotencyKey?: string;
+    // Without a byte or an answer (requestLimit).
     timeoutMs: number;
+    onProgress?: SentBytes;
   },
   uploader: NativeUploader,
   pause = 500,
@@ -102,18 +110,11 @@ export async function uploadFile<T>(
   let result: UploadResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (input.idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller?.abort();
-    }, input.timeoutMs);
+    const limit = requestLimit(input.timeoutMs);
     try {
-      const answer = await Promise.race([
-        uploader({ url: input.url, file: input.file, fields: input.fields, headers: { ...headers }, signal: controller?.signal }),
-        // An uploader that does not honour the signal still ends here.
-        new Promise<never>((_, reject) => controller?.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true })),
-      ]);
+      const answer = await limit.within(
+        uploader({ url: input.url, file: input.file, fields: input.fields, headers: { ...headers }, signal: limit.signal, onProgress: limit.report(input.onProgress) }),
+      );
       if (answer.status === 401) return { ok: false, signedOut: true };
       try {
         const parsed: unknown = JSON.parse(answer.body);
@@ -129,9 +130,9 @@ export async function uploadFile<T>(
         detail: answer.status >= 200 && answer.status < 300 ? `HTTP ${answer.status}: no JSON answer` : statusDetail(answer.status, body),
       };
     } catch (error) {
-      result = { ok: false, status: 0, error: "", detail: errorDetail(error, input.server, timedOut ? input.timeoutMs : undefined) };
+      result = { ok: false, status: 0, error: "", detail: errorDetail(error, input.server, limit.passed ? input.timeoutMs : undefined), ...(limit.begun ? { begun: true } : {}) };
     } finally {
-      clearTimeout(timer);
+      limit.clear();
     }
     if (!retryable(result.status, body) || attempt > 0) break;
     await new Promise((resolve) => setTimeout(resolve, pause));
@@ -141,8 +142,8 @@ export async function uploadFile<T>(
 
 // The uploader of this platform, or null where requests keep going through
 // fetch and FormData: everywhere but in the Android app (the tests in Node,
-// iOS), and on Android for an instance whose certificate the person pinned
-// (src/certs/pins.ts) – expo-file-system's OkHttp client does not use React
+// iOS; form-request.ts), and on Android for an instance whose certificate the
+// person pinned (src/certs/pins.ts) – expo-file-system's OkHttp client does not use React
 // Native's CustomClientBuilder, so it would refuse that certificate.
 export function platformUploader(server: string): NativeUploader | null {
   if ((globalThis as { navigator?: { product?: string } }).navigator?.product !== "ReactNative") return null;

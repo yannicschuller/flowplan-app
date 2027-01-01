@@ -32,7 +32,8 @@
 //
 // Without a connection Save keeps the capture on the device (src/capture-
 // queue.ts) with its Idempotency-Key, day and time zone; it is sent, in
-// order, once the app is online (src/native/capture-queue.ts). The sheet
+// order, once the app is online (src/native/capture-queue.ts). A photo or
+// voice memo is kept there while it is on its way, too. The sheet
 // shows how many wait, and the refused ones with "Save elsewhere" and
 // "Discard". "Save to" opens offline with the targets loaded last.
 //
@@ -56,7 +57,7 @@ import type { CaptureRequest } from "../navigation";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { onStopRecording, setRecording } from "../native/activities";
 import { systemScreen } from "../native/sheets";
-import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, UploadBar, useAnnounced, useOpened, usePalette } from "../ui";
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
@@ -68,7 +69,7 @@ import { CaptureText } from "./CaptureText";
 import { Heading, SheetHeader } from "./SheetHeader";
 import { CaptureProperties, Reveal, SearchField } from "./CaptureProperties";
 import { captureExtras, movedExtras, numberInvalid, offersProperties, skippedOf, type CaptureProperty, type TemplateChoice } from "../capture-fields";
-import { entryRefused, failedOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
+import { entryRefused, failedOf, outcomeOf, queueable, waitingOf, type QueuedCapture, type QueuedFile, type SentCapture } from "../capture-queue";
 import { keptEmpty, type KeptCapture } from "../capture-kept";
 import { cachedTargets, cacheTargets, captureQueue, dropKept, keepCapture, keptCaptures, knownOffline } from "../native/capture-queue";
 
@@ -87,6 +88,11 @@ const typedMode = (request: CaptureRequest | null) => request?.mode === "note" |
 // or discarded) since the sheet opened.
 type Session = { request: CaptureRequest; profile: string | null; id: string; emptied: boolean };
 const NO_EXTRAS: Extras = { place: "", properties: [], template: undefined };
+// A scan from a page does not know the page's name.
+const notSent = ({ target, failed }: QueuedCapture) => {
+  const error = failed?.error || t("widgetServerError", { status: failed?.status ?? 0 });
+  return target.name ? t("captureNotSent", { target: target.name, error }) : t("captureFailed", { error });
+};
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
@@ -173,6 +179,14 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const queued = useRef<{ key: string; name: string } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // The file on its way and how far it is, and the one this sheet sends
+  // itself: as long as its message is about it. With the next capture, or
+  // opened anew, it stands with those waiting.
+  const [uploading, setUploading] = useState<{ key: string; percent: number } | null>(null);
+  const [direct, setDirect] = useState<string | null>(null);
+  const about = useRef<string | null>(null);
+  const showUpload = useCallback((key: string | null) => setDirect((about.current = key)), []);
+  const sendingFile = useRef(false);
   const profile = request ? store.profiles().active : null;
 
   // The draft of what is typed now.
@@ -200,7 +214,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const refused = useRef(false);
   const [retry, setRetry] = useState(0);
   const underWay = useRef(false);
-  underWay.current = busy || !!recordingSince;
+  underWay.current = busy || !!direct || !!recordingSince;
   const askAgain = useCallback(() => {
     if (refused.current && !chose.current && !underWay.current && connection()) setRetry((value) => value + 1);
   }, []);
@@ -230,6 +244,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       setSaved(null);
     }
     if (!before) {
+      showUpload(null);
       saveKey.current = null;
       queued.current = null;
       started.current = false;
@@ -347,7 +362,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       if (refused) {
         queued.current = null;
         setGood(false);
-        setMessage(t("captureNotSent", { target: refused.target.name, error: refused.failed?.error || t("widgetServerError", { status: refused.failed?.status ?? 0 }) }));
+        setMessage(notSent(refused));
       }
     };
     // Kept here, and gone from the queue behind the app lock: it was sent.
@@ -356,12 +371,17 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     const remove = captureQueue.onChange((changed, items, sent) => {
       if (changed === profile) became(items, sent);
     });
+    const still = captureQueue.onProgress((changed, key, percent) => {
+      if (changed === profile) setUploading((now) => (percent !== null ? { key, percent } : now?.key === key ? null : now));
+    });
     return () => {
       current = false;
       remove();
+      still();
+      setUploading(null);
     };
   }, [profile]);
-  const waiting = waitingOf(queue);
+  const waiting = waitingOf(queue).filter((item) => item.key !== direct);
   const failed = failedOf(queue);
   const queueNow = useRef(queue);
   queueNow.current = queue;
@@ -489,6 +509,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
           const now = session.current;
           if (now?.profile) dropKept(now.profile, now.id);
           saveKey.current = null;
+          showUpload(null);
           setMessage("");
           setDetail("");
           setSaved(null);
@@ -507,12 +528,21 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   // Keeps the capture on this device (flowplan#1042) with the key Save
   // sent and the day, zone and language of now; false when it cannot wait
   // (the queue is full).
-  const keep = async (item: Omit<QueuedCapture, "key" | "at" | "target" | "today" | "zone" | "locale">, key: string) => {
+  const queuedOf = (item: Omit<QueuedCapture, "key" | "at" | "target" | "today" | "zone" | "locale">, target: Target, key: string): QueuedCapture => ({
+    ...item,
+    key,
+    at: Date.now(),
+    target: placeOf(target),
+    today: localDay(),
+    zone: timeZone(),
+    locale: locale(),
+  });
+  // `tried`: it was sent just now, and its turn comes again later.
+  const keep = async (item: Parameters<typeof queuedOf>[0], key: string, tried = false) => {
     if (!profile || !target) return false;
-    const kept = await captureQueue
-      .add(profile, { ...item, key, at: Date.now(), target: placeOf(target), today: localDay(), zone: timeZone(), locale: locale() })
-      .catch(() => false);
+    const kept = await captureQueue.add(profile, queuedOf(item, target, key)).catch(() => false);
     if (!kept) return false;
+    showUpload(null);
     queued.current = { key, name: target.name };
     if (!request?.target) store.setCaptureTarget(placeOf(target));
     setSaved(null);
@@ -520,11 +550,11 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setGood(true);
     setMessage(t("captureQueued"));
     // Older captures still wait: this one goes after them, now if it can.
-    if (!knownOffline()) void captureQueue.flush(profile);
+    if (!knownOffline() && !tried) void captureQueue.flush(profile);
     return true;
   };
   // Without a connection, or behind captures still waiting: into the queue at once.
-  const keepFirst = () => knownOffline() || waitingOf(queueNow.current).length > 0;
+  const keepFirst = () => knownOffline() || captureQueue.behind(queueNow.current);
 
   const sendNow = async () => {
     if (!profile) return;
@@ -553,6 +583,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const saveTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target) => {
     const sent = session.current;
     const was = form.current;
+    showUpload(null);
     setBusy(true);
     setGood(false);
     setMessage("");
@@ -598,19 +629,27 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     if (!target) return;
     // Signed out meanwhile, or the one before is still on its way: this one
     // waits on the device.
-    if (saving.current || !target_) {
+    if (saving.current || sendingFile.current || !target_) {
       if (!(await keep(fileItem(type, file), newIdempotencyKey()))) refuse(t("captureFailed", { error: t(target_ ? "widgetOffline" : "widgetSignIn") }));
       return;
     }
-    saving.current = true;
-    try {
-      await uploadTo(target_, target, type, file);
-    } finally {
+    saving.current = sendingFile.current = true;
+    // Once: what is saved after that has the sheet to itself.
+    let held = true;
+    const release = () => {
+      if (!held) return;
+      held = false;
       setBusy(false);
       setAttempts((value) => value + 1);
+    };
+    try {
+      await uploadTo(target_, target, type, file, release);
+    } finally {
+      sendingFile.current = false;
+      release();
     }
   };
-  const uploadTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target, type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
+  const uploadTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target, type: "photo" | "voice", file: { uri: string; name: string; type: string }, release: () => void) => {
     setBusy(true);
     setGood(false);
     setSaved(null);
@@ -622,10 +661,21 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     const { key } = (saveKey.current = draftKey(saveKey.current, JSON.stringify(["capture.upload", input])));
     const item = fileItem(type, file);
     if (keepFirst() && (await keep(item, key))) return;
-    const result = await uploadCapture(target_, input, undefined, key);
-    if (!result.ok && (queueable(result) || entryRefused(target, result)) && (await keep(item, key))) return;
+    // Kept on the device while it is on its way: that may take minutes, and
+    // the app may end before it does. The sheet is free for the next capture
+    // then. Only without room there it goes as it is.
+    showUpload(key);
+    const kept = profile ? await captureQueue.sendNow(profile, queuedOf(item, target, key), release) : null;
+    const shown = about.current === key;
+    if (shown) showUpload(null);
+    const result = kept ?? (await uploadCapture(target_, input, undefined, key));
+    // (A note saved meanwhile has its own.)
+    if (result.ok && saveKey.current?.key === key) saveKey.current = null;
+    // The message is about another capture by now: this one arrived, or
+    // stands in the queue as waiting or refused.
+    if (kept && !shown) return void (kept.ok && refreshSuite({ force: true }));
+    if (!result.ok && (kept ? outcomeOf(kept) !== "refused" : queueable(result)) && (await keep(item, key, !!kept))) return;
     if (result.ok) {
-      saveKey.current = null;
       finish(result.value.url, target.name);
     } else {
       setMessage(t("captureFailed", { error: "error" in result ? result.error || t("widgetOffline") : t("widgetSignIn") }));
@@ -647,6 +697,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
 
   // Why there is no recording or photo, in place of what was saved before.
   const refuse = useCallback((text: string) => {
+    showUpload(null);
     setGood(false);
     setSaved(null);
     setDetail("");
@@ -752,6 +803,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
               <Text style={[styles.text, { color: good ? p.text : p.muted, fontWeight: good ? "600" : "400" }]} accessibilityLabel={message}>
                 {good ? `✓ ${message}` : message}
               </Text>
+              {uploading && uploading.key === direct ? <UploadBar percent={uploading.percent} /> : null}
               {detail && !busy ? (
                 <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
                   {t("errorDetails", { detail })}
@@ -855,9 +907,12 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                 </View>
               ) : null}
               {waiting.length ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24 }}>
-                  <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
-                  <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+                <View style={{ marginTop: 24 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
+                    <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
+                  </View>
+                  {uploading && uploading.key !== direct ? <UploadBar percent={uploading.percent} /> : null}
                 </View>
               ) : null}
               {failed.map((item) => (
@@ -866,7 +921,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                     {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
                   </Text>
                   <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
-                    {t("captureNotSent", { target: item.target.name, error: item.failed?.error || t("widgetServerError", { status: item.failed?.status ?? 0 }) })}
+                    {notSent(item)}
                   </Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
                     <Button

@@ -537,8 +537,10 @@ test("the shell: the bridge only with the module, every recognition ends with th
   assert.match(shell, /message\.type === "speech"\) speechHost\.current\?\.handle\(message\)/);
   assert.match(shell, /if \(onServer\(\)\) run\(speechScript\(detail\)\)/);
   // Another document, a crashed web content process, the window going.
-  assert.match(shell, /proxy\?\.reset\(\);\s+speechHost\.current\?\.reset\(\);/);
-  assert.equal(shell.match(/speechHost\.current\?\.reset\(\)/g)?.length, 3);
+  assert.match(shell, /const pageGone = \(\) => \{[^}]*proxy\?\.reset\(\);\s+speechHost\.current\?\.reset\(\);/);
+  assert.match(shell, /if \(url\.split\("#"\)\[0\] !== pageUrl\.current\.split\("#"\)\[0\]\) pageGone\(\);/);
+  assert.match(shell, /const processEnded = \(\) => \{\s*pageGone\(\);/);
+  assert.match(shell, /onContentProcessDidTerminate=\{processEnded\}\s*onRenderProcessGone=\{processEnded\}/);
   assert.match(shell, /host\.dispose\(\)/);
   assert.match(shell, /state === "background"\) host\.interrupt\(\)/);
 
@@ -567,7 +569,7 @@ test("the shell: the bridge only with the module, every recognition ends with th
   assert.doesNotMatch(kotlin, /AudioRecord\(|MediaRecorder|FileOutputStream|Log\.[dievw]\(/);
   for (const name of ["liveSupported", "liveAvailability", "liveStart", "liveAudio", "liveStop", "liveCancel", "liveDownload"])
     assert.match(androidModule, new RegExp(`Function\\("${name}"\\)`), name);
-  assert.match(androidModule, /Events\("onSpeech"\)/);
+  assert.match(androidModule, /Events\("onSpeech"/);
 });
 
 test("the speech recognition permission names voice notes, calls and meeting recordings in every language", () => {

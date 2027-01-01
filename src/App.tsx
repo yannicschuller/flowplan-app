@@ -4,7 +4,7 @@
 // Several instances are kept as profiles (profiles.ts); push, widgets, badge
 // and timer belong to the active one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, type AppStateStatus, Linking, Platform, View } from "react-native";
+import { Alert, AppState, type AppStateStatus, Linking, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -24,9 +24,9 @@ import { reportMotion, setMotionProfile } from "./native/motion";
 import { assistantRequest } from "./android/assistant";
 import { captureRequest, doLink, meetingLink, pathOfAppLink, profileOfLink, type CaptureRequest } from "./navigation";
 import { pageScanRequest, scanRequest, scansAtOnce, type ScanRequest } from "./capture";
-import { activeProfile, addProfile, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
+import { activeProfile, addProfile, findByServer, removeProfile, renameProfile, replaceProfile, setProfileColor, switchProfile, type ProfileColor, type ProfileState } from "./profiles";
 import type { CustomHeader } from "./custom-headers";
-import { mayOpenSwitcher, profilesRequest, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
+import { mayOpenSwitcher, pageBehind, switcherChoice, switcherRemoval, SWITCHER_LINK, unsignedProfile, webSessionToForget } from "./profile-picker";
 import { checkAndroidUpdate } from "./android-update";
 import { checkStoreUpdate } from "./ios-update";
 import { askForReview, reviewUse } from "./ios-review";
@@ -50,11 +50,12 @@ import { shortcutLinkOpened, syncShortcuts } from "./android/shortcuts";
 import { Scan } from "./screens/Scan";
 import { VoiceNote } from "./screens/VoiceNote";
 import { PageWindow } from "./screens/PageWindow";
-import { haptic, onQuickAction, saveFile, setQuickActions, startAction, type QuickAction } from "./native/actions";
+import { haptic, onQuickAction, setQuickActions, startAction, type QuickAction } from "./native/actions";
 import { scheduleBackgroundRefresh } from "./native/background";
 import { checkMailInFront, checkMailOnLeaving, forgetMailWatches, onMailNotificationOpened } from "./native/mail-watch";
 import { syncDeviceCalendars } from "./native/device-calendars";
 import { askForPushOnce, onNotificationOpened, onNotificationReceived, setUpNotifications } from "./native/notifications";
+import { useProfilesRead } from "./native/profiles-read";
 import { cleanUpPushKeys, knownPushFields, leavePush, onDeviceTokenChanged, onPushAddressChanged, pushFields, RELAY, relayRefusedBy } from "./native/push";
 import { calls, listenToRingTaps } from "./native/calls";
 import { useSheets } from "./native/sheets";
@@ -67,7 +68,7 @@ import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryP
 import { clearSuiteAnswers, connection, forgetSuiteProfile, redrawSuite, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
 import { applyPersonClock, syncPersonClocks } from "./native/clock";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
-import { forgetCaptureQueue, startCaptureQueue } from "./native/capture-queue";
+import { capturesSettled, forgetCaptureQueue, sendWaitingCaptures, startCaptureQueue } from "./native/capture-queue";
 import { wipeOfflineCopy, wipeOrphanCopies } from "./offline/native";
 import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities, runAppAction } from "./native/activities";
 import { widgetAction } from "./widgets/api";
@@ -113,16 +114,18 @@ function followPersonClocks(options: { force?: boolean } = {}) {
 // main window (windows.ts), the others show a page (screens/PageWindow.tsx).
 export default function App(props: WindowProps) {
   const appWindow = useAppWindow(props.flowplanWindow);
+  // Until the list of profiles is known, the splash screen stays.
+  const start = useProfilesRead();
   return (
     <SafeAreaProvider>
       <WindowContext.Provider value={appWindow}>
         {/* The last resort (flowplan#1241): a render error anywhere below
             shows the error and "Try again" instead of closing the app. */}
         <ErrorBoundary name="app" fallback={(message, reset) => <RootError message={message} onRetry={reset} />}>
-          {appWindow.main ? (
-            <Root initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
+          {start === null ? null : appWindow.main ? (
+            <Root key={start} initialUrl={appWindow.url} shortcut={props.flowplanWindow?.shortcut} />
           ) : (
-            <PageWindow url={appWindow.url} />
+            <PageWindow key={start} url={appWindow.url} />
           )}
         </ErrorBoundary>
       </WindowContext.Provider>
@@ -261,7 +264,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     // Push relay keys of profiles left while the app was not running.
     cleanUpPushKeys();
     // Offline copies of profiles removed while a write was running.
-    void wipeOrphanCopies(store.profiles().profiles.map((p) => p.id));
+    if (store.profilesRead()) void wipeOrphanCopies(store.profiles().profiles.map((p) => p.id));
     // Signed in before the app kept track of it (#69).
     const id = store.profiles().active;
     if (id && store.deviceToken()) store.setEverSignedIn(id, true);
@@ -552,6 +555,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // nothing else asks. A moment after the report, so the page is there.
   const front = !!server && !setup && !settings && !switcher && !locked && appState === "active" && !capture && !shareRequest && !scan && !voice;
   const activeId = profiles.active;
+  // The page stays behind the setup, for Cancel (profile-picker.ts).
+  const [lastPage, setPage] = useState({ profile: activeId, setup, shown: true, window: 0 });
+  const page = pageBehind(lastPage, activeId, setup);
+  if (page !== lastPage) setPage(page);
   const status = offlineStatus && offlineStatus.profile === activeId ? offlineStatus.status : null;
   useEffect(() => {
     if (!activeId || !shouldOffer({ status, offered: store.offlineOffered(activeId), signedIn, front, otherQuestion: pushAsking })) return;
@@ -596,6 +603,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     if (locked) shell.current?.blur();
   }, [locked]);
   useEffect(() => {
+    if (setup) shell.current?.blur();
+  }, [setup]);
+  useEffect(() => {
     if (secure) void ScreenCapture.preventScreenCaptureAsync("lock").catch(() => {});
     else void ScreenCapture.allowScreenCaptureAsync("lock").catch(() => {});
   }, [secure]);
@@ -632,6 +642,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     const profile = activeProfile(store.profiles());
     if (!server || profile?.server !== server) return;
     const run = ++registerRun.current;
+    // Captures on their way with the device token this registration would end.
+    if (store.deviceToken()) {
+      await capturesSettled(profile.id);
+      if (run !== registerRun.current) return;
+    }
     const log = (text: string) => console.warn(`Flowplan: registration: ${text}`);
     // What this run sent last.
     let last: string | null = null;
@@ -676,6 +691,10 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       }
       // On its way already.
       if (late && last === key) return;
+      // A ring's ticket and the running call belong to the device token that
+      // a registration ends, and the app registers with every start (also one
+      // by a ring): only once they are over.
+      if (store.deviceToken() && calls.busy()) return calls.whenOver(() => void register());
       last = key;
       sent.current = key;
       shell.current?.register({
@@ -744,6 +763,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
               if ((body as { widgetPush?: unknown }).widgetPush === false && store.widgetPushRecord(id)) store.setWidgetPushRecord(id, null);
             }
             syncButtonSession();
+            // Captures the token before no longer got through.
+            void sendWaitingCaptures();
             // The widgets' push token for this sign-in (iOS 26).
             void syncWidgetPush();
             // Without push from the instance, due tasks become reminders of
@@ -790,9 +811,6 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           if (!store.deviceToken()) void register();
           else void refresh();
           return;
-        case "saveFile":
-          void saveFile(message.name, message.base64, message.mime);
-          return;
         case "haptic":
           haptic(message.kind);
           return;
@@ -800,15 +818,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           setSettings(true);
           return;
         // "Other server? Switch profile" on the sign-in pages (#69): the
-        // profiles; Cancel comes back to the page that asked (onPageLoaded).
-        case "openProfiles": {
-          const request = profilesRequest(message);
-          if (!request) return;
-          openLater(request.path);
+        // profiles; the page that asked stays behind them.
+        case "openProfiles":
           setSettings(false);
           setSetup(true);
           return;
-        }
         case "scanDocument": {
           const request = pageScanRequest(message);
           if (request) setScan(request);
@@ -1000,6 +1014,12 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // with its custom headers (flowplan#860) before its window loads.
   const connect = (origin: string, name: string, headers: CustomHeader[]) => {
     const current = store.profiles();
+    // Added although it is in the list, which could be read only now.
+    const known = findByServer(current, origin);
+    if (known) {
+      setProfiles(current);
+      return switchTo(known.id);
+    }
     const { state, profile } = addProfile(current, { server: origin, name });
     store.setCustomHeaders(profile.id, headers);
     deactivate();
@@ -1100,6 +1120,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
   // workspace when it starts or changes, the profile before when it ends.
   const followFocus = useRef(() => {});
   followFocus.current = () => {
+    if (!store.profilesRead()) return;
     const step = takeFocusStep(store.profiles());
     if (step?.switchTo) {
       switchTo(step.switchTo);
@@ -1107,7 +1128,9 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     } else if (step?.path) open(step.path);
     void sendFocusRule(connection(), store.profiles().active);
   };
-  useEffect(() => syncIntentProfiles(profiles), [profiles]);
+  useEffect(() => {
+    if (store.profilesRead()) syncIntentProfiles(profiles);
+  }, [profiles]);
   // The Apple Watch gets the profiles' names and instances (native/watch.ts).
   useEffect(() => syncWatch(), [profiles]);
   // Captures saved without a connection (flowplan#1042): sent now, back in
@@ -1131,45 +1154,53 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
           and the call screen set theirs after it. */}
       <StatusBar style="auto" />
       <BehindLock hidden={locked || covered}>
+        {server && page.shown ? (
+          <BehindLock hidden={setup}>
+            <Shell
+              key={page.window}
+              ref={shell}
+              server={server}
+              // The page that waits for this profile: loaded at once.
+              entry={(id) => pathFor(pendingPath.current, id)}
+              profile={activeProfile(profiles)?.id ?? ""}
+              profileName={activeProfile(profiles)?.name ?? ""}
+              onMessage={(message) => void onMessage(message)}
+              // The page's own link to the switcher counts as the page's request.
+              onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
+              onProfileLink={(url) => {
+                const target = linkedProfile(url, store.profiles());
+                if (target) openLinked.current({ kind: "profile", ...target });
+                return !!target;
+              }}
+              onProfileSwitcher={(from) => openSwitcher.current(from)}
+              onPageLoaded={onPageLoaded}
+              onLiveChange={setLive}
+              active={!setup && !settings && !switcher && !locked && !covered}
+              headersVersion={headersVersion}
+            />
+          </BehindLock>
+        ) : null}
         {setup || !server ? (
-          <Setup
-            // From the profiles to the first start (the last one removed): a
-            // fresh screen with the suggested address.
-            key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
-            profiles={profiles}
-            suggested={server ? null : getManagedServer()}
-            add={adding}
-            prefill={prefill}
-            onConnect={connect}
-            onSwitch={switchTo}
-            onCancel={server ? () => setSetup(false) : undefined}
-            unsigned={unsignedProfile(profiles, store.everSignedIn)}
-            onReplace={replaceUnsigned}
-            onRemove={removeUnsigned}
-          />
-        ) : (
-          <Shell
-            ref={shell}
-            server={server}
-            // The page that waits for this profile: loaded at once.
-            entry={(id) => pathFor(pendingPath.current, id)}
-            profile={activeProfile(profiles)?.id ?? ""}
-            profileName={activeProfile(profiles)?.name ?? ""}
-            onMessage={(message) => void onMessage(message)}
-            // The page's own link to the switcher counts as the page's request.
-            onAppLink={(link) => (link === SWITCHER_LINK ? openSwitcher.current("page") : appLink(link))}
-            onProfileLink={(url) => {
-              const target = linkedProfile(url, store.profiles());
-              if (target) openLinked.current({ kind: "profile", ...target });
-              return !!target;
-            }}
-            onProfileSwitcher={(from) => openSwitcher.current(from)}
-            onPageLoaded={onPageLoaded}
-            onLiveChange={setLive}
-            active={!settings && !switcher && !locked && !covered}
-            headersVersion={headersVersion}
-          />
-        )}
+          <View style={StyleSheet.absoluteFill}>
+            {/* Over the page's own. */}
+            <StatusBar style="auto" />
+            <Setup
+              // From the profiles to the first start (the last one removed): a
+              // fresh screen with the suggested address.
+              key={`${profiles.profiles.length ? "profiles" : "first"}:${prefill ?? ""}`}
+              profiles={profiles}
+              suggested={server ? null : getManagedServer()}
+              add={adding}
+              prefill={prefill}
+              onConnect={connect}
+              onSwitch={switchTo}
+              onCancel={server ? () => setSetup(false) : undefined}
+              unsigned={unsignedProfile(profiles, store.everSignedIn)}
+              onReplace={replaceUnsigned}
+              onRemove={removeUnsigned}
+            />
+          </View>
+        ) : null}
       </BehindLock>
       {server ? (
         <Settings
@@ -1224,7 +1255,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       ) : null}
       {server ? <ShareCapture request={sheets.shows("share") ? shareRequest : null} onClose={() => setShareRequest(null)} onDismiss={() => sheets.gone("share")} onOpen={open} /> : null}
       {server ? (
-        <Scan request={sheets.shows("scan") || (scansAtOnce(scan) && !locked) ? scan : null} onClose={() => setScan(null)} onDismiss={() => sheets.gone("scan")} onOpen={open} />
+        <Scan request={sheets.shows("scan") || (scansAtOnce(scan) && !locked) ? scan : null} hidden={locked || covered} onClose={() => setScan(null)} onDismiss={() => sheets.gone("scan")} onOpen={open} />
       ) : null}
       {server ? (
         <VoiceNote

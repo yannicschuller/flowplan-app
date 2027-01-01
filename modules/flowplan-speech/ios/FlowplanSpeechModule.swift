@@ -46,6 +46,11 @@ public class FlowplanSpeechModule: Module {
       }
     }
 
+    // Ends it; `transcribe` fails with "cancelled".
+    Function("transcribeCancel") { () -> Void in
+      FPTranscription.cancel()
+    }
+
     Function("liveSupported") { () -> Bool in
       FPLiveSpeech.supported
     }
@@ -102,6 +107,7 @@ final class FPTranscription {
   private var recognizer: SFSpeechRecognizer?
   private var task: SFSpeechRecognitionTask?
   private var finished = false
+  private var finish: (([String: Any]?, String?) -> Void)?
 
   static func locale(_ language: String?) -> Locale {
     if let language = language, !language.isEmpty {
@@ -117,13 +123,25 @@ final class FPTranscription {
       job.begin(url: url, locale: locale) { result, error in
         DispatchQueue.main.async {
           running[job.id] = nil
+          job.finish = nil
           done(result, error)
         }
       }
     }
   }
 
+  static func cancel() {
+    DispatchQueue.main.async {
+      for job in running.values where !job.finished {
+        job.finished = true
+        job.task?.cancel()
+        job.finish?(nil, "cancelled")
+      }
+    }
+  }
+
   private func begin(url: URL, locale: Locale, finish: @escaping ([String: Any]?, String?) -> Void) {
+    self.finish = finish
     guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
       finish(nil, "unavailable")
       return

@@ -2,6 +2,8 @@
 // what the website's answer must look like, when to ask again, whether a
 // version is offered, whether the downloaded APK is the one to install and
 // which files of the cache go (src/android-update.ts).
+import { intlLocale, locale, type Locale } from "../i18n";
+
 const DAY = 24 * 60 * 60 * 1000;
 const LATER = 7 * DAY;
 
@@ -67,4 +69,5 @@ export function progressOf(received: number, total: number): number | null {
   if (!(total > 0)) return null;
   return Math.max(0, Math.min(1, received / total));
 }
-export const megabytes = (bytes: number) => (Math.max(0, bytes) / (1024 * 1024)).toFixed(1);
+export const megabytes = (bytes: number, lang: Locale = locale()) =>
+  new Intl.NumberFormat(intlLocale(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.max(0, bytes) / (1024 * 1024));

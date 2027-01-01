@@ -18,7 +18,7 @@ public class FlowplanCaptureModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FlowplanCapture")
 
-    Events("onOpenLink")
+    Events("onOpenLink", "onReading")
 
     OnCreate {
       // A Spotlight result tapped while the app runs.
@@ -59,7 +59,9 @@ public class FlowplanCaptureModule: Module {
         promise.reject("ERR_SCANNER_NO_VIEW", "No view to show the scanner on.")
         return
       }
-      let scanner = DocumentScanner(title: title, languages: languages)
+      let scanner = DocumentScanner(title: title, languages: languages) { [weak self] in
+        self?.sendEvent("onReading", [:])
+      }
       self.scanner = scanner
       scanner.present(from: presenter) { [weak self] result in
         self?.scanner = nil
@@ -67,7 +69,11 @@ public class FlowplanCaptureModule: Module {
         case .success(let scan):
           promise.resolve(scan?.dictionary)
         case .failure(let error):
-          promise.reject("ERR_SCAN_FAILED", error.localizedDescription)
+          // AVError.applicationIsNotAuthorizedToUseDevice: the camera is off
+          // for Flowplan in the system settings (src/capture.ts scannerRefused).
+          let failure = error as NSError
+          let denied: Bool = failure.domain == "AVFoundationErrorDomain" && failure.code == -11852
+          promise.reject(denied ? "ERR_CAMERA_DENIED" : "ERR_SCAN_FAILED", error.localizedDescription)
         }
       }
     }

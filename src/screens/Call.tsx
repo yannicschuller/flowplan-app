@@ -205,6 +205,7 @@ const outputLabel = (o: AudioOutput) => t(o === "speaker" ? "callSpeaker" : o ==
 // words. Said to a screen reader when it appears.
 function errorText(error: string) {
   if (error === "signedOut") return t("callFailedSignedOut");
+  if (error === "callLost") return t("callFailedLost");
   if (error === "screenUnsupported") return t("callScreenUnsupported");
   return error === "micDenied" || error === "cameraDenied" || error === "callError" ? t(error) : error;
 }
@@ -217,8 +218,9 @@ function TextButton({ title, onPress }: { title: string; onPress: () => void }) 
 }
 
 function Failure({ error }: { error: string | null }) {
-  const title = error === "signedOut" ? errorText(error) : t("callFailed");
-  const why = error && error !== "signedOut" && error !== "callError" ? errorText(error) : "";
+  const whole = error === "signedOut" || error === "callLost";
+  const title = whole ? errorText(error) : t("callFailed");
+  const why = error && !whole && error !== "callError" ? errorText(error) : "";
   useAnnounced([title, why].filter(Boolean).join(" "));
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, justifyContent: "center", padding: 32, gap: 16 }}>

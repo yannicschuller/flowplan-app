@@ -19,13 +19,19 @@ final class FPSShareModel: ObservableObject {
   @Published var files: [FPSFile] = []
   @Published var targets: [FPSTarget] = []
   @Published var target: FPSTarget?
+  // The instance did not say where to: nothing can be saved until it does.
+  @Published var targetsFailed = false
+  @Published var loadingTargets = false
   // Below the form: VoiceOver says them as they appear.
   @Published var message = "" { didSet { announce(message) } }
   @Published var notice = "" { didSet { announce(notice) } }
+  // How much of the files is out while saving, from 0 to 1.
+  @Published var sent: Double?
   private var maxFiles = 10
   private var maxUploadMb: Double = 25
   private let session: FPSSession?
   private let done: @MainActor (Bool) -> Void
+  private var folder: URL?
   // The share's Idempotency-Key, kept while the same content is saved again
   // after a failure (the first attempt may have arrived after all).
   private var saveKey: (fingerprint: String, key: String)?
@@ -49,30 +55,44 @@ final class FPSShareModel: ObservableObject {
     text = content.text
     link = content.link
     files = content.files
+    folder = content.folder
     if content.skipped > 0 { notice = FPSStrings.t("skipped") }
+    await loadTargets()
+  }
+
+  /// Where to, as the sheet opens; without an answer again with "Try again".
+  /// What was typed meanwhile stays.
+  func loadTargets() async {
+    guard let session = session, !loadingTargets else { return }
+    loadingTargets = true
+    message = ""
+    defer { loadingTargets = false }
     do {
       let answer: FPSTargets = try await FPSAPI.targets(session: session)
       // Spaces take files only (a page per file).
-      targets = files.isEmpty ? answer.targets.filter { $0.kind != "space" } : answer.targets
+      var found: [FPSTarget] = files.isEmpty ? answer.targets.filter { $0.kind != "space" } : answer.targets
       // Chat conversations (flowplan#955), with the share token.
-      targets += await FPSAPI.conversations(session: session)
+      found += await FPSAPI.conversations(session: session)
+      targets = found
       maxFiles = answer.maxFiles
       maxUploadMb = answer.maxUploadMb
       // The last target of this profile, else the inbox, else the first.
       let last: String? = FPSShared.defaults?.string(forKey: "flowplan.share.lastTarget." + session.profile)
       let remembered: FPSTarget? = targets.first { last != nil && ($0.inbox ? "inbox" : $0.id) == last }
       target = remembered ?? targets.first
-      if content.isEmpty {
+      if text.isEmpty && link.isEmpty && files.isEmpty {
         message = FPSStrings.t("nothing")
       } else if targets.isEmpty {
         message = FPSStrings.t("noTargets")
       }
+      targetsFailed = false
       phase = .ready
     } catch {
       show(error)
       if case FPSError.signedOut = error {
         phase = .signedOut
       } else {
+        targetsFailed = true
         phase = .ready
       }
     }
@@ -93,7 +113,7 @@ final class FPSShareModel: ObservableObject {
       return
     }
     let maxBytes = Int(maxUploadMb * 1024 * 1024)
-    if let large = files.first(where: { $0.data.count > maxBytes }) {
+    if let large = files.first(where: { $0.size > maxBytes }) {
       message = FPSStrings.t("tooLarge", ["name": large.name, "mb": String(Int(maxUploadMb))])
       return
     }
@@ -101,7 +121,7 @@ final class FPSShareModel: ObservableObject {
     message = ""
     let cleanTitle: String = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanText: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fileList: String = files.map { $0.name + ":" + String($0.data.count) }.joined(separator: "|")
+    let fileList: String = files.map { $0.name + ":" + String($0.size) }.joined(separator: "|")
     let fingerprint: String = [target.inbox ? "inbox" : target.id, cleanTitle, cleanText, link, fileList].joined(separator: "\n")
     let key: String
     if let previous = saveKey, previous.fingerprint == fingerprint {
@@ -110,14 +130,18 @@ final class FPSShareModel: ObservableObject {
       key = UUID().uuidString
     }
     saveKey = (fingerprint: fingerprint, key: key)
+    sent = nil
+    let progress = FPSUploadProgress { part in
+      Task { @MainActor [weak self] in self?.sent = part }
+    }
     do {
-      try await FPSAPI.save(session: session, target: target, title: cleanTitle, text: cleanText, link: link, files: files, key: key)
+      try await FPSAPI.save(session: session, target: target, title: cleanTitle, text: cleanText, link: link, files: files, key: key, progress: files.isEmpty ? nil : progress)
       phase = .saved
       UINotificationFeedbackGenerator().notificationOccurred(.success)
       announce(savedText)
       // The sheet stays until VoiceOver has said it.
       try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 3_000_000_000 : 900_000_000)
-      done(true)
+      finish(true)
     } catch {
       phase = .ready
       UINotificationFeedbackGenerator().notificationOccurred(.error)
@@ -126,7 +150,12 @@ final class FPSShareModel: ObservableObject {
   }
 
   func cancel() {
-    done(false)
+    finish(false)
+  }
+
+  private func finish(_ saved: Bool) {
+    if let folder = folder { try? FileManager.default.removeItem(at: folder) }
+    done(saved)
   }
 
   var savedText: String { FPSStrings.t("saved", ["target": target?.label ?? ""]) }
@@ -247,6 +276,9 @@ struct FPSShareView: View {
         }
         .disabled(model.targets.isEmpty)
       }
+      if model.phase == .saving, let sent = model.sent {
+        Section { ProgressView(value: sent) }
+      }
       if !model.message.isEmpty || !model.notice.isEmpty {
         Section {
           if !model.message.isEmpty {
@@ -257,6 +289,21 @@ struct FPSShareView: View {
           }
         }
         .font(.footnote)
+      }
+      if model.targetsFailed {
+        Section {
+          Button {
+            Task { await model.loadTargets() }
+          } label: {
+            HStack {
+              Text(FPSStrings.t("retry"))
+              Spacer()
+              if model.loadingTargets { ProgressView() }
+            }
+            .frame(minHeight: 44)
+          }
+          .disabled(model.loadingTargets)
+        }
       }
     }
     .disabled(model.phase == .saving)

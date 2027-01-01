@@ -35,8 +35,8 @@ class FlowplanSpeechModule : Module() {
     Name("FlowplanSpeech")
 
     // Live recognition of the page's sound (LiveRecognition.kt, window.FlowplanApp.speech):
-    // { id, type, text?, code? }.
-    Events("onSpeech")
+    // { id, type, text?, code? }. "onTranscribed": { seconds } of the file that are through.
+    Events("onSpeech", "onTranscribed")
 
     Function("liveSupported") { LiveRecognition.supported() }
 
@@ -96,12 +96,16 @@ class FlowplanSpeechModule : Module() {
         promise.reject("ERR_SPEECH", "unavailable", null)
         return@AsyncFunction
       }
-      FileTranscription.start(context.applicationContext, File(path), language?.takeIf { it.isNotEmpty() }) { result, error ->
+      val moved = { seconds: Long -> sendEvent("onTranscribed", mapOf<String, Any>("seconds" to seconds.toDouble())) }
+      FileTranscription.start(context.applicationContext, File(path), language?.takeIf { it.isNotEmpty() }, moved) { result, error ->
         if (result != null) promise.resolve(result)
         else if (error == "denied") promise.reject("ERR_SPEECH_DENIED", "denied", null)
         else promise.reject("ERR_SPEECH", error ?: "unavailable", null)
       }
     }
+
+    // Ends it; `transcribe` fails with "cancelled".
+    Function("transcribeCancel") { FileTranscription.cancel() }
   }
 
   private fun onDeviceAvailable(): Boolean {

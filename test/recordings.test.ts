@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { load, phone, show, stubs } from "./screen";
+import { uploadCapture } from "../src/widgets/api";
 
 // The recorders of the voice note (screens/VoiceNote.tsx) and of quick
 // capture (screens/Capture.tsx), with a microphone that says what it did.
@@ -37,7 +38,13 @@ stubs["expo-audio"] = {
   useAudioRecorder: () => recorder,
 };
 let transcribed = async () => ({ text: "", words: [] });
-stubs["/modules/flowplan-speech/src"] = { onDeviceSpeechLanguage: async () => "en-GB", transcribeOnDevice: () => transcribed() };
+// How far into the recording Android's recognizer is; whether it was ended.
+const heard = { seconds: (_seconds: number) => {}, cancelled: 0 };
+stubs["/modules/flowplan-speech/src"] = {
+  onDeviceSpeechLanguage: async () => "en-GB",
+  transcribeOnDevice: (_uri: string, _language: string, onSeconds: (seconds: number) => void) => ((heard.seconds = onSeconds), transcribed()),
+  cancelTranscription: () => void heard.cancelled++,
+};
 stubs["expo-image-picker"] = {
   requestCameraPermissionsAsync: async () => ({ granted: camera.allowed }),
   launchCameraAsync: async () => ({ canceled: true }),
@@ -47,14 +54,37 @@ let connected: { server: string; token: string } | null = { server: "https://not
 stubs["/native/suite"] = { connection: () => connected, refreshSuite: async () => {}, timeZone: () => "Europe/Berlin" };
 let stopFromOutside: (() => void) | null = null;
 stubs["/native/activities"] = { onStopRecording: (stop: (() => void) | null) => void (stopFromOutside = stop), setRecording: () => {} };
-const kept: { key: string; target: { id: string; name: string }; title: string; file?: { uri: string }; failed?: { status: number; error: string } }[] = [];
+type Kept = { key: string; target: { id: string; name: string }; title: string; mode?: string; text?: string; file?: { uri: string; name: string; type: string }; failed?: { status: number; error: string } };
+const kept: Kept[] = [];
+const onWay = new Set<string>();
+let room = true;
+// How often it got to an end, with or without an answer.
+let ended = 0;
+let changed: (profile: string, items: Kept[], sent: { key: string }[]) => void = () => {};
+let moved: (profile: string, key: string, percent: number | null) => void = () => {};
 stubs["/native/capture-queue"] = {
   cachedTargets: () => ({ choices: [], fallback: null }),
   cacheTargets: () => {},
   captureQueue: {
-    add: async (_profile: string, item: (typeof kept)[number]) => !!kept.push(item),
+    add: async (_profile: string, item: Kept) => kept.some((each) => each.key === item.key) || !!kept.push(item),
+    // As src/capture-queue.ts: kept, sent, and gone once it arrived.
+    sendNow: async (_profile: string, item: Kept, isKept: () => void) => {
+      if (!room) return null;
+      kept.push(item);
+      onWay.add(item.key);
+      isKept();
+      const answer = await uploadCapture({ ...connected!, lang: "en" }, { targetId: item.target.id, type: "voice", file: item.file! }, undefined, item.key);
+      onWay.delete(item.key);
+      if (answer.ok) kept.splice(kept.indexOf(item), 1);
+      else if ("status" in answer && answer.status >= 400 && answer.status < 500) item.failed = { status: answer.status, error: answer.error };
+      changed("p1", [...kept], answer.ok ? [{ key: item.key }] : []);
+      ended++;
+      return answer;
+    },
+    behind: (items: Kept[]) => items.some((item) => !item.failed && !onWay.has(item.key)),
     items: async () => [...kept],
-    onChange: () => () => {},
+    onChange: (listener: typeof changed) => ((changed = listener), () => void (changed = () => {})),
+    onProgress: (listener: typeof moved) => ((moved = listener), () => {}),
     flush: async () => {},
   },
   dropKept: () => {},
@@ -67,12 +97,16 @@ const WIDGETS = { id: "1b6f1c1e-6a9e-4c8e-9a51-3f1d2b7c9e10", name: "Interviews"
 stubs["/store"] = { store: { profiles: () => ({ active: "p1", profiles: [] }), captureTarget: () => INBOX, setCaptureTarget: () => {}, customHeaders: () => [], captureTextOpen: () => false } };
 const saved: string[] = [];
 let upload: () => Promise<Response> = async () => Response.json({ ok: true, url: "/#page=1" });
+// A note's or task's Save, by its key.
+let actions: ((key: string) => Promise<Response>) | null = null;
+const noted: string[] = [];
 globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
   const { pathname } = new URL(String(url));
   if (init?.body instanceof FormData) {
     saved.push(String(init.body.get("targetId")));
     return upload();
   }
+  if (pathname.endsWith("/widgets/action") && actions) return actions((init!.headers as Record<string, string>)["Idempotency-Key"]);
   if (pathname.endsWith("/widgets/data")) return Response.json({ widgets: [{ id: "0", kind: "capture", ok: true, data: { target: WIDGETS } }] });
   return Response.json({ targets: [{ ...INBOX }] });
 }) as typeof fetch;
@@ -136,6 +170,41 @@ test("closing or discarding a recording asks first; not while it is handed over"
   await screen.settle();
   assert.equal(results.length, 1);
   assert.match(results[0], /Hello/);
+});
+
+test("turning a long recording into text takes long: how far it is, and the recording goes in without the text", async (t) => {
+  const now = Date.now;
+  t.after(() => void (Date.now = now));
+  const { screen, request, results } = voiceNote("note-4");
+  await screen.give({ request: { ...request, serverTranscription: true, summarize: true } });
+  Date.now = () => 1_000_000;
+  await screen.press("Start recording");
+  Date.now = () => 1_600_000;
+  await screen.press("Stop recording");
+  assert.equal(screen.button("Insert without text"), undefined);
+  (screen.elements().find((each) => each.props.accessibilityLabel === "Then summarise with AI")!.props.onValueChange as (on: boolean) => void)(true);
+  await screen.settle();
+  let fail = (_reason: Error) => {};
+  transcribed = () => new Promise((_resolve, reject) => (fail = reject));
+  await screen.press("Insert");
+  const bar = () => screen.elements().find((each) => (each.type as { name?: string }).name === "UploadBar")!.props;
+  assert.deepEqual([bar().percent, screen.texts().at(-1)], [null, "Turning into text …"]);
+  heard.seconds(150);
+  await screen.settle();
+  assert.deepEqual([bar().percent, bar().label], [25, "Turning into text …"]);
+  assert.deepEqual([heard.cancelled, results], [0, []]);
+  await screen.press("Insert without text");
+  // The phone stops working on it; the instance does not start instead.
+  fail(new Error("cancelled"));
+  await screen.settle();
+  assert.equal(heard.cancelled, 1);
+  assert.equal(results.length, 1);
+  assert.match(results[0], /"transcript":null,"text":false,"summarize":false/);
+  assert.match(results[0], /"status":"done"/);
+  // What the phone still says about it is not for the next note.
+  heard.seconds(300);
+  await screen.settle();
+  assert.deepEqual([bar().percent, screen.button("Insert without text"), phone.deleted], [null, undefined, ["file:///rec-1.m4a"]]);
 });
 
 test("discarded on closing: the recording stops, its file goes, the page hears it; without one nothing is asked", async () => {
@@ -265,8 +334,12 @@ test("quick capture: without an answer the memo waits on the device, also when i
     if (behindTheLock) stopFromOutside?.();
     // Something else is opened before the answer.
     else await screen.give({ request: { mode: "note" } });
-    // Sent once more with the same key, then into the queue.
-    for (let i = 0; i < 40 && !kept.length; i++) {
+    // Sent once more with the same key, then it waits there.
+    // On the device while it is on its way.
+    await screen.settle();
+    assert.deepEqual(kept.map((item) => item.file?.uri), ["file:///rec-1.m4a"]);
+    const before = ended;
+    for (let i = 0; i < 40 && ended === before; i++) {
       fail();
       await new Promise((resolve) => setTimeout(resolve, 50));
       await screen.settle();
@@ -282,8 +355,9 @@ test("quick capture: what became of a memo stopped behind the lock stands there 
     await screen.settle();
     await screen.give({ request: null });
     upload = answer;
+    const before = ended;
     stopFromOutside?.();
-    for (let i = 0; i < 40 && !kept.length && answer === offline; i++) {
+    for (let i = 0; i < 40 && ended === before; i++) {
       await new Promise((resolve) => setTimeout(resolve, 50));
       await screen.settle();
     }
@@ -322,9 +396,89 @@ test("quick capture: a memo stopped while signed out, or while another is on its
   assert.ok(screen.running());
   stopFromOutside?.();
   await screen.settle();
-  assert.deepEqual([saved, kept.map((item) => item.file?.uri)], [[INBOX.id], ["file:///rec-2.m4a"]]);
+  assert.deepEqual([saved, kept.map((item) => item.file?.uri)], [[INBOX.id], ["file:///rec-1.m4a", "file:///rec-2.m4a"]]);
   answer();
   await screen.settle();
+  assert.deepEqual(kept.map((item) => item.file?.uri), ["file:///rec-2.m4a"]);
+  upload = async () => Response.json({ ok: true, url: "/#page=1" });
+});
+
+test("quick capture: a memo on its way shows how far it is, and does not count as waiting", async () => {
+  const { screen, request } = capture();
+  await screen.settle();
+  const bars = () => screen.elements().filter((each) => (each.type as { name?: string }).name === "UploadBar").map((each) => each.props.percent);
+  let answer = (_response: Response) => {};
+  upload = () => new Promise((resolve) => (answer = resolve));
+  await screen.press("Stop recording");
+  assert.match(screen.texts().join(" | "), /Uploading …/);
+  assert.equal(screen.button("Send now"), undefined);
+  assert.deepEqual(bars(), []);
+  for (const percent of [0, 40]) {
+    moved("p1", kept[0].key, percent);
+    await screen.settle();
+    assert.deepEqual(bars(), [percent]);
+  }
+  // Behind the lock meanwhile: the same.
+  await screen.give({ request: null });
+  await screen.give({ request });
+  assert.match(screen.texts().join(" | "), /Uploading …/);
+  moved("p1", kept[0].key, 50);
+  await screen.settle();
+  assert.deepEqual([bars(), screen.button("Send now")], [[50], undefined]);
+  moved("p1", kept[0].key, null);
+  answer(Response.json({ ok: true, url: "/#page=1" }));
+  await screen.settle();
+  assert.deepEqual([bars(), kept], [[], []]);
+  assert.match(screen.texts().join(" | "), /✓ Saved to Inbox/);
+  // No room on the device for a copy: it goes as it is.
+  upload = async () => Response.json({ ok: true, url: "/#page=1" });
+  room = false;
+  saved.length = 0;
+  await screen.press("Start recording");
+  await screen.press("Stop recording");
+  room = true;
+  assert.deepEqual(saved, [INBOX.id]);
+  assert.match(screen.texts().join(" | "), /✓ Saved to Inbox/);
+});
+
+test("quick capture: while a memo is on its way the next capture can be saved, with its own message", async () => {
+  const { screen } = capture();
+  await screen.settle();
+  const bars = () => screen.elements().filter((each) => (each.type as { name?: string }).name === "UploadBar").map((each) => each.props.percent);
+  let arrive = () => {};
+  upload = () => new Promise((resolve) => (arrive = () => resolve(Response.json({ ok: true, url: "/#page=1" }))));
+  await screen.press("Stop recording");
+  assert.equal(screen.button("Start recording")?.busy, false);
+  await screen.give({ request: null });
+  await screen.give({ request: { mode: "note" } });
+  // On its way with those waiting now, no longer under the message.
+  moved("p1", kept[0].key, 30);
+  await screen.settle();
+  assert.doesNotMatch(screen.texts().join(" | "), /Uploading …/);
+  assert.ok(screen.button("Send now"));
+  assert.deepEqual(bars(), [30]);
+
+  // The note's answer is not there yet as the memo arrives.
+  let answer = () => {};
+  actions = (key) => new Promise((resolve) => (answer = () => (noted.push(key), resolve(Response.json({ error: "Not now." }, { status: 500 })))));
+  await screen.type("Title", "Call Anna");
+  await screen.press("Save");
+  assert.equal(screen.button("Save")?.busy, true);
+  arrive();
+  await screen.settle();
+  assert.deepEqual(kept, []);
+  assert.equal(screen.button("Save")?.busy, true);
+  assert.doesNotMatch(screen.texts().join(" | "), /Saved to/);
+  answer();
+  await screen.settle();
+  assert.match(screen.texts().join(" | "), /Not saved\. Not now\./);
+  // Once more with the key it had.
+  await screen.press("Save");
+  answer();
+  await screen.settle();
+  assert.equal(noted.length, 2);
+  assert.equal(noted[0], noted[1]);
+  actions = null;
   upload = async () => Response.json({ ok: true, url: "/#page=1" });
 });
 

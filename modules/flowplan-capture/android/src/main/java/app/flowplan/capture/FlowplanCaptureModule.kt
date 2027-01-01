@@ -35,6 +35,9 @@ class FlowplanCaptureModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FlowplanCapture")
 
+    // The pages are taken, their text comes next.
+    Events("onReading")
+
     // Google Play services are there and usable; the scanner module itself is downloaded by them
     // when it is first opened (a failure then rejects with ERR_SCANNER_UNAVAILABLE).
     Function("isScannerAvailable") {
@@ -88,6 +91,7 @@ class FlowplanCaptureModule : Module() {
           val pages: List<Uri> = if (payload.resultCode == Activity.RESULT_OK) DocumentScan.pages(payload.data) else emptyList()
           if (pages.isEmpty()) return@OnActivityResult promise.resolve(null)
           val title = pendingTitle
+          sendEvent("onReading", mapOf<String, Any>())
           // Recognising and writing happen off the main thread.
           Thread {
             try {

@@ -157,7 +157,7 @@ test("the page scripts are valid and stay on the instance", () => {
     assert.ok(script.includes(`location.origin !== ${JSON.stringify(server)}`));
     assert.equal(script.includes("font-size:max(16px"), platform === "ios");
   }
-  for (const script of [registerScript({ installationId: "x", pushToken: null }), unregisterScript("x"), downloadScript(`${server}/api/files/1?x="y"`)])
+  for (const script of [registerScript({ installationId: "x", pushToken: null }), unregisterScript("x"), downloadScript(`${server}/api/files/1?x="y"`, undefined, "file-1")])
     assert.doesNotThrow(() => new Function(script));
   assert.doesNotThrow(() => new Function(signOutScript()));
   // Apple Pencil: the page gets a "flowplan:pencil" event with the action.
