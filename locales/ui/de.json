@@ -402,6 +402,7 @@
   "captureDiscard": "Verwerfen",
   "captureDiscardAsk": "Diesen Eintrag verwerfen? Er ist noch nirgends gespeichert.",
   "captureWaitingDiscardAsk": "Diesen Eintrag verwerfen? Er wird dann nicht mehr gesendet.",
+  "captureSendingDiscardAsk": "Diesen Eintrag verwerfen? Er wird gerade gesendet und kann schon angekommen sein.",
   "captureDraft": "Dein Entwurf von zuletzt, noch nicht gespeichert.",
   "captureDraftDiscard": "Entwurf verwerfen",
   "captureDraftDiscardAsk": "Diesen Entwurf verwerfen? Er ist noch nicht gespeichert.",

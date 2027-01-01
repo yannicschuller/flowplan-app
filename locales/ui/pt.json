@@ -402,6 +402,7 @@
   "captureDiscard": "Descartar",
   "captureDiscardAsk": "Descartar esta entrada? Ainda não foi guardada em lado nenhum.",
   "captureWaitingDiscardAsk": "Descartar esta entrada? Já não será enviada.",
+  "captureSendingDiscardAsk": "Descartar esta entrada? Está a ser enviada agora e pode já ter chegado.",
   "captureDraft": "O seu último rascunho, ainda por guardar.",
   "captureDraftDiscard": "Descartar rascunho",
   "captureDraftDiscardAsk": "Descartar este rascunho? Ainda não foi guardado.",

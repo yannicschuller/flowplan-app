@@ -402,6 +402,7 @@
   "captureDiscard": "Discard",
   "captureDiscardAsk": "Discard this capture? It hasn’t been saved anywhere yet.",
   "captureWaitingDiscardAsk": "Discard this capture? It won’t be sent any more.",
+  "captureSendingDiscardAsk": "Discard this capture? It is being sent right now and may have arrived already.",
   "captureDraft": "Your last draft, not saved yet.",
   "captureDraftDiscard": "Discard draft",
   "captureDraftDiscardAsk": "Discard this draft? It hasn’t been saved yet.",

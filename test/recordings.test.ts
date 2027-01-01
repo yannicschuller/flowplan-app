@@ -539,7 +539,7 @@ test("quick capture: what waits is listed on request, and can be discarded one b
   const { screen } = capture({ mode: "note", record: false });
   await screen.settle();
   const waits = (key: string, over: object) => ({ key, at: 0, mode: "note", target: INBOX, title: "", text: "", ...over }) as unknown as Kept;
-  kept.push(waits("key-00000001", { title: "Call Ada" }), waits("key-00000002", { mode: "voice", target: WIDGETS, file: { uri: "file:///a.m4a", name: "a.m4a", type: "audio/m4a" } }));
+  kept.push(waits("key-00000001", { title: "Call Ada" }), waits("key-00000002", { at: Date.now() - 60_000, mode: "voice", target: WIDGETS, file: { uri: "file:///a.m4a", name: "a.m4a", type: "audio/m4a" } }));
   changed("p1", [...kept], []);
   await screen.settle();
   const head = () => screen.elements().find((each) => each.type === "Pressable" && String(each.props.accessibilityLabel).startsWith("Waiting on this device"))?.props;
@@ -549,7 +549,8 @@ test("quick capture: what waits is listed on request, and can be discarded one b
   (head()!.onPress as () => void)();
   await screen.settle();
   assert.deepEqual(discards().map((each) => each.accessibilityLabel), ["Discard: Call Ada", "Discard: Voice memo"]);
-  assert.ok(screen.texts().includes("Interviews"));
+  // A long name of the target does not cut off when it was.
+  assert.ok(screen.texts().some((text) => /. · Interviews$/.test(text)), screen.texts().join(" | "));
   discards()[0].onPress();
   assert.equal(screen.asked(), "Discard this capture? It won’t be sent any more.");
   await screen.answer("Cancel");
@@ -557,7 +558,11 @@ test("quick capture: what waits is listed on request, and can be discarded one b
   discards()[0].onPress();
   await screen.answer("Discard");
   assert.deepEqual(kept.map((item) => item.key), ["key-00000002"]);
+  // Its file is on its way: nobody can promise any more that it stays here.
+  moved("p1", "key-00000002", 100);
+  await screen.settle();
   discards()[0].onPress();
+  assert.equal(screen.asked(), "Discard this capture? It is being sent right now and may have arrived already.");
   await screen.answer("Discard");
   assert.equal(head(), undefined);
 });

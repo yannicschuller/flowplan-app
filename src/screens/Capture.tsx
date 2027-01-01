@@ -97,6 +97,7 @@ const notSent = ({ target, failed }: QueuedCapture) => {
 // What a capture on this device is called in the list.
 const nameOf = (item: QueuedCapture) =>
   item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : (item.mode === "import" && item.file?.name) || t("captureNewNote"));
+const saidIn = (item: QueuedCapture) => [nameOf(item), item.title.trim() && item.text.trim()].filter(Boolean).join("\n").slice(0, 200);
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
@@ -571,7 +572,9 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   };
 
   const discard = (item: QueuedCapture) =>
-    Alert.alert(t(item.failed ? "captureDiscardAsk" : "captureWaitingDiscardAsk"), nameOf(item).slice(0, 200), [
+    // With its text: two of the same name are told apart by it. One on its way
+    // may have arrived already, whatever the bar says.
+    Alert.alert(t(item.failed ? "captureDiscardAsk" : uploading?.key === item.key ? "captureSendingDiscardAsk" : "captureWaitingDiscardAsk"), saidIn(item), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("captureDiscard"),
@@ -943,7 +946,8 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
                               {nameOf(item)}
                             </Text>
                             <Text style={[styles.small, { color: p.muted, marginTop: 2 }]} numberOfLines={1}>
-                              {[item.target.name, item.at ? formatWhen(item.at, Date.now(), locale()) : ""].filter(Boolean).join(" · ")}
+                              {/* The time first: a long name of the target is cut off behind it. */}
+                              {[item.at ? formatWhen(item.at, Date.now(), locale()) : "", item.target.name].filter(Boolean).join(" · ")}
                             </Text>
                           </View>
                           <Button title={t("captureDiscard")} accessibilityLabel={`${t("captureDiscard")}: ${nameOf(item)}`} kind="danger" onPress={() => discard(item)} />

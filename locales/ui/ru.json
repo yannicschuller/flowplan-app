@@ -402,6 +402,7 @@
   "captureDiscard": "Удалить",
   "captureDiscardAsk": "Удалить эту запись? Она ещё нигде не сохранена.",
   "captureWaitingDiscardAsk": "Удалить эту запись? Она больше не будет отправлена.",
+  "captureSendingDiscardAsk": "Удалить эту запись? Она сейчас отправляется и, возможно, уже доставлена.",
   "captureDraft": "Ваш последний черновик, ещё не сохранён.",
   "captureDraftDiscard": "Удалить черновик",
   "captureDraftDiscardAsk": "Удалить этот черновик? Он ещё не сохранён.",
