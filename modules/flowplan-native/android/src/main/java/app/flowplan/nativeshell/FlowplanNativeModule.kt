@@ -36,7 +36,7 @@ import expo.modules.kotlin.records.Record
  *   stops the timer (TimerTileService, flowplan#1467);
  * - certificates the person trusted for a self-hosted instance (CertificatePins, PinnedWebViewClient);
  * - installing an update of the APK build in the app (AppUpdates);
- * - whether the on-screen keyboard is there (keyboardOpen, flowplan#1572).
+ * - whether the on-screen keyboard is there (keyboardHeight, flowplan#1572).
  *
  * "Share" from other apps, the app shortcuts and "Quick capture" are modules/flowplan-android's.
  */
@@ -83,16 +83,19 @@ class FlowplanNativeModule : Module() {
       PinnedWebViewClient.arm(root)
     }.runOnQueue(Queues.MAIN)
 
-    // Whether the on-screen keyboard is showing (flowplan#1572). React Native looks at it only when
-    // the window is laid out, so it can miss that it closed, or that it opened again behind the file
-    // picker: where that is not what the app knew, it is told to look again – its own state follows
-    // too, or it would not report the next keyboard of the same height.
-    AsyncFunction("keyboardOpen") { known: Boolean ->
+    // The on-screen keyboard's height in dp, measured as React Native does (ReactRootView), 0 without
+    // one (flowplan#1572). React Native looks at it only when the window is laid out, so it can miss
+    // that it closed, or that it opened again behind the file picker: where that is not what the app
+    // knew, it is told to look again – its own state follows too, or it would not report the next
+    // keyboard of the same height. Where React Native knew already it says nothing: the height does.
+    AsyncFunction("keyboardHeight") { known: Double ->
       val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction known
       val insets = ViewCompat.getRootWindowInsets(root) ?: return@AsyncFunction known
       val open = insets.isVisible(WindowInsetsCompat.Type.ime())
-      if (open != known) root.viewTreeObserver.dispatchOnGlobalLayout()
-      open
+      if (open != (known != 0.0)) root.viewTreeObserver.dispatchOnGlobalLayout()
+      if (!open) return@AsyncFunction 0.0
+      val covered = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom - insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+      (covered / root.resources.displayMetrics.density).toDouble()
     }.runOnQueue(Queues.MAIN)
 
     // A profile removed while another one is active (#651): the web view's cookies of its

@@ -116,7 +116,7 @@ Object.assign(stubs, {
     openAuthSessionAsync: async (url: string) => ((device.signIn = url), { type: "dismiss" }),
   },
   "react-native-safe-area-context": { useSafeAreaInsets: () => insets },
-  "/modules/flowplan-native/src": { addEdgeSwipeListener: listener, setEdgeSwipe: nothing, setEdgeSwipeHold: nothing, armWebViews: nothing, keyboardOpen: no },
+  "/modules/flowplan-native/src": { addEdgeSwipeListener: listener, setEdgeSwipe: nothing, setEdgeSwipeHold: nothing, armWebViews: nothing, keyboardHeight: async () => 0 },
   "/modules/flowplan-capture/src": { scannerAvailable: no, scannerModule: no },
   "/modules/flowplan-ink/src": { inkRecognitionAvailable: no, recognizeInk: nothing },
   "/modules/flowplan-ai/src": { deviceAiAvailability: nothing, deviceAiCancel: nothing, deviceAiGenerate: nothing, deviceAiLinked: no, deviceAiStream: nothing, DeviceAiError: Error },

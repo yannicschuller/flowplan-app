@@ -280,30 +280,14 @@ struct FPSShareView: View {
           FPSTargetRow(target: model.target, selected: false)
         }
         .disabled(model.targets.isEmpty)
-        // Where the targets are missing, not below everything else: there
-        // the keyboard was over it.
-        if model.targetsFailed {
-          Button {
-            field = nil
-            Task { await model.loadTargets() }
-          } label: {
-            HStack {
-              Text(FPSStrings.t("retry"))
-              Spacer()
-              if model.loadingTargets { ProgressView() }
-            }
-            .frame(minHeight: 44)
-          }
-          .disabled(model.loadingTargets)
-        }
       }
       if model.phase == .saving, let sent = model.sent {
         Section { ProgressView(value: sent) }
       }
-      if !model.message.isEmpty || !model.notice.isEmpty {
+      if !formMessage.isEmpty || !model.notice.isEmpty {
         Section {
-          if !model.message.isEmpty {
-            Text(model.message).foregroundStyle(.red)
+          if !formMessage.isEmpty {
+            Text(formMessage).foregroundStyle(.red)
           }
           if !model.notice.isEmpty {
             Text(model.notice).foregroundStyle(.secondary)
@@ -313,6 +297,40 @@ struct FPSShareView: View {
       }
     }
     .disabled(model.phase == .saving)
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if model.targetsFailed { retryBar }
+    }
+  }
+
+  /// Without the targets the bar says why, in place of the form.
+  private var formMessage: String { model.targetsFailed ? "" : model.message }
+
+  /// The targets are missing: why, and "Try again". At the sheet's lower edge,
+  /// which the keyboard and its suggestions push up: in the form they were
+  /// over it, with a picture between the fields and the target.
+  private var retryBar: some View {
+    HStack(spacing: 12) {
+      Text(model.message)
+        .font(.footnote)
+        .foregroundStyle(.red)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button {
+        field = nil
+        Task { await model.loadTargets() }
+      } label: {
+        if model.loadingTargets {
+          ProgressView()
+        } else {
+          Text(FPSStrings.t("retry")).fontWeight(.semibold)
+        }
+      }
+      .frame(minWidth: 44, minHeight: 44)
+      .layoutPriority(1)
+      .disabled(model.loadingTargets)
+    }
+    .padding(.horizontal, 20)
+    .padding(.vertical, 4)
+    .background(.bar)
   }
 }
 

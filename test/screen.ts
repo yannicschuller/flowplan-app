@@ -61,6 +61,7 @@ export const phone = {
   scheme: "light" as "light" | "dark",
   height: 844,
   keyboard: 0,
+  quiet: false,
   settingsOpened: 0,
   deleted: [] as string[],
   said: [] as string[],
@@ -81,11 +82,11 @@ export function goBack() {
   for (const heard of [...back.heard]) heard({ phase: "commit", progress: 1, edge: "left" });
   return true;
 }
-// The native side is asked: what the app did not know is told like above.
-const keyboardAsked = async (known: boolean) => {
-  const open = phone.keyboard > 0;
-  if (open !== known) phone.showKeyboard(phone.keyboard);
-  return open;
+// The native side is asked: what the app did not know is told like above,
+// unless React Native knew already (`quiet`).
+const keyboardAsked = async (known: number) => {
+  if (phone.keyboard > 0 !== known > 0 && !phone.quiet) phone.showKeyboard(phone.keyboard);
+  return phone.keyboard;
 };
 const frame = (height: number) => ({ height, width: 390, screenX: 0, screenY: phone.height - height });
 const keyboards = new Set<[string, (event: unknown) => void]>();
@@ -145,7 +146,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     setPredictiveBack: (taken: boolean) => void (back.taken = taken),
     setRightEdgeExclusion: () => {},
   },
-  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardOpen: keyboardAsked },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardHeight: keyboardAsked },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
 registerHooks({
