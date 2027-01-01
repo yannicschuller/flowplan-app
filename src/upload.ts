@@ -101,6 +101,8 @@ export async function uploadFile<T>(
     // Without a byte or an answer (requestLimit).
     timeoutMs: number;
     onProgress?: SentBytes;
+    // Ends it: the file is not wanted any more.
+    stop?: AbortSignal;
   },
   uploader: NativeUploader,
   pause = 500,
@@ -110,7 +112,7 @@ export async function uploadFile<T>(
   let result: UploadResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (input.idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const limit = requestLimit(input.timeoutMs);
+    const limit = requestLimit(input.timeoutMs, input.stop);
     try {
       const answer = await limit.within(
         uploader({ url: input.url, file: input.file, fields: input.fields, headers: { ...headers }, signal: limit.signal, onProgress: limit.report(input.onProgress) }),
@@ -134,7 +136,7 @@ export async function uploadFile<T>(
     } finally {
       limit.clear();
     }
-    if (!retryable(result.status, body) || attempt > 0) break;
+    if (!retryable(result.status, body) || attempt > 0 || input.stop?.aborted) break;
     await new Promise((resolve) => setTimeout(resolve, pause));
   }
   return result;

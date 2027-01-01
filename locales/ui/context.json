@@ -48,6 +48,7 @@
   "captureElsewhere": "Button under a refused capture: choose another page or database (“Save to”) and send it again.",
   "captureDiscard": "Button under a refused capture: delete it from the phone (it was never saved in Flowplan).",
   "captureDiscardAsk": "Confirmation before captureDiscard.",
+  "captureWaitingDiscardAsk": "Confirmation before captureDiscard under a capture that still waits on the phone to be sent (captureWaiting).",
   "captureDraft": "Capture sheet: at the top when it opens with what was typed last time and not saved.",
   "captureDraftDiscard": "Capture sheet: button under Save that empties the form and deletes its draft.",
   "captureDraftDiscardAsk": "Confirmation before captureDraftDiscard; the button that confirms is captureDiscard.",

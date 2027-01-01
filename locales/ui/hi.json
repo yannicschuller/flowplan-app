@@ -401,6 +401,7 @@
   "captureElsewhere": "कहीं और सेव करें",
   "captureDiscard": "हटा दें",
   "captureDiscardAsk": "यह कैप्चर हटा दें? यह अभी कहीं सेव नहीं हुआ है।",
+  "captureWaitingDiscardAsk": "यह कैप्चर हटा दें? फिर इसे नहीं भेजा जाएगा।",
   "captureDraft": "आपका पिछला ड्राफ़्ट, अभी सेव नहीं हुआ है।",
   "captureDraftDiscard": "ड्राफ़्ट हटा दें",
   "captureDraftDiscardAsk": "यह ड्राफ़्ट हटा दें? यह अभी सेव नहीं हुआ है।",

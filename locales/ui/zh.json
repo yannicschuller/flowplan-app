@@ -401,6 +401,7 @@
   "captureElsewhere": "保存到其他位置",
   "captureDiscard": "放弃",
   "captureDiscardAsk": "放弃这条记录？它尚未保存到任何地方。",
+  "captureWaitingDiscardAsk": "放弃这条记录？之后将不再发送。",
   "captureDraft": "你上次的草稿，尚未保存。",
   "captureDraftDiscard": "放弃草稿",
   "captureDraftDiscardAsk": "放弃这份草稿？它尚未保存。",

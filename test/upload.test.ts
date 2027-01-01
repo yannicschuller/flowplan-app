@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanDetail, detailOf, errorDetail, platformUploader, uploadFile, type NativeUploadRequest } from "../src/upload";
 import { uploadCapture, widgetAction, widgetOptions } from "../src/widgets/api";
-import { captureTargets, saveScan } from "../src/capture";
+import { captureTargets, saveImport, saveScan } from "../src/capture";
 import { saveShare } from "../src/android/share";
 import { strings } from "../src/i18n";
 
@@ -39,6 +39,19 @@ test("the file, its fields and the headers go to the uploader", async () => {
   assert.deepEqual(calls[0].fields, { targetId: "p", place: "append" });
   assert.deepEqual(calls[0].headers, { Authorization: "Bearer fpd_secret123", Accept: "application/json", "Idempotency-Key": "key-1" });
   assert.ok(calls[0].signal && !calls[0].signal.aborted);
+});
+
+test("not wanted any more: the upload ends at once and does not go again", async () => {
+  const stop = new AbortController();
+  const signals: AbortSignal[] = [];
+  const upload = uploadFile({ ...base, idempotencyKey: "k", stop: stop.signal }, ({ signal }) => (signals.push(signal!), new Promise(() => {})), 0);
+  stop.abort();
+  assert.equal((await upload).ok, false);
+  assert.deepEqual(signals.map((signal) => signal.aborted), [true]);
+  // Through fetch (iOS) as well, and before it began.
+  const sent: unknown[] = [];
+  const through = await saveImport({ server: base.server, token: base.token, lang: "en" }, { targetId: "p", file: FILE }, async () => (sent.push(1), new Promise<never>(() => {})), "k", null, undefined, stop.signal);
+  assert.deepEqual([through.ok, sent.length], [false, 1]);
 });
 
 test("with a key: no answer or a gateway error goes once more with the same key; refusals do not", async () => {

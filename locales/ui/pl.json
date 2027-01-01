@@ -401,6 +401,7 @@
   "captureElsewhere": "Zapisz gdzie indziej",
   "captureDiscard": "Odrzuć",
   "captureDiscardAsk": "Odrzucić ten wpis? Nie jest jeszcze nigdzie zapisany.",
+  "captureWaitingDiscardAsk": "Odrzucić ten wpis? Nie zostanie już wysłany.",
   "captureDraft": "Twój ostatni szkic, jeszcze niezapisany.",
   "captureDraftDiscard": "Odrzuć szkic",
   "captureDraftDiscardAsk": "Odrzucić ten szkic? Nie jest jeszcze zapisany.",

@@ -401,6 +401,7 @@
   "captureElsewhere": "Salvar em outro lugar",
   "captureDiscard": "Descartar",
   "captureDiscardAsk": "Descartar esta entrada? Ela ainda não foi salva em nenhum lugar.",
+  "captureWaitingDiscardAsk": "Descartar esta entrada? Ela não será mais enviada.",
   "captureDraft": "Seu último rascunho, ainda não salvo.",
   "captureDraftDiscard": "Descartar rascunho",
   "captureDraftDiscardAsk": "Descartar este rascunho? Ele ainda não foi salvo.",

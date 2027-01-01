@@ -401,6 +401,7 @@
   "captureElsewhere": "Guardar en otro sitio",
   "captureDiscard": "Descartar",
   "captureDiscardAsk": "¿Descartar esta captura? Todavía no se ha guardado en ningún sitio.",
+  "captureWaitingDiscardAsk": "¿Descartar esta captura? Ya no se enviará.",
   "captureDraft": "Tu último borrador, aún sin guardar.",
   "captureDraftDiscard": "Descartar borrador",
   "captureDraftDiscardAsk": "¿Descartar este borrador? Todavía no se ha guardado.",

@@ -61,6 +61,7 @@ import { Button, ListNote, SheetBody, styles, UploadBar, useAnnounced, useOpened
 import { modalAnimation } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
+import { formatWhen } from "../admin";
 import { captureEntries, captureTargets, entrySearch, matchingTargets, MAX_TARGETS, NO_ENTRIES, searchSettled, targetChoices, targetMatches, withoutTarget, type CaptureEntry, type CaptureTarget, type FoundEntries } from "../capture";
 import { captureKind, captureParse, draftChips, dueSwitch, PARSE_DELAY, parserMissing, sameTarget, settledTarget, shorthandApplies, type CaptureDraft, type DueSwitch } from "../capture-draft";
 import { LOW_WINDOW } from "../safe-areas";
@@ -93,6 +94,9 @@ const notSent = ({ target, failed }: QueuedCapture) => {
   const error = failed?.error || t("widgetServerError", { status: failed?.status ?? 0 });
   return target.name ? t("captureNotSent", { target: target.name, error }) : t("captureFailed", { error });
 };
+// What a capture on this device is called in the list.
+const nameOf = (item: QueuedCapture) =>
+  item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : (item.mode === "import" && item.file?.name) || t("captureNewNote"));
 // Under "Saved to …": the properties that were not taken.
 const withSkipped = (text: string, names: string[]) => (names.length ? `${text}\n${t("captureSkipped", { names: names.join(", ") })}` : text);
 
@@ -179,6 +183,8 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const queued = useRef<{ key: string; name: string } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // Whether the captures waiting are listed, each with "Discard".
+  const [listed, setListed] = useState(false);
   // The file on its way and how far it is, and the one this sheet sends
   // itself: as long as its message is about it. With the next capture, or
   // opened anew, it stands with those waiting.
@@ -260,6 +266,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     setChoosing(false);
     chose.current = false;
     setMoving(null);
+    setListed(false);
     const same = going ? form.current.target : null;
     const remembered = kept?.target ?? same ?? (request.target ? null : store.captureTarget());
     setTarget(remembered);
@@ -564,9 +571,22 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   };
 
   const discard = (item: QueuedCapture) =>
-    Alert.alert(t("captureDiscardAsk"), item.title.trim() || undefined, [
+    Alert.alert(t(item.failed ? "captureDiscardAsk" : "captureWaitingDiscardAsk"), nameOf(item).slice(0, 200), [
       { text: t("cancel"), style: "cancel" },
-      { text: t("captureDiscard"), style: "destructive", onPress: () => void (profile && captureQueue.discard(profile, item.key)) },
+      {
+        text: t("captureDiscard"),
+        style: "destructive",
+        onPress: () => {
+          if (!profile) return;
+          // The message says that this one will be sent.
+          if (queued.current?.key === item.key) {
+            queued.current = null;
+            setGood(false);
+            setMessage("");
+          }
+          void captureQueue.discard(profile, item.key);
+        },
+      },
     ]);
 
   const save = async () => {
@@ -909,16 +929,33 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
               {waiting.length ? (
                 <View style={{ marginTop: 24 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <Text style={[styles.small, { color: p.muted, flex: 1 }]}>{t("captureWaiting", { n: waiting.length })}</Text>
+                    <Pressable onPress={() => setListed((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: listed }} accessibilityLabel={t("captureWaiting", { n: waiting.length })} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+                      <Text style={[styles.small, { color: p.brand }]}>{`${t("captureWaiting", { n: waiting.length })}${listed ? " ▴" : " ▾"}`}</Text>
+                    </Pressable>
                     <Button title={t("captureSendNow")} kind="secondary" busy={sending} onPress={() => void sendNow()} />
                   </View>
                   {uploading && uploading.key !== direct ? <UploadBar percent={uploading.percent} /> : null}
+                  {listed
+                    ? waiting.map((item) => (
+                        <View key={item.key} style={{ marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: p.card, flexDirection: "row", alignItems: "center", gap: 12 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.text, { color: p.text }]} numberOfLines={2}>
+                              {nameOf(item)}
+                            </Text>
+                            <Text style={[styles.small, { color: p.muted, marginTop: 2 }]} numberOfLines={1}>
+                              {[item.target.name, item.at ? formatWhen(item.at, Date.now(), locale()) : ""].filter(Boolean).join(" · ")}
+                            </Text>
+                          </View>
+                          <Button title={t("captureDiscard")} accessibilityLabel={`${t("captureDiscard")}: ${nameOf(item)}`} kind="danger" onPress={() => discard(item)} />
+                        </View>
+                      ))
+                    : null}
                 </View>
               ) : null}
               {failed.map((item) => (
                 <View key={item.key} style={{ marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: p.card }}>
                   <Text style={[styles.text, { color: p.text }]} numberOfLines={2}>
-                    {item.title.trim() || item.text.trim() || (item.mode === "voice" ? t("captureVoice") : item.mode === "photo" ? t("capturePhoto") : t("captureNewNote"))}
+                    {nameOf(item)}
                   </Text>
                   <Text style={[styles.small, { color: p.muted, marginTop: 4 }]}>
                     {notSent(item)}

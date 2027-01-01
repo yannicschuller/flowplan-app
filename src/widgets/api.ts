@@ -40,16 +40,17 @@ export function postFile<T>(
   idempotencyKey: string,
   uploader: NativeUploader | null,
   onProgress?: SentBytes,
+  stop?: AbortSignal,
 ): Promise<ApiResult<T>> {
   if (uploader)
     return uploadFile<T>(
-      { url: apiUrl(connection, "/api/mobile/widgets/action"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress },
+      { url: apiUrl(connection, "/api/mobile/widgets/action"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress, stop },
       uploader,
     );
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-  return call<T>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey, onProgress }, fetcher);
+  return call<T>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey, onProgress, stop }, fetcher);
 }
 
 // `idempotencyKey`: the action's key (src/idempotency.ts). With one, a
@@ -58,10 +59,10 @@ export function postFile<T>(
 export async function call<T>(
   connection: Connection,
   path: string,
-  init: { method?: string; body?: string | FormData; idempotencyKey?: string; onProgress?: SentBytes },
+  init: { method?: string; body?: string | FormData; idempotencyKey?: string; onProgress?: SentBytes; stop?: AbortSignal },
   fetcher: Fetch,
 ): Promise<ApiResult<T>> {
-  const { idempotencyKey, onProgress, ...request } = init;
+  const { idempotencyKey, onProgress, stop, ...request } = init;
   const files = isForm(request.body);
   const ms = files ? UPLOAD_LIMIT : TIMEOUT;
   const headers: Record<string, string> = { Authorization: `Bearer ${connection.token}`, Accept: "application/json" };
@@ -71,7 +72,7 @@ export async function call<T>(
   let result: ApiResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const limit = requestLimit(ms);
+    const limit = requestLimit(ms, stop);
     try {
       const response = await limit.within(fetcher(url, { ...request, headers, signal: limit.signal, ...(files ? { onProgress: limit.report(onProgress) } : {}) }));
       if (response.status === 401) return { ok: false, signedOut: true };
@@ -88,7 +89,7 @@ export async function call<T>(
     } finally {
       limit.clear();
     }
-    if (!retryable("status" in result ? result.status : 401, body) || attempt > 0) break;
+    if (!retryable("status" in result ? result.status : 401, body) || attempt > 0 || stop?.aborted) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return result;
@@ -262,9 +263,10 @@ export function uploadCapture(
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
   onProgress?: SentBytes,
+  stop?: AbortSignal,
 ) {
   const fields: Record<string, string> = { action: "capture.upload", targetId: input.targetId, type: input.type, transcribe: input.type === "voice" ? "1" : "0" };
   if (input.rowId) fields.rowId = input.rowId;
   if (input.title) fields.title = input.title;
-  return postFile<{ url?: string; transcribed?: boolean | null; text?: string }>(connection, fields, input.file, fetcher, idempotencyKey, uploader, onProgress);
+  return postFile<{ url?: string; transcribed?: boolean | null; text?: string }>(connection, fields, input.file, fetcher, idempotencyKey, uploader, onProgress, stop);
 }

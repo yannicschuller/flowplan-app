@@ -401,6 +401,7 @@
   "captureElsewhere": "儲存到其他位置",
   "captureDiscard": "放棄",
   "captureDiscardAsk": "放棄這條記錄？它尚未儲存到任何地方。",
+  "captureWaitingDiscardAsk": "放棄這條記錄？之後將不再傳送。",
   "captureDraft": "你上次的草稿，尚未儲存。",
   "captureDraftDiscard": "放棄草稿",
   "captureDraftDiscardAsk": "放棄這份草稿？它尚未儲存。",

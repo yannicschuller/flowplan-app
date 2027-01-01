@@ -93,16 +93,16 @@ export const captureQueue = new CaptureQueue(
       if (copy.exists) copy.delete();
     },
   },
-  (profile, item, onProgress) =>
+  (profile, item, onProgress, stop) =>
     withCurrentToken(
       () => connectionFor(profile),
       async (target) => {
-        if (!item.file) return sendCapture(target, item, onProgress);
+        if (!item.file) return sendCapture(target, item);
         const copy = copyOf(profile, item.file);
         // Its copy is gone (the app ended at the wrong moment once): the others
         // do not wait for it.
         if (!copy.exists) return { ok: false, status: 0, error: "", begun: true };
-        return sendCapture(target, { ...item, file: { ...item.file, uri: copy.uri } }, onProgress);
+        return sendCapture(target, { ...item, file: { ...item.file, uri: copy.uri } }, onProgress, stop);
       },
     ),
 );

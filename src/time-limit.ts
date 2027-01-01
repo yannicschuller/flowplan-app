@@ -26,8 +26,9 @@ export const percentOf = (sent: number, total: number) => (total > 0 ? Math.min(
 // whenever bytes of its body went out (`report`) – a large file on a slow line
 // goes through, a line gone silent ends. The end reaches the request as an
 // abort, and whoever waits for it `within` the limit also where the network
-// stack does not listen to the signal. `clear` once there is an answer.
-export function requestLimit(ms: number) {
+// stack does not listen to the signal. `stop` ends it the same way before its
+// time: what it sends is not wanted any more. `clear` once there is an answer.
+export function requestLimit(ms: number, stop?: AbortSignal) {
   const controller = new AbortController();
   let bytes = 0;
   let passed = false;
@@ -43,6 +44,13 @@ export function requestLimit(ms: number) {
     }, ms);
   };
   start();
+  const stopped = () => {
+    clearTimeout(timer);
+    controller.abort();
+    end(new Error("stopped"));
+  };
+  if (stop?.aborted) stopped();
+  else stop?.addEventListener("abort", stopped);
   return {
     signal: controller.signal,
     within: <T>(answer: Promise<T>): Promise<T> => Promise.race([answer, over]),
@@ -50,7 +58,7 @@ export function requestLimit(ms: number) {
     report:
       (then?: SentBytes): SentBytes =>
       (sent, total) => {
-        if (passed) return;
+        if (passed || stop?.aborted) return;
         if (sent > bytes) {
           bytes = sent;
           clearTimeout(timer);
@@ -58,7 +66,10 @@ export function requestLimit(ms: number) {
         }
         then?.(sent, total);
       },
-    clear: () => clearTimeout(timer),
+    clear: () => {
+      clearTimeout(timer);
+      stop?.removeEventListener("abort", stopped);
+    },
     // Whether it ended the request, and whether bytes had gone out by then.
     get passed() {
       return passed;

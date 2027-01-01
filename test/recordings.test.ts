@@ -86,6 +86,10 @@ stubs["/native/capture-queue"] = {
     onChange: (listener: typeof changed) => ((changed = listener), () => void (changed = () => {})),
     onProgress: (listener: typeof moved) => ((moved = listener), () => {}),
     flush: async () => {},
+    discard: async (_profile: string, key: string) => {
+      kept.splice(0, kept.length, ...kept.filter((item) => item.key !== key));
+      changed("p1", [...kept], []);
+    },
   },
   dropKept: () => {},
   keepCapture: () => {},
@@ -529,4 +533,54 @@ test("Android: after a try that failed, recording starts once the microphone is 
     assert.ok(screen.running(), screen.texts().join(" | "));
     await screen.press("Stop recording");
   }
+});
+
+test("quick capture: what waits is listed on request, and can be discarded one by one", async () => {
+  const { screen } = capture({ mode: "note", record: false });
+  await screen.settle();
+  const waits = (key: string, over: object) => ({ key, at: 0, mode: "note", target: INBOX, title: "", text: "", ...over }) as unknown as Kept;
+  kept.push(waits("key-00000001", { title: "Call Ada" }), waits("key-00000002", { mode: "voice", target: WIDGETS, file: { uri: "file:///a.m4a", name: "a.m4a", type: "audio/m4a" } }));
+  changed("p1", [...kept], []);
+  await screen.settle();
+  const head = () => screen.elements().find((each) => each.type === "Pressable" && String(each.props.accessibilityLabel).startsWith("Waiting on this device"))?.props;
+  const discards = () => screen.elements().filter((each) => String(each.props.accessibilityLabel).startsWith("Discard: ")).map((each) => each.props as { accessibilityLabel: string; onPress: () => void });
+  assert.equal(head()!.accessibilityLabel, "Waiting on this device: 2");
+  assert.deepEqual([head()!.accessibilityState, discards().length], [{ expanded: false }, 0]);
+  (head()!.onPress as () => void)();
+  await screen.settle();
+  assert.deepEqual(discards().map((each) => each.accessibilityLabel), ["Discard: Call Ada", "Discard: Voice memo"]);
+  assert.ok(screen.texts().includes("Interviews"));
+  discards()[0].onPress();
+  assert.equal(screen.asked(), "Discard this capture? It won’t be sent any more.");
+  await screen.answer("Cancel");
+  assert.equal(kept.length, 2);
+  discards()[0].onPress();
+  await screen.answer("Discard");
+  assert.deepEqual(kept.map((item) => item.key), ["key-00000002"]);
+  discards()[0].onPress();
+  await screen.answer("Discard");
+  assert.equal(head(), undefined);
+});
+
+test("quick capture: the note just kept here is discarded, and nothing says that it will be sent", async () => {
+  actions = () => Promise.reject(new TypeError("Network request failed"));
+  const { screen } = capture({ mode: "note", record: false });
+  await screen.settle();
+  await screen.type("Title", "Call Ada");
+  const said = () => screen.texts().join(" | ");
+  await screen.press("Save");
+  for (let i = 0; i < 40 && !kept.length; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await screen.settle();
+  }
+  changed("p1", [...kept], []);
+  await screen.settle();
+  assert.match(said(), /Saved on this device/);
+  (screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Waiting on this device"))!.props.onPress as () => void)();
+  await screen.settle();
+  (screen.elements().find((each) => each.props.accessibilityLabel === "Discard: Call Ada")!.props.onPress as () => void)();
+  await screen.answer("Discard");
+  assert.doesNotMatch(said(), /Saved/);
+  assert.deepEqual(kept, []);
+  actions = null;
 });
