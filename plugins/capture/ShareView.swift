@@ -19,6 +19,9 @@ final class FPSShareModel: ObservableObject {
   @Published var files: [FPSFile] = []
   @Published var targets: [FPSTarget] = []
   @Published var target: FPSTarget?
+  // The instance did not say where to: nothing can be saved until it does.
+  @Published var targetsFailed = false
+  @Published var loadingTargets = false
   // Below the form: VoiceOver says them as they appear.
   @Published var message = "" { didSet { announce(message) } }
   @Published var notice = "" { didSet { announce(notice) } }
@@ -54,29 +57,42 @@ final class FPSShareModel: ObservableObject {
     files = content.files
     folder = content.folder
     if content.skipped > 0 { notice = FPSStrings.t("skipped") }
+    await loadTargets()
+  }
+
+  /// Where to, as the sheet opens; without an answer again with "Try again".
+  /// What was typed meanwhile stays.
+  func loadTargets() async {
+    guard let session = session, !loadingTargets else { return }
+    loadingTargets = true
+    message = ""
+    defer { loadingTargets = false }
     do {
       let answer: FPSTargets = try await FPSAPI.targets(session: session)
       // Spaces take files only (a page per file).
-      targets = files.isEmpty ? answer.targets.filter { $0.kind != "space" } : answer.targets
+      var found: [FPSTarget] = files.isEmpty ? answer.targets.filter { $0.kind != "space" } : answer.targets
       // Chat conversations (flowplan#955), with the share token.
-      targets += await FPSAPI.conversations(session: session)
+      found += await FPSAPI.conversations(session: session)
+      targets = found
       maxFiles = answer.maxFiles
       maxUploadMb = answer.maxUploadMb
       // The last target of this profile, else the inbox, else the first.
       let last: String? = FPSShared.defaults?.string(forKey: "flowplan.share.lastTarget." + session.profile)
       let remembered: FPSTarget? = targets.first { last != nil && ($0.inbox ? "inbox" : $0.id) == last }
       target = remembered ?? targets.first
-      if content.isEmpty {
+      if text.isEmpty && link.isEmpty && files.isEmpty {
         message = FPSStrings.t("nothing")
       } else if targets.isEmpty {
         message = FPSStrings.t("noTargets")
       }
+      targetsFailed = false
       phase = .ready
     } catch {
       show(error)
       if case FPSError.signedOut = error {
         phase = .signedOut
       } else {
+        targetsFailed = true
         phase = .ready
       }
     }
@@ -273,6 +289,21 @@ struct FPSShareView: View {
           }
         }
         .font(.footnote)
+      }
+      if model.targetsFailed {
+        Section {
+          Button {
+            Task { await model.loadTargets() }
+          } label: {
+            HStack {
+              Text(FPSStrings.t("retry"))
+              Spacer()
+              if model.loadingTargets { ProgressView() }
+            }
+            .frame(minHeight: 44)
+          }
+          .disabled(model.loadingTargets)
+        }
       }
     }
     .disabled(model.phase == .saving)

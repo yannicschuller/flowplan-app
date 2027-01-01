@@ -18,6 +18,7 @@
   "failed": "Nicht gespeichert: {error}",
   "signIn": "Öffne Flowplan und melde dich an, dann kannst du hierher teilen.",
   "offline": "Flowplan ist gerade nicht erreichbar.",
+  "retry": "Erneut versuchen",
   "nothing": "Hier gibt es nichts zu speichern.",
   "noTargets": "Kein Ziel: Lege in Flowplan eine Seite oder Datenbank an.",
   "skipped": "Einige Dateien wurden ausgelassen: nur Bilder und PDFs.",

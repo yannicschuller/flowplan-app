@@ -18,6 +18,7 @@
   "failed": "Non enregistré : {error}",
   "signIn": "Ouvrez Flowplan et connectez-vous pour pouvoir partager ici.",
   "offline": "Flowplan est injoignable pour le moment.",
+  "retry": "Réessayer",
   "nothing": "Il n’y a rien à enregistrer ici.",
   "noTargets": "Aucune destination : créez une page ou une base de données dans Flowplan.",
   "skipped": "Certains fichiers ont été ignorés : seulement des images et des PDF.",

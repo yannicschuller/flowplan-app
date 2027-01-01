@@ -18,6 +18,7 @@
   "failed": "Nie zapisano: {error}",
   "signIn": "Otwórz Flowplan i zaloguj się, a potem możesz udostępniać tutaj.",
   "offline": "Flowplan jest w tej chwili niedostępny.",
+  "retry": "Spróbuj ponownie",
   "nothing": "Nie ma tu nic do zapisania.",
   "noTargets": "Nie ma gdzie zapisać: utwórz stronę lub bazę danych w Flowplan.",
   "skipped": "Niektóre pliki pominięto: tylko obrazy i PDF.",

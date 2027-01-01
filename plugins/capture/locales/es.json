@@ -18,6 +18,7 @@
   "failed": "No se ha guardado: {error}",
   "signIn": "Abre Flowplan e inicia sesión; después podrás compartir aquí.",
   "offline": "No se puede acceder a Flowplan en este momento.",
+  "retry": "Reintentar",
   "nothing": "Aquí no hay nada que guardar.",
   "noTargets": "No hay dónde guardar: crea una página o base de datos en Flowplan.",
   "skipped": "Se han omitido algunos archivos: solo imágenes y PDF.",

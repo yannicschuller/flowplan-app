@@ -208,6 +208,17 @@ test("the share extension never holds a file in memory: copied, shrunk from disk
   assert.match(view, /removeItem\(at: folder\) \}\n    done\(saved\)/);
 });
 
+test("the share extension asks again where to save when the instance did not answer", () => {
+  const view = readFileSync(join(root, "plugins/capture/ShareView.swift"), "utf8");
+  const load = view.slice(view.indexOf("func loadTargets()"), view.indexOf("var canSave"));
+  assert.match(load, /catch \{\s+show\(error\)[\s\S]*targetsFailed = true\s+phase = \.ready/);
+  // The sheet stays as it is meanwhile, with what was typed.
+  assert.doesNotMatch(load, /phase = \.loading|\b(title|text|link|files) = /);
+  assert.match(view, /if model\.targetsFailed \{[\s\S]{0,120}await model\.loadTargets\(\)[\s\S]{0,120}FPSStrings\.t\("retry"\)[\s\S]{0,200}minHeight: 44/);
+  // Like the app's own button.
+  LANGS.forEach((lang, index) => assert.equal(strings.retry[index], (appStrings as Record<string, Record<string, string>>)[lang].retry, lang));
+});
+
 test("targets: the inbox first, protected pages left out, searchable", () => {
   const choices = targetChoices({
     inbox: { id: "a", name: "Inbox", kind: "database" },
