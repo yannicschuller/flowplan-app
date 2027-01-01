@@ -17,7 +17,9 @@ export function useProfilesRead(): number | null {
   const [profiles, setProfiles] = useSharedState<ProfileState>("profiles", () => store.profiles());
   const shown = useRef(profiles);
   shown.current = profiles;
-  const [read, setRead] = useState(() => store.profilesRead());
+  // Also when the windows still have the empty list of an earlier start: the
+  // app was closed meanwhile, its process was not.
+  const [read, setRead] = useState(() => store.profilesRead() && profiles === store.profiles());
   const [start, setStart] = useState<number | null>(read ? 0 : null);
   useEffect(() => {
     if (read) return;

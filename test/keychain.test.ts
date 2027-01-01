@@ -46,13 +46,14 @@ function start() {
   const { store } = load("../src/store") as Store;
   const { useSharedState } = load("../src/windows") as typeof import("../src/windows");
   const { useProfilesRead, READ_AGAIN_MS: waits } = load("../src/native/profiles-read") as typeof import("../src/native/profiles-read");
-  const app = show(() => ({ type: "start", props: { run: useProfilesRead(), shared: useSharedState("profiles", store.profiles) } }), {});
+  const open = () => show(() => ({ type: "start", props: { run: useProfilesRead(), shared: useSharedState("profiles", store.profiles) } }), {});
+  const app = open();
   // As App.tsx saves them: in the keychain and for every window.
   const save = (next: ProfileState) => {
     store.setProfiles(next);
     (app.find("start").shared as [ProfileState, (next: ProfileState) => void])[1](next);
   };
-  return { store, waits, app, save };
+  return { store, waits, app, save, open };
 }
 const run = (app: ReturnType<typeof start>["app"]) => app.find("start").run;
 
@@ -104,6 +105,23 @@ test("never readable: the app starts without the list after some seconds, and an
   await app.settle();
   assert.equal(run(app), 1);
   assert.deepEqual(store.profiles().profiles, [profile]);
+});
+
+test("closed without the list and opened again in the same process: the profiles are there", async () => {
+  chain.locked = true;
+  const { app, store, waits, open } = start();
+  for (const wait of waits) {
+    mock.timers.tick(wait);
+    await app.settle();
+  }
+  assert.equal(run(app), 0);
+  chain.locked = false;
+  const again = open();
+  await again.settle();
+  assert.equal(run(again), 0);
+  assert.deepEqual((again.find("start").shared as [ProfileState])[0].profiles, [profile]);
+  assert.equal(store.server(), profile.server);
+  assert.equal(chain.items.get(PROFILES_KEY), stored);
 });
 
 test("an instance added without the list is kept, and nothing starts anew for it", async () => {
