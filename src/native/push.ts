@@ -190,6 +190,7 @@ export const leavePush = (profileId: string) => leaveRelay(profileId, deps);
 // At start: keys of profiles that are no longer active (left while the app
 // was killed, removed) go.
 export function cleanUpPushKeys() {
+  if (!store.profilesRead()) return;
   const active = store.profiles().active;
   keepDeviceKeys(active ? [active] : []);
 }

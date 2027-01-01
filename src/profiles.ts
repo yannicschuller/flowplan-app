@@ -185,7 +185,9 @@ type Read = (key: string) => string | null;
 type Write = (key: string, value: string | null) => void;
 
 // The profiles, after moving a single address of an older version into the
-// first profile (once; its old keys are removed).
+// first profile (once; its old keys are removed). `read` throws when the
+// keychain cannot be read now: that is not "no profiles", and it reaches the
+// caller before anything is written. An empty list is never written here.
 export function loadProfiles(read: Read, write: Write): ProfileState {
   const saved = parseProfiles(read(PROFILES_KEY));
   if (saved) return saved;
@@ -196,7 +198,7 @@ export function loadProfiles(read: Read, write: Write): ProfileState {
       const value = read(LEGACY_KEYS[key]);
       if (value !== null) write(profileKey("main", key), value);
     }
-  write(PROFILES_KEY, serializeProfiles(state));
+  if (server) write(PROFILES_KEY, serializeProfiles(state));
   for (const key of Object.values(LEGACY_KEYS)) if (read(key) !== null) write(key, null);
   return state;
 }

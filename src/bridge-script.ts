@@ -24,8 +24,8 @@
 //   captions, the page's voice notes and meeting recordings from the page's
 //   own microphone), answering with the event "flowplan:speech"; and it opens the app's profiles (openProfiles: switch
 //   to or add another instance, or – for a profile never signed in – change
-//   its address; the sign-in pages' "Other server?", #69), with the page's
-//   path to come back to, and the app's own sheet of the profiles
+//   its address; the sign-in pages' "Other server?", #69), and the app's own
+//   sheet of the profiles
 //   (openProfileSwitcher: "Instanz wechseln …" in Flowplan's workspace menu,
 //   a long press on the own account row; profile-picker.ts) – it takes
 //   nothing and answers nothing, and carries a token only this top frame's
@@ -82,6 +82,8 @@
 import { offlineScript } from "./offline/loader";
 import { proxyScript } from "./calls/page-proxy";
 import { postFromApp } from "./bridge-token";
+import type { DownloadMessage } from "./downloads";
+import { PIECE } from "./voice-bridge";
 import { textScaleOf } from "./text-scale";
 
 export type PageMessage =
@@ -93,14 +95,14 @@ export type PageMessage =
   | { type: "saveFile"; name: string; base64: string; mime: string }
   | { type: "haptic"; kind: string }
   | { type: "openSettings" }
-  // The app's profiles from the sign-in pages (#69): the path of the page
-  // to come back to (profile-picker.ts profilesRequest checks it).
-  | { type: "openProfiles"; path?: string }
+  // The app's profiles from the sign-in pages (#69).
+  | { type: "openProfiles" }
   // The app's profile switcher (profile-picker.ts switcherRequest checks
   // the token of the top frame's bridge).
   | { type: "openProfileSwitcher"; token?: unknown }
   | { type: "registered"; status: number; body: unknown }
-  | { type: "downloadFailed"; name: string }
+  // A file link the page fetches for the app (downloads.ts, downloadScript).
+  | DownloadMessage
   | { type: "signedOut" }
   // Whether "back" would do something in the page (lib/app-back.ts in
   // Flowplan), and what the page did when asked (null: no answer, an
@@ -355,7 +357,7 @@ ${
     saveFile: (name, base64, mime) => post({ type: "saveFile", name: String(name), base64: String(base64), mime: String(mime || "") }),
     haptic: (kind) => post({ type: "haptic", kind: String(kind || "light") }),
     openSettings: () => post({ type: "openSettings" }),
-    openProfiles: () => post({ type: "openProfiles", path: String(location.pathname || "") + String(location.search || "") + String(location.hash || "") }),${
+    openProfiles: () => post({ type: "openProfiles" }),${
       options.switcherToken ? `\n    openProfileSwitcher: () => { post({ type: "openProfileSwitcher", token: switcherToken }); },` : ""
     }
     backState: (canGoBack) => post({ type: "backState", canGoBack: canGoBack === true }),
@@ -437,34 +439,56 @@ ${options.platform === "android" ? androidSafeAreas : ""}
     } catch (e) {}
   };
   // Reported once per animation frame at most, and only when something
-  // changed: elementFromPoint ×14 is the most expensive thing the app does.
-  let frame = 0, last = "";
+  // changed. What lies at the edges is the expensive part (elementFromPoint
+  // ×14, the styles of every parent): while something scrolls it is looked at
+  // every LOOK_MS at most, when the page reaches or leaves an end, and once
+  // when it has come to rest.
+  const LOOK_MS = 150;
+  let frame = 0, last = "", edges = null, lookedAt = 0, rest = 0, look = true;${options.platform === "android" ? "\n  let insets = null, measure = true;" : ""}
   const report = () => {${options.platform === "android" ? "\n    showSafeAreas();" : ""}
     reportMotion();
     const page = document.scrollingElement || document.documentElement;
-    const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
-    const data = {
-      type: "edges",
-      top: row(1) || base,
-      bottom: row(innerHeight - 2) || base,
-      scrolls: page.scrollHeight > innerHeight + 2,
-      atTop: page.scrollTop <= 1,
-      atBottom: page.scrollTop + innerHeight >= page.scrollHeight - 2,
-      background: base,
-      // The page keeps clear of the system bars itself (viewport-fit=cover):
-      // the app shows it full screen.
-      cover: /viewport-fit\s*=\s*cover/.test(document.querySelector('meta[name="viewport"]')?.content || ""),${
-        options.platform === "android" ? `
-      insets: safeInsets(),
-      safeAreas,` : ""
-      }
-    };
+    const scrolls = page.scrollHeight > innerHeight + 2;
+    const atTop = page.scrollTop <= 1;
+    const atBottom = page.scrollTop + innerHeight >= page.scrollHeight - 2;
+    if (look || Date.now() - lookedAt >= LOOK_MS || scrolls !== edges.scrolls || atTop !== edges.atTop || atBottom !== edges.atBottom) {
+      const base = opaque(getComputedStyle(document.body || page).backgroundColor) || opaque(getComputedStyle(page).backgroundColor);
+      edges = {
+        top: row(1) || base,
+        bottom: row(innerHeight - 2) || base,
+        scrolls,
+        atTop,
+        atBottom,
+        background: base,
+        // The page keeps clear of the system bars itself (viewport-fit=cover):
+        // the app shows it full screen.
+        cover: /viewport-fit\s*=\s*cover/.test(document.querySelector('meta[name="viewport"]')?.content || ""),
+      };
+      lookedAt = Date.now();
+      look = false;
+    }${
+      options.platform === "android" ? `
+    if (measure || !insets) insets = safeInsets();
+    measure = false;` : ""
+    }
+    const data = { type: "edges", ...edges${options.platform === "android" ? ", insets, safeAreas" : ""} };
     const message = JSON.stringify(data);
     if (message === last) return;
     last = message;
     post(data);
   };
-  const changed = () => {
+  const changed = (event) => {
+    const type = event && event.type;
+    if (type === "scroll") {
+      clearTimeout(rest);
+      rest = setTimeout(changed, LOOK_MS);
+      // A pane inside the page: the page itself stays where it is.
+      if (event.target !== document && !look && Date.now() - lookedAt < LOOK_MS) return;
+    } else {
+      look = true;${options.platform === "android" ? `
+      // The probe makes the page compute its styles again: not with every key.
+      if (type !== "keyup") measure = true;` : ""}
+    }
     if (frame) return;
     frame = requestAnimationFrame(() => { frame = 0; report(); });
   };
@@ -688,23 +712,73 @@ export function unregisterScript(installationId: string) {
   return `fetch("/api/mobile/unregister", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(${JSON.stringify({ installationId })}) }).catch(() => {}); true;`;
 }
 
-// A download the web view cannot do itself (iOS): the page fetches it with its
-// cookies and hands it to the share sheet.
-export function downloadScript(url: string, token?: string) {
+// A download the web view cannot do itself: the page fetches it with its
+// cookies and hands it to the app in pieces, each once the app has written
+// the last one (the event "flowplan:download", downloads.ts), at least one a
+// second as far as something has come.
+export function downloadScript(url: string, token: string | undefined, id: string) {
   return `(async () => {
-  const name = decodeURIComponent((${JSON.stringify(url)}.split("?")[0].split("/").pop()) || "download");
-  try {
-    const response = await fetch(${JSON.stringify(url)}, { credentials: "same-origin" });
-    if (!response.ok) throw new Error(String(response.status));
-    const disposition = response.headers.get("content-disposition") || "";
-    const match = /filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
-    const file = match ? decodeURIComponent(match[1] || match[2]) : name;
-    const blob = await response.blob();
+  const id = ${JSON.stringify(id)}, url = ${JSON.stringify(url)}, piece = ${(PIECE / 4) * 3};
+  let name = "download", go = null;
+  const post = (message) => ${postFromApp(`{ type: "download", id, ...message }`, token)};
+  const stop = new AbortController();
+  const heard = (event) => {
+    const detail = event.detail || {};
+    if (detail.id !== id) return;
+    if (detail.ask === "ping") post({ step: "alive" });
+    else if (detail.ask === "stop") { stop.abort(); if (go) go(); }
+    else if (go) go();
+  };
+  addEventListener("flowplan:download", heard);
+  const hand = async (message) => {
+    if (stop.signal.aborted) throw new Error("stopped");
+    const written = new Promise((resolve) => { go = resolve; });
+    post(message);
+    await written;
+    if (stop.signal.aborted) throw new Error("stopped");
+  };
+  const base64 = (blob) => new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => window.FlowplanApp.saveFile(file, String(reader.result).split(",")[1] || "", blob.type);
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
+  });
+  const handAll = async (blob) => {
+    for (let at = 0; at < blob.size; at += piece) {
+      const part = blob.slice(at, at + piece);
+      await hand({ step: "piece", base64: await base64(part), bytes: part.size });
+    }
+  };
+  try {
+    try { name = decodeURIComponent(url.split("?")[0].split("/").pop()) || name; } catch (e) {}
+    const response = await fetch(url, { credentials: "same-origin", signal: stop.signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const header = (key) => response.headers.get(key) || "";
+    const match = /filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(header("content-disposition"));
+    if (match) try { name = decodeURIComponent(match[1] || match[2]); } catch (e) { name = match[1] || match[2]; }
+    // Compressed on the way: the length says nothing about the file.
+    const total = header("content-encoding") ? 0 : Number(header("content-length")) || 0;
+    await hand({ step: "begin", name, mime: header("content-type").split(";")[0].trim(), total });
+    if (response.body) {
+      const reader = response.body.getReader();
+      let parts = [], size = 0, last = Date.now();
+      for (let done = false; !done; ) {
+        const next = await reader.read();
+        done = next.done;
+        if (next.value) { parts.push(next.value); size += next.value.byteLength; }
+        if (!done && size < piece && Date.now() - last < 1000) continue;
+        const blob = new Blob(parts);
+        parts = []; size = 0;
+        await handAll(blob);
+        last = Date.now();
+      }
+    } else await handAll(await response.blob());
+    post({ step: "end" });
   } catch (e) {
-    ${postFromApp(`{ type: "downloadFailed", name }`, token)};
+    stop.abort();
+    ${postFromApp(`{ type: "downloadFailed", id }`, token)};
+  } finally {
+    removeEventListener("flowplan:download", heard);
   }
 })();
 true;`;

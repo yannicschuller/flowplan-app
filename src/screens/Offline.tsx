@@ -30,8 +30,9 @@ const flowplanAnswers = (server: string) =>
 // Why there is no page to show: no offline copy on this device (offline use
 // is switched on in Flowplan, per device – #203), a copy that could not be
 // opened, or an error page of the reverse proxy where Flowplan's page
-// should be although Flowplan answers there (#373, src/error-page.ts).
-export type OfflineReason = "noCopy" | "copyFailed" | "errorPage";
+// should be although Flowplan answers there (#373, src/error-page.ts) – or a
+// web view whose process ends with every page (src/web-process.ts).
+export type OfflineReason = "noCopy" | "copyFailed" | "errorPage" | "tooHeavy";
 
 export function Offline({
   server,
@@ -54,7 +55,8 @@ export function Offline({
   useEffect(() => {
     // Flowplan answers its health check already: trying again by itself
     // would only bring the same error page back.
-    if (reason === "errorPage") return;
+    // Likewise a page this device cannot hold.
+    if (reason === "errorPage" || reason === "tooHeavy") return;
     let stopped = false;
     let checking = false;
     let attempt = 0;
@@ -100,9 +102,9 @@ export function Offline({
       <ScrollView contentContainerStyle={[styles.center, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}>
         <Logo />
         <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-          {t("offlineTitle")}
+          {t(reason === "tooHeavy" ? "pageTooHeavy" : "offlineTitle")}
         </Text>
-        {reason === "errorPage" ? (
+        {reason === "tooHeavy" ? null : reason === "errorPage" ? (
           <>
             <Text style={[styles.text, styles.centered, { color: p.text, fontWeight: "600" }]} selectable>
               {t("offlineErrorPage", { server: shortServer(server), status: String(status || "") })}

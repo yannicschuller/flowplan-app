@@ -75,9 +75,11 @@ import { fromBridge } from "../bridge-token";
 import { PageProxy } from "../calls/page-proxy";
 import { calls, callsAvailable, setPageProxy } from "../native/calls";
 import { printPage } from "../native/actions";
+import { useDownloads } from "../native/downloads";
 import { Offline, type OfflineReason } from "./Offline";
 import { errorPageStep, httpErrorOnInstance, probePage, RELOAD_AGAIN_MS } from "../error-page";
 import { Connecting } from "./Connecting";
+import { DownloadProgress } from "./DownloadProgress";
 import { connectStep, nextTick, offersWayOut, PROBE_TIMEOUT_MS, retryDelay, startConnect, wayOutAt, type ConnectEvent } from "../connecting";
 import { networkConnected, onNetworkChange } from "../network-changes";
 import { certificateLoadError } from "../certs/shell";
@@ -91,6 +93,7 @@ import { animatesStatusBar, switchTransition } from "../motion";
 import { currentMotion, useMotion } from "../native/motion";
 import { instanceFetch } from "../custom-headers";
 import { answerBuild, copyOnReach, forgetCopyPage, pageBuild, parseStaleMessage, staleAction, type StaleMessage } from "../offline/stale";
+import { openPageOf, ProcessEnds, type AfterEnd } from "../web-process";
 
 export type ShellHandle = {
   // Opens a path of the instance ("/#inbox"); in the open page when possible.
@@ -183,6 +186,9 @@ async function reachable(server: string): Promise<{ ok: boolean; build: string |
     clearTimeout(timer);
   }
 }
+
+// A call rings or runs: its requests may go through the window's page.
+const callsNeedPage = () => !["idle", "ended"].includes(calls.snapshot().state.phase);
 
 // Android: the main document always asks the instance (or its service
 // worker) – never a stale page from the web view's HTTP cache, even behind a
@@ -293,6 +299,13 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   entryRef.current = entry;
   // Asked for while the new instance still waits: it loads there.
   const askedMeanwhile = useRef<string | null>(null);
+  // The web view's process ended (src/web-process.ts): how often, whether it
+  // did in the background and still waits, the page it took until a page is
+  // there again, and the one that was too much for the device.
+  const [ends] = useState(() => new ProcessEnds(AppState.currentState !== "background"));
+  const endedAway = useRef<{ url: string | null } | null>(null);
+  const lostPage = useRef<string | null>(null);
+  const [tooHeavy, setTooHeavy] = useState<string | null>(null);
   const firstAddress = useCallback(() => {
     const path = askedMeanwhile.current ?? entryRef.current?.(profileRef.current.id);
     askedMeanwhile.current = null;
@@ -306,7 +319,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // Without a connection: the stored copy if there is one that works, the
   // offline screen otherwise.
   const building = useRef(false);
-  const showCopy = useCallback(async () => {
+  const showCopy = useCallback(async (newView = false) => {
     if (building.current) return;
     building.current = true;
     try {
@@ -320,6 +333,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       setOffline(false);
       setShowingCopy(true);
       setSource({ html, baseUrl: `${server}/${hash}` });
+      // The web view lost its page: the same text again would load nothing.
+      if (newView) setAttempt((value) => value + 1);
     } finally {
       building.current = false;
     }
@@ -349,6 +364,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   });
   // Only the top frame's bridge knows it (bridge-script.ts): made once per window.
   const [switcherToken] = useState(() => base64Url(Crypto.getRandomBytes(24)));
+  // Files of the page on their way to the share sheet (src/downloads.ts).
+  const downloads = useDownloads(run, (url, id) => downloadScript(url, switcherToken, id), active, `${profile}|${server}`);
   // Calls (flowplan#955): the token of calls.join and the page proxy, made
   // once per window; the page proxy makes the call layer's requests through
   // this page where the app cannot read its session (src/calls/network.ts).
@@ -426,6 +443,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const navigate = useCallback(
     (path: string) => {
       const target = new URL(path, server).href;
+      // The web view's process ended in the background: opened once the app
+      // is back.
+      if (endedAway.current) {
+        endedAway.current.url = target;
+        return;
+      }
       // The stored copy has the app's page only: another place in it.
       if (showingCopyRef.current) {
         const url = new URL(target);
@@ -434,7 +457,15 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       }
       setOffline(false);
       if (fading.current) askedMeanwhile.current = path;
-      else if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
+      // The page is on its way back after its process ended: this one
+      // instead. A script would reach neither of them.
+      else if (lostPage.current) {
+        lostPage.current = target;
+        pageUrl.current = "";
+        canGoBack.current = false;
+        setSource({ uri: target });
+        setAttempt((value) => value + 1);
+      } else if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
       else setSource({ uri: target });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -444,11 +475,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const redeem = useCallback(
     (code: string, verifier: string) => {
       const script = redeemScript(code, verifier, t("signInFailed"), t("signInAgain"));
-      if (onServer()) run(script);
-      else {
-        redeemWhenLoaded.current = script;
-        setSource({ uri: server });
-      }
+      if (onServer() && !endedAway.current && !lostPage.current) return run(script);
+      redeemWhenLoaded.current = script;
+      // The page's process ended, perhaps while the person signed in in the
+      // browser: the page comes back first, the code is good for one try.
+      if (endedAway.current) endedAway.current.url = server;
+      else if (!lostPage.current) setSource({ uri: server });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [server, run],
@@ -630,6 +662,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     pendingPasskey.current.clear();
     pageUrl.current = "";
     askedMeanwhile.current = null;
+    endedAway.current = null;
+    lostPage.current = null;
+    setTooHeavy(null);
+    ends.clear();
     bounced.current = "";
     if (windowServer.current !== server) leftServer.current = windowServer.current;
     windowServer.current = server;
@@ -661,7 +697,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       stale = true;
       if (timer) clearTimeout(timer);
     };
-  }, [server, showCopy, firstAddress]);
+  }, [server, showCopy, firstAddress, ends]);
   // A fresh load of the same instance (a new key, a crashed web view) is no
   // switch: "Connecting" as before.
   const firstRun = useRef(true);
@@ -1024,6 +1060,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     if (!message || !fromBridge(message, switcherToken)) return;
     // The page runs: it is there.
     settle();
+    lostPage.current = null;
     if (message.type === "offline") {
       const call = parseOfflineMessage(message);
       if (call && copy) void offlineAnswer(copy, call).then((script) => run(script));
@@ -1062,6 +1099,14 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       if (call) void answerMailWatch(call, profile, () => void scheduleBackgroundRefresh(!!store.deviceToken())).then(answer);
       // What does not check out is refused at once, not after a minute.
       else if (typeof message.id === "string") answer({ id: message.id.slice(0, 40), ok: false, error: "invalid" });
+      return;
+    }
+    if (message.type === "download" || message.type === "downloadFailed") {
+      void downloads.message(message);
+      return;
+    }
+    if (message.type === "saveFile") {
+      downloads.save(message.name, message.base64, message.mime);
       return;
     }
     if (message.type === "edges") handleEdges(message);
@@ -1130,7 +1175,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       // A file or another answer of the instance's API: never the window's
       // document; the page fetches it and hands it to the share sheet.
       case "download":
-        run(downloadScript(decision.url, switcherToken));
+        downloads.start(decision.url);
         return false;
       case "open":
         setSource({ uri: decision.url });
@@ -1167,6 +1212,94 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     updateBackable();
   };
 
+  // What the page had is gone with it: the call layer's requests through it,
+  // every recognition of its sound, what it said about "back".
+  const pageGone = () => {
+    downloads.pageGone();
+    proxy?.reset();
+    speechHost.current?.reset();
+    pageCanGoBack.current = null;
+    setPageEdge(null);
+    setPageForward(false);
+  };
+  // The page's process ended (src/web-process.ts): the page loads again,
+  // "Connecting" until it is there. In the background that waits until the
+  // app is back – the system took the memory for something else, and the time
+  // the page has to load would run out meanwhile – unless a call may need
+  // the page for its requests (src/calls/page-proxy.ts).
+  const loadAfterEnd = (after: AfterEnd) => {
+    const asked = endedAway.current?.url ?? null;
+    endedAway.current = null;
+    if (after === "stop") {
+      // No web view any more: what is asked for now loads in a new one.
+      pageUrl.current = "";
+      setTooHeavy(null);
+      setShowingCopy(false);
+      setOffline("tooHeavy");
+      return;
+    }
+    if (asked) pageUrl.current = asked;
+    if (after === "start") {
+      // Or the page it was about to show when it ended again.
+      setTooHeavy(openPageOf(pageUrl.current, server) ?? lostPage.current);
+      pageUrl.current = "";
+    }
+    lostPage.current = openPageOf(pageUrl.current, server);
+    if (showingCopyRef.current) return void showCopy(true);
+    // WKWebView starts a new process and keeps its history. Android's web
+    // view cannot be used any more, whatever it is told: a new one.
+    if (Platform.OS === "ios" && after === "again" && !asked) {
+      setConnectRun((value) => value + 1);
+      web.current?.reload();
+      return;
+    }
+    pageUrl.current = "";
+    canGoBack.current = false;
+    setSource({ uri: after === "start" ? server : (lostPage.current ?? firstAddress()) });
+    setAttempt((value) => value + 1);
+  };
+  const processEnded = () => {
+    pageGone();
+    const after = ends.ended(Date.now());
+    if (AppState.currentState === "background" && !(callsNeedPage() && ends.mayLoadAway(Date.now()))) endedAway.current ??= { url: null };
+    else loadAfterEnd(after);
+  };
+  const backInFront = useRef(() => {});
+  backInFront.current = () => {
+    if (endedAway.current) loadAfterEnd("again");
+  };
+  const callChanged = useRef(() => {});
+  callChanged.current = () => {
+    if (endedAway.current && callsNeedPage() && ends.mayLoadAway(Date.now())) loadAfterEnd("again");
+  };
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      ends.front(state !== "background", Date.now());
+      if (state === "active") backInFront.current();
+    });
+    const removeCalls = calls.subscribe(() => callChanged.current());
+    return () => {
+      subscription.remove();
+      removeCalls();
+    };
+  }, [ends]);
+  // Said once, when nothing lies over the window.
+  useEffect(() => {
+    if (!tooHeavy || !active) return;
+    setTooHeavy(null);
+    Alert.alert(t("pageTooHeavy"), undefined, [
+      {
+        text: t("openAgain"),
+        onPress: () => {
+          if (serverRef.current !== server) return;
+          ends.clear();
+          navigate(tooHeavy);
+        },
+      },
+      { text: t("close"), style: "cancel" },
+    ]);
+  }, [tooHeavy, active, server, ends, navigate]);
+
   const fallback = palette.background;
   // The window gets no custom headers (flowplan#860): a web view could send
   // them with its first request only, and Cloudflare Access and Pangolin
@@ -1201,9 +1334,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const retry = useCallback(() => {
     setOffline(false);
     setShowingCopy(false);
-    setSource({ uri: firstAddress() });
+    if (offline === "tooHeavy") ends.clear();
+    const next = firstAddress();
+    setSource({ uri: next === server ? (lostPage.current ?? next) : next });
     setAttempt((value) => value + 1);
-  }, [firstAddress]);
+  }, [firstAddress, server, ends, offline]);
   if (offline) return <Offline server={server} reason={offline} status={errorStatus} onRetry={retry} onSwitchServer={() => onProfileSwitcher("app")} />;
 
   return (
@@ -1268,15 +1403,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
             if (left(url)) return;
             // Another document (not just another #route): it reports anew
             // whether back does something; until then the history counts.
-            if (url.split("#")[0] !== pageUrl.current.split("#")[0]) {
-              // The call layer's requests through the old page are gone with it,
-              // and so is every recognition of its sound.
-              proxy?.reset();
-              speechHost.current?.reset();
-              pageCanGoBack.current = null;
-              setPageEdge(null);
-              setPageForward(false);
-            }
+            if (url.split("#")[0] !== pageUrl.current.split("#")[0]) pageGone();
             // The hand-off loads although route() should have caught it
             // (#109): stopped, and the sign-in starts here.
             const missed = missedSignIn(url, server);
@@ -1383,27 +1510,20 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
               } else if (step === "copy") void showCopy();
               else if (step === "errorPage") {
                 settle();
+                // This address does not work: "Try again" opens the start.
+                lostPage.current = null;
                 setErrorStatus(statusCode);
                 setOffline("errorPage");
               }
             });
           }}
-          // The page loads again from scratch: "Connecting" until it is there.
-          onContentProcessDidTerminate={() => {
-            speechHost.current?.reset();
-            setConnectRun((value) => value + 1);
-            web.current?.reload();
-          }}
-          onRenderProcessGone={() => {
-            speechHost.current?.reset();
-            setConnectRun((value) => value + 1);
-            web.current?.reload();
-          }}
+          onContentProcessDidTerminate={processEnded}
+          onRenderProcessGone={processEnded}
           // Exports and files: the page fetches them with its cookies and
           // hands them to the share sheet (iOS web views cannot download).
           onFileDownload={(event) => {
             const url = event.nativeEvent.downloadUrl;
-            if (originOf(url) === server) run(downloadScript(url, switcherToken));
+            if (originOf(url) === server) downloads.start(url);
             else void Linking.openURL(url).catch(() => {});
           }}
           sharedCookiesEnabled
@@ -1459,6 +1579,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
         />
       </View>
       <View style={{ height: bottomSpace, backgroundColor: keyboard ? fallback : bars.bottom }} />
+      <DownloadProgress downloads={downloads} bottom={keyboard ? bottomSpace : 0} padding={{ left: insets.left, right: insets.right, bottom: keyboard ? 0 : insets.bottom }} />
     </View>
   );
 });

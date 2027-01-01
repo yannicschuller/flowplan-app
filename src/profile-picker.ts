@@ -2,24 +2,23 @@
 // (#69): the sign-in pages' "Other server? Switch profile" calls
 // window.FlowplanApp.openProfiles (bridge-script.ts) – older apps get there
 // through the link flowplan://change-server, which every version opens.
-// Cancel comes back to the page that asked; a profile that was never signed
-// in can get another address or go. Below: the profile switcher, the quick
-// sheet. Pure functions, tested in test/profile-picker.test.ts and
+// The page stays behind it, and Cancel comes back to it; a profile that was
+// never signed in can get another address or go. Below: the profile switcher,
+// the quick sheet. Pure functions, tested in test/profile-picker.test.ts and
 // test/profile-switcher.test.ts.
 import type { KeyCommand } from "../modules/flowplan-ipad/src";
 import { activeProfile, type Profile, type ProfileState } from "./profiles";
-import { safePath } from "./navigation";
 
-const MAX_PATH = 2048;
-
-// What the page asked for: the profile screen, and the page to come back to
-// (only a path of the instance; the start page needs none – it is where the
-// window goes anyway). Anything else is not a request.
-export function profilesRequest(message: unknown): { path: string | null } | null {
-  if (!message || typeof message !== "object" || (message as { type?: unknown }).type !== "openProfiles") return null;
-  const raw = (message as { path?: unknown }).path;
-  const path = typeof raw === "string" && raw.length <= MAX_PATH ? safePath(raw) : null;
-  return { path: path && path !== "/" ? path : null };
+// The page while the profile screen lies over it: it stays (`shown`) as long
+// as its profile is the active one. Another profile's page begins anew
+// (`window`, the web view's key) and only once the profile screen is gone:
+// nothing of the page before shows meanwhile. The same object while nothing
+// changes.
+export type PageBehind = { profile: string | null; setup: boolean; shown: boolean; window: number };
+export function pageBehind(last: PageBehind, profile: string | null, setup: boolean): PageBehind {
+  if (last.profile === profile && last.setup === setup) return last;
+  const other = last.setup && last.profile !== profile;
+  return { profile, setup, shown: !setup || (last.shown && !other), window: last.window + (other ? 1 : 0) };
 }
 
 // The active profile when it has never been signed in on this phone: the

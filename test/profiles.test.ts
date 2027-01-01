@@ -63,6 +63,27 @@ test("a fresh install has no profile; a broken old address is not taken over", (
   const broken = keychain({ [LEGACY_KEYS.server]: "javascript:alert(1)", [LEGACY_KEYS.deviceToken]: "fpd_x" });
   assert.deepEqual(loadProfiles(broken.read, broken.write), { profiles: [], active: null });
   assert.equal(broken.read(LEGACY_KEYS.deviceToken), null, "nothing of it stays");
+  // An empty list says nothing and is not written.
+  assert.deepEqual([...fresh.map, ...broken.map], []);
+});
+
+test("a keychain that cannot be read is not one without profiles", () => {
+  const state: ProfileState = { profiles: [{ id: "main", name: "Work", server: work }], active: "main" };
+  const kept: Record<string, string>[] = [{ [PROFILES_KEY]: serializeProfiles(state) }, { [LEGACY_KEYS.server]: work, [LEGACY_KEYS.deviceToken]: "fpd_old" }];
+  for (const entries of kept) {
+    const chain = keychain(entries);
+    // Whichever item fails: nothing is written, moved or deleted.
+    for (const failing of Object.keys(entries)) {
+      const read = (key: string) => {
+        if (key === failing) throw new Error("not now");
+        return chain.read(key);
+      };
+      assert.throws(() => loadProfiles(read, chain.write));
+      for (const [key, value] of Object.entries(entries)) assert.equal(chain.read(key), value, key);
+      assert.equal(chain.read(PROFILES_KEY), entries[PROFILES_KEY] ?? null);
+    }
+    assert.equal(loadProfiles(chain.read, chain.write).profiles.length, 1);
+  }
 });
 
 test("every profile keeps its token and summary under its own keys", () => {

@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import vm from "node:vm";
 import { bridgeScript, parsePageMessage } from "../src/bridge-script";
 import { decide, navigationState } from "../src/navigation";
-import { profilesRequest, unsignedProfile } from "../src/profile-picker";
+import { pageBehind, unsignedProfile, type PageBehind } from "../src/profile-picker";
 import { addProfile, ownName, parseSignedIn, ProfileError, replaceProfile, withSignedIn, type ProfileState } from "../src/profiles";
 import { t, setLocale } from "../src/i18n";
 
@@ -35,25 +37,59 @@ function runBridge(location: { pathname: string; search: string; hash: string })
   return { app: page.FlowplanApp as { openProfiles?: () => void }, posted };
 }
 
-test("the bridge offers openProfiles on every platform, with the page to come back to", () => {
+test("the bridge offers openProfiles on every platform", () => {
   for (const platform of ["ios", "android"] as const) assert.match(bridgeScript({ server, platform, version: "1" }), /openProfiles: \(\) => post\(\{ type: "openProfiles"/);
   const { app, posted } = runBridge({ pathname: "/register", search: "?invite=x", hash: "#inbox" });
   assert.equal(typeof app.openProfiles, "function");
   app.openProfiles!();
-  assert.deepEqual(posted, [{ type: "openProfiles", path: "/register?invite=x#inbox" }]);
-  assert.deepEqual(profilesRequest(posted[0]), { path: "/register?invite=x#inbox" });
+  assert.deepEqual(posted, [{ type: "openProfiles" }]);
 });
 
-test("profilesRequest: only paths of the instance come back, the start page needs none", () => {
-  assert.deepEqual(profilesRequest({ type: "openProfiles", path: "/login" }), { path: "/login" });
-  assert.deepEqual(profilesRequest({ type: "openProfiles", path: "/" }), { path: null });
-  assert.deepEqual(profilesRequest({ type: "openProfiles" }), { path: null });
-  // Another site, a protocol-relative address, odd values: no path, still the profiles.
-  for (const path of ["https://evil.example/", "//evil.example/x", "javascript:alert(1)", "/a b", 5, null, "/" + "x".repeat(3000)])
-    assert.deepEqual(profilesRequest({ type: "openProfiles", path }), { path: null }, String(path).slice(0, 40));
-  assert.equal(profilesRequest({ type: "openSettings" }), null);
-  assert.equal(profilesRequest(null), null);
-  assert.equal(profilesRequest("openProfiles"), null);
+// What App.tsx shows of the window on the instance, step by step.
+function pages(profile: string | null, setup = false) {
+  let page: PageBehind = { profile, setup, shown: true, window: 0 };
+  return (next: string | null, open: boolean) => {
+    page = pageBehind(page, next, open);
+    assert.equal(pageBehind(page, next, open), page, "the same while nothing changes");
+    return page.shown ? page.window : null;
+  };
+}
+
+test("the page stays behind the profile screen, and Cancel comes back to it", () => {
+  const at = pages("a");
+  assert.equal(at("a", true), 0);
+  assert.equal(at("a", false), 0);
+  // The profile in use picked in the list: its page as well.
+  assert.equal(at("a", true), 0);
+  assert.equal(at("a", false), 0);
+  // Switched without the profile screen: the window covers the change itself.
+  assert.equal(at("b", false), 0);
+});
+
+test("a profile added or picked there begins with its own page, nothing of the one before", () => {
+  const at = pages("a");
+  at("a", true);
+  assert.equal(at("b", false), 1);
+  // Removed: the profile screen stays, the next one's page does not load yet.
+  at("b", true);
+  assert.equal(at("a", true), null);
+  assert.equal(at("a", false), 2);
+  // The first instance, and the last one removed.
+  const first = pages(null, true);
+  assert.equal(first("a", false), 1);
+  assert.equal(first(null, true), 1);
+  assert.equal(first("b", false), 2);
+});
+
+test("while the profile screen is open the page behind it is out of reach", () => {
+  const app = readFileSync(join(import.meta.dirname, "..", "src/App.tsx"), "utf8");
+  assert.match(app, /\{server && page\.shown \? \(\s*<BehindLock hidden=\{setup\}>\s*<Shell\s+key=\{page\.window\}/);
+  assert.match(app, /active=\{!setup && !settings && !switcher && !locked && !covered\}/);
+  assert.match(app, /if \(setup\) shell\.current\?\.blur\(\);/);
+  // After the page, so over it; its Cancel leaves everything as it was.
+  assert.ok(app.indexOf("<Setup\n") > app.indexOf("<Shell\n"));
+  assert.match(app, /onCancel=\{server \? \(\) => setSetup\(false\) : undefined\}/);
+  assert.match(app, /case "openProfiles":\s*setSettings\(false\);\s*setSetup\(true\);\s*return;/);
 });
 
 test("older apps: the page's flowplan://change-server link is an app link (every version opens the profiles with it)", () => {

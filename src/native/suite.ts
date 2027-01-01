@@ -111,7 +111,7 @@ export function widgetSession(): WidgetSession | null {
 // keychain holds and writes (and reloads the widgets) only when needed.
 // With it every profile's own session, for widgets set to another profile.
 export function syncWidgetSession() {
-  if (Platform.OS !== "ios" || !withWidgets) return false;
+  if (Platform.OS !== "ios" || !withWidgets || !store.profilesRead()) return false;
   const state = store.profiles();
   // What the extension learnt of the instances' accents (colour dots).
   for (const [id, accent] of Object.entries(widgetAccents())) if (state.profiles.some((p) => p.id === id)) store.setInstanceAccent(id, accent);
