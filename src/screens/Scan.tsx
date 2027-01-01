@@ -237,13 +237,13 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
     const still = captureQueue.onProgress((_profile, sent, percent) => {
       if (sent === key) moves(percent);
     });
-    const kept = profile ? await captureQueue.sendNow(profile, item) : null;
+    // Once the queue has it, the scanner's own file goes.
+    const kept = profile ? await captureQueue.sendNow(profile, item, () => deleteFile(taken)) : null;
     still();
     // Without room in the queue it goes as it is.
     const answer = kept ?? (await sendCapture(from, item, (sent, total) => moves(percentOf(sent, total))));
     moves(null);
-    // The scanner's file: the queue or the instance has it.
-    if (kept || answer.ok) deleteFile(taken);
+    if (!kept && answer.ok) deleteFile(taken);
     if (here()) setBusy("");
     if (answer.ok) {
       haptic("success");
@@ -296,9 +296,10 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
       },
     ]);
 
-  // From the page: the camera opens right away.
+  // From the page: the camera opens right away, once `target` is this
+  // request's page and not the one of the scan before.
   useEffect(() => {
-    if (!request || !direct || started.current === request || !target) return;
+    if (!request || !direct || started.current === request || !target || target.id !== request.target) return;
     started.current = request;
     const now = mode();
     if (now === "none" || !connection()) {

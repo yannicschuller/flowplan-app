@@ -382,6 +382,8 @@ test("scanning from a page: a line over it says what happens, and a scan that is
   assert.deepEqual(line(), ["Uploading …", 25]);
   // On the device before the instance has it.
   assert.deepEqual((await captureQueue.items("p1")).map((item) => [item.mode, item.text, item.target.id, item.file?.uri]), [["scan", "Invoice", PAGE, "kept:scan.pdf"]]);
+  // The scanner's file goes then: the next scan may have the same name.
+  assert.deepEqual(phone.deleted, ["file:///scan.pdf"]);
   sent[0].answer(TOO_LARGE);
   await screen.settle();
   assert.deepEqual([line(), screen.asked()], [null, "Scan document"]);
@@ -402,6 +404,20 @@ test("scanning from a page: a line over it says what happens, and a scan that is
   assert.equal(screen.asked(), "Scan document");
   await assert.rejects(screen.answer("Try again"), /no answer/);
   assert.deepEqual((await captureQueue.items("p1")).map((item) => [item.key, item.failed]), [[sent[2].item.key, undefined]]);
+});
+
+test("scanning from one page after the other: each scan goes into its own, also while the one before is on its way", async (t) => {
+  await captureQueue.forget("p1");
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const sent = uploads(t);
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+  const screen = show(Scan, { request: null as object | null, hidden: false, onClose: () => void screen.give({ request: null }), onDismiss: () => {}, onOpen: () => {} });
+  const NEXT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  for (const target of [PAGE, NEXT]) await screen.give({ request: { target, start: true } });
+  assert.deepEqual(sent.map(({ item }) => item.target.id), [PAGE, NEXT]);
+  for (const { answer } of sent) answer({ ok: true, value: { url: "/#page=1" } });
+  await screen.settle();
+  assert.deepEqual(await captureQueue.items("p1"), []);
 });
 
 test("scanning in the sheet: a refused scan is tried again, where to is free; Discard asks first", async (t) => {

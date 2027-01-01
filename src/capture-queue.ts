@@ -338,11 +338,13 @@ export class CaptureQueue {
   // Keeps a capture with a file and sends it at once, whatever else waits:
   // what the instance answered. Without an answer it waits here like the
   // others, refused it is kept as failed. null: it cannot be kept (the queue
-  // or the device is full), and nothing was sent.
-  async sendNow(profile: string, item: QueuedCapture): Promise<Answer | null> {
+  // or the device is full), and nothing was sent. `kept`: the queue has it
+  // now, and it is on its way.
+  async sendNow(profile: string, item: QueuedCapture, kept: () => void = () => {}): Promise<Answer | null> {
     if (!(await this.add(profile, item).catch(() => false))) return null;
-    const kept = (await this.items(profile)).find((each) => each.key === item.key);
-    return kept ? (await this.sendOne(profile, kept)).answer : null;
+    kept();
+    const own = (await this.items(profile)).find((each) => each.key === item.key);
+    return own ? (await this.sendOne(profile, own)).answer : null;
   }
 
   // Sends what waits, oldest first. A capture without an answer stops the
