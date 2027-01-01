@@ -178,9 +178,14 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const queued = useRef<{ key: string; name: string } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  // The file on its way and how far it is, and the one this sheet sends itself.
+  // The file on its way and how far it is, and the one this sheet sends
+  // itself: as long as its message is about it. With the next capture, or
+  // opened anew, it stands with those waiting.
   const [uploading, setUploading] = useState<{ key: string; percent: number } | null>(null);
   const [direct, setDirect] = useState<string | null>(null);
+  const about = useRef<string | null>(null);
+  const showUpload = useCallback((key: string | null) => setDirect((about.current = key)), []);
+  const sendingFile = useRef(false);
   const profile = request ? store.profiles().active : null;
 
   // The draft of what is typed now.
@@ -208,7 +213,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const refused = useRef(false);
   const [retry, setRetry] = useState(0);
   const underWay = useRef(false);
-  underWay.current = busy || !!recordingSince;
+  underWay.current = busy || !!direct || !!recordingSince;
   const askAgain = useCallback(() => {
     if (refused.current && !chose.current && !underWay.current && connection()) setRetry((value) => value + 1);
   }, []);
@@ -238,6 +243,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
       setSaved(null);
     }
     if (!before) {
+      showUpload(null);
       saveKey.current = null;
       queued.current = null;
       started.current = false;
@@ -502,6 +508,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
           const now = session.current;
           if (now?.profile) dropKept(now.profile, now.id);
           saveKey.current = null;
+          showUpload(null);
           setMessage("");
           setDetail("");
           setSaved(null);
@@ -534,6 +541,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     if (!profile || !target) return false;
     const kept = await captureQueue.add(profile, queuedOf(item, target, key)).catch(() => false);
     if (!kept) return false;
+    showUpload(null);
     queued.current = { key, name: target.name };
     if (!request?.target) store.setCaptureTarget(placeOf(target));
     setSaved(null);
@@ -574,6 +582,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
   const saveTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target) => {
     const sent = session.current;
     const was = form.current;
+    showUpload(null);
     setBusy(true);
     setGood(false);
     setMessage("");
@@ -619,19 +628,27 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     if (!target) return;
     // Signed out meanwhile, or the one before is still on its way: this one
     // waits on the device.
-    if (saving.current || !target_) {
+    if (saving.current || sendingFile.current || !target_) {
       if (!(await keep(fileItem(type, file), newIdempotencyKey()))) refuse(t("captureFailed", { error: t(target_ ? "widgetOffline" : "widgetSignIn") }));
       return;
     }
-    saving.current = true;
-    try {
-      await uploadTo(target_, target, type, file);
-    } finally {
+    saving.current = sendingFile.current = true;
+    // Once: what is saved after that has the sheet to itself.
+    let held = true;
+    const release = () => {
+      if (!held) return;
+      held = false;
       setBusy(false);
       setAttempts((value) => value + 1);
+    };
+    try {
+      await uploadTo(target_, target, type, file, release);
+    } finally {
+      sendingFile.current = false;
+      release();
     }
   };
-  const uploadTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target, type: "photo" | "voice", file: { uri: string; name: string; type: string }) => {
+  const uploadTo = async (target_: NonNullable<ReturnType<typeof connection>>, target: Target, type: "photo" | "voice", file: { uri: string; name: string; type: string }, release: () => void) => {
     setBusy(true);
     setGood(false);
     setSaved(null);
@@ -644,14 +661,20 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
     const item = fileItem(type, file);
     if (keepFirst() && (await keep(item, key))) return;
     // Kept on the device while it is on its way: that may take minutes, and
-    // the app may end before it does. Only without room there it goes as it is.
-    setDirect(key);
-    const kept = profile ? await captureQueue.sendNow(profile, queuedOf(item, target, key)) : null;
-    setDirect(null);
+    // the app may end before it does. The sheet is free for the next capture
+    // then. Only without room there it goes as it is.
+    showUpload(key);
+    const kept = profile ? await captureQueue.sendNow(profile, queuedOf(item, target, key), release) : null;
+    const shown = about.current === key;
+    if (shown) showUpload(null);
     const result = kept ?? (await uploadCapture(target_, input, undefined, key));
+    // (A note saved meanwhile has its own.)
+    if (result.ok && saveKey.current?.key === key) saveKey.current = null;
+    // The message is about another capture by now: this one arrived, or
+    // stands in the queue as waiting or refused.
+    if (kept && !shown) return void (kept.ok && refreshSuite({ force: true }));
     if (!result.ok && (kept ? outcomeOf(kept) !== "refused" : queueable(result)) && (await keep(item, key, !!kept))) return;
     if (result.ok) {
-      saveKey.current = null;
       finish(result.value.url, target.name);
     } else {
       setMessage(t("captureFailed", { error: "error" in result ? result.error || t("widgetOffline") : t("widgetSignIn") }));
@@ -673,6 +696,7 @@ export function Capture({ request, registrations, onClose, onDismiss, onOpen }: 
 
   // Why there is no recording or photo, in place of what was saved before.
   const refuse = useCallback((text: string) => {
+    showUpload(null);
     setGood(false);
     setSaved(null);
     setDetail("");

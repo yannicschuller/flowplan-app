@@ -156,7 +156,7 @@ export function show<P extends object>(component: unknown, first: P) {
     },
     elements: all,
     find: (type: string) => all().find((each) => each.type === type)!.props,
-    button: (title: string) => all().find((each) => each.props.title === title)?.props as { onPress: () => void; disabled?: boolean } | undefined,
+    button: (title: string) => all().find((each) => each.props.title === title)?.props as { onPress: () => void; disabled?: boolean; busy?: boolean } | undefined,
     async press(title: string) {
       const button = screen.button(title);
       if (!button || button.disabled) throw new Error(`no button "${title}"`);

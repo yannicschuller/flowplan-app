@@ -545,7 +545,7 @@ test("the sheet keeps a capture without an answer; the app sends the queue and r
   const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
   const screen = read("src/screens/Capture.tsx");
   assert.match(screen, /\(queueable\(result\) \|\| entryRefused\(target, result\)\) && \(await keep\(item, saveKey\.current\.key\)\)/);
-  assert.match(screen, /captureQueue\.sendNow\(profile, queuedOf\(item, target, key\)\)/);
+  assert.match(screen, /captureQueue\.sendNow\(profile, queuedOf\(item, target, key\), release\)/);
   assert.equal(screen.match(/queueable\(result\)/g)?.length, 2);
   assert.match(screen, /cachedTargets\(profile\)/);
   const native = read("src/native/capture-queue.ts");

@@ -56,9 +56,11 @@ let stopFromOutside: (() => void) | null = null;
 stubs["/native/activities"] = { onStopRecording: (stop: (() => void) | null) => void (stopFromOutside = stop), setRecording: () => {} };
 type Kept = { key: string; target: { id: string; name: string }; title: string; mode?: string; text?: string; file?: { uri: string; name: string; type: string }; failed?: { status: number; error: string } };
 const kept: Kept[] = [];
+const onWay = new Set<string>();
 let room = true;
 // How often it got to an end, with or without an answer.
 let ended = 0;
+let changed: (profile: string, items: Kept[], sent: { key: string }[]) => void = () => {};
 let moved: (profile: string, key: string, percent: number | null) => void = () => {};
 stubs["/native/capture-queue"] = {
   cachedTargets: () => ({ choices: [], fallback: null }),
@@ -66,18 +68,22 @@ stubs["/native/capture-queue"] = {
   captureQueue: {
     add: async (_profile: string, item: Kept) => kept.some((each) => each.key === item.key) || !!kept.push(item),
     // As src/capture-queue.ts: kept, sent, and gone once it arrived.
-    sendNow: async (_profile: string, item: Kept) => {
+    sendNow: async (_profile: string, item: Kept, isKept: () => void) => {
       if (!room) return null;
       kept.push(item);
+      onWay.add(item.key);
+      isKept();
       const answer = await uploadCapture({ ...connected!, lang: "en" }, { targetId: item.target.id, type: "voice", file: item.file! }, undefined, item.key);
+      onWay.delete(item.key);
       if (answer.ok) kept.splice(kept.indexOf(item), 1);
       else if ("status" in answer && answer.status >= 400 && answer.status < 500) item.failed = { status: answer.status, error: answer.error };
+      changed("p1", [...kept], answer.ok ? [{ key: item.key }] : []);
       ended++;
       return answer;
     },
-    behind: (items: Kept[]) => items.some((item) => !item.failed),
+    behind: (items: Kept[]) => items.some((item) => !item.failed && !onWay.has(item.key)),
     items: async () => [...kept],
-    onChange: () => () => {},
+    onChange: (listener: typeof changed) => ((changed = listener), () => void (changed = () => {})),
     onProgress: (listener: typeof moved) => ((moved = listener), () => {}),
     flush: async () => {},
   },
@@ -91,12 +97,16 @@ const WIDGETS = { id: "1b6f1c1e-6a9e-4c8e-9a51-3f1d2b7c9e10", name: "Interviews"
 stubs["/store"] = { store: { profiles: () => ({ active: "p1", profiles: [] }), captureTarget: () => INBOX, setCaptureTarget: () => {}, customHeaders: () => [], captureTextOpen: () => false } };
 const saved: string[] = [];
 let upload: () => Promise<Response> = async () => Response.json({ ok: true, url: "/#page=1" });
+// A note's or task's Save, by its key.
+let actions: ((key: string) => Promise<Response>) | null = null;
+const noted: string[] = [];
 globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
   const { pathname } = new URL(String(url));
   if (init?.body instanceof FormData) {
     saved.push(String(init.body.get("targetId")));
     return upload();
   }
+  if (pathname.endsWith("/widgets/action") && actions) return actions((init!.headers as Record<string, string>)["Idempotency-Key"]);
   if (pathname.endsWith("/widgets/data")) return Response.json({ widgets: [{ id: "0", kind: "capture", ok: true, data: { target: WIDGETS } }] });
   return Response.json({ targets: [{ ...INBOX }] });
 }) as typeof fetch;
@@ -391,7 +401,7 @@ test("quick capture: a memo stopped while signed out, or while another is on its
 });
 
 test("quick capture: a memo on its way shows how far it is, and does not count as waiting", async () => {
-  const { screen } = capture();
+  const { screen, request } = capture();
   await screen.settle();
   const bars = () => screen.elements().filter((each) => (each.type as { name?: string }).name === "UploadBar").map((each) => each.props.percent);
   let answer = (_response: Response) => {};
@@ -405,6 +415,13 @@ test("quick capture: a memo on its way shows how far it is, and does not count a
     await screen.settle();
     assert.deepEqual(bars(), [percent]);
   }
+  // Behind the lock meanwhile: the same.
+  await screen.give({ request: null });
+  await screen.give({ request });
+  assert.match(screen.texts().join(" | "), /Uploading …/);
+  moved("p1", kept[0].key, 50);
+  await screen.settle();
+  assert.deepEqual([bars(), screen.button("Send now")], [[50], undefined]);
   moved("p1", kept[0].key, null);
   answer(Response.json({ ok: true, url: "/#page=1" }));
   await screen.settle();
@@ -419,6 +436,47 @@ test("quick capture: a memo on its way shows how far it is, and does not count a
   room = true;
   assert.deepEqual(saved, [INBOX.id]);
   assert.match(screen.texts().join(" | "), /✓ Saved to Inbox/);
+});
+
+test("quick capture: while a memo is on its way the next capture can be saved, with its own message", async () => {
+  const { screen } = capture();
+  await screen.settle();
+  const bars = () => screen.elements().filter((each) => (each.type as { name?: string }).name === "UploadBar").map((each) => each.props.percent);
+  let arrive = () => {};
+  upload = () => new Promise((resolve) => (arrive = () => resolve(Response.json({ ok: true, url: "/#page=1" }))));
+  await screen.press("Stop recording");
+  assert.equal(screen.button("Start recording")?.busy, false);
+  await screen.give({ request: null });
+  await screen.give({ request: { mode: "note" } });
+  // On its way with those waiting now, no longer under the message.
+  moved("p1", kept[0].key, 30);
+  await screen.settle();
+  assert.doesNotMatch(screen.texts().join(" | "), /Uploading …/);
+  assert.ok(screen.button("Send now"));
+  assert.deepEqual(bars(), [30]);
+
+  // The note's answer is not there yet as the memo arrives.
+  let answer = () => {};
+  actions = (key) => new Promise((resolve) => (answer = () => (noted.push(key), resolve(Response.json({ error: "Not now." }, { status: 500 })))));
+  await screen.type("Title", "Call Anna");
+  await screen.press("Save");
+  assert.equal(screen.button("Save")?.busy, true);
+  arrive();
+  await screen.settle();
+  assert.deepEqual(kept, []);
+  assert.equal(screen.button("Save")?.busy, true);
+  assert.doesNotMatch(screen.texts().join(" | "), /Saved to/);
+  answer();
+  await screen.settle();
+  assert.match(screen.texts().join(" | "), /Not saved\. Not now\./);
+  // Once more with the key it had.
+  await screen.press("Save");
+  answer();
+  await screen.settle();
+  assert.equal(noted.length, 2);
+  assert.equal(noted[0], noted[1]);
+  actions = null;
+  upload = async () => Response.json({ ok: true, url: "/#page=1" });
 });
 
 test("a recording that cannot start says why; a refused microphone or camera leads to the system settings", async () => {
