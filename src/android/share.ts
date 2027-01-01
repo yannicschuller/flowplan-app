@@ -10,6 +10,7 @@ import { newIdempotencyKey } from "../idempotency";
 import { instanceFetch } from "../custom-headers";
 import { platformUploader, type NativeUploader } from "../upload";
 import type { SentBytes } from "../time-limit";
+import { megabytes } from "./update-check";
 
 export const MAX_SHARE_FILES = 10;
 // What the instance keeps (photos, PDFs); other types are named as skipped.
@@ -58,7 +59,7 @@ export function shareTargetPath(draft: Pick<ShareDraft, "title" | "text" | "url"
 // "1.2 MB" for the list of files.
 export function fileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${megabytes(bytes)} MB`;
 }
 
 type Fetcher = Parameters<typeof call>[3];

@@ -222,7 +222,9 @@ test("in-app update: every APK in the cache goes; file name and progress", async
   assert.equal(progressOf(300, 200), 1);
   assert.equal(progressOf(10, -1), null);
   assert.equal(progressOf(10, 0), null);
-  assert.equal(megabytes(45.6 * 1024 * 1024), "45.6");
+  // As the language writes it.
+  assert.deepEqual(["en", "de", "fr", "pt-BR", "zh", "hi"].map((lang) => megabytes(45.6 * 1024 * 1024, lang as "en")), ["45.6", "45,6", "45,6", "45,6", "45.6", "45.6"]);
+  assert.equal(megabytes(11 * 1024 * 1024, "de"), "11,0");
 });
 
 test("in-app update: the install permission only for builds outside the stores, the installer's provider in the module", () => {
