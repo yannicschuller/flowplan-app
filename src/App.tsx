@@ -68,7 +68,7 @@ import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryP
 import { clearSuiteAnswers, connection, forgetSuiteProfile, redrawSuite, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
 import { applyPersonClock, syncPersonClocks } from "./native/clock";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
-import { forgetCaptureQueue, sendWaitingCaptures, startCaptureQueue } from "./native/capture-queue";
+import { capturesSettled, forgetCaptureQueue, sendWaitingCaptures, startCaptureQueue } from "./native/capture-queue";
 import { wipeOfflineCopy, wipeOrphanCopies } from "./offline/native";
 import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities, runAppAction } from "./native/activities";
 import { widgetAction } from "./widgets/api";
@@ -642,6 +642,11 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
     const profile = activeProfile(store.profiles());
     if (!server || profile?.server !== server) return;
     const run = ++registerRun.current;
+    // Captures on their way with the device token this registration would end.
+    if (store.deviceToken()) {
+      await capturesSettled(profile.id);
+      if (run !== registerRun.current) return;
+    }
     const log = (text: string) => console.warn(`Flowplan: registration: ${text}`);
     // What this run sent last.
     let last: string | null = null;

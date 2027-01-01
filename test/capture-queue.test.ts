@@ -1,7 +1,7 @@
 // Captures waiting on the device (src/capture-queue.ts, flowplan#1042):
 // kept when Save gets no answer, sent in order once online with the key
 // they got when captured, refused ones kept as failed.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -497,14 +497,65 @@ test("a file on its way is not sent a second time by a run, and no note waits fo
   assert.deepEqual(await full.items("p1"), []);
 });
 
-test("a refused token is not tried again without a registration", async () => {
+// The test of 1 January 2027, findings 1 and 2: the registration at the app's
+// start ended the token of the upload that had just begun.
+test("a registration waits for what the instance may have got already", async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const state = (done: Promise<void>) => {
+    const seen = { done: false };
+    void done.then(() => (seen.done = true));
+    return seen;
+  };
+  const { files } = memoryFiles();
+  const answers: ((answer: ApiResult<{ url?: string }>) => void)[] = [];
+  const queue = new CaptureQueue(files, () => new Promise((resolve) => answers.push(resolve)));
+  // Nothing waits: at once.
+  await queue.settled("p1");
+  const photo = capture("", { mode: "photo", file: { uri: "tmp/a.jpg", name: "a.jpg", type: "image/jpeg" } });
+  await queue.add("p1", photo);
+  const held = state(queue.settled("p1", 60_000));
+  const run = queue.flush("p1");
+  await settle();
+  // On its way for minutes: still held.
+  mock.timers.tick(600_000);
+  await settle();
+  assert.equal(held.done, false);
+  answers[0]({ ok: true, value: { url: "/#page=p" } });
+  await run;
+  await settle();
+  assert.equal(held.done, true);
+
+  // No answer: for the time of a few more tries, then the registration goes.
+  await queue.add("p1", capture("Note"));
+  const waiting = state(queue.settled("p1", 60_000));
+  const second = queue.flush("p1");
+  await settle();
+  answers[1]({ ok: false, status: 409, error: "" });
+  await second;
+  await settle();
+  assert.equal(waiting.done, false);
+  assert.equal(await queue.left("p1"), true);
+  mock.timers.tick(60_000);
+  await settle();
+  assert.equal(waiting.done, true);
+  // And does not wait for the same one again.
+  const again = state(queue.settled("p1", 60_000));
+  await settle();
+  assert.equal(again.done, true);
+});
+
+test("a refused token holds no registration up, and is not tried again without one", async () => {
   const { files } = memoryFiles();
   const instance = fakeSender([{ ok: false, signedOut: true }, ok()]);
   const queue = new CaptureQueue(files, instance.send);
   const outcomes: string[] = [];
   queue.onOutcome((profile, outcome) => outcomes.push(`${profile} ${outcome}`));
   await queue.add("p1", capture("Note"));
+  const held = queue.settled("p1");
   assert.equal((await queue.flush("p1")).stopped, "signedOut");
+  await held;
   assert.equal(await queue.left("p1"), false);
   // Registered: sent.
   await queue.flush("p1");

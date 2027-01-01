@@ -188,6 +188,10 @@ type OutcomeListener = (profile: string, outcome: Outcome) => void;
 // How far the upload of a capture is, in percent; null: none runs any more.
 type ProgressListener = (profile: string, key: string, percent: number | null) => void;
 
+// How long a registration waits for captures that are not on their way right
+// now (settled).
+export const SETTLE_WAIT = 60_000;
+
 // A registration replaces the device token, also while a capture sent with
 // the one before is on its way – on a slow line for minutes, and refused at
 // the end of it. With another token there by then it goes once more.
@@ -231,6 +235,9 @@ export class CaptureQueue {
   // Profiles whose device token the instance refused the last time: their
   // captures wait for the next registration.
   private refused = new Set<string>();
+  // When a registration first waited for a capture, by key (settled).
+  private asked = new Map<string, number>();
+  private steps = new Set<() => void>();
 
   constructor(
     private files: QueueFiles,
@@ -284,6 +291,7 @@ export class CaptureQueue {
           try {
             listener(profile, items, sent);
           } catch {}
+        this.step();
       }
       return value;
     });
@@ -325,6 +333,38 @@ export class CaptureQueue {
   // needs a registration first).
   async left(profile: string): Promise<boolean> {
     return !this.refused.has(profile) && waitingOf(await this.items(profile)).length > 0;
+  }
+
+  // Resolves when a registration may replace the profile's device token. An
+  // instance knows a capture it has got already by its key and the device's
+  // entry, which older instances make anew with every registration: what was
+  // on its way when the app ended, sent once more after it, would be there
+  // twice. So what waits goes first, with the token it was sent with. For one
+  // on its way as long as it takes (it has a time limit of its own), for the
+  // others at most `ms`, and not at all once the token is refused.
+  async settled(profile: string, ms = SETTLE_WAIT): Promise<void> {
+    for (;;) {
+      const items = waitingOf(await this.items(profile));
+      if (!items.length || this.refused.has(profile)) return;
+      const now = Date.now();
+      for (const { key } of items) if (!this.asked.has(key)) this.asked.set(key, now);
+      const left = Math.max(...items.map(({ key }) => this.asked.get(key)! + ms - now));
+      const sending = items.some(({ key }) => this.sending.has(key));
+      if (!sending && left <= 0) return;
+      await new Promise<void>((resolve) => {
+        const timer = sending ? undefined : setTimeout(() => step(), left);
+        const step = () => {
+          clearTimeout(timer);
+          this.steps.delete(step);
+          resolve();
+        };
+        this.steps.add(step);
+      });
+    }
+  }
+
+  private step() {
+    for (const step of [...this.steps]) step();
   }
 
   // Whether a new capture has to wait behind these: not behind a file held up
@@ -436,6 +476,7 @@ export class CaptureQueue {
     const run = this.deliver(profile, item).finally(() => {
       this.sending.delete(item.key);
       if (item.file) this.report(profile, item.key, null);
+      this.step();
     });
     this.sending.set(item.key, run);
     return run;
@@ -460,6 +501,7 @@ export class CaptureQueue {
     else this.refused.delete(profile);
     if (heldUp(item, answer)) this.late.add(item.key);
     else this.late.delete(item.key);
+    if (outcome === "sent" || outcome === "refused") this.asked.delete(item.key);
     if (outcome === "sent") {
       await this.change(profile, async (items) => {
         const own = items.find((each) => each.key === item.key);

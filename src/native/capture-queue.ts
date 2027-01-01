@@ -165,6 +165,9 @@ captureQueue.onOutcome((_profile, outcome) => {
 // A new chance for what waits, e.g. after a registration (App.tsx).
 export const sendWaitingCaptures = (): Promise<void> => retry.now();
 
+// Before a registration replaces the profile's device token (App.tsx).
+export const capturesSettled = (profile: string): Promise<void> => (knownOffline() ? Promise.resolve() : captureQueue.settled(profile));
+
 // From the app's start: now, back in the foreground, and when the network
 // comes back. Returns the cleanup.
 export function startCaptureQueue(): () => void {

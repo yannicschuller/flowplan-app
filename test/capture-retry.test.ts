@@ -105,11 +105,13 @@ test("a new chance during a run goes once more after it", async () => {
   assert.equal(ends.length, 2);
 });
 
-test("the app: a registration is a new chance", () => {
+test("the app: a registration is a new chance, and waits for what is on its way", () => {
   const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
   const app = read("src/App.tsx");
   const answer = app.slice(app.indexOf('case "registered"'), app.indexOf('case "refresh"'));
   assert.ok(answer.indexOf("store.setDeviceToken(body.deviceToken)") < answer.indexOf("void sendWaitingCaptures()"));
+  const register = app.slice(app.indexOf("const register = useCallback("), app.indexOf("await gatherRegistration<"));
+  assert.match(register, /if \(store\.deviceToken\(\)\) \{\s*await capturesSettled\(profile\.id\);\s*if \(run !== registerRun\.current\) return;/);
   const native = read("src/native/capture-queue.ts");
   assert.match(native, /state === "background"\) retry\.pause\(\)/);
   assert.match(native, /else if \(outcome === "wait"\) retry\.left\(\)/);
