@@ -159,10 +159,12 @@ let scanned: { uri: string; name: string; text: string } | null = null;
 // The scanner: its pages are taken, their text is read, then the file is there.
 let scans = 0;
 let reads: Promise<void> | null = null;
+let refusal: Error | null = null;
 stubs["/modules/flowplan-capture/src"] = {
   pickDocument: async () => null,
   scanDocument: async (_title: string, _languages: string[], reading: () => void) => {
     scans++;
+    if (refusal) throw refusal;
     if (scanned) reading();
     await reads;
     return scanned;
@@ -491,6 +493,48 @@ test("scanning in the sheet: a refused scan is tried again, where to is free; Di
   assert.deepEqual((await captureQueue.items("p1")).map((item) => item.key), [sent[0].item.key]);
   assert.ok(screen.button("Scan"));
   assert.equal(scans, made + 2);
+});
+
+test("iPhone, the camera off for Flowplan: why, a file instead or the settings", async (t) => {
+  await captureQueue.forget("p1");
+  const { File } = stubs["expo-file-system"] as { File: { pickFileAsync?: (options: object) => Promise<object> } };
+  const picks: object[] = [];
+  let picked: object = { canceled: true, result: null };
+  File.pickFileAsync = async (options) => (picks.push(options), picked);
+  refusal = Object.assign(new Error("AVFoundationErrorDomain -11852"), { code: "ERR_CAMERA_DENIED" });
+  t.after(() => ((refusal = null), void delete File.pickFileAsync));
+  const WHY = "Flowplan may not use the camera. Allow it in the system settings.";
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const sent = uploads(t);
+  let closed = 0;
+  const screen = show(Scan, { request: null as object | null, hidden: false, onClose: () => (closed++, void screen.give({ request: null })), onDismiss: () => {}, onOpen: () => {} });
+  const scan = async (request: object) => (await screen.give({ request }), await screen.settle());
+  // From a page: as a question over it.
+  await scan({ target: PAGE, start: true });
+  assert.equal(screen.asked(), "Scan document");
+  const settings = phone.settingsOpened;
+  await screen.answer("Open system settings");
+  assert.deepEqual([phone.settingsOpened, closed], [settings + 1, 1]);
+  await scan({ target: PAGE, start: true });
+  await screen.answer("Choose file");
+  assert.deepEqual([picks.length, closed, sent.length], [1, 2, 0], "cancelled");
+  picked = { canceled: false, result: { uri: "file:///invoice.pdf", name: "invoice.pdf", type: "application/pdf" } };
+  await scan({ target: PAGE, start: true });
+  await screen.answer("Choose file");
+  assert.deepEqual([sent[0].item.mode, sent[0].item.title, sent[0].item.target.id], ["import", "invoice.pdf", PAGE]);
+  sent[0].answer({ ok: true, value: { url: "/#page=1" } });
+  await screen.settle();
+  // In the sheet: in place of "Scan".
+  await scan({});
+  await screen.press("Scan");
+  assert.ok(screen.texts().includes(WHY));
+  assert.ok(!screen.texts().some((text) => text.includes("AVFoundation")));
+  assert.equal(screen.button("Scan"), undefined);
+  assert.ok(screen.button("Open system settings"));
+  await screen.press("Choose file");
+  assert.equal(sent[1].item.mode, "import");
+  sent[1].answer({ ok: true, value: { url: "/#page=1" } });
+  await screen.settle();
 });
 
 test("scanning without room on the device: it goes as it is, and is not thrown away by closing", async (t) => {

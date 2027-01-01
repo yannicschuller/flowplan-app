@@ -12,10 +12,10 @@
 // scans and reads; without Play services the entry says so and offers to add
 // a PDF or photo as a file instead (scanMode).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { File } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pickDocument, scanDocument, scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
+import { pickDocument, scanDocument, scannerAvailable, scannerModule, type PickedFile } from "../../modules/flowplan-capture/src";
 import {
   captureTargets,
   matchingTargets,
@@ -27,6 +27,7 @@ import {
   scanTitle,
   targetChoices,
   type CaptureTarget,
+  type NoScan,
   type ScanRequest,
 } from "../capture";
 import { ENTRY_KIND } from "../capture-draft";
@@ -66,8 +67,9 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
   // What actually went wrong, under a failure (src/upload.ts).
   const [detail, setDetail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
-  // Android without Google Play services: a file instead of a scan.
-  const [explain, setExplain] = useState(false);
+  // Android without Google Play services, an iPhone whose camera is off for
+  // Flowplan: why, and a file instead of a scan.
+  const [explain, setExplain] = useState<NoScan | null>(null);
   // The scan that was not taken; `kept`: it is in the queue.
   const [failed, setFailed] = useState<(Taken & { kept: boolean }) | null>(null);
   // The scan between the camera and the instance: its text is read (no
@@ -97,7 +99,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
     setChoices(null);
     setTarget(request.target ? { id: request.target, name: "", kind: "" } : null);
     const now = mode();
-    setExplain(now === "explain");
+    setExplain(now === "explain" ? "scanNeedsPlayServices" : null);
     if (now === "none") return setMessage(t("scanUnavailable"));
     const target_ = connection();
     if (!target_) return setMessage(t("widgetSignIn"));
@@ -162,8 +164,8 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
     } catch (error) {
       setUnder(uploading);
       setBusy("");
-      // Android: ML Kit's scanner cannot be loaded here – a file instead.
-      if (scannerRefused(error, Platform.OS)) return offerFile(into);
+      const why = scannerRefused(error, Platform.OS);
+      if (why) return offerFile(into, why);
       report(t("captureFailed", { error: (error as Error).message || "" }));
       if (direct) onClose();
       return;
@@ -179,8 +181,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
     await take(target_, into, { mode: "scan", title, text, file: { uri, name, type: "application/pdf" } });
   };
 
-  // Android without Google Play services: a PDF or photo from the file
-  // picker, to the same place.
+  // No scan here: a PDF or photo from the file picker, to the same place.
   const importFile = async (into: Choice) => {
     const target_ = connection();
     if (!target_ || busy) {
@@ -192,7 +193,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
     setSaved(null);
     let file;
     try {
-      file = await pickDocument();
+      file = await pickFile();
     } catch (error) {
       report(t("captureFailed", { error: (error as Error).message || "" }));
       if (direct) onClose();
@@ -208,18 +209,24 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
 
   // The sentence and the file instead: from the page as an alert, in the
   // sheet in place of "Scan".
-  const offerFile = (into: Choice) => {
-    setExplain(true);
+  const offerFile = (into: Choice, why: NoScan) => {
+    setExplain(why);
     if (!direct) return;
     Alert.alert(
       t("scanHeading"),
-      t("scanNeedsPlayServices"),
+      t(why),
       [
         { text: t("cancel"), style: "cancel", onPress: onClose },
         { text: t("scanPickFile"), onPress: () => void importFile(into) },
+        ...(why === "cameraDenied" ? [{ text: t("systemSettings"), onPress: toSettings }] : []),
       ],
       { cancelable: true, onDismiss: onClose },
     );
+  };
+
+  const toSettings = () => {
+    void Linking.openSettings();
+    if (direct) onClose();
   };
 
   // To the instance, into the queue first.
@@ -308,7 +315,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
       report(now === "none" ? t("scanUnavailable") : t("widgetSignIn"));
       return onClose();
     }
-    if (now === "explain") return offerFile(target);
+    if (now === "explain") return offerFile(target, "scanNeedsPlayServices");
     void scan(target);
   }, [request, target]);
 
@@ -325,7 +332,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
           <SheetHeader title={t("scanHeading")} out={saved === null ? "cancel" : "done"} onOut={onClose} disabled={busy === "saving"} />
         </Heading>
         <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.small, { color: p.muted }]}>{explain ? t("scanNeedsPlayServices") : t("scanText")}</Text>
+          <Text style={[styles.small, { color: p.muted }]}>{t(explain ?? "scanText")}</Text>
           {choices && choices.length ? (
             <>
               <Text style={[styles.label, { color: p.muted }]}>{t("scanWhere")}</Text>
@@ -379,6 +386,7 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
               style={{ marginTop: 20 }}
             />
           ) : null}
+          {explain === "cameraDenied" && !failed ? <Button title={t("systemSettings")} kind="secondary" disabled={!!busy} onPress={toSettings} style={{ marginTop: 12 }} /> : null}
           {status ? <Text style={[styles.text, { color: p.muted, marginTop: 20 }]}>{status}</Text> : null}
           {under && under.sheet === request ? <UploadBar percent={under.percent} /> : null}
           {!busy && message && detail ? (
@@ -408,6 +416,15 @@ export function Scan({ request, hidden = false, onClose: closed, onDismiss, onOp
       {under && !hidden && (!request || direct) ? <Under text={t(under.percent === null ? "scanBusy" : "uploading")} percent={under.percent} /> : null}
     </>
   );
+}
+
+// The system's file picker for a PDF or a photo, as a copy of the app's own;
+// null when cancelled. iOS: only what the instance takes as it is, the photos
+// of an iPhone (HEIC) are not among it.
+async function pickFile(): Promise<Pick<PickedFile, "uri" | "name" | "type"> | null> {
+  if (Platform.OS !== "ios") return pickDocument();
+  const { result } = await systemScreen(() => File.pickFileAsync({ mimeTypes: ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"] }));
+  return result && { uri: result.uri, name: result.name, type: result.type };
 }
 
 function deleteFile({ item }: Taken) {

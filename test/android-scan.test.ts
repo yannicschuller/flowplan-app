@@ -42,11 +42,16 @@ test("the page gets 'Scan document' on Android too, also without Play services",
 });
 
 test("a scanner that cannot be loaded on Android is explained like missing Play services", () => {
-  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "android"), true);
-  assert.equal(scannerRefused({ code: "ERR_SCAN_FAILED" }, "android"), false);
-  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "ios"), false);
-  assert.equal(scannerRefused(null, "android"), false);
-  assert.equal(scannerRefused(new Error("x"), "android"), false);
+  assert.equal(scannerRefused({ code: "ERR_SCANNER_UNAVAILABLE" }, "android"), "scanNeedsPlayServices");
+  for (const error of [{ code: "ERR_SCAN_FAILED" }, { code: "ERR_CAMERA_DENIED" }, null, new Error("x")]) assert.equal(scannerRefused(error, "android"), null);
+});
+
+test("an iPhone whose camera is off for Flowplan says so; other failures keep their own words", () => {
+  assert.equal(scannerRefused({ code: "ERR_CAMERA_DENIED" }, "ios"), "cameraDenied");
+  for (const error of [{ code: "ERR_SCANNER_UNAVAILABLE" }, { code: "ERR_SCAN_FAILED" }, null, new Error("x")]) assert.equal(scannerRefused(error, "ios"), null);
+  const swift = read("modules/flowplan-capture/ios/FlowplanCaptureModule.swift");
+  assert.match(swift, /failure\.domain == "AVFoundationErrorDomain" && failure\.code == -11852/);
+  assert.match(swift, /promise\.reject\(denied \? "ERR_CAMERA_DENIED" : "ERR_SCAN_FAILED"/);
 });
 
 test("a picked file goes to the same place as a scan, without recognised text (Android: the native uploader)", async () => {
