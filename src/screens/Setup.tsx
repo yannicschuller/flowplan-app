@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import { findByServer, MAX_PROFILES, ownName, profileLabel, ProfileError, type Profile, type ProfileState } from "../profiles";
 import { DEFAULT_SERVER, fetchRequest as request, isPlainHttp, normalizeServer, ServerError, shortServer } from "../server";
+import { addBackProgressListener, setPredictiveBack } from "../../modules/flowplan-android/src";
+import { parseBackProgress } from "../back";
 import { CertificateRefused, checkServerTrusting } from "../certs/review";
 import { keyboardSpace } from "../safe-areas";
 import { announce, Button, Logo, Screen, styles, useAndroidKeyboard, useAnnounced, usePalette } from "../ui";
@@ -122,8 +124,20 @@ export function Setup({
   };
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => back.current());
-    return () => subscription.remove();
+    // Android 13 to 15 ask nobody: with the predictive back the system leaves
+    // the app, unless the app has said that back is its own.
+    const gesture = addBackProgressListener((event) => void (parseBackProgress(event)?.phase === "commit" && back.current()));
+    return () => {
+      subscription.remove();
+      gesture.remove();
+    };
   }, []);
+  const stepBack = !!editing || !!onCancel;
+  useEffect(() => {
+    if (!stepBack) return;
+    setPredictiveBack(true);
+    return () => void setPredictiveBack(false);
+  }, [stepBack]);
 
   // Left while the address was still being checked: nothing is added then.
   const left = useRef(false);

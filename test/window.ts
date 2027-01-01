@@ -117,7 +117,6 @@ Object.assign(stubs, {
   },
   "react-native-safe-area-context": { useSafeAreaInsets: () => insets },
   "/modules/flowplan-native/src": { addEdgeSwipeListener: listener, setEdgeSwipe: nothing, setEdgeSwipeHold: nothing, armWebViews: nothing, keyboardStillOpen: no },
-  "/modules/flowplan-android/src": { addBackProgressListener: listener, setLeftEdgeExclusion: nothing, setPredictiveBack: nothing, setRightEdgeExclusion: nothing },
   "/modules/flowplan-capture/src": { scannerAvailable: no, scannerModule: no },
   "/modules/flowplan-ink/src": { inkRecognitionAvailable: no, recognizeInk: nothing },
   "/modules/flowplan-ai/src": { deviceAiAvailability: nothing, deviceAiCancel: nothing, deviceAiGenerate: nothing, deviceAiLinked: no, deviceAiStream: nothing, DeviceAiError: Error },

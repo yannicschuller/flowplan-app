@@ -876,7 +876,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // "commit" is the back itself, also for the back button.
   const backProgressRef = useRef((_: unknown) => {});
   backProgressRef.current = (raw: unknown) => {
-    const event = parseBackProgress(raw);
+    const event = active ? parseBackProgress(raw) : null;
     if (!event) return;
     if (previewsBack(backState())) run(backProgressScript(event));
     if (event.phase === "commit" && !goBack()) leaveApp();
@@ -902,8 +902,11 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       setPredictiveBack(false);
     };
   }, [features.main]);
+  // What lies over the window has the gesture itself (Setup).
   useEffect(() => {
-    if (Platform.OS === "android" && features.main) setPredictiveBack(active && backable && !offline);
+    if (Platform.OS !== "android" || !features.main || !active) return;
+    setPredictiveBack(backable && !offline);
+    return () => void setPredictiveBack(false);
   }, [features.main, active, backable, offline]);
 
   // iOS: the swipe from the left edge (modules/flowplan-native) instead of

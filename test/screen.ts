@@ -72,6 +72,15 @@ export const phone = {
     for (const [name, heard] of keyboards) if (names.includes(name)) heard({ endCoordinates: frame(height) });
   },
 };
+// Android 13 to 15 with the predictive back: the gesture and the button are the
+// app's only while it has said so, otherwise the system leaves the app.
+const back = { taken: false, heard: new Set<(event: unknown) => void>() };
+// Whether it came to the app.
+export function goBack() {
+  if (!back.taken) return false;
+  for (const heard of [...back.heard]) heard({ phase: "commit", progress: 1, edge: "left" });
+  return true;
+}
 const frame = (height: number) => ({ height, width: 390, screenX: 0, screenY: phone.height - height });
 const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
@@ -82,6 +91,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     ...Object.fromEntries(names.split(" ").map((name) => [name, name])),
     Animated: { Value, View: "Animated.View", timing: () => ({ start: () => {}, stop: () => {} }) },
     Easing: { out: () => {}, cubic: () => {} },
+    BackHandler: { addEventListener: () => ({ remove: () => {} }), exitApp: () => {} },
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
     AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
@@ -120,6 +130,15 @@ export const stubs: Record<string, Record<string, unknown>> = {
     },
   },
   "/native/motion": { useMotion: () => "normal", currentMotion: () => "normal" },
+  "/modules/flowplan-android/src": {
+    addBackProgressListener: (heard: (event: unknown) => void) => {
+      back.heard.add(heard);
+      return { remove: () => void back.heard.delete(heard) };
+    },
+    setLeftEdgeExclusion: () => {},
+    setPredictiveBack: (taken: boolean) => void (back.taken = taken),
+    setRightEdgeExclusion: () => {},
+  },
   "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => phone.keyboard > 0 },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
