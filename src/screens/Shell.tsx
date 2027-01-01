@@ -28,7 +28,7 @@ import { sha256Base64 } from "../sha256";
 import { store } from "../store";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addEdgeSwipeListener, setEdgeSwipe, setEdgeSwipeHold, type PencilAction } from "../../modules/flowplan-native/src";
+import { addEdgeSwipeListener, nameDownloads, setEdgeSwipe, setEdgeSwipeHold, type PencilAction } from "../../modules/flowplan-native/src";
 import { addBackProgressListener, setLeftEdgeExclusion, setPredictiveBack, setRightEdgeExclusion } from "../../modules/flowplan-android/src";
 import { scannerAvailable, scannerModule } from "../../modules/flowplan-capture/src";
 import { scanEntryShown, scanMode } from "../capture";
@@ -1400,6 +1400,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
           setSupportMultipleWindows
           onNavigationStateChange={onNavigationStateChange}
           onLoadStart={(event) => {
+            nameDownloads();
             const url = event.nativeEvent.url;
             if (left(url)) return;
             // Another document (not just another #route): it reports anew
