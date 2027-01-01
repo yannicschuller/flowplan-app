@@ -54,10 +54,22 @@ const SPARE = 32 * 1024 * 1024;
 export const downloadEvent = (id: string, ask: "next" | "ping" | "stop") =>
   `window.dispatchEvent(new CustomEvent("flowplan:download", { detail: ${JSON.stringify({ id, ask })} })); true;`;
 
-// A name the file system takes, never a path.
+// A name the file system takes (255 bytes at most on Android), never a path.
+// A long one keeps its ending: it says which apps can open the file.
+const MAX_NAME = 200;
+const bytesOf = (code: number) => (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
 export function fileName(name: unknown): string {
-  const safe = String(name ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120);
-  return /^[.\s]*$/.test(safe) ? "download" : safe;
+  const safe = String(name ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_");
+  if (/^[.\s]*$/.test(safe)) return "download";
+  const ending = /\.[a-z0-9]{1,10}$/i.exec(safe)?.[0] ?? "";
+  let room = MAX_NAME - ending.length;
+  let start = "";
+  for (const char of safe.slice(0, safe.length - ending.length)) {
+    room -= bytesOf(char.codePointAt(0)!);
+    if (room < 0) break;
+    start += char;
+  }
+  return start + ending;
 }
 
 // The folder of each file is named after its id, which begins with the time:
@@ -76,6 +88,9 @@ export class Downloads {
   private shown: DownloadShown | null = null;
   private listeners = new Set<() => void>();
   private cleared = 0;
+  // A share sheet is open. What the person taps in the window ends that: it
+  // is not under a sheet then, whatever became of the last one's answer.
+  private sharing = false;
   constructor(
     // In the page.
     private run: (script: string) => void,
@@ -91,7 +106,8 @@ export class Downloads {
 
   // A file link was tapped; again while it is on its way: nothing more.
   start(url: string) {
-    if (this.items.some((item) => item.url === url && item.step !== "failed")) return;
+    this.sharing = false;
+    if (this.items.some((item) => item.url === url && item.step !== "failed")) return this.next();
     this.add({ url, content: null, name: null, mime: "" });
   }
   // An export of the page.
@@ -113,6 +129,7 @@ export class Downloads {
   retry() {
     const item = this.head();
     if (item?.step !== "failed") return;
+    this.sharing = false;
     // Complete, only the share sheet did not open.
     item.step = item.uri ? "ready" : "waits";
     this.next();
@@ -120,6 +137,7 @@ export class Downloads {
   cancel() {
     const item = this.head();
     if (!item) return;
+    this.sharing = false;
     this.drop(item);
     this.next();
   }
@@ -172,7 +190,9 @@ export class Downloads {
   private head = () => this.items.find((item) => item.step === "failed") ?? this.items[0];
 
   private next() {
-    for (const item of this.items.filter((each) => each.step === "ready")) if (this.inFront) this.share(item);
+    // One share sheet at a time: the system opens no second one over it.
+    const ready = this.inFront && !this.sharing ? this.items.find((each) => each.step === "ready") : null;
+    if (ready) this.share(ready);
     const item = this.loading() ? null : this.items.find((each) => each.step === "waits");
     if (item) {
       // Its own id for every try: what the last one still says is not taken.
@@ -202,12 +222,18 @@ export class Downloads {
   private share(item: Item) {
     this.items = this.items.filter((each) => each !== item);
     const { cleared } = this;
-    this.files.share(item.uri!, item.mime).catch(() => {
-      if (cleared !== this.cleared) return this.files.remove(item.uri!);
-      item.step = "failed";
-      this.items.push(item);
-      this.tell();
-    });
+    this.sharing = true;
+    void this.files
+      .share(item.uri!, item.mime)
+      .catch(() => {
+        if (cleared !== this.cleared) return this.files.remove(item.uri!);
+        item.step = "failed";
+        this.items.push(item);
+      })
+      .then(() => {
+        this.sharing = false;
+        this.next();
+      });
   }
 
   private room(bytes: number) {

@@ -49,7 +49,10 @@ export const downloadFiles: DownloadFiles = {
     } catch {}
   },
   async share(uri, mime) {
-    await Sharing.shareAsync(uri, { mimeType: mime || undefined, dialogTitle: t("saveFile") });
+    // iOS appends the type's usual ending where the name has another one
+    // ("notes.md.txt"): a name with an ending needs no type.
+    const named = Platform.OS === "ios" && /\.[a-z0-9]*[a-z][a-z0-9]*$/i.test(uri);
+    await Sharing.shareAsync(uri, { mimeType: (!named && mime) || undefined, dialogTitle: t("saveFile") });
     if (Platform.OS === "ios") downloadFiles.remove(uri);
     else inUse.delete(ownFolder(uri).name);
   },

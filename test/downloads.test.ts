@@ -9,7 +9,7 @@ const NOW = Date.UTC(2026, 10, 3, 9);
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
   Object.assign(device, { answers: true, copy: null, call: "idle" });
-  Object.assign(disk, { free: 1e12, broken: false, shared: [], shareWorks: true });
+  Object.assign(disk, { free: 1e12, broken: false, shared: [], shareWorks: true, sheet: null });
   disk.files.clear();
 });
 afterEach(() => mock.timers.reset());
@@ -95,7 +95,8 @@ for (const os of ["ios", "android"] as const)
     const [shared] = disk.shared;
     assert.ok(shared.content.equals(content));
     assert.match(shared.uri, /^cache:\/downloads\/[0-9a-z]+-\d+\/Prüfung\.pdf$/);
-    assert.equal(shared.mimeType, "application/pdf");
+    // With a type, iOS would name "notes.md" of a text/plain "notes.md.txt".
+    assert.equal(shared.mimeType, os === "ios" ? undefined : "application/pdf");
     // Never the whole file in one message, and one at a time.
     const pieces = page.posted.filter((message) => message.step === "piece");
     assert.equal(pieces.length, 4);
@@ -221,6 +222,43 @@ test("a second tap changes nothing; another file waits for its turn", async () =
   assert.deepEqual(disk.shared.map(({ content }) => content.length), [10, 20]);
 });
 
+test("one share sheet at a time: a file that is there meanwhile waits for it", async () => {
+  const page = await open("ios", () => answer(bytes(10)));
+  await page.window.taps(FILE);
+  await page.window.taps(`${SERVER}/api/files/f2`);
+  await page.until(() => page.asked.length === 2);
+  // Both are complete before the app is in front.
+  await page.until(() => disk.files.size === 2);
+  let close = () => {};
+  disk.sheet = new Promise((resolve) => (close = resolve));
+  front();
+  await page.window.settle();
+  assert.equal(disk.shared.length, 1);
+  // The app's state changes under the open sheet (the control centre).
+  device.go("inactive");
+  device.go("active");
+  front();
+  await page.window.settle();
+  assert.equal(disk.shared.length, 1);
+  assert.equal(page.state()?.failed, false);
+  close();
+  await page.until(() => disk.shared.length === 2);
+  assert.notEqual(disk.shared[0].uri, disk.shared[1].uri);
+  // One that never says it is closed holds nothing up: the person taps again.
+  disk.sheet = new Promise(() => {});
+  for (const id of ["f3", "f4"]) {
+    await page.window.taps(`${SERVER}/api/files/${id}`);
+    await page.until(() => disk.files.size === (id === "f3" ? 1 : 2));
+  }
+  await page.until(() => disk.shared.length === 4);
+  // So does a button of the card, for the next export.
+  for (const shared of [4, 5]) {
+    await page.window.says({ type: "saveFile", name: "Budget.csv", base64: "AAAA", mime: "text/csv" });
+    assert.equal(disk.shared.length, shared);
+    if (shared === 4) await page.press("Cancel");
+  }
+});
+
 test("the share sheet waits behind the lock and until the app is back", async () => {
   const page = await open("android", () => answer(bytes(10)));
   front();
@@ -255,14 +293,13 @@ test("a share sheet that does not open is said; the file is not loaded again for
 test("an export the page has made goes the same way", async () => {
   const page = await open("ios", () => answer(bytes(1)));
   front();
-  const token = /"token":"([^"]+)"/.exec(String(page.window.web()!.injectedJavaScriptBeforeContentLoaded))![1];
-  const hands = (name: string) => page.window.web()!.onMessage({ nativeEvent: { data: JSON.stringify({ type: "saveFile", name, base64: bytes(50).toString("base64"), mime: "text/csv", token }), url: `${SERVER}/` } });
-  hands("Budget.csv");
+  const hands = (name: string) => page.window.says({ type: "saveFile", name, base64: bytes(50).toString("base64"), mime: "text/csv" });
+  await hands("Budget.csv");
   await page.until(() => disk.shared.length);
   assert.ok(disk.shared[0].content.equals(bytes(50)));
   assert.match(disk.shared[0].uri, /\/Budget\.csv$/);
   disk.broken = true;
-  hands("../a/b.csv");
+  await hands("../a/b.csv");
   await page.until(() => page.state()?.failed);
   assert.deepEqual((await page.card()).texts, ["The file couldn’t be saved", ".._a_b.csv"]);
   disk.broken = false;
@@ -280,7 +317,13 @@ test("another instance in the window: nothing of the last one goes on", async ()
 });
 
 test("names are names, never paths; a folder says when it was made", () => {
-  assert.deepEqual(["a/b:c.pdf", "..", " ", "", undefined, "x".repeat(200)].map(fileName), ["a_b_c.pdf", "download", "download", "download", "download", "x".repeat(120)]);
+  assert.deepEqual(["a/b:c.pdf", "..", " ", "", undefined, "x".repeat(300)].map(fileName), ["a_b_c.pdf", "download", "download", "download", "download", "x".repeat(200)]);
+  // Android's 255 bytes, whole characters, and the ending stays.
+  for (const char of ["x", "ü", "計", "😀"]) {
+    const long = fileName(`${char.repeat(300)}.pdf`);
+    assert.ok(Buffer.byteLength(long) <= 200 && Buffer.byteLength(long) > 190, long);
+    assert.match(long, new RegExp(`^(${char})+\\.pdf$`, "u"));
+  }
   assert.equal(madeAt(`${NOW.toString(36)}-12`), NOW);
   for (const other of ["", "x", "Prüfung.pdf", ".DS_Store"]) assert.equal(madeAt(other), null);
 });

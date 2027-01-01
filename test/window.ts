@@ -28,6 +28,8 @@ export const device = {
   copy: null as string | null,
   call: "idle",
   callsChanged: new Set<() => void>(),
+  // The sign-in page the app opened in the system's browser.
+  signIn: "",
 };
 
 Object.assign(stubs.react, {
@@ -58,7 +60,7 @@ Object.assign(stubs["react-native"], {
   Easing: { out: nothing, cubic: nothing },
 });
 // The files the app keeps, by address, and what went to the share sheet.
-export const disk = { files: new Map<string, Buffer>(), free: 1e12, broken: false, shared: [] as { uri: string; mimeType?: string; content: Buffer }[], shareWorks: true };
+export const disk = { files: new Map<string, Buffer>(), free: 1e12, broken: false, shared: [] as { uri: string; mimeType?: string; content: Buffer }[], shareWorks: true, sheet: null as Promise<void> | null };
 class Entry {
   uri: string;
   constructor(base: string | Entry, ...names: string[]) {
@@ -107,6 +109,8 @@ Object.assign(stubs, {
     shareAsync: async (uri: string, { mimeType }: { mimeType?: string }) => {
       if (!disk.shareWorks) throw new Error("no view controller");
       disk.shared.push({ uri, mimeType, content: disk.files.get(uri)! });
+      // How long the person has it open.
+      await disk.sheet;
     },
   },
   "expo-network": { getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: listener },
@@ -115,7 +119,10 @@ Object.assign(stubs, {
   "expo-navigation-bar": { NavigationBar: "NavigationBar" },
   "expo-application": { nativeApplicationVersion: "1.0.0" },
   "expo-crypto": { getRandomBytes: (n: number) => new Uint8Array(n).fill(7) },
-  "expo-web-browser": {},
+  "expo-web-browser": {
+    openBrowserAsync: async (url: string) => void (device.signIn = url),
+    openAuthSessionAsync: async (url: string) => ((device.signIn = url), { type: "dismiss" }),
+  },
   "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) },
   "/modules/flowplan-native/src": { addEdgeSwipeListener: listener, setEdgeSwipe: nothing, setEdgeSwipeHold: nothing, armWebViews: nothing, keyboardStillOpen: no },
   "/modules/flowplan-android/src": { addBackProgressListener: listener, setLeftEdgeExclusion: nothing, setPredictiveBack: nothing, setRightEdgeExclusion: nothing },
@@ -163,7 +170,7 @@ export function openWindow(os: "ios" | "android", props: Record<string, unknown>
   appListeners.clear();
   const ran: string[] = [];
   const reloads: string[] = [];
-  const handle = { current: null as null | { navigate: (path: string) => void } };
+  const handle = { current: null as null | { navigate: (path: string) => void; signInLink: (link: string) => void } };
   const { Shell } = load("../src/screens/Shell", os) as { Shell: unknown };
   const calls = { switcher: 0 };
   const window = show(Shell, {
@@ -192,6 +199,8 @@ export function openWindow(os: "ios" | "android", props: Record<string, unknown>
     reloads,
     calls,
     navigate: (path: string) => handle.current!.navigate(path),
+    // The browser hands the code back.
+    signedIn: (code: string) => handle.current!.signInLink(`flowplan://sign-in?${new URLSearchParams({ server: SERVER, challenge: new URL(device.signIn).searchParams.get("challenge")!, code })}`),
     // The page is there, at this address.
     async arrives(url: string) {
       attach();
@@ -211,6 +220,12 @@ export function openWindow(os: "ios" | "android", props: Record<string, unknown>
     // The page went on to another place of itself (its hash).
     async moves(url: string) {
       web()!.onNavigationStateChange(at(url).nativeEvent);
+      await window.settle();
+    },
+    // The page runs and tells the app something.
+    async says(message: object) {
+      const token = /const switcherToken = "([^"]+)"/.exec(String(web()!.injectedJavaScriptBeforeContentLoaded))![1];
+      web()!.onMessage({ nativeEvent: { data: JSON.stringify({ ...message, token }), url: `${SERVER}/` } });
       await window.settle();
     },
     async processEnds() {
