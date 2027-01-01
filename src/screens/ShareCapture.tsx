@@ -9,7 +9,7 @@
 // conversations one may write in are targets too: the share becomes a
 // message there (src/native/chat-share.ts). After a share, "Done" goes back
 // to the app that shared.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CaptureText } from "./CaptureText";
 import { Heading, SheetHeader } from "./SheetHeader";
@@ -254,6 +254,17 @@ export function ShareCapture({
     setDraft((value) => ({ ...value, files: [...value.files, ...added].slice(0, MAX_SHARE_FILES) }));
   };
 
+  // What is said stands below the files, with many of them out of sight: it
+  // is brought there when the upload starts and when it ends.
+  const content = useRef<ComponentRef<typeof ScrollView>>(null);
+  const said = busy ? "busy" : picking ? "" : message + detail;
+  useEffect(() => {
+    if (!said) return;
+    // Once it is laid out.
+    const timer = setTimeout(() => content.current?.scrollToEnd({ animated: motion === "normal" }), 50);
+    return () => clearTimeout(timer);
+  }, [said, motion]);
+
   const input = [styles.input, { color: p.text, borderColor: p.fieldLine, backgroundColor: p.card }];
   const done = saved !== null;
   return (
@@ -262,7 +273,7 @@ export function ShareCapture({
         <Heading searching={picking && !done}>
           <SheetHeader title={fromShare ? t("shareTitle") : t("quickCaptureTitle")} out={done ? "done" : "cancel"} onOut={close} />
         </Heading>
-        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={content} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
           {/* Where it goes */}
           <Pressable
             accessibilityRole="button"

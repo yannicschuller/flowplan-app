@@ -258,12 +258,20 @@ test("shared files: the bar moves over all of them", async (t) => {
     upload.onload();
     await screen.settle();
   };
+  // The bar and what comes of it stand below the files: brought into sight.
+  let scrolls = 0;
+  (screen.elements().find((each) => each.type === "ScrollView")!.props.ref as { current: unknown }).current = { scrollToEnd: () => void scrolls++ };
+  const laidOut = () => new Promise((resolve) => setTimeout(resolve, 80));
   // One request with both.
   assert.equal(bar(), null);
   await screen.press("Save");
-  assert.deepEqual([bar(), await moves(50)], [0, 25]);
+  await laidOut();
+  assert.deepEqual([bar(), await moves(50), scrolls], [0, 25, 1]);
+  await laidOut();
+  assert.equal(scrolls, 1, "not with every step of the bar");
   await answer(413, { error: "The storage is full." });
-  assert.equal(bar(), null);
+  await laidOut();
+  assert.deepEqual([bar(), scrolls], [null, 2]);
   // A page each: the first is half of it.
   (screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props.onPress as () => void)();
   await screen.settle();
