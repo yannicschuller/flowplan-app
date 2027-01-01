@@ -14,7 +14,8 @@
 // And the widgets' settings (an activity of their own, src/screens/WidgetConfig.tsx)
 // treat the keyboard as the app's window does (adjustResize): without it
 // Android may push the whole screen up while one searches, until the screen
-// has made room for the keyboard itself.
+// has made room for the keyboard itself. Their activity gives the app's
+// ReactHost back when it closes (settingsActivity below).
 //
 // Listed before react-native-android-widget in app.config.ts: mods run
 // last-added first, so this runs after it has written the files.
@@ -50,6 +51,35 @@ function resizeSettings(manifest) {
   return manifest;
 }
 
+// The settings' activity runs in the app's ReactHost: with the module's delegate
+// (modules/flowplan-android, Windows.kt) it gives it back when it closes.
+const settingsActivity = (packageName) => `package ${packageName};
+
+import app.flowplan.androidshell.GuestDelegate;
+import com.facebook.react.ReactActivityDelegate;
+import com.reactnativeandroidwidget.RNWidgetConfigurationActivity;
+
+// The settings of a home screen widget (plugins/with-android-widget-sizes.js).
+public class WidgetConfigurationActivity extends RNWidgetConfigurationActivity {
+  @Override
+  protected ReactActivityDelegate createReactActivityDelegate() {
+    return new GuestDelegate(this, getMainComponentName(), super.createReactActivityDelegate());
+  }
+}
+`;
+
+const withSettingsActivity = (config) =>
+  withDangerousMod(config, [
+    "android",
+    (config) => {
+      const packageName = config.android.package;
+      const file = path.join(config.modRequest.platformProjectRoot, "app", "src", "main", "java", ...packageName.split("."), "WidgetConfigurationActivity.java");
+      if (!fs.existsSync(file)) throw new Error("with-android-widget-sizes: WidgetConfigurationActivity.java is missing (list this plugin before react-native-android-widget)");
+      fs.writeFileSync(file, settingsActivity(packageName));
+      return config;
+    },
+  ]);
+
 const withResizedSettings = (config) =>
   withAndroidManifest(config, (config) => {
     resizeSettings(config.modResults);
@@ -71,7 +101,8 @@ const withSizes = (config, sizes) =>
     },
   ]);
 
-module.exports = (config, sizes = {}) => withResizedSettings(withSizes(config, sizes));
+module.exports = (config, sizes = {}) => withSettingsActivity(withResizedSettings(withSizes(config, sizes)));
 module.exports.patch = patch;
 module.exports.resizeSettings = resizeSettings;
+module.exports.settingsActivity = settingsActivity;
 module.exports.movePreview = movePreview;

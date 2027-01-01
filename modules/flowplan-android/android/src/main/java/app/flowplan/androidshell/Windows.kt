@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.ReactHost
 import com.facebook.react.common.LifecycleState
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -63,7 +64,8 @@ object FlowplanWindows {
   data class Shortcut(val title: String, val key: String, val modifiers: List<String>)
 
   /** The window of an activity: its id for a further window, "" for the main activity. */
-  fun windowOf(activity: Activity): String = activity.intent?.getStringExtra(EXTRA_WINDOW)?.takeIf { it.isNotBlank() } ?: ""
+  fun windowOf(activity: Activity): String =
+    entry(activity)?.window ?: activity.intent?.getStringExtra(EXTRA_WINDOW)?.takeIf { it.isNotBlank() } ?: ""
 
   /** The main activity while it is there (the predictive back and the edges belong to it). */
   fun mainActivity(): Activity? {
@@ -148,9 +150,9 @@ object FlowplanWindows {
 
   // --- The ReactHost across windows (WindowDelegate) ---
 
-  internal fun created(activity: ReactActivity) {
+  internal fun created(activity: ReactActivity, window: String = windowOf(activity)) {
     prune()
-    if (entries.none { it.ref.get() === activity }) entries.add(Entry(activity, windowOf(activity)))
+    if (entries.none { it.ref.get() === activity }) entries.add(Entry(activity, window))
   }
 
   internal fun resumed(activity: ReactActivity, host: ReactHost?) {
@@ -166,6 +168,22 @@ object FlowplanWindows {
     host ?: return false
     val other = others(activity).firstOrNull { it.resumed }?.ref?.get() ?: return false
     if (hostActivity?.get() === activity) handTo(host, other, resumed = true)
+    return true
+  }
+
+  /**
+   * A library's screen pauses (GuestDelegate) and no window is in front: the host goes back to
+   * the app's window and pauses there. While it is resumed it only changes its activity and tells
+   * the views nothing of it. False when the app has no window, or one is in front (pausing).
+   */
+  internal fun givingBack(activity: ReactActivity, host: ReactHost?): Boolean {
+    if (host == null || hostActivity?.get() !== activity || host.lifecycleState != LifecycleState.RESUMED) return false
+    val windows = others(activity)
+    if (windows.any { it.resumed }) return false
+    val window = windows.firstOrNull()?.ref?.get() ?: return false
+    entry(activity)?.resumed = false
+    handTo(host, window, resumed = false)
+    host.onHostPause(window)
     return true
   }
 
@@ -238,12 +256,14 @@ open class WindowDelegate(private val host: ReactActivity, mainComponentName: St
   override fun getLaunchOptions(): Bundle? = FlowplanWindows.launchOptions(host)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    FlowplanWindows.created(host)
+    created()
     super.onCreate(savedInstanceState)
   }
 
+  internal open fun created() = FlowplanWindows.created(host)
+
   override fun onResume() {
-    FlowplanWindows.created(host)
+    created()
     FlowplanWindows.resumed(host, reactHost)
     super.onResume()
   }
@@ -261,5 +281,29 @@ open class WindowDelegate(private val host: ReactActivity, mainComponentName: St
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) FlowplanWindows.focused(host, reactHost)
+  }
+}
+
+/**
+ * A screen of a library in an activity of its own that runs in the app's ReactHost too: the
+ * settings of a home screen widget (react-native-android-widget's activity, written by
+ * plugins/with-android-widget-sizes.js). It has the host while it is open. Closed with it, React
+ * Native told every view that its activity is gone, and the web view of the main window behind it
+ * destroyed itself: the app stayed white until it was ended. So it takes part like a window and
+ * gives the host back as it pauses. Its name is no window's: back here is not the page's.
+ */
+class GuestDelegate(private val guest: ReactActivity, mainComponentName: String, private val library: ReactActivityDelegate) : WindowDelegate(guest, mainComponentName) {
+  // What the library hands its screen. Protected in React Native; asked for as Expo's
+  // ReactActivityDelegateWrapper does (and keeps for the release build).
+  override fun getLaunchOptions(): Bundle? {
+    val options = ReactActivityDelegate::class.java.getDeclaredMethod("getLaunchOptions")
+    options.isAccessible = true
+    return options.invoke(library) as Bundle?
+  }
+
+  override fun created() = FlowplanWindows.created(guest, "guest")
+
+  override fun onPause() {
+    if (!FlowplanWindows.givingBack(guest, reactHost)) super.onPause()
   }
 }

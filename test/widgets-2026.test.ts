@@ -371,6 +371,22 @@ test("Android: the window of a widget's settings makes room for the keyboard as 
   assert.ok(mods.android.manifest);
 });
 
+test("Android: a widget's settings give the app's ReactHost back, so its web view stays", () => {
+  const { settingsActivity } = require("../plugins/with-android-widget-sizes") as { settingsActivity: (pkg: string) => string };
+  const activity = settingsActivity("app.flowplan.mobile");
+  assert.match(activity, /^package app\.flowplan\.mobile;\n/);
+  assert.match(activity, /class WidgetConfigurationActivity extends RNWidgetConfigurationActivity \{/);
+  assert.match(activity, /return new GuestDelegate\(this, getMainComponentName\(\), super\.createReactActivityDelegate\(\)\);/);
+  // What it builds on is the library's: its name, its delegate with what the screen is given.
+  const library = readFileSync(join(root, "node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetConfigurationActivity.java"), "utf8");
+  for (const method of [/protected String getMainComponentName\(\)/, /protected ReactActivityDelegate createReactActivityDelegate\(\)/, /protected Bundle getLaunchOptions\(\)/]) assert.match(library, method);
+  // The host goes back while it is resumed, and pauses only then: the views hear of no end.
+  const kotlin = readFileSync(join(root, "modules/flowplan-android/android/src/main/java/app/flowplan/androidshell/Windows.kt"), "utf8");
+  assert.match(kotlin, /class GuestDelegate\([^)]*\) : WindowDelegate\(guest, mainComponentName\)/);
+  assert.match(kotlin, /override fun onPause\(\) \{\s*if \(!FlowplanWindows\.givingBack\(guest, reactHost\)\) super\.onPause\(\)/);
+  assert.match(kotlin, /fun givingBack\([\s\S]*?lifecycleState != LifecycleState\.RESUMED\) return false[\s\S]*?handTo\(host, window, resumed = false\)\s*host\.onHostPause\(window\)\s*return true/);
+});
+
 test("Android: widgets can be made small, previews in the picker, added from the app", () => {
   const sizes = require("../plugins/with-android-widget-sizes") as { patch: (xml: string, size: { minResizeWidth?: string; minResizeHeight?: string }) => string };
   const xml = '<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n    android:minWidth="250dp">\n</appwidget-provider>\n';
