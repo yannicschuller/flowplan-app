@@ -3,7 +3,8 @@
 // they got when captured, refused ones kept as failed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CaptureQueue,
@@ -23,6 +24,7 @@ import {
 } from "../src/capture-queue";
 import { captureRequest, widgetAction, type ApiResult } from "../src/widgets/api";
 import { newIdempotencyKey } from "../src/idempotency";
+import { load, stubs } from "./screen";
 
 const TARGET = { id: "0f8fad5b-d9cb-469f-a165-70867728950e", name: "Inbox", kind: "database" };
 const OTHER = { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", name: "Backlog", kind: "database" };
@@ -296,6 +298,147 @@ test("a file that breaks off halfway holds up nothing else, and goes last the ne
   }
 });
 
+test("a file goes only once the list without it is written: the app may end in between", async () => {
+  for (const end of ["sent", "discarded", "gone"]) {
+    const { files, stored } = memoryFiles();
+    const listed: number[] = [];
+    const queue = new CaptureQueue({ ...files, drop: async (profile) => void listed.push(parseQueue(stored.get(profile)).length) }, fakeSender([ok()]).send);
+    const long = memo("long.m4a");
+    await queue.add("p1", long);
+    if (end === "sent") await queue.flush("p1");
+    else if (end === "discarded") await queue.discard("p1", long.key);
+    else await queue.forget("p1");
+    assert.deepEqual(listed, [0], end);
+  }
+});
+
+test("without room for the list a capture does not count as kept; one that arrived is not sent again", async () => {
+  const { files, stored, kept, dropped } = memoryFiles();
+  let room = true;
+  const instance = fakeSender([ok()]);
+  const queue = new CaptureQueue({ ...files, write: async (profile, text) => (room ? files.write(profile, text) : Promise.reject(new Error("No space left on device"))) }, instance.send);
+  const first = memo("first.m4a");
+  await queue.add("p1", first);
+  room = false;
+  // The sheet then sends it itself, or says that it was not saved.
+  assert.equal(await queue.sendNow("p1", memo("second.m4a")), null);
+  await assert.rejects(queue.add("p1", capture("Note")));
+  assert.equal(instance.calls.length, 0);
+  assert.deepEqual([(await queue.items("p1")).map((item) => item.key), dropped], [[first.key], [kept[1]]]);
+  assert.deepEqual(parseQueue(stored.get("p1")).map((item) => item.key), [first.key]);
+  assert.equal((await queue.flush("p1")).sent.length, 1);
+  assert.equal((await queue.flush("p1")).sent.length, 0);
+  assert.deepEqual([instance.calls.length, dropped.at(-1)], [1, kept[0]]);
+});
+
+// The queue's files as the app has them (src/native/capture-queue.ts).
+test("on the device: the app's folder may move, and the list may break off while it is written", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "captures-"));
+  const before = { fetch: globalThis.fetch, FormData: globalThis.FormData, files: stubs["expo-file-system"] };
+  t.after(() => {
+    globalThis.fetch = before.fetch;
+    globalThis.FormData = before.FormData;
+    stubs["expo-file-system"] = before.files;
+    rmSync(root, { recursive: true });
+  });
+  let full = false;
+  let locked = false;
+  const path = (parts: (string | { uri: string })[]) => join(...parts.map((part) => (typeof part === "string" ? part : part.uri).replace("file://", "")));
+  class Entry {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = `file://${path(parts)}`;
+    }
+    get at() {
+      return path([this]);
+    }
+    get exists() {
+      return existsSync(this.at);
+    }
+    delete = () => rmSync(this.at, { recursive: true });
+  }
+  class File extends Entry {
+    create = () => writeFileSync(this.at, "");
+    textSync = () => {
+      if (locked) throw new Error("Operation not permitted");
+      return readFileSync(this.at, "utf8");
+    };
+    // Without room: emptied, and not written.
+    writeSync = (text: string) => {
+      writeFileSync(this.at, full ? text.slice(0, 5) : text);
+      if (full) throw new Error("No space left on device");
+    };
+    copy = async (to: Entry) => copyFileSync(this.at, to.at);
+    moveSync = (to: Entry) => renameSync(this.at, to.at);
+  }
+  const Paths = { document: `file://${root}/one` };
+  mkdirSync(join(root, "one"));
+  writeFileSync(join(root, "rec.m4a"), "sound");
+  stubs["expo-file-system"] = { File, Paths, Directory: class extends Entry {
+    create = () => mkdirSync(this.at, { recursive: true });
+  } };
+  stubs["/network-changes"] = { onNetworkChange: () => () => {}, networkConnected: () => true };
+  stubs["/store"] = { store: { profiles: () => ({ profiles: [{ id: "p1" }] }) } };
+  stubs["/suite"] = { connectionFor: () => ({ server: "https://flowplan.example", token: "t", lang: "en" }), refreshSuite: async () => {} };
+  const sent: unknown[] = [];
+  let online = false;
+  globalThis.FormData = class {
+    append = (name: string, value: unknown) => void (name === "file" && sent.push((value as { uri: string }).uri));
+  } as unknown as typeof FormData;
+  globalThis.fetch = (async () => {
+    if (!online) throw new Error("offline");
+    return Response.json({ ok: true, url: "/#page=p" });
+  }) as unknown as typeof fetch;
+  // The app starts.
+  const start = () => load("../src/native/capture-queue").captureQueue as CaptureQueue;
+  const folder = () => join(path([Paths.document]), "capture-queue/p1");
+
+  const long = memo("rec.m4a");
+  long.file!.uri = `file://${root}/rec.m4a`;
+  let queue = start();
+  assert.equal((await queue.sendNow("p1", long))?.ok, false);
+  const copy = `${long.key}-rec.m4a`;
+  assert.deepEqual(readdirSync(folder()).sort(), [copy, "queue.json"].sort());
+
+  // No room: the list as it was is still there after the app has ended.
+  full = true;
+  await assert.rejects(queue.add("p1", capture("Note")));
+  full = false;
+  queue = start();
+  assert.deepEqual((await queue.items("p1")).map((item) => item.key), [long.key]);
+  // Started before the first unlock: not taken for empty, and not overwritten.
+  locked = true;
+  queue = start();
+  assert.deepEqual(await queue.items("p1"), []);
+  await assert.rejects(queue.add("p1", capture("Note")));
+  locked = false;
+  assert.deepEqual((await queue.items("p1")).map((item) => item.key), [long.key]);
+  // Ended while the new list takes the old one's place.
+  renameSync(join(folder(), "queue.json"), join(folder(), "queue.next.json"));
+  queue = start();
+  assert.deepEqual((await queue.items("p1")).map((item) => item.key), [long.key]);
+
+  // An update of the app on the iPhone: another folder, with everything in it.
+  renameSync(join(root, "one"), join(root, "two"));
+  Paths.document = `file://${root}/two`;
+  online = true;
+  sent.length = 0;
+  queue = start();
+  assert.equal((await queue.flush("p1")).sent.length, 1);
+  assert.deepEqual(sent, [`file://${root}/two/capture-queue/p1/${copy}`]);
+  assert.deepEqual(readdirSync(folder()), []);
+
+  // A copy that is gone is not in the way of the note after it.
+  const lost = memo("rec.m4a");
+  lost.file!.uri = `file://${root}/rec.m4a`;
+  await queue.add("p1", lost);
+  rmSync(join(folder(), `${lost.key}-rec.m4a`));
+  const note = capture("Note");
+  await queue.add("p1", note);
+  assert.deepEqual((await queue.flush("p1")).sent.map((each) => each.key), [note.key]);
+  assert.equal(sent.length, 1);
+});
+
 test("a photo, memo or scan is on the device before it is sent, and until it arrived", async () => {
   const { files, stored, kept, dropped } = memoryFiles();
   let answers: Answer[] = [];
@@ -409,7 +552,7 @@ test("the sheet keeps a capture without an answer; the app sends the queue and r
   assert.match(native, /AppState\.addEventListener\("change"/);
   assert.match(native, /onNetworkChange\(/);
   assert.match(native, /connectionFor\(profile\)/);
-  assert.match(native, /sendCapture\(target, item, onProgress\)/);
+  assert.match(native, /sendCapture\(target, /);
   const app = read("src/App.tsx");
   assert.match(app, /useEffect\(\(\) => startCaptureQueue\(\), \[\]\);/);
   assert.equal(app.match(/forgetCaptureQueue\(/g)?.length, 2);

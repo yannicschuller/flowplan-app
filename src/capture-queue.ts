@@ -222,21 +222,46 @@ export class CaptureQueue {
   private load(profile: string) {
     let items = this.loaded.get(profile);
     if (!items) {
-      items = this.files.read(profile).then(parseQueue, () => []);
+      items = this.files.read(profile).then(parseQueue);
       this.loaded.set(profile, items);
+      // Not readable right now (an iPhone started and not unlocked yet): asked
+      // again the next time, and nothing is written over it.
+      items.catch(() => this.loaded.delete(profile));
     }
     return items;
   }
 
-  // One change at a time: read, change, write, tell the listeners.
+  private write(profile: string, items: QueuedCapture[]): Promise<boolean> {
+    this.loaded.set(profile, Promise.resolve(items));
+    return this.files.write(profile, serializeQueue(items)).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  // The files of the captures that are no longer in the list.
+  private async drop(profile: string, before: QueuedCapture[], now: QueuedCapture[]) {
+    for (const { key, file } of before) if (file && !now.some((item) => item.key === key)) await this.files.drop(profile, file).catch(() => {});
+  }
+
+  // One change at a time: read, change, write, tell the listeners. The files
+  // of what is gone go after the list is written: the app may end in between,
+  // and a capture in the list without its file could never be sent.
   private change<T>(profile: string, update: (items: QueuedCapture[]) => Promise<{ items: QueuedCapture[]; value: T; sent?: SentCapture[] }>): Promise<T> {
     const previous = this.locks.get(profile) ?? Promise.resolve();
     const next = previous.then(async () => {
       const before = await this.load(profile);
       const { items, value, sent = [] } = await update(before);
       if (items !== before) {
-        this.loaded.set(profile, Promise.resolve(items));
-        await this.files.write(profile, serializeQueue(items));
+        if (!(await this.write(profile, items))) {
+          // No space left for the list. A new capture would be gone with the
+          // app, so it is not kept; the files that go make room.
+          const kept = items.length > before.length ? before : items;
+          await this.drop(profile, [...before, ...items], kept);
+          await this.write(profile, kept);
+          if (kept === before) throw new Error("not written");
+        }
+        await this.drop(profile, before, items);
         for (const listener of [...this.listeners])
           try {
             listener(profile, items, sent);
@@ -252,7 +277,7 @@ export class CaptureQueue {
   }
 
   items(profile: string): Promise<QueuedCapture[]> {
-    return (this.locks.get(profile) ?? Promise.resolve()).then(() => this.load(profile));
+    return (this.locks.get(profile) ?? Promise.resolve()).then(() => this.load(profile)).catch(() => []);
   }
 
   // Returns the listener's removal.
@@ -292,9 +317,7 @@ export class CaptureQueue {
   discard(profile: string, key: string): Promise<void> {
     return this.change(profile, async (items) => {
       const item = items.find((each) => each.key === key);
-      if (!item) return { items, value: undefined };
-      if (item.file) await this.files.drop(profile, item.file).catch(() => {});
-      return { items: items.filter((each) => each !== item), value: undefined };
+      return { items: item ? items.filter((each) => each !== item) : items, value: undefined };
     });
   }
 
@@ -405,7 +428,6 @@ export class CaptureQueue {
       await this.change(profile, async (items) => {
         const own = items.find((each) => each.key === item.key);
         if (!own) return { items, value: undefined };
-        if (own.file) await this.files.drop(profile, own.file).catch(() => {});
         return { items: items.filter((each) => each !== own), value: undefined, sent: [sentOf(item.key, answer)] };
       });
     } else if (outcome === "refused") {
@@ -420,10 +442,7 @@ export class CaptureQueue {
 
   // The profile is gone (signed out for good, removed): its queue too.
   forget(profile: string): Promise<void> {
-    return this.change(profile, async (items) => {
-      for (const item of items) if (item.file) await this.files.drop(profile, item.file).catch(() => {});
-      return { items: items.length ? [] : items, value: undefined };
-    });
+    return this.change(profile, async (items) => ({ items: items.length ? [] : items, value: undefined }));
   }
 }
 

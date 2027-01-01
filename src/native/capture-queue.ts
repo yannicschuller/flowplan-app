@@ -1,7 +1,7 @@
 // The capture queue's files and when it is sent (src/capture-queue.ts,
 // flowplan#1042): per profile one folder in the app's documents,
 //
-//   capture-queue/<profile>/queue.json     the captures, in order
+//   capture-queue/<profile>/queue.json     the captures, in order (written as queue.next.json)
 //   capture-queue/<profile>/<key>-<name>   a photo's, voice memo's or scan's copy
 //   capture-queue/<profile>/targets.json   "Save to" as last loaded
 //   capture-queue/<profile>/drafts.json    typed and not saved yet
@@ -35,38 +35,71 @@ function readText(file: File) {
     return null;
   }
 }
+// Whether it is on the device now.
 function writeText(profile: string, name: string, text: string | null) {
   try {
     const file = new File(folder(profile), name);
-    if (text === null) {
-      if (file.exists) file.delete();
-      return;
-    }
-    ensure(profile);
-    if (!file.exists) file.create();
-    file.writeSync(text);
-  } catch {}
+    if (text !== null) {
+      ensure(profile);
+      if (!file.exists) file.create();
+      file.writeSync(text);
+    } else if (file.exists) file.delete();
+    return true;
+  } catch {
+    return false;
+  }
 }
 const safeName = (name: string) => name.replace(/[^\w.-]+/g, "_").slice(-80) || "file";
+// The queue's copy where the folder is now: iOS moves the app's documents
+// with an update, and the address written down leads nowhere then.
+const copyOf = (profile: string, file: QueuedFile) => new File(folder(profile), file.uri.slice(file.uri.lastIndexOf("/") + 1));
+const LIST = "queue.json";
+const NEXT = "queue.next.json";
+const whole = (text: string | null) => {
+  try {
+    return Array.isArray(JSON.parse(text ?? "")) ? text : null;
+  } catch {
+    return null;
+  }
+};
 
 export const captureQueue = new CaptureQueue(
   {
-    read: async (profile) => readText(new File(folder(profile), "queue.json")),
-    write: async (profile, text) => writeText(profile, "queue.json", text),
+    // The new list takes the old one's place once it is whole: the app may
+    // end, or the space, in the middle of writing it.
+    async read(profile) {
+      const [list, next] = [LIST, NEXT].map((name) => new File(folder(profile), name));
+      return whole(list.exists ? list.textSync() : null) ?? whole(next.exists ? next.textSync() : null);
+    },
+    async write(profile, text) {
+      if (!writeText(profile, NEXT, text) || (text === null && !writeText(profile, LIST, null))) throw new Error("not written");
+      if (text !== null) new File(folder(profile), NEXT).moveSync(new File(folder(profile), LIST), { overwrite: true });
+    },
     async keep(profile, key, file): Promise<QueuedFile> {
       const copy = new File(ensure(profile), `${key}-${safeName(file.name)}`);
-      if (!copy.exists) await new File(file.uri).copy(copy);
+      if (!copy.exists)
+        await new File(file.uri).copy(copy).catch((error: unknown) => {
+          // Half a file (no space left) is not taken for the whole one later.
+          if (copy.exists) copy.delete();
+          throw error;
+        });
       return { ...file, uri: copy.uri };
     },
     async drop(profile, file) {
       // Only the queue's own copies.
-      const copy = new File(file.uri);
-      if (copy.uri.startsWith(folder(profile).uri) && copy.exists) copy.delete();
+      const copy = copyOf(profile, file);
+      if (copy.exists) copy.delete();
     },
   },
   async (profile, item, onProgress) => {
     const target = connectionFor(profile);
-    return target ? sendCapture(target, item, onProgress) : { ok: false, signedOut: true };
+    if (!target) return { ok: false, signedOut: true };
+    if (!item.file) return sendCapture(target, item, onProgress);
+    const copy = copyOf(profile, item.file);
+    // Its copy is gone (the app ended at the wrong moment once): the others
+    // do not wait for it.
+    if (!copy.exists) return { ok: false, status: 0, error: "", begun: true };
+    return sendCapture(target, { ...item, file: { ...item.file, uri: copy.uri } }, onProgress);
   },
 );
 
