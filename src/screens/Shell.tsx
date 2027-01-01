@@ -230,7 +230,6 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   // Once a page (or the copy, or the offline screen) was there, the cover's
   // mark no longer takes over from the splash (flowplan#851).
   const [started, setStarted] = useState(false);
-  const [connectRun, setConnectRun] = useState(0);
   // The page takes long: the cover offers "Try again" and "Switch profile".
   // Kept when the page arrives, so they fade out with the cover.
   const [wayOut, setWayOut] = useState(false);
@@ -709,7 +708,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       return;
     }
     setSwitching(null);
-  }, [attempt, connectRun]);
+  }, [attempt]);
 
   // A fresh load of the instance's page (src/connecting.ts): the health
   // check runs next to it; without an answer in time, the stored copy or the
@@ -749,7 +748,7 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       if (timer) clearTimeout(timer);
       if (connectEvent.current === apply) connectEvent.current = null;
     };
-  }, [server, attempt, connectRun]);
+  }, [server, attempt]);
   // The offline screen replaces the old page.
   useEffect(() => {
     if (offline) setLeaving(false);
@@ -1248,13 +1247,10 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     }
     lostPage.current = openPageOf(pageUrl.current, server);
     if (showingCopyRef.current) return void showCopy(true);
-    // WKWebView starts a new process and keeps its history. Android's web
-    // view cannot be used any more, whatever it is told: a new one.
-    if (Platform.OS === "ios" && after === "again" && !asked) {
-      setConnectRun((value) => value + 1);
-      web.current?.reload();
-      return;
-    }
+    // A new web view: Android's cannot be used any more, whatever it is told.
+    // WKWebView could, but it forgets its address with the process, and
+    // reload() then loads the address the window started with (`source`),
+    // not the page that was open.
     pageUrl.current = "";
     canGoBack.current = false;
     setSource({ uri: after === "start" ? server : (lostPage.current ?? firstAddress()) });

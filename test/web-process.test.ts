@@ -76,12 +76,24 @@ test("Android: ended in the background, the next profile gets a web view of its 
   assert.ok(shell.web()!.source.uri!.startsWith("https://other.example"));
 });
 
-test("iPhone: the live page loads again where it was, in the same web view", async () => {
+test("iPhone: the page that was open loads again, not the one the window started with", async () => {
   const shell = openWindow("ios");
-  await shell.arrives(page);
-  const before = shell.web()!.key;
+  await shell.arrives(`${SERVER}/`);
+  await shell.moves(page);
+  const before = shell.web()!;
+  assert.equal(before.source.uri, SERVER);
   await shell.processEnds();
-  assert.deepEqual([shell.reloads.length, shell.web()!.key], [1, before]);
+  assert.notEqual(shell.web()!.key, before.key);
+  assert.equal(shell.web()!.source.uri, page);
+  // reload() in a web view whose process has ended loads its `source`.
+  assert.deepEqual(shell.reloads, []);
+  // Where the window started there: also.
+  await shell.arrives(page);
+  const { key } = shell.web()!;
+  mock.timers.tick(ENDS_WITHIN_MS);
+  await shell.processEnds();
+  assert.notEqual(shell.web()!.key, key);
+  assert.equal(shell.web()!.source.uri, page);
 });
 
 test("iPhone without a connection: the stored copy comes back at the same place", async () => {
@@ -203,7 +215,7 @@ for (const os of ["ios", "android"] as const)
   test(`${os}: ended in the background, the page waits for the app – and a tap on a notification is not lost`, async () => {
     const shell = openWindow(os);
     await shell.arrives(page);
-    const loads = () => [shell.reloads.length, shell.web()!.key];
+    const loads = () => [shell.web()!.source.uri, shell.web()!.key];
     const before = loads();
     device.go("background");
     // As often as the system likes.
@@ -221,12 +233,14 @@ test("during a call the page comes back in the background too", async () => {
   const shell = openWindow("ios");
   await shell.arrives(page);
   device.go("background");
+  const loads = new Set([shell.web()!.key]);
+  const loaded = () => loads.add(shell.web()!.key).size - 1;
   await shell.processEnds();
-  assert.equal(shell.reloads.length, 0);
+  assert.equal(loaded(), 0);
   device.call = "ringing";
   for (const each of [...device.callsChanged]) each();
   await shell.settle();
-  assert.equal(shell.reloads.length, 1);
+  assert.equal(loaded(), 1);
   // The system takes the memory again and again: no page that loads without
   // an end behind the call.
   for (let i = 0; i < 5; i++) {
@@ -236,9 +250,9 @@ test("during a call the page comes back in the background too", async () => {
     mock.timers.tick(5000);
   }
   await shell.settle();
-  assert.equal(shell.reloads.length, 1);
+  assert.equal(loaded(), 1);
   mock.timers.tick(ENDS_WITHIN_MS);
   for (const each of [...device.callsChanged]) each();
   await shell.settle();
-  assert.equal(shell.reloads.length, 2);
+  assert.equal(loaded(), 2);
 });
