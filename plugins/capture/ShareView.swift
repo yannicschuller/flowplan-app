@@ -22,10 +22,13 @@ final class FPSShareModel: ObservableObject {
   // Below the form: VoiceOver says them as they appear.
   @Published var message = "" { didSet { announce(message) } }
   @Published var notice = "" { didSet { announce(notice) } }
+  // How much of the files is out while saving, from 0 to 1.
+  @Published var sent: Double?
   private var maxFiles = 10
   private var maxUploadMb: Double = 25
   private let session: FPSSession?
   private let done: @MainActor (Bool) -> Void
+  private var folder: URL?
   // The share's Idempotency-Key, kept while the same content is saved again
   // after a failure (the first attempt may have arrived after all).
   private var saveKey: (fingerprint: String, key: String)?
@@ -49,6 +52,7 @@ final class FPSShareModel: ObservableObject {
     text = content.text
     link = content.link
     files = content.files
+    folder = content.folder
     if content.skipped > 0 { notice = FPSStrings.t("skipped") }
     do {
       let answer: FPSTargets = try await FPSAPI.targets(session: session)
@@ -93,7 +97,7 @@ final class FPSShareModel: ObservableObject {
       return
     }
     let maxBytes = Int(maxUploadMb * 1024 * 1024)
-    if let large = files.first(where: { $0.data.count > maxBytes }) {
+    if let large = files.first(where: { $0.size > maxBytes }) {
       message = FPSStrings.t("tooLarge", ["name": large.name, "mb": String(Int(maxUploadMb))])
       return
     }
@@ -101,7 +105,7 @@ final class FPSShareModel: ObservableObject {
     message = ""
     let cleanTitle: String = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanText: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fileList: String = files.map { $0.name + ":" + String($0.data.count) }.joined(separator: "|")
+    let fileList: String = files.map { $0.name + ":" + String($0.size) }.joined(separator: "|")
     let fingerprint: String = [target.inbox ? "inbox" : target.id, cleanTitle, cleanText, link, fileList].joined(separator: "\n")
     let key: String
     if let previous = saveKey, previous.fingerprint == fingerprint {
@@ -110,14 +114,18 @@ final class FPSShareModel: ObservableObject {
       key = UUID().uuidString
     }
     saveKey = (fingerprint: fingerprint, key: key)
+    sent = nil
+    let progress = FPSUploadProgress { part in
+      Task { @MainActor [weak self] in self?.sent = part }
+    }
     do {
-      try await FPSAPI.save(session: session, target: target, title: cleanTitle, text: cleanText, link: link, files: files, key: key)
+      try await FPSAPI.save(session: session, target: target, title: cleanTitle, text: cleanText, link: link, files: files, key: key, progress: files.isEmpty ? nil : progress)
       phase = .saved
       UINotificationFeedbackGenerator().notificationOccurred(.success)
       announce(savedText)
       // The sheet stays until VoiceOver has said it.
       try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 3_000_000_000 : 900_000_000)
-      done(true)
+      finish(true)
     } catch {
       phase = .ready
       UINotificationFeedbackGenerator().notificationOccurred(.error)
@@ -126,7 +134,12 @@ final class FPSShareModel: ObservableObject {
   }
 
   func cancel() {
-    done(false)
+    finish(false)
+  }
+
+  private func finish(_ saved: Bool) {
+    if let folder = folder { try? FileManager.default.removeItem(at: folder) }
+    done(saved)
   }
 
   var savedText: String { FPSStrings.t("saved", ["target": target?.label ?? ""]) }
@@ -246,6 +259,9 @@ struct FPSShareView: View {
           FPSTargetRow(target: model.target, selected: false)
         }
         .disabled(model.targets.isEmpty)
+      }
+      if model.phase == .saving, let sent = model.sent {
+        Section { ProgressView(value: sent) }
       }
       if !model.message.isEmpty || !model.notice.isEmpty {
         Section {

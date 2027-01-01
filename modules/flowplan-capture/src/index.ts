@@ -32,6 +32,7 @@ type NativeModule = {
   indexSpotlight(domain: string, json: string): Promise<number>;
   clearSpotlight(): Promise<void>;
   addListener(event: "onOpenLink", listener: (event: { url: string }) => void): EventSubscription;
+  addListener(event: "onReading", listener: () => void): EventSubscription;
 };
 
 const native = Platform.OS === "ios" || Platform.OS === "android" ? requireOptionalNativeModule<NativeModule>("FlowplanCapture") : null;
@@ -52,10 +53,16 @@ export function scannerAvailable(): boolean {
   }
 }
 
-// null: cancelled. Throws when the scanner failed.
-export async function scanDocument(title: string, languages: string[]): Promise<ScanResult | null> {
+// null: cancelled. Throws when the scanner failed. `onReading`: the pages
+// are taken and the camera closes; now their text is recognised.
+export async function scanDocument(title: string, languages: string[], onReading: () => void = () => {}): Promise<ScanResult | null> {
   if (!native) return null;
-  return (await native.scanDocument(title, languages)) ?? null;
+  const reading = native.addListener("onReading", onReading);
+  try {
+    return (await native.scanDocument(title, languages)) ?? null;
+  } finally {
+    reading.remove();
+  }
 }
 
 // Android: Android's file picker for a PDF or a photo; null when cancelled.

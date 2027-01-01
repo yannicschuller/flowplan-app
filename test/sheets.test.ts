@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { followSheets, NO_SHEETS, sheetGone, type AskedSheets, type SheetName, type Sheets } from "../src/sheets";
+import { CaptureQueue, sendCapture, type Answer, type QueuedCapture, type Sender } from "../src/capture-queue";
 import { load, phone, show, stubs } from "./screen";
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
@@ -154,7 +155,24 @@ stubs["/native/chat-share"] = { loadShareChannels: async () => [], sendToChat: a
 stubs["/native/actions"] = { haptic: () => {} };
 stubs["/modules/flowplan-android/src"] = { clearShare: () => {}, leaveApp: () => {} };
 let scanned: { uri: string; name: string; text: string } | null = null;
-stubs["/modules/flowplan-capture/src"] = { pickDocument: async () => null, scanDocument: async () => scanned, scannerAvailable: () => true, scannerModule: () => true };
+// The scanner: its pages are taken, their text is read, then the file is there.
+let scans = 0;
+let reads: Promise<void> | null = null;
+stubs["/modules/flowplan-capture/src"] = {
+  pickDocument: async () => null,
+  scanDocument: async (_title: string, _languages: string[], reading: () => void) => {
+    scans++;
+    if (scanned) reading();
+    await reads;
+    return scanned;
+  },
+  scannerAvailable: () => true,
+  scannerModule: () => true,
+};
+const INSTANCE = { server: "https://notes.example", token: "fpd_1", lang: "en" };
+let deliver: Sender = (_profile, item, onProgress) => sendCapture(INSTANCE, item, onProgress);
+const captureQueue = new CaptureQueue({ read: async () => null, write: async () => {}, keep: async (_profile, _key, file) => ({ ...file, uri: `kept:${file.name}` }), drop: async () => {} }, (...sent) => deliver(...sent));
+stubs["/native/capture-queue"] = { captureQueue };
 stubs["/store"] = { store: { profiles: () => ({ active: "p1", profiles: [] }), customHeaders: () => [], captureTextOpen: () => false } };
 stubs["expo-image-picker"] = { requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: async () => ({ canceled: true }), launchImageLibraryAsync: async () => ({ canceled: true }) };
 globalThis.fetch = (async (url: string | URL | Request) =>
@@ -174,6 +192,90 @@ test("shared content: the title typed is still there after the app lock; the nex
   await screen.give({ request: null });
   await screen.give({ request: share("Another") });
   assert.equal(title(), "Another");
+});
+
+test("shared content: the target loads with a spinner; without an answer it can be tried again, and nothing typed is lost", async (t) => {
+  const { ShareCapture } = load("../src/screens/ShareCapture.tsx");
+  const answering = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = answering));
+  let silent: ((reason: Error) => void)[] = [];
+  globalThis.fetch = (() => new Promise((_resolve, reject) => silent.push(reject))) as typeof fetch;
+  const request = { kind: "share", content: { subject: "Page", text: "https://example.org", files: [], skipped: [] } };
+  const screen = show(ShareCapture, { request, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  const spins = () => screen.elements().some((each) => each.type === "ActivityIndicator");
+  const target = () => screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props.accessibilityLabel;
+  const button = () => screen.button("Try again");
+  assert.deepEqual([spins(), target(), button()], [true, "Save to: Loading …. Change", undefined]);
+  await screen.type("Title", "Page to read");
+  for (const end of silent.splice(0)) end(new TypeError("Network request failed"));
+  for (let i = 0; i < 40 && spins(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await screen.settle();
+  }
+  assert.deepEqual([spins(), target()], [false, "Save to: –. Change"]);
+  assert.ok(screen.texts().includes("Can’t be reached right now"));
+  globalThis.fetch = answering;
+  await screen.press("Try again");
+  assert.deepEqual([target(), button()], ["Save to: Inbox. Change", undefined]);
+  assert.ok(!screen.texts().includes("Can’t be reached right now"));
+  assert.equal(screen.elements().find((each) => each.props.accessibilityLabel === "Title")?.props.value, "Page to read");
+});
+
+test("shared files: the bar moves over all of them", async (t) => {
+  const file = (name: string) => ({ uri: `file:///${name}`, name, type: "application/pdf", size: 1 });
+  const { ShareCapture } = load("../src/screens/ShareCapture.tsx");
+  // The files go through React Native's networking (src/form-request.ts).
+  let upload = { upload: { onprogress: null as ((event: object) => void) | null }, onload: () => {}, status: 0, responseText: "" };
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const before = { fetch: globals.fetch, FormData: globals.FormData, XMLHttpRequest: globals.XMLHttpRequest };
+  t.after(() => void Object.assign(globals, before));
+  globals.FormData = class {
+    append() {}
+    getParts = () => [];
+  };
+  globals.XMLHttpRequest = class {
+    upload = { onprogress: null };
+    open() {}
+    setRequestHeader() {}
+    send() {
+      upload = this as unknown as typeof upload;
+    }
+  };
+  globals.fetch = (url: string) => (url.includes("/capture/targets") ? Promise.resolve(Response.json({ targets: [], spaces: [{ id: "2c7a2d2f-7baf-4d9d-9b62-4a2e3c8daf21", name: "Team" }] })) : (before.fetch as typeof fetch)(url));
+  const request = { kind: "share", content: { subject: "", text: "", files: [file("a.pdf"), file("b.pdf")], skipped: [] } };
+  const screen = show(ShareCapture, { request, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  const bar = () => screen.elements().find((each) => (each.type as { name?: string }).name === "UploadBar")!.props.percent;
+  const moves = async (loaded: number) => {
+    upload.upload.onprogress!({ loaded, total: 200 });
+    await screen.settle();
+    return bar();
+  };
+  const answer = async (status: number, body: object) => {
+    Object.assign(upload, { status, responseText: JSON.stringify(body) });
+    upload.onload();
+    await screen.settle();
+  };
+  // One request with both.
+  assert.equal(bar(), null);
+  await screen.press("Save");
+  assert.deepEqual([bar(), await moves(50)], [0, 25]);
+  await answer(413, { error: "The storage is full." });
+  assert.equal(bar(), null);
+  // A page each: the first is half of it.
+  (screen.elements().find((each) => String(each.props.accessibilityLabel).startsWith("Save to: "))!.props.onPress as () => void)();
+  await screen.settle();
+  (screen.elements().filter((each) => each.props.accessibilityRole === "radio").at(-1)!.props.onPress as () => void)();
+  await screen.settle();
+  await screen.press("Save");
+  assert.deepEqual([bar(), await moves(100)], [0, 25]);
+  assert.ok(screen.texts().includes("Uploading file 1 of 2 …"), screen.texts().join(" | "));
+  await answer(200, { ok: true, pageId: PLACES[0].id, url: "/#page=1", title: "a" });
+  assert.deepEqual([bar(), await moves(100)], [50, 75]);
+  assert.ok(screen.texts().includes("Uploading file 2 of 2 …"));
+  await answer(200, { ok: true, pageId: PLACES[0].id, url: "/#page=2", title: "b" });
+  assert.ok(screen.button("Done"));
 });
 
 // A search without a hit, or with more hits than the list shows, says so.
@@ -238,4 +340,156 @@ test("scanning: the target chosen stays after the app lock", async () => {
   await screen.give({ request: null });
   await screen.give({ request });
   assert.deepEqual(chosen(), [false, true]);
+});
+
+const PAGE = "3d1f0a52-4b6c-4e7d-8f90-1a2b3c4d5e6f";
+// Uploads that wait for the test's answer.
+function uploads(t: { after: (then: () => void) => void }) {
+  const before = deliver;
+  t.after(() => void (deliver = before));
+  const sent: { item: QueuedCapture; move: (sent: number, total: number) => void; answer: (answer: Answer) => void }[] = [];
+  deliver = (_profile, item, move) => new Promise((answer) => sent.push({ item, move: move!, answer }));
+  return sent;
+}
+const TOO_LARGE: Answer = { ok: false, status: 413, error: "The storage is full." };
+
+test("scanning from a page: a line over it says what happens, and a scan that is refused is sent again, not made again", async (t) => {
+  await captureQueue.forget("p1");
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const sent = uploads(t);
+  let read = () => {};
+  reads = new Promise((resolve) => (read = resolve));
+  t.after(() => void (reads = null));
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "Invoice" };
+  phone.deleted = [];
+  const screen = show(Scan, { request: null as object | null, hidden: false, onClose: () => void screen.give({ request: null }), onDismiss: () => {}, onOpen: () => {} });
+  const line = () => {
+    const under = screen.elements().find((each) => (each.type as { name?: string }).name === "Under")?.props;
+    return under ? [under.text, under.percent] : null;
+  };
+  const made = scans;
+  await screen.give({ request: { target: PAGE, start: true } });
+  // No sheet: the page stays in sight.
+  assert.deepEqual([line(), screen.find("Modal").visible], [["Recognising text …", null], false]);
+  await screen.give({ hidden: true });
+  assert.equal(line(), null, "not over the app lock");
+  await screen.give({ hidden: false });
+  read();
+  await screen.settle();
+  assert.deepEqual(line(), ["Uploading …", 0]);
+  sent[0].move(50, 200);
+  await screen.settle();
+  assert.deepEqual(line(), ["Uploading …", 25]);
+  // On the device before the instance has it.
+  assert.deepEqual((await captureQueue.items("p1")).map((item) => [item.mode, item.text, item.target.id, item.file?.uri]), [["scan", "Invoice", PAGE, "kept:scan.pdf"]]);
+  // The scanner's file goes then: the next scan may have the same name.
+  assert.deepEqual(phone.deleted, ["file:///scan.pdf"]);
+  sent[0].answer(TOO_LARGE);
+  await screen.settle();
+  assert.deepEqual([line(), screen.asked()], [null, "Scan document"]);
+  assert.equal((await captureQueue.items("p1"))[0].failed?.status, 413);
+  await screen.answer("Try again");
+  assert.deepEqual(line(), ["Uploading …", 0]);
+  assert.deepEqual(sent[1].item, sent[0].item);
+  sent[1].answer({ ok: true, value: { url: "/#page=1" } });
+  await screen.settle();
+  assert.deepEqual([line(), screen.asked(), await captureQueue.items("p1")], [null, null, []]);
+  assert.equal(scans, made + 1);
+  assert.deepEqual([...new Set(phone.deleted)], ["file:///scan.pdf"]);
+
+  // Without an answer it waits here.
+  await screen.give({ request: { target: PAGE, start: true } });
+  sent[2].answer({ ok: false, status: 0, error: "" });
+  await screen.settle();
+  assert.equal(screen.asked(), "Scan document");
+  await assert.rejects(screen.answer("Try again"), /no answer/);
+  assert.deepEqual((await captureQueue.items("p1")).map((item) => [item.key, item.failed]), [[sent[2].item.key, undefined]]);
+});
+
+test("scanning from one page after the other: each scan goes into its own, also while the one before is on its way", async (t) => {
+  await captureQueue.forget("p1");
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const sent = uploads(t);
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+  const screen = show(Scan, { request: null as object | null, hidden: false, onClose: () => void screen.give({ request: null }), onDismiss: () => {}, onOpen: () => {} });
+  const NEXT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  for (const target of [PAGE, NEXT]) await screen.give({ request: { target, start: true } });
+  assert.deepEqual(sent.map(({ item }) => item.target.id), [PAGE, NEXT]);
+  for (const { answer } of sent) answer({ ok: true, value: { url: "/#page=1" } });
+  await screen.settle();
+  assert.deepEqual(await captureQueue.items("p1"), []);
+});
+
+test("scanning in the sheet: a refused scan is tried again, where to is free; Discard asks first", async (t) => {
+  await captureQueue.forget("p1");
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const sent = uploads(t);
+  const screen = show(Scan, { request: {} as object | null, onClose: () => {}, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+  const made = scans;
+  const bar = () => screen.elements().find((each) => (each.type as { name?: string }).name === "UploadBar")?.props.percent;
+  await screen.press("Scan");
+  sent[0].move(1, 2);
+  await screen.settle();
+  assert.equal(bar(), 50);
+  sent[0].answer(TOO_LARGE);
+  await screen.settle();
+  assert.equal(bar(), undefined);
+  assert.ok(screen.texts().some((text) => text.startsWith("Not saved. The storage is full.") && text.includes("stays on this device")));
+  assert.equal(screen.button("Scan"), undefined);
+  // The app lock in between changes nothing.
+  const request = {};
+  await screen.give({ request });
+  assert.ok(screen.button("Scan"), "the next request starts anew");
+  await screen.press("Scan");
+  sent[1].answer(TOO_LARGE);
+  await screen.settle();
+  await screen.give({ request: null });
+  await screen.give({ request });
+  (screen.elements().filter((each) => each.props.accessibilityRole === "radio")[1].props.onPress as () => void)();
+  await screen.settle();
+  await screen.press("Try again");
+  assert.deepEqual([sent[2].item.key, sent[2].item.target.name, sent[2].item.file], [sent[1].item.key, "Receipts", sent[1].item.file]);
+  sent[2].answer(TOO_LARGE);
+  await screen.settle();
+  assert.equal((await captureQueue.items("p1")).length, 2);
+  await screen.press("Discard");
+  assert.equal(screen.asked(), "Discard this capture? It hasn’t been saved anywhere yet.");
+  await screen.answer("Discard");
+  assert.deepEqual((await captureQueue.items("p1")).map((item) => item.key), [sent[0].item.key]);
+  assert.ok(screen.button("Scan"));
+  assert.equal(scans, made + 2);
+});
+
+test("scanning without room on the device: it goes as it is, and is not thrown away by closing", async (t) => {
+  const { sendNow } = captureQueue;
+  t.after(() => void (captureQueue.sendNow = sendNow));
+  captureQueue.sendNow = async () => null;
+  const { Scan } = load("../src/screens/Scan.tsx");
+  const before = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = before));
+  const keys: string[] = [];
+  let status = 413;
+  globalThis.fetch = (async (url: string, init?: { headers: Record<string, string> }) => {
+    if (!String(url).includes("/capture/save")) return before(url);
+    keys.push(init!.headers["Idempotency-Key"]);
+    return Response.json(status === 200 ? { ok: true, url: "/#page=1" } : { error: "The storage is full." }, { status });
+  }) as typeof fetch;
+  let closed = 0;
+  const screen = show(Scan, { request: {} as object | null, onClose: () => void closed++, onDismiss: () => {}, onOpen: () => {} });
+  await screen.settle();
+  scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+  phone.deleted = [];
+  await screen.press("Scan");
+  assert.ok(screen.texts().includes("Not saved. The storage is full."), screen.texts().join(" | "));
+  await screen.press("Cancel");
+  assert.deepEqual([closed, screen.asked(), phone.deleted], [0, "Discard this capture? It hasn’t been saved anywhere yet.", []]);
+  await screen.answer("Cancel");
+  status = 200;
+  await screen.press("Try again");
+  assert.deepEqual([keys[1] === keys[0], phone.deleted], [true, ["file:///scan.pdf"]]);
+  assert.ok(screen.texts().includes("Saved to Inbox"));
+  await screen.press("Done");
+  assert.equal(closed, 1);
 });

@@ -3,10 +3,9 @@
 // side, and a failure arrives as its exception (code and message) instead of
 // React Native's bare "Network request failed" (yannicschuller/flowplan#403).
 //
-// Only Android: iOS keeps React Native's fetch and FormData as before (the
-// reports are from Android; expo-file-system's iOS upload runs in a
-// background URLSession by default, which behaves differently from the
-// app's other requests). Not for an instance with a pinned certificate
+// Only Android: iOS sends a form (src/form-request.ts; the reports are from
+// Android, and expo-file-system's iOS upload runs in a background URLSession
+// by default, which behaves differently from the app's other requests). Not for an instance with a pinned certificate
 // (src/certs/pins.ts): expo-file-system builds its own OkHttp client, without
 // React Native's CustomClientBuilder (CertificatePins.kt), so it would refuse
 // that certificate – there the old path stays.
@@ -34,7 +33,7 @@ const basename = (file: File) => {
 // name the instance should keep (a share's copy is "0-Invoice.pdf", a voice
 // memo the recorder's name): then a copy with the right name, in a folder of
 // its own, removed afterwards.
-const upload: NativeUploader = async ({ url, file, fields, headers, signal }) => {
+const upload: NativeUploader = async ({ url, file, fields, headers, signal, onProgress }) => {
   const source = new File(file.uri);
   const name = safeName(file.name);
   let folder: Directory | null = null;
@@ -55,6 +54,7 @@ const upload: NativeUploader = async ({ url, file, fields, headers, signal }) =>
       // With the instance's custom headers (custom-headers.ts, flowplan#860).
       headers: withHeaders(headers, instanceHeadersFor(url)),
       signal,
+      onProgress: ({ bytesSent, totalBytes }) => onProgress?.(bytesSent, totalBytes),
     });
     return { status: answer.status, body: answer.body };
   } finally {

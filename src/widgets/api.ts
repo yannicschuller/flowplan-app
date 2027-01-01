@@ -5,7 +5,9 @@
 import { configKey, MAX_WIDGETS_PER_REQUEST, type ServerKind } from "./suite";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey, retryable } from "../idempotency";
 import { instanceFetch } from "../custom-headers";
-import { errorDetail, platformUploader, statusDetail, uploadFile, type NativeUploader, type UploadFile } from "../upload";
+import { isForm } from "../form-request";
+import { requestLimit, type SentBytes } from "../time-limit";
+import { errorDetail, platformUploader, statusDetail, UPLOAD_LIMIT, uploadFile, type NativeUploader, type UploadFile } from "../upload";
 
 export type WidgetRequest = { id: string; kind: ServerKind; config: Record<string, unknown> };
 export type WidgetResult =
@@ -14,21 +16,14 @@ export type WidgetResult =
 export type Connection = { server: string; token: string; lang: string };
 
 // `detail`: what actually went wrong (src/upload.ts), shown under "Details".
-export type ApiResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | { ok: false; status: number; error: string; detail?: string };
+// `begun`: a file was on its way when the connection broke off.
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; signedOut: true } | { ok: false; status: number; error: string; detail?: string; begun?: true };
 
-export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<{
+export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal; onProgress?: SentBytes }) => Promise<{
   status: number;
   ok: boolean;
   json(): Promise<unknown>;
 }>;
-
-const timeout = (ms: number) => {
-  try {
-    return AbortSignal.timeout(ms);
-  } catch {
-    return undefined;
-  }
-};
 
 const TIMEOUT = 20_000;
 const apiUrl = (connection: Connection, path: string) =>
@@ -44,16 +39,17 @@ export function postFile<T>(
   fetcher: Fetch,
   idempotencyKey: string,
   uploader: NativeUploader | null,
+  onProgress?: SentBytes,
 ): Promise<ApiResult<T>> {
   if (uploader)
     return uploadFile<T>(
-      { url: apiUrl(connection, "/api/mobile/widgets/action"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: TIMEOUT },
+      { url: apiUrl(connection, "/api/mobile/widgets/action"), server: connection.server, token: connection.token, file, fields, idempotencyKey, timeoutMs: UPLOAD_LIMIT, onProgress },
       uploader,
     );
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-  return call<T>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey }, fetcher);
+  return call<T>(connection, "/api/mobile/widgets/action", { method: "POST", body: form, idempotencyKey, onProgress }, fetcher);
 }
 
 // `idempotencyKey`: the action's key (src/idempotency.ts). With one, a
@@ -62,10 +58,12 @@ export function postFile<T>(
 export async function call<T>(
   connection: Connection,
   path: string,
-  init: { method?: string; body?: string | FormData; idempotencyKey?: string },
+  init: { method?: string; body?: string | FormData; idempotencyKey?: string; onProgress?: SentBytes },
   fetcher: Fetch,
 ): Promise<ApiResult<T>> {
-  const { idempotencyKey, ...request } = init;
+  const { idempotencyKey, onProgress, ...request } = init;
+  const files = isForm(request.body);
+  const ms = files ? UPLOAD_LIMIT : TIMEOUT;
   const headers: Record<string, string> = { Authorization: `Bearer ${connection.token}`, Accept: "application/json" };
   if (typeof request.body === "string") headers["Content-Type"] = "application/json";
   if (idempotencyKey) headers[IDEMPOTENCY_HEADER] = idempotencyKey;
@@ -73,11 +71,11 @@ export async function call<T>(
   let result: ApiResult<T> = { ok: false, status: 0, error: "", detail: "" };
   for (let attempt = 0; attempt < (idempotencyKey ? 2 : 1); attempt++) {
     let body: Record<string, unknown> | null = null;
-    const signal = timeout(TIMEOUT);
+    const limit = requestLimit(ms);
     try {
-      const response = await fetcher(url, { ...request, headers, signal });
+      const response = await limit.within(fetcher(url, { ...request, headers, signal: limit.signal, ...(files ? { onProgress: limit.report(onProgress) } : {}) }));
       if (response.status === 401) return { ok: false, signedOut: true };
-      body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      body = (await limit.within(response.json().catch(() => null))) as Record<string, unknown> | null;
       if (response.ok && body) return { ok: true, value: body as T };
       result = {
         ok: false,
@@ -86,7 +84,9 @@ export async function call<T>(
         detail: response.ok ? `HTTP ${response.status}: no JSON answer` : statusDetail(response.status || 0, body),
       };
     } catch (error) {
-      result = { ok: false, status: 0, error: "", detail: errorDetail(error, connection.server, signal?.aborted ? TIMEOUT : undefined) };
+      result = { ok: false, status: 0, error: "", detail: errorDetail(error, connection.server, limit.passed ? ms : undefined), ...(limit.begun ? { begun: true } : {}) };
+    } finally {
+      limit.clear();
     }
     if (!retryable("status" in result ? result.status : 401, body) || attempt > 0) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -261,9 +261,10 @@ export function uploadCapture(
   fetcher: Fetch = defaultFetch,
   idempotencyKey: string = newIdempotencyKey(),
   uploader: NativeUploader | null = platformUploader(connection.server),
+  onProgress?: SentBytes,
 ) {
   const fields: Record<string, string> = { action: "capture.upload", targetId: input.targetId, type: input.type, transcribe: input.type === "voice" ? "1" : "0" };
   if (input.rowId) fields.rowId = input.rowId;
   if (input.title) fields.title = input.title;
-  return postFile<{ url?: string; transcribed?: boolean | null; text?: string }>(connection, fields, input.file, fetcher, idempotencyKey, uploader);
+  return postFile<{ url?: string; transcribed?: boolean | null; text?: string }>(connection, fields, input.file, fetcher, idempotencyKey, uploader, onProgress);
 }

@@ -252,7 +252,7 @@ test("the share sheet of the iPhone says its messages and what was saved, and st
   const share = read("plugins/capture/ShareView.swift");
   assert.match(share, /var message = "" \{ didSet \{ announce\(message\) \} \}/);
   assert.match(share, /var notice = "" \{ didSet \{ announce\(notice\) \} \}/);
-  assert.match(share, /announce\(savedText\)[\s\S]{0,120}isVoiceOverRunning \? 3_000_000_000 : 900_000_000\)\s+done\(true\)/);
+  assert.match(share, /announce\(savedText\)[\s\S]{0,120}isVoiceOverRunning \? 3_000_000_000 : 900_000_000\)\s+finish\(true\)/);
   assert.match(share, /if shown\.isEmpty \{\s+Text\(FPSStrings\.t\("nothingFound"\)\)/);
 });
 

@@ -35,7 +35,7 @@ test("the Android module: same name and contract as Apple's, on-device only, fro
   const kotlin = read("modules/flowplan-speech/android/src/main/java/app/flowplan/speech/FlowplanSpeechModule.kt");
   const file = read("modules/flowplan-speech/android/src/main/java/app/flowplan/speech/FileTranscription.kt");
   assert.match(kotlin, /Name\("FlowplanSpeech"\)/);
-  for (const name of ["onDevice", "onDeviceLanguages", "transcribe"]) assert.match(kotlin, new RegExp(`Function\\("${name}"\\)`));
+  for (const name of ["onDevice", "onDeviceLanguages", "transcribe", "transcribeCancel"]) assert.match(kotlin, new RegExp(`Function\\("${name}"\\)`));
   assert.match(kotlin, /SDK_INT < Build\.VERSION_CODES\.TIRAMISU\) return false/);
   assert.match(kotlin, /installedOnDeviceLanguages/);
   // Only the on-device recognizer, never the one that may send audio to a server.
@@ -46,6 +46,10 @@ test("the Android module: same name and contract as Apple's, on-device only, fro
   // The same error words as Swift's, which VoiceNote.tsx reads.
   assert.match(kotlin, /"ERR_SPEECH_DENIED", "denied"/);
   assert.match(read("modules/flowplan-speech/ios/FlowplanSpeechModule.swift"), /"ERR_SPEECH_DENIED", "denied"/);
+  assert.match(read("modules/flowplan-speech/ios/FlowplanSpeechModule.swift"), /Function\("transcribeCancel"\)/);
+  // How far the file is; only Android can say.
+  assert.match(kotlin, /Events\("onSpeech", "onTranscribed"\)/);
+  assert.match(kotlin, /sendEvent\("onTranscribed", mapOf<String, Any>\("seconds" to /);
   // The voice note asks the module on both platforms (no iOS-only check any more).
   const screen = read("src/screens/VoiceNote.tsx");
   assert.match(screen, /onDeviceSpeechLanguage\(speechLanguage\(\)\)/);

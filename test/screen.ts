@@ -193,7 +193,7 @@ export function show<P extends object>(component: unknown, first: P) {
     find: (type: string) => all().find((each) => each.type === type)!.props,
     // The way out in the sheet's header (SheetHeader.tsx) is found by its word.
     button: (title: string) =>
-      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean } | undefined,
+      (all().find((each) => each.props.title === title) ?? inHeader().find((each) => each.type === "Pressable" && each.props.accessibilityLabel === title))?.props as { onPress: () => void; disabled?: boolean; busy?: boolean } | undefined,
     header: inHeader,
     async press(title: string) {
       const button = screen.button(title);

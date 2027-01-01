@@ -17,6 +17,9 @@
 // Pure functions; store.ts hands in the keychain and registers where the
 // headers of an instance come from (setHeaderSource), the tests a Map.
 
+import { isForm, sendForm } from "./form-request";
+import type { SentBytes } from "./time-limit";
+
 export type CustomHeader = { name: string; value: string };
 
 export const MAX_HEADERS = 10;
@@ -241,8 +244,13 @@ export function languageHeader(url: string): Record<string, string> {
 // instance (instanceHeadersFor). Every request of the app to an instance goes
 // through here (src/server.ts, native/sync.ts, widgets, capture, push …);
 // requests to anything else – the push relay, update checks – get nothing.
-export function instanceFetch(url: string, init: RequestInit = {}): Promise<Response> {
+// A form with files goes through React Native's own networking
+// (form-request.ts), which also says how far it is.
+export function instanceFetch(url: string, init: RequestInit & { onProgress?: SentBytes } = {}): Promise<Response> {
   const custom = withHeaders(instanceHeadersFor(url), languageHeader(url));
-  if (!Object.keys(custom).length) return fetch(url, init);
-  return fetch(url, { ...init, headers: withHeaders(init.headers as HeaderList, custom) });
+  const { onProgress, ...request } = init;
+  if (Object.keys(custom).length) request.headers = withHeaders(init.headers as HeaderList, custom);
+  if (isForm(init.body) && typeof XMLHttpRequest === "function")
+    return sendForm(url, { method: init.method, headers: plainHeaders(request.headers as HeaderList), body: init.body, signal: init.signal, onProgress });
+  return fetch(url, request);
 }

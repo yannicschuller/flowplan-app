@@ -10,7 +10,7 @@
 // message there (src/native/chat-share.ts). After a share, "Done" goes back
 // to the app that shared.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CaptureText } from "./CaptureText";
 import { Heading, SheetHeader } from "./SheetHeader";
 import * as ImagePicker from "expo-image-picker";
@@ -21,11 +21,12 @@ import { widgetData, widgetOptions } from "../widgets/api";
 import { captureTargets, filePageSpaces, saveFilePages } from "../capture";
 import { connection, refreshSuite, timeZone } from "../native/suite";
 import { fileSize, hasContent, MAX_SHARE_FILES, saveShare, shareDraft, shareTargetPath, type ShareDraft } from "../android/share";
-import { Button, ListNote, SheetBody, styles, useAnnounced, useOpened, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, UploadBar, useAnnounced, useOpened, usePalette } from "../ui";
 import { draftKey, type DraftKey } from "../idempotency";
-import { modalAnimation } from "../motion";
+import { modalAnimation, showsSpinner } from "../motion";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
+import { percentOf } from "../time-limit";
 import { loadShareChannels, sendToChat } from "../native/chat-share";
 import type { ShareChannel } from "../chat-share";
 
@@ -61,7 +62,12 @@ export function ShareCapture({
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [takesShare, setTakesShare] = useState(true);
+  // The targets are being asked for; the instance did not answer.
+  const [loading, setLoading] = useState(false);
+  const [unreached, setUnreached] = useState(false);
   const [busy, setBusy] = useState(false);
+  // How far the upload of the files is.
+  const [percent, setPercent] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   // What actually went wrong, under a failure (src/upload.ts).
   const [detail, setDetail] = useState("");
@@ -74,7 +80,6 @@ export function ShareCapture({
   useEffect(() => {
     if (!request || shownFor.current === request) return;
     shownFor.current = request;
-    const current = () => shownFor.current === request;
     setDraft(request.kind === "share" ? shareDraft(request.content) : EMPTY);
     setInbox(null);
     setTargets([]);
@@ -85,10 +90,17 @@ export function ShareCapture({
     setPicking(false);
     setQuery("");
     setTakesShare(true);
-    setMessage("");
     setDetail("");
     setSaved(null);
+    loadTargets(request);
+  }, [request]);
+
+  const loadTargets = (request: ShareRequest) => {
+    const current = () => shownFor.current === request;
+    setMessage("");
+    setUnreached(false);
     const server = connection();
+    setLoading(!!server);
     if (!server) return setMessage(t("widgetSignIn"));
     void loadShareChannels(server).then((list) => current() && setChats(list));
     void Promise.all([
@@ -97,6 +109,7 @@ export function ShareCapture({
       captureTargets(server),
     ]).then(([data, options, capture]) => {
       if (!current()) return;
+      setLoading(false);
       setSpaces(
         (capture.ok ? filePageSpaces(capture.value) : []).map((space) => ({
           id: space.id,
@@ -105,13 +118,16 @@ export function ShareCapture({
           kind: "space",
         })),
       );
-      if (!data.ok && !options.ok) return setMessage(t("widgetOffline"));
+      if (!data.ok && !options.ok) {
+        setUnreached(true);
+        return setMessage(t("widgetOffline"));
+      }
       const answer = data.ok ? data.value.get("capture") : null;
       const found = answer?.ok ? (answer.data.target as Record<string, unknown> | null) : null;
       const inboxTarget = found?.id ? { id: str(found.id), name: str(found.name), detail: str(found.space), kind: str(found.kind) } : null;
       const list = options.ok && Array.isArray(options.value.targets) ? (options.value.targets as Record<string, unknown>[]) : [];
       setInbox(inboxTarget);
-      setTarget(inboxTarget);
+      setTarget((chosen) => chosen ?? inboxTarget);
       setTargets(
         list
           .filter((page) => !page.encrypted && str(page.id))
@@ -121,7 +137,7 @@ export function ShareCapture({
       if (!inboxTarget) setMessage(list.length ? t("shareChooseTarget") : t("captureNoTarget"));
       if (!inboxTarget && list.length) setPicking(true);
     });
-  }, [request]);
+  };
 
   const chatTargets = useMemo<Target[]>(() => chats.map((c) => ({ id: c.id, name: c.label, detail: [t("shareChat"), c.workspace].filter(Boolean).join(" · "), kind: "chat" })), [chats]);
   const choices = useMemo(() => [...(draft.files.length ? [...targets, ...spaces] : targets), ...chatTargets], [targets, spaces, chatTargets, draft.files.length]);
@@ -151,9 +167,15 @@ export function ShareCapture({
   const saveKey = useRef<DraftKey | null>(null);
   // A page per file: each file's key and the files already through.
   const pagesMemory = useRef({ keys: new Map<string, string>(), saved: new Map<string, string>() });
+  const onProgress = (sent: number, total: number) => setPercent(percentOf(sent, total));
   const save = async () => {
     const server = connection();
     if (!server || !target || !hasContent(draft)) return;
+    setUnreached(false);
+    if (draft.files.length) setPercent(0);
+    await saveTo(server, target).finally(() => setPercent(null));
+  };
+  const saveTo = async (server: NonNullable<ReturnType<typeof connection>>, target: Target) => {
     if (target.kind === "chat") {
       const channel = chats.find((c) => c.id === target.id);
       if (!channel) return;
@@ -162,7 +184,7 @@ export function ShareCapture({
       setMessage(draft.files.length ? t("uploading") : "");
       saveKey.current = draftKey(saveKey.current, JSON.stringify([target.id, draft.title, draft.text, draft.url, draft.files.map((file) => file.uri)]));
       // The message's id doubles as the Idempotency-Key: Save again sends the same message.
-      const result = await sendToChat(server, channel, draft, saveKey.current.key);
+      const result = await sendToChat(server, channel, draft, saveKey.current.key, onProgress);
       setBusy(false);
       if (result.ok) {
         setSaved(result.path);
@@ -175,9 +197,10 @@ export function ShareCapture({
       if (!draft.files.length) return;
       setBusy(true);
       setDetail("");
-      const result = await saveFilePages(server, target.id, draft.files, pagesMemory.current, (done, total) =>
-        setMessage(t("sharePagesProgress", { done: String(Math.min(done + 1, total)), total: String(total) })),
-      );
+      const result = await saveFilePages(server, target.id, draft.files, pagesMemory.current, (done, total) => {
+        onProgress(done, total);
+        setMessage(t("sharePagesProgress", { done: String(Math.min(Math.floor(done) + 1, total)), total: String(total) }));
+      });
       setBusy(false);
       if (result.ok) {
         setSaved(result.value.url);
@@ -202,7 +225,7 @@ export function ShareCapture({
     setMessage(draft.files.length ? t("uploading") : "");
     setDetail("");
     saveKey.current = draftKey(saveKey.current, JSON.stringify([target.id, draft.title, draft.text, draft.url, draft.files.map((file) => file.uri)]));
-    const result = await saveShare(server, target.id, draft, undefined, saveKey.current.key);
+    const result = await saveShare(server, target.id, draft, undefined, saveKey.current.key, undefined, onProgress);
     setBusy(false);
     if (result.ok) {
       setSaved(result.value.url ?? "");
@@ -243,17 +266,21 @@ export function ShareCapture({
           {/* Where it goes */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${t("configTarget")}: ${target?.name ?? "–"}. ${t("shareChange")}`}
-            accessibilityState={{ expanded: picking && !done }}
+            accessibilityLabel={`${t("configTarget")}: ${target?.name ?? (loading ? t("configLoading") : "–")}. ${t("shareChange")}`}
+            accessibilityState={{ expanded: picking && !done, busy: loading }}
             disabled={done || !choices.length}
             onPress={() => setPicking((value) => !value)}
             style={{ flexDirection: "row", alignItems: "center", backgroundColor: p.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}
           >
             <View style={{ flex: 1 }}>
               <Text style={[styles.small, { color: p.muted }]}>{t("configTarget")}</Text>
-              <Text style={[styles.text, { color: p.text, fontWeight: "600" }]} numberOfLines={1}>
-                {target ? (target.id === inbox?.id ? `${t("shareInbox")} · ${target.name}` : target.name) : "–"}
-              </Text>
+              {loading && !target && showsSpinner(motion) ? (
+                <ActivityIndicator color={p.muted} style={{ alignSelf: "flex-start", height: styles.text.lineHeight }} />
+              ) : (
+                <Text style={[styles.text, { color: p.text, fontWeight: "600" }]} numberOfLines={1}>
+                  {target ? (target.id === inbox?.id ? `${t("shareInbox")} · ${target.name}` : target.name) : loading ? t("configLoading") : "–"}
+                </Text>
+              )}
             </View>
             {choices.length && !done ? <Text style={{ color: p.brand, fontWeight: "600" }}>{picking ? "▲" : t("shareChange")}</Text> : null}
           </Pressable>
@@ -374,6 +401,8 @@ export function ShareCapture({
           ) : null}
 
           {message ? <Text style={[styles.text, { color: p.muted, marginTop: 18 }]}>{message}</Text> : null}
+          <UploadBar percent={percent} />
+          {unreached && request ? <Button title={t("retry")} kind="secondary" onPress={() => loadTargets(request)} style={{ marginTop: 12 }} /> : null}
           {message && detail && !busy ? (
             <Text style={[styles.small, { color: p.muted, marginTop: 6 }]} selectable>
               {t("errorDetails", { detail })}

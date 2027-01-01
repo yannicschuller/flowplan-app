@@ -15,6 +15,8 @@ type NativeModule = {
   // Android only: the languages with an installed on-device model.
   onDeviceLanguages?(): Promise<string[] | null>;
   transcribe(uri: string, language: string | null): Promise<SpeechResult>;
+  // Ends it: `transcribe` fails with "cancelled".
+  transcribeCancel?(): void;
   // Live recognition of the page's sound (src/speech-bridge.ts, flowplan#1481):
   // one id at a time, 16-bit PCM mono 16 kHz in Base64, events "onSpeech"
   // { id, type: "partial" | "final" | "error" | "end", text?, start?, end?, code? }
@@ -28,7 +30,7 @@ type NativeModule = {
   liveStop?(id: string): Promise<void>;
   liveCancel?(id: string): void;
   liveDownload?(language: string): Promise<void>;
-  addListener?(event: "onSpeech", listener: (event: Record<string, unknown>) => void): EventSubscription;
+  addListener?(event: "onSpeech" | "onTranscribed", listener: (event: Record<string, unknown>) => void): EventSubscription;
 };
 
 const native = requireOptionalNativeModule<NativeModule>("FlowplanSpeech");
@@ -53,10 +55,22 @@ export async function onDeviceSpeechLanguage(language: string | null): Promise<s
   }
 }
 
-// Rejects with "denied" (no permission), "unavailable" or the system's message.
-export async function transcribeOnDevice(uri: string, language: string | null): Promise<SpeechResult> {
+// Rejects with "denied" (no permission), "unavailable" or the system's
+// message. `onSeconds`: how far into the recording it is (Android; Apple's
+// recognizer says nothing before the end).
+export async function transcribeOnDevice(uri: string, language: string | null, onSeconds: (seconds: number) => void = () => {}): Promise<SpeechResult> {
   if (!native) throw new Error("unavailable");
-  return native.transcribe(uri, language || null);
+  const heard = Platform.OS === "android" ? native.addListener?.("onTranscribed", ({ seconds }) => onSeconds(Number(seconds) || 0)) : undefined;
+  try {
+    return await native.transcribe(uri, language || null);
+  } finally {
+    heard?.remove();
+  }
+}
+export function cancelTranscription() {
+  try {
+    native?.transcribeCancel?.();
+  } catch {}
 }
 
 // ---- Live recognition (window.FlowplanApp.speech, src/speech-bridge.ts) ----

@@ -106,6 +106,10 @@ test("the explanation names Google Play services in every language", () => {
   }
 });
 
+test("where a scan that was not taken is found: under the name the app gives it, in every language", () => {
+  for (const [lang, texts] of Object.entries(strings)) assert.ok(texts.scanKept.includes(texts.quickCaptureTitle), lang);
+});
+
 test("Android's module is autolinked and answers like the iOS one", () => {
   const config = JSON.parse(read("modules/flowplan-capture/expo-module.config.json")) as { platforms: string[]; android: { modules: string[] } };
   assert.deepEqual(config.platforms, ["apple", "android"]);
@@ -123,6 +127,11 @@ test("Android's module is autolinked and answers like the iOS one", () => {
   const kotlinKeys = [...scan.matchAll(/"(\w+)" to /g)].map((m) => m[1]);
   assert.deepEqual(kotlinKeys, swiftKeys);
   assert.match(module, /"ERR_SCANNER_UNAVAILABLE"/);
+  // Both say when the pages are taken and their text is read.
+  for (const source of [module, read("modules/flowplan-capture/ios/FlowplanCaptureModule.swift")]) {
+    assert.match(source, /Events\([^)]*"onReading"\)/);
+    assert.match(source, /sendEvent\("onReading"/);
+  }
   // Its own request codes, not those of modules/flowplan-native.
   const updates = read("modules/flowplan-native/android/src/main/java/app/flowplan/nativeshell/AppUpdates.kt");
   for (const [, code] of module.matchAll(/const val REQUEST_\w+ = (0x[0-9a-f]+)/gi)) assert.doesNotMatch(updates, new RegExp(`= ${code}\\b`));

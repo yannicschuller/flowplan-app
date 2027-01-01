@@ -1248,7 +1248,7 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
       ) : null}
       {server ? <ShareCapture request={sheets.shows("share") ? shareRequest : null} onClose={() => setShareRequest(null)} onDismiss={() => sheets.gone("share")} onOpen={open} /> : null}
       {server ? (
-        <Scan request={sheets.shows("scan") || (scansAtOnce(scan) && !locked) ? scan : null} onClose={() => setScan(null)} onDismiss={() => sheets.gone("scan")} onOpen={open} />
+        <Scan request={sheets.shows("scan") || (scansAtOnce(scan) && !locked) ? scan : null} hidden={locked || covered} onClose={() => setScan(null)} onDismiss={() => sheets.gone("scan")} onOpen={open} />
       ) : null}
       {server ? (
         <VoiceNote

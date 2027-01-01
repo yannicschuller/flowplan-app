@@ -31,6 +31,8 @@ internal class FileTranscription private constructor(
   private val context: Context,
   private val file: File,
   private val language: String?,
+  // The seconds of the recording the recognizer has, on the main thread.
+  private val moved: (Long) -> Unit,
   private val done: (Map<String, Any>?, String?) -> Unit,
 ) {
   private val id = UUID.randomUUID().toString()
@@ -52,11 +54,17 @@ internal class FileTranscription private constructor(
     private const val SPEED = 2L
     private val running = mutableMapOf<String, FileTranscription>()
 
-    fun start(context: Context, file: File, language: String?, done: (Map<String, Any>?, String?) -> Unit) {
-      val job = FileTranscription(context, file, language, done)
+    fun start(context: Context, file: File, language: String?, moved: (Long) -> Unit, done: (Map<String, Any>?, String?) -> Unit) {
+      val job = FileTranscription(context, file, language, moved, done)
       Handler(Looper.getMainLooper()).post {
         running[job.id] = job
         job.begin()
+      }
+    }
+
+    fun cancel() {
+      Handler(Looper.getMainLooper()).post {
+        for (job in running.values.toList()) job.finish(null, "cancelled")
       }
     }
   }
@@ -97,6 +105,7 @@ internal class FileTranscription private constructor(
       var inputDone = false
       var started = false
       var firstWrite = 0L
+      var second = 0L
       var chunk = ByteArray(0)
       while (!finished) {
         if (!inputDone) {
@@ -138,6 +147,11 @@ internal class FileTranscription private constructor(
             }
             // Blocks while the recognizer has not read the pipe yet; fails once it closed it.
             out.write(chunk, 0, info.size)
+            val through = info.presentationTimeUs / 1_000_000L
+            if (through > second) {
+              second = through
+              main.post { if (!finished) moved(through) }
+            }
           }
           decoder.releaseOutputBuffer(index, false)
           if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break

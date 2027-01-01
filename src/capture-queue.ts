@@ -10,11 +10,15 @@
 // that moment, so "tomorrow 3pm" means the day after it was typed, and
 // "Due today" that day. A refusal (4xx: the target is gone, no permission)
 // keeps the capture as failed until the person picks another target or
-// discards it – nothing is dropped silently. Pure, so the tests run it in
-// Node; the files are src/native/capture-queue.ts's.
-import { captureRequest, type ActionName, type ApiResult } from "./widgets/api";
+// discards it – nothing is dropped silently. What has a file (photos, voice
+// memos, scans) is kept here before it is sent (sendNow): an upload takes
+// minutes on a slow line, and the app may end before it does. Pure, so the
+// tests run it in Node; the files are src/native/capture-queue.ts's.
+import { captureRequest, uploadCapture, widgetAction, type ActionName, type ApiResult, type Connection } from "./widgets/api";
+import { saveImport, saveScan } from "./capture";
 import { storedRow } from "./capture-draft";
 import { movedExtras, parseExtras, skippedOf, type CaptureExtras } from "./capture-fields";
+import { percentOf, type SentBytes } from "./time-limit";
 
 // `rowId`: an existing entry of the database `id` (flowplan#1930, kind "entry").
 export type QueueTarget = { id: string; name: string; kind: string; rowId?: string };
@@ -24,7 +28,8 @@ export type QueuedCapture = CaptureExtras & {
   // The Idempotency-Key, made once when the capture was saved; also its id here.
   key: string;
   at: number;
-  mode: "note" | "task" | "photo" | "voice";
+  // "scan": its recognised text is `text`; "import": a file picked instead.
+  mode: "note" | "task" | "photo" | "voice" | "scan" | "import";
   target: QueueTarget;
   title: string;
   text: string;
@@ -33,7 +38,7 @@ export type QueuedCapture = CaptureExtras & {
   today: string;
   zone: string;
   locale: string;
-  // A photo or voice memo: the queue's own copy of the file.
+  // All but notes and tasks: the queue's own copy of the file.
   file?: QueuedFile;
   // The instance refused it (4xx); waits for another target or "Discard".
   failed?: { status: number; error: string; detail?: string };
@@ -45,7 +50,7 @@ export const MAX_QUEUE = 200;
 const KEY = /^[A-Za-z0-9_-]{8,128}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const MODES = ["note", "task", "photo", "voice"] as const;
+const MODES = ["note", "task", "photo", "voice", "scan", "import"] as const;
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 
 function parseItem(value: unknown): QueuedCapture | null {
@@ -61,7 +66,7 @@ function parseItem(value: unknown): QueuedCapture | null {
   if (!row) return null;
   if (typeof item.today !== "string" || !DAY.test(item.today)) return null;
   const mode = item.mode as QueuedCapture["mode"];
-  const withFile = mode === "photo" || mode === "voice";
+  const withFile = mode !== "note" && mode !== "task";
   if (withFile && (!file || typeof file.uri !== "string" || !file.uri)) return null;
   const title = str(item.title, 10_000),
     text = str(item.text, 100_000);
@@ -119,7 +124,8 @@ export const entryRefused = (target: { rowId?: string }, result: ApiResult<unkno
 
 // What an answer means for a capture in the queue: sent (gone from the
 // queue), refused (kept as failed), or wait (kept; the run stops so that
-// nothing overtakes it) – also when signed out, until signed in again.
+// nothing overtakes it, unless a file is held up) – also when signed out,
+// until signed in again.
 export type Outcome = "sent" | "refused" | "wait" | "signedOut";
 export function outcomeOf(result: ApiResult<unknown>): Outcome {
   if (result.ok) return "sent";
@@ -149,6 +155,19 @@ export function queuedRequest(item: QueuedCapture): { action: ActionName; body: 
   return { action, body };
 }
 
+// A capture to the instance, with the key it got when it was captured.
+export function sendCapture(connection: Connection, item: QueuedCapture, onProgress?: SentBytes): Promise<Answer> {
+  const { key, file } = item;
+  if (file) {
+    const to = { targetId: item.target.id, rowId: item.target.rowId, file };
+    if (item.mode === "scan") return saveScan(connection, { ...to, title: item.title, text: item.text }, undefined, key, undefined, onProgress);
+    if (item.mode === "import") return saveImport(connection, to, undefined, key, undefined, onProgress);
+    return uploadCapture(connection, { ...to, type: item.mode === "voice" ? "voice" : "photo", title: item.title.trim() || undefined }, undefined, key, undefined, onProgress);
+  }
+  const { action, body } = queuedRequest(item);
+  return widgetAction<{ url?: string; skipped?: unknown }>(connection, action, body, undefined, key);
+}
+
 export interface QueueFiles {
   read(profile: string): Promise<string | null>;
   write(profile: string, text: string | null): Promise<void>;
@@ -157,11 +176,30 @@ export interface QueueFiles {
   keep(profile: string, key: string, file: QueuedFile): Promise<QueuedFile>;
   drop(profile: string, file: QueuedFile): Promise<void>;
 }
-export type Sender = (profile: string, item: QueuedCapture) => Promise<ApiResult<{ url?: string; skipped?: unknown }>>;
+export type Answer = ApiResult<{ url?: string; skipped?: unknown }>;
+export type Sender = (profile: string, item: QueuedCapture, onProgress?: SentBytes) => Promise<Answer>;
 // `skipped`: the properties the instance did not take.
 export type SentCapture = { key: string; url?: string; skipped?: string[] };
 export type FlushResult = { sent: SentCapture[]; refused: string[]; stopped: "wait" | "signedOut" | null };
 type Listener = (profile: string, items: QueuedCapture[], sent: SentCapture[]) => void;
+// How far the upload of a capture is, in percent; null: none runs any more.
+type ProgressListener = (profile: string, key: string, percent: number | null) => void;
+
+// A file the instance can be reached for but that did not get through: the
+// line is too slow for it, or the instance still works on it or fails at it.
+// What comes after it goes first then; without a connection, or while the
+// instance restarts, everything waits.
+const heldUp = (item: QueuedCapture, answer: Answer) =>
+  !!item.file &&
+  !answer.ok &&
+  "status" in answer &&
+  (answer.begun === true || answer.status === 408 || answer.status === 409 || (answer.status >= 500 && answer.status !== 502 && answer.status !== 503));
+
+function sentOf(key: string, answer: Answer): SentCapture {
+  const url = answer.ok && typeof answer.value.url === "string" ? answer.value.url : undefined;
+  const skipped = answer.ok ? skippedOf(answer.value) : [];
+  return { key, ...(url ? { url } : {}), ...(skipped.length ? { skipped } : {}) };
+}
 
 export class CaptureQueue {
   private loaded = new Map<string, Promise<QueuedCapture[]>>();
@@ -170,6 +208,11 @@ export class CaptureQueue {
   private running = new Map<string, Promise<FlushResult>>();
   private again = new Set<string>();
   private listeners = new Set<Listener>();
+  private progress = new Set<ProgressListener>();
+  // On its way right now, by key: never sent twice at a time.
+  private sending = new Map<string, Promise<{ answer: Answer; outcome: Outcome }>>();
+  // Files held up the last time (heldUp), by key: tried after the others.
+  private late = new Set<string>();
 
   constructor(
     private files: QueueFiles,
@@ -179,21 +222,46 @@ export class CaptureQueue {
   private load(profile: string) {
     let items = this.loaded.get(profile);
     if (!items) {
-      items = this.files.read(profile).then(parseQueue, () => []);
+      items = this.files.read(profile).then(parseQueue);
       this.loaded.set(profile, items);
+      // Not readable right now (an iPhone started and not unlocked yet): asked
+      // again the next time, and nothing is written over it.
+      items.catch(() => this.loaded.delete(profile));
     }
     return items;
   }
 
-  // One change at a time: read, change, write, tell the listeners.
+  private write(profile: string, items: QueuedCapture[]): Promise<boolean> {
+    this.loaded.set(profile, Promise.resolve(items));
+    return this.files.write(profile, serializeQueue(items)).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  // The files of the captures that are no longer in the list.
+  private async drop(profile: string, before: QueuedCapture[], now: QueuedCapture[]) {
+    for (const { key, file } of before) if (file && !now.some((item) => item.key === key)) await this.files.drop(profile, file).catch(() => {});
+  }
+
+  // One change at a time: read, change, write, tell the listeners. The files
+  // of what is gone go after the list is written: the app may end in between,
+  // and a capture in the list without its file could never be sent.
   private change<T>(profile: string, update: (items: QueuedCapture[]) => Promise<{ items: QueuedCapture[]; value: T; sent?: SentCapture[] }>): Promise<T> {
     const previous = this.locks.get(profile) ?? Promise.resolve();
     const next = previous.then(async () => {
       const before = await this.load(profile);
       const { items, value, sent = [] } = await update(before);
       if (items !== before) {
-        this.loaded.set(profile, Promise.resolve(items));
-        await this.files.write(profile, serializeQueue(items));
+        if (!(await this.write(profile, items))) {
+          // No space left for the list. A new capture would be gone with the
+          // app, so it is not kept; the files that go make room.
+          const kept = items.length > before.length ? before : items;
+          await this.drop(profile, [...before, ...items], kept);
+          await this.write(profile, kept);
+          if (kept === before) throw new Error("not written");
+        }
+        await this.drop(profile, before, items);
         for (const listener of [...this.listeners])
           try {
             listener(profile, items, sent);
@@ -209,7 +277,7 @@ export class CaptureQueue {
   }
 
   items(profile: string): Promise<QueuedCapture[]> {
-    return (this.locks.get(profile) ?? Promise.resolve()).then(() => this.load(profile));
+    return (this.locks.get(profile) ?? Promise.resolve()).then(() => this.load(profile)).catch(() => []);
   }
 
   // Returns the listener's removal.
@@ -218,6 +286,19 @@ export class CaptureQueue {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  onProgress(listener: ProgressListener): () => void {
+    this.progress.add(listener);
+    return () => {
+      this.progress.delete(listener);
+    };
+  }
+
+  // Whether a new capture has to wait behind these: not behind a file held up
+  // or on its way right now.
+  behind(items: QueuedCapture[]): boolean {
+    return waitingOf(items).some((item) => !item.file || !(this.late.has(item.key) || this.sending.has(item.key)));
   }
 
   // Keeps a capture (once per key: Save again adds nothing). False: the
@@ -236,9 +317,7 @@ export class CaptureQueue {
   discard(profile: string, key: string): Promise<void> {
     return this.change(profile, async (items) => {
       const item = items.find((each) => each.key === key);
-      if (!item) return { items, value: undefined };
-      if (item.file) await this.files.drop(profile, item.file).catch(() => {});
-      return { items: items.filter((each) => each !== item), value: undefined };
+      return { items: item ? items.filter((each) => each !== item) : items, value: undefined };
     });
   }
 
@@ -256,10 +335,23 @@ export class CaptureQueue {
     });
   }
 
+  // Keeps a capture with a file and sends it at once, whatever else waits:
+  // what the instance answered. Without an answer it waits here like the
+  // others, refused it is kept as failed. null: it cannot be kept (the queue
+  // or the device is full), and nothing was sent. `kept`: the queue has it
+  // now, and it is on its way.
+  async sendNow(profile: string, item: QueuedCapture, kept: () => void = () => {}): Promise<Answer | null> {
+    if (!(await this.add(profile, item).catch(() => false))) return null;
+    kept();
+    const own = (await this.items(profile)).find((each) => each.key === item.key);
+    return own ? (await this.sendOne(profile, own)).answer : null;
+  }
+
   // Sends what waits, oldest first. A capture without an answer stops the
-  // run (it and everything after it wait for the next one); a refused one
-  // is kept as failed and the run goes on. One run per profile at a time –
-  // asked again meanwhile, it runs once more afterwards.
+  // run (it and everything after it wait for the next one), but a file that
+  // is held up holds up nothing else; a refused one is kept as failed and
+  // the run goes on. One run per profile at a time – asked again meanwhile,
+  // it runs once more afterwards.
   flush(profile: string): Promise<FlushResult> {
     const running = this.running.get(profile);
     if (running) {
@@ -268,9 +360,11 @@ export class CaptureQueue {
     }
     const run = (async () => {
       const total: FlushResult = { sent: [], refused: [], stopped: null };
+      // Held up in this run: not sent again before the next one.
+      const over = new Set<string>();
       do {
         this.again.delete(profile);
-        const once = await this.flushOnce(profile);
+        const once = await this.flushOnce(profile, over);
         total.sent.push(...once.sent);
         total.refused.push(...once.refused);
         total.stopped = once.stopped;
@@ -284,52 +378,73 @@ export class CaptureQueue {
     return run;
   }
 
-  private async flushOnce(profile: string): Promise<FlushResult> {
+  private async flushOnce(profile: string, over: Set<string>): Promise<FlushResult> {
     const result: FlushResult = { sent: [], refused: [], stopped: null };
     const tried = new Set<string>();
     for (;;) {
-      const next = waitingOf(await this.items(profile)).find((item) => !tried.has(item.key));
+      const left = waitingOf(await this.items(profile)).filter((item) => !tried.has(item.key) && !over.has(item.key));
+      const next = left.find((item) => !this.late.has(item.key)) ?? left[0];
       if (!next) return result;
       tried.add(next.key);
-      let answer: ApiResult<{ url?: string; skipped?: unknown }>;
-      try {
-        answer = await this.send(profile, next);
-      } catch {
-        answer = { ok: false, status: 0, error: "" };
-      }
-      const outcome = outcomeOf(answer);
-      if (outcome === "wait" || outcome === "signedOut") {
+      const { answer, outcome } = await this.sendOne(profile, next);
+      if (outcome === "sent") result.sent.push(sentOf(next.key, answer));
+      else if (outcome === "refused") result.refused.push(next.key);
+      else if (heldUp(next, answer)) over.add(next.key);
+      else {
         result.stopped = outcome;
         return result;
-      }
-      if (outcome === "sent") {
-        const url = answer.ok && typeof answer.value.url === "string" ? answer.value.url : undefined;
-        const skipped = answer.ok ? skippedOf(answer.value) : [];
-        const sent = { key: next.key, ...(url ? { url } : {}), ...(skipped.length ? { skipped } : {}) };
-        result.sent.push(sent);
-        await this.change(profile, async (items) => {
-          const item = items.find((each) => each.key === next.key);
-          if (!item) return { items, value: undefined };
-          if (item.file) await this.files.drop(profile, item.file).catch(() => {});
-          return { items: items.filter((each) => each !== item), value: undefined, sent: [sent] };
-        });
-      } else {
-        result.refused.push(next.key);
-        const failed = !answer.ok && "status" in answer ? { status: answer.status, error: answer.error || "", ...(answer.detail ? { detail: answer.detail } : {}) } : { status: 0, error: "" };
-        await this.change(profile, async (items) => {
-          if (!items.some((each) => each.key === next.key)) return { items, value: undefined };
-          return { items: items.map((each) => (each.key === next.key ? { ...each, failed } : each)), value: undefined };
-        });
       }
     }
   }
 
+  // One capture to the instance, and what its answer means for the queue.
+  private sendOne(profile: string, item: QueuedCapture) {
+    const running = this.sending.get(item.key);
+    if (running) return running;
+    const run = this.deliver(profile, item).finally(() => {
+      this.sending.delete(item.key);
+      if (item.file) this.report(profile, item.key, null);
+    });
+    this.sending.set(item.key, run);
+    return run;
+  }
+
+  private report(profile: string, key: string, percent: number | null) {
+    for (const listener of [...this.progress])
+      try {
+        listener(profile, key, percent);
+      } catch {}
+  }
+
+  private async deliver(profile: string, item: QueuedCapture): Promise<{ answer: Answer; outcome: Outcome }> {
+    let last = 0;
+    if (item.file) this.report(profile, item.key, 0);
+    const answer: Answer = await this.send(profile, item, (sent, total) => {
+      const percent = percentOf(sent, total);
+      if (percent !== last) this.report(profile, item.key, (last = percent));
+    }).catch(() => ({ ok: false, status: 0, error: "" }));
+    const outcome = outcomeOf(answer);
+    if (heldUp(item, answer)) this.late.add(item.key);
+    else this.late.delete(item.key);
+    if (outcome === "sent") {
+      await this.change(profile, async (items) => {
+        const own = items.find((each) => each.key === item.key);
+        if (!own) return { items, value: undefined };
+        return { items: items.filter((each) => each !== own), value: undefined, sent: [sentOf(item.key, answer)] };
+      });
+    } else if (outcome === "refused") {
+      const failed = !answer.ok && "status" in answer ? { status: answer.status, error: answer.error || "", ...(answer.detail ? { detail: answer.detail } : {}) } : { status: 0, error: "" };
+      await this.change(profile, async (items) => {
+        if (!items.some((each) => each.key === item.key)) return { items, value: undefined };
+        return { items: items.map((each) => (each.key === item.key ? { ...each, failed } : each)), value: undefined };
+      });
+    }
+    return { answer, outcome };
+  }
+
   // The profile is gone (signed out for good, removed): its queue too.
   forget(profile: string): Promise<void> {
-    return this.change(profile, async (items) => {
-      for (const item of items) if (item.file) await this.files.drop(profile, item.file).catch(() => {});
-      return { items: items.length ? [] : items, value: undefined };
-    });
+    return this.change(profile, async (items) => ({ items: items.length ? [] : items, value: undefined }));
   }
 }
 

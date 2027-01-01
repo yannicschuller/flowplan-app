@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Security
 import UIKit
 import UniformTypeIdentifiers
@@ -77,12 +78,14 @@ struct FPSTargets {
 }
 
 /// A file to upload: an image (PNG, JPEG, GIF, WebP – other formats become
-/// JPEG) or a PDF.
+/// JPEG) or a PDF. A copy on disk, not in memory: iOS gives an extension
+/// about 120 MB and ends it without a word when it takes more.
 struct FPSFile: Identifiable {
   let id = UUID()
   let name: String
   let type: String
-  let data: Data
+  let url: URL
+  let size: Int
   let preview: UIImage?
 }
 
@@ -93,6 +96,8 @@ struct FPSContent {
   var link = ""
   var files: [FPSFile] = []
   var skipped = 0
+  // Where the files are, until the share is saved or cancelled.
+  let folder: URL = FPSLoader.folder.appendingPathComponent(UUID().uuidString)
 
   var isEmpty: Bool { text.isEmpty && link.isEmpty && files.isEmpty }
 
@@ -116,10 +121,13 @@ enum FPSError: Error {
 }
 
 enum FPSLoader {
-  static let maxPixels: CGFloat = 4096
+  static let maxPixels = 4096
+  static let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("FlowplanShare")
 
   static func content(of items: [NSExtensionItem]) async -> FPSContent {
     var content = FPSContent()
+    removeLeft()
+    try? FileManager.default.createDirectory(at: content.folder, withIntermediateDirectories: true)
     for item in items {
       if let title = item.attributedTitle?.string {
         content.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -136,15 +144,24 @@ enum FPSLoader {
     return content
   }
 
+  /// What a sheet that was swiped away left behind.
+  private static func removeLeft() {
+    let shares: [URL] = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+    for share in shares {
+      let made: Date? = (try? share.resourceValues(forKeys: [.creationDateKey]))?.creationDate
+      if let made = made, made < Date(timeIntervalSinceNow: -86_400) { try? FileManager.default.removeItem(at: share) }
+    }
+  }
+
   private static func add(_ provider: NSItemProvider, to content: inout FPSContent) async {
     if provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
       let item = await load(provider, UTType.pdf)
-      if let file = pdf(from: item) { content.files.append(file) } else { content.skipped += 1 }
+      if let file = pdf(from: item, in: content.folder) { content.files.append(file) } else { content.skipped += 1 }
       return
     }
     if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
       let item = await load(provider, UTType.image)
-      if let file = image(from: item, index: content.files.count + 1) { content.files.append(file) } else { content.skipped += 1 }
+      if let file = image(from: item, index: content.files.count + 1, in: content.folder) { content.files.append(file) } else { content.skipped += 1 }
       return
     }
     if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
@@ -181,47 +198,62 @@ enum FPSLoader {
     }
   }
 
-  private static func read(_ url: URL) -> Data? {
-    let scoped: Bool = url.startAccessingSecurityScopedResource()
-    defer {
-      if scoped { url.stopAccessingSecurityScopedResource() }
+  /// The other app's file, or the data it handed over, as a file of our own.
+  private static func keep(_ item: Any?, in folder: URL) -> URL? {
+    let copy: URL = folder.appendingPathComponent(UUID().uuidString)
+    do {
+      if let url = item as? URL {
+        let scoped: Bool = url.startAccessingSecurityScopedResource()
+        defer {
+          if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        try FileManager.default.copyItem(at: url, to: copy)
+      } else if let raw = item as? Data {
+        try raw.write(to: copy)
+      } else if let image = item as? UIImage, let jpeg = image.jpegData(compressionQuality: 0.85) {
+        try jpeg.write(to: copy)
+      } else {
+        return nil
+      }
+      return copy
+    } catch {
+      return nil
     }
-    return try? Data(contentsOf: url)
   }
 
-  private static func pdf(from item: Any?) -> FPSFile? {
-    var data: Data?
-    var name = "Document.pdf"
-    if let url = item as? URL {
-      data = read(url)
-      name = url.lastPathComponent
-    } else if let raw = item as? Data {
-      data = raw
-    }
-    guard let bytes = data, bytes.starts(with: [0x25, 0x50, 0x44, 0x46]) else { return nil }
+  private static func file(_ url: URL, name: String, type: String, preview: UIImage? = nil) -> FPSFile? {
+    guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return nil }
+    return FPSFile(name: name, type: type, url: url, size: size, preview: preview)
+  }
+
+  private static func start(of url: URL) -> Data {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return Data() }
+    defer { try? handle.close() }
+    return (try? handle.read(upToCount: 12)) ?? Data()
+  }
+
+  private static func pdf(from item: Any?, in folder: URL) -> FPSFile? {
+    var name: String = (item as? URL)?.lastPathComponent ?? "Document.pdf"
+    guard let copy = keep(item, in: folder), start(of: copy).starts(with: [0x25, 0x50, 0x44, 0x46]) else { return nil }
     if !name.lowercased().hasSuffix(".pdf") { name += ".pdf" }
-    return FPSFile(name: name, type: "application/pdf", data: bytes, preview: nil)
+    return file(copy, name: name, type: "application/pdf")
   }
 
-  private static func image(from item: Any?, index: Int) -> FPSFile? {
-    var data: Data?
-    var base = "Image-\(index)"
-    if let url = item as? URL {
-      data = read(url)
-      base = url.deletingPathExtension().lastPathComponent
-    } else if let raw = item as? Data {
-      data = raw
-    } else if let image = item as? UIImage {
-      data = image.jpegData(compressionQuality: 0.85)
-    }
-    guard let bytes = data else { return nil }
-    let preview: UIImage? = UIImage(data: bytes)?.preparingThumbnail(of: CGSize(width: 160, height: 160))
-    if let kind = webImage(bytes) {
-      return FPSFile(name: base + "." + kind.ext, type: kind.type, data: bytes, preview: preview)
+  private static func image(from item: Any?, index: Int, in folder: URL) -> FPSFile? {
+    let base: String = (item as? URL)?.deletingPathExtension().lastPathComponent ?? "Image-\(index)"
+    guard let copy = keep(item, in: folder) else { return nil }
+    let preview: UIImage? = autoreleasepool { scaled(copy, to: 256) }
+    if let kind = webImage(start(of: copy)) {
+      return file(copy, name: base + "." + kind.ext, type: kind.type, preview: preview)
     }
     // HEIC and the like: as JPEG, which every browser shows.
-    guard let decoded = UIImage(data: bytes), let jpeg = scaled(decoded).jpegData(compressionQuality: 0.85) else { return nil }
-    return FPSFile(name: base + ".jpg", type: "image/jpeg", data: jpeg, preview: preview)
+    let jpeg: URL = copy.appendingPathExtension("jpg")
+    let written: Bool = autoreleasepool { () -> Bool in
+      guard let data = scaled(copy, to: maxPixels)?.jpegData(compressionQuality: 0.85) else { return false }
+      return (try? data.write(to: jpeg)) != nil
+    }
+    try? FileManager.default.removeItem(at: copy)
+    return written ? file(jpeg, name: base + ".jpg", type: "image/jpeg", preview: preview) : nil
   }
 
   private static func webImage(_ bytes: Data) -> (type: String, ext: String)? {
@@ -229,22 +261,36 @@ enum FPSLoader {
     if bytes.starts(with: [0xFF, 0xD8, 0xFF]) { return ("image/jpeg", "jpg") }
     if bytes.starts(with: [0x47, 0x49, 0x46, 0x38]) { return ("image/gif", "gif") }
     let riff: Bool = bytes.starts(with: [0x52, 0x49, 0x46, 0x46])
-    if riff, bytes.count > 12, bytes.subdata(in: 8..<12) == Data([0x57, 0x45, 0x42, 0x50]) { return ("image/webp", "webp") }
+    if riff, bytes.count >= 12, bytes.subdata(in: 8..<12) == Data([0x57, 0x45, 0x42, 0x50]) { return ("image/webp", "webp") }
     return nil
   }
 
-  private static func scaled(_ image: UIImage) -> UIImage {
-    let width: CGFloat = image.size.width * image.scale
-    let height: CGFloat = image.size.height * image.scale
-    let longest: CGFloat = max(width, height)
-    guard longest > maxPixels else { return image }
-    let factor: CGFloat = maxPixels / longest
-    let target = CGSize(width: (width * factor).rounded(), height: (height * factor).rounded())
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = 1
-    return UIGraphicsImageRenderer(size: target, format: format).image { _ in
-      image.draw(in: CGRect(origin: .zero, size: target))
-    }
+  /// The image with its longest side at most this long, upright, without
+  /// decoding it in full first.
+  private static func scaled(_ url: URL, to pixels: Int) -> UIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceShouldCacheImmediately: true,
+      kCGImageSourceThumbnailMaxPixelSize: pixels,
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    return UIImage(cgImage: image)
+  }
+}
+
+/// How much of an upload is out, from 0 to 1.
+final class FPSUploadProgress: NSObject, URLSessionTaskDelegate {
+  private let moved: @Sendable (Double) -> Void
+
+  init(_ moved: @escaping @Sendable (Double) -> Void) {
+    self.moved = moved
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+    guard totalBytesExpectedToSend > 0 else { return }
+    moved(Double(totalBytesSent) / Double(totalBytesExpectedToSend))
   }
 }
 
@@ -340,14 +386,28 @@ enum FPSAPI {
 
   /// The upload; without an answer once more (same body, same
   /// Idempotency-Key), then offline.
-  private static func uploadTwice(_ request: URLRequest, fromFile file: URL) async throws -> (Data, URLResponse) {
+  private static func uploadTwice(_ request: URLRequest, fromFile file: URL, progress: FPSUploadProgress?) async throws -> (Data, URLResponse) {
     do {
-      return try await URLSession.shared.upload(for: request, fromFile: file)
+      return try await URLSession.shared.upload(for: request, fromFile: file, delegate: progress)
     } catch {
       do {
-        return try await URLSession.shared.upload(for: request, fromFile: file)
+        return try await URLSession.shared.upload(for: request, fromFile: file, delegate: progress)
       } catch {
         throw FPSError.offline
+      }
+    }
+  }
+
+  /// A file's content in pieces, never all of it in memory.
+  private static func append(_ file: URL, to body: FileHandle) throws {
+    let input = try FileHandle(forReadingFrom: file)
+    defer { try? input.close() }
+    var more = true
+    while more {
+      more = try autoreleasepool { () throws -> Bool in
+        guard let piece = try input.read(upToCount: 1_048_576), !piece.isEmpty else { return false }
+        try body.write(contentsOf: piece)
+        return true
       }
     }
   }
@@ -356,7 +416,7 @@ enum FPSAPI {
   /// large, the extension has little memory). `key` is the share's
   /// Idempotency-Key: the same on every attempt to save the same content,
   /// so the instance saves it once.
-  static func save(session: FPSSession, target: FPSTarget, title: String, text: String, link: String, files: [FPSFile], key: String = UUID().uuidString) async throws {
+  static func save(session: FPSSession, target: FPSTarget, title: String, text: String, link: String, files: [FPSFile], key: String = UUID().uuidString, progress: FPSUploadProgress? = nil) async throws {
     var request = try makeRequest("save", session: session, timeout: 120)
     let boundary = "FlowplanShare-" + UUID().uuidString
     request.httpMethod = "POST"
@@ -390,19 +450,22 @@ enum FPSAPI {
       if !text.isEmpty { field("text", text) }
       if !link.isEmpty { field("url", link) }
     }
+    let upload = FileManager.default.temporaryDirectory.appendingPathComponent(boundary)
+    try Data().write(to: upload)
+    defer { try? FileManager.default.removeItem(at: upload) }
+    let out = try FileHandle(forWritingTo: upload)
     for file in files {
       let safeName: String = file.name.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
       body.append(Data(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + safeName + "\"\r\n").utf8))
       body.append(Data(("Content-Type: " + file.type + "\r\n\r\n").utf8))
-      body.append(file.data)
-      body.append(Data("\r\n".utf8))
+      try out.write(contentsOf: body)
+      try append(file.url, to: out)
+      body = Data("\r\n".utf8)
     }
     body.append(Data(("--" + boundary + "--\r\n").utf8))
-    let upload = FileManager.default.temporaryDirectory.appendingPathComponent(boundary)
-    try body.write(to: upload)
-    body = Data()
-    defer { try? FileManager.default.removeItem(at: upload) }
-    let (data, response) = try await uploadTwice(request, fromFile: upload)
+    try out.write(contentsOf: body)
+    try out.close()
+    let (data, response) = try await uploadTwice(request, fromFile: upload, progress: progress)
     _ = try check(data, response)
     FPSShared.defaults?.set(target.inbox ? "inbox" : target.id, forKey: "flowplan.share.lastTarget." + session.profile)
   }

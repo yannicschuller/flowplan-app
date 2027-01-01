@@ -18,7 +18,7 @@ public class FlowplanCaptureModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FlowplanCapture")
 
-    Events("onOpenLink")
+    Events("onOpenLink", "onReading")
 
     OnCreate {
       // A Spotlight result tapped while the app runs.
@@ -59,7 +59,9 @@ public class FlowplanCaptureModule: Module {
         promise.reject("ERR_SCANNER_NO_VIEW", "No view to show the scanner on.")
         return
       }
-      let scanner = DocumentScanner(title: title, languages: languages)
+      let scanner = DocumentScanner(title: title, languages: languages) { [weak self] in
+        self?.sendEvent("onReading", [:])
+      }
       self.scanner = scanner
       scanner.present(from: presenter) { [weak self] result in
         self?.scanner = nil
