@@ -35,6 +35,7 @@ import expo.modules.kotlin.records.Record
  * - "New note" as a Quick Settings tile (CaptureTileService), and "Timer", which starts and
  *   stops the timer (TimerTileService, flowplan#1467);
  * - certificates the person trusted for a self-hosted instance (CertificatePins, PinnedWebViewClient);
+ * - files saved under the names the instance sends (NamedDownloads);
  * - installing an update of the APK build in the app (AppUpdates);
  * - whether the on-screen keyboard is there (keyboardHeight, flowplan#1572).
  *
@@ -81,6 +82,12 @@ class FlowplanNativeModule : Module() {
     AsyncFunction("armWebViews") {
       val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction 0
       PinnedWebViewClient.arm(root)
+    }.runOnQueue(Queues.MAIN)
+
+    // The window's web views save files under the names the instance sends (NamedDownloads).
+    AsyncFunction("nameDownloads") {
+      appContext.currentActivity?.window?.decorView?.let { NamedDownloads.arm(it) }
+      Unit
     }.runOnQueue(Queues.MAIN)
 
     // The on-screen keyboard's height in dp, measured as React Native does (ReactRootView), 0 without

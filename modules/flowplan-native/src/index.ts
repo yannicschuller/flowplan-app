@@ -114,6 +114,7 @@ type NativeModule = {
   inspectCertificate?(origin: string): Promise<InspectedCertificate | null>;
   setCertificatePins?(pins: { host: string; sha256: string }[]): void;
   armWebViews?(): Promise<number>;
+  nameDownloads?(): Promise<void>;
   keyboardHeight?(known: number): Promise<number>;
   forgetWebSession?(origin: string): Promise<boolean>;
   canInstallUpdates?(): boolean;
@@ -410,6 +411,13 @@ export async function armWebViews(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+// Android: links with "download" save the file under the name the instance
+// sends (NamedDownloads.kt; react-native-webview's listener made every ending
+// ".bin", flowplan#2130). For each new web view; again does no harm.
+export function nameDownloads(): void {
+  if (Platform.OS === "android") void native?.nameDownloads?.().catch(() => {});
 }
 
 // Android outside the stores: installing an update in the app
