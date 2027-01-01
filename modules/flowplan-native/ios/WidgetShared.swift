@@ -643,6 +643,13 @@ actor FPRefresher {
     return .unavailable
   }
 
+  /// What is kept, without asking the instance.
+  func kept(_ request: FPRequest) -> FPLoad {
+    guard let session = FPKeychain.session(for: request.profile), !FPStore.signedOut(session) else { return .signedOut }
+    guard let cached = FPStore.cached(request.key, profile: session.profile) else { return .unavailable }
+    return .answer(cached, stale: true)
+  }
+
   private func isFresh(_ result: FPResult, maxAge: TimeInterval) -> Bool {
     // A refusal or error is asked again after five minutes at most.
     let age: TimeInterval = result.ok ? maxAge : min(maxAge, 300)

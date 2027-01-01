@@ -2,8 +2,11 @@
 // checked against the sources (as for the widget suite and intents).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { nodeFiles } from "./offline-files";
+import { load, stubs } from "./screen";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -79,4 +82,36 @@ test("the window offers the copy, answers its calls and falls back to it", () =>
   assert.match(read("src/native/background.ts"), /requestOfflineRefresh\(\);/);
   // Android keeps its copy with the web view's service worker.
   assert.match(wrapper, /Platform\.OS !== "ios"/);
+});
+
+test("leaving the app writes what every profile's copy still holds back", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "offline-native-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const files = nodeFiles(folder);
+  const listeners: ((state: string) => void)[] = [];
+  stubs["react-native"].AppState = { addEventListener: (_type: string, listener: (state: string) => void) => void listeners.push(listener) };
+  stubs["/modules/flowplan-native/src"] = { offlineFileSystem: () => files };
+  stubs["expo-crypto"] = { digest: async () => new Uint8Array(32).buffer, digestStringAsync: async () => "0".repeat(64), CryptoDigestAlgorithm: { SHA256: "SHA-256" }, CryptoEncoding: { HEX: "hex" } };
+  const { offlineCopy } = load("../src/offline/native") as typeof import("../src/offline/native");
+  const lists = () => files.writes.filter((path) => path.endsWith("/index.json")).sort();
+  const entry = { status: 200, statusText: "OK", headers: [["content-type", "text/css"]] as [string, string][], body: "YQ==" };
+  for (const profile of ["home", "work"]) assert.equal(await offlineCopy(profile)!.put("flowplan-static-B1", "/fonts.css", entry), true);
+  assert.deepEqual(lists(), []);
+  // One listener, for all of them.
+  assert.equal(listeners.length, 1);
+  const written = new Promise<void>((resolve) => {
+    const write = files.writeText;
+    files.writeText = async (path, text) => {
+      await write(path, text);
+      if (lists().length === 2) resolve();
+    };
+  });
+  listeners[0]("inactive");
+  await written;
+  assert.deepEqual(lists(), ["home/flowplan-static-B1/index.json", "work/flowplan-static-B1/index.json"]);
+  // Back: again only after a while.
+  listeners[0]("active");
+  await offlineCopy("home")!.put("flowplan-static-B1", "/icons/a.png", entry);
+  assert.equal(lists().length, 2);
 });

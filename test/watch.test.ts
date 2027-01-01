@@ -320,6 +320,42 @@ test("fastlane registers the watch's App IDs and profiles; the simulator build h
   assert.ok(!read("package.json").includes("-sdk iphonesimulator"));
 });
 
+// The body of one of the model's functions.
+const modelBody = (name: string) => {
+  const model = read("plugins/watch/app/WatchModel.swift");
+  const start = model.indexOf(`func ${name}(`);
+  assert.ok(start >= 0, name);
+  return model.slice(start, model.indexOf("\n  }\n", start));
+};
+
+test("a refresh without a connection does not end the watch's background refreshes", () => {
+  // Planned before the first way out: no profile yet, no answer, an answer it cannot read.
+  const load = modelBody("load").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("//"));
+  assert.equal(load[1], "FWBackground.schedule()");
+  const app = read("plugins/watch/app/FlowplanWatchApp.swift");
+  assert.match(app, /\.backgroundTask\(\.appRefresh\(FWBackground\.task\)\) \{\s*await FWModel\.shared\.refresh\(\)/);
+});
+
+test("a task ticked while the watch refreshes stays ticked; one the instance refused comes back", () => {
+  // Every action counts, in the same step in which it is queued.
+  const perform = modelBody("perform");
+  assert.match(perform, /FWQueue\.add\(action, profile: id\)\s*pending = FWQueue\.count\(id\)\s*performed \+= 1/);
+  // After it a refresh of its own: one already running may have asked before.
+  assert.match(perform, /await flush\(\)\s*(\/\/[^\n]*\s*)?if let running = refreshing \{ await running\.value \}\s*await refresh\(\)/);
+  // A refresh that is through makes room before those who wait for it go on, else they would wait for the same one again.
+  assert.match(modelBody("refresh"), /await self\.load\(\)\s*(\/\/[^\n]*\s*)?self\.refreshing = nil\s*\}\s*refreshing = task\s*await task\.value$/);
+  // What the refresh knows is noted before it sends and asks; an older answer is neither drawn nor kept.
+  const load = modelBody("load");
+  assert.ok(load.indexOf("let known = performed") > 0 && load.indexOf("let known = performed") < load.indexOf("await flush()"));
+  const fresh = load.slice(load.indexOf("case 200:"), load.indexOf("case 304:"));
+  assert.ok(fresh.indexOf("guard known == performed else") > 0 && fresh.indexOf("guard known == performed else") < fresh.indexOf("FWCache.save("));
+  assert.ok(fresh.indexOf("FWCache.save(") < fresh.indexOf("apply(next)"));
+  // Unchanged: the kept snapshot in place of what a refused action drew, but not while one waits.
+  const unchanged = load.slice(load.indexOf("case 304:"), load.indexOf("case 401:"));
+  assert.match(unchanged, /if known == performed, pending == 0, let kept = FWCache\.snapshot\(id\), kept != snapshot \{ apply\(kept\) \}/);
+  assert.match(read("plugins/watch/shared/WatchShared.swift"), /struct FWSnapshot: Codable, Equatable/);
+});
+
 test("the watch says saved or sent only once the instance took it, else what it waits for or why it was refused", () => {
   const model = read("plugins/watch/app/WatchModel.swift");
   const outcome = model.slice(model.indexOf("func outcome("), model.indexOf("/// Sends the queue."));

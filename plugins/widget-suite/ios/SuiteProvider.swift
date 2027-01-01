@@ -199,9 +199,25 @@ struct FPProvider<Configuration: FPSuiteConfiguration>: AppIntentTimelineProvide
       entry.request = request.kind == kind ? nil : request.kind
       // The further answers came with the same request; one the instance
       // does not know (an older Flowplan) is left out.
+      // An instance that did not answer is not asked once more for each of
+      // them: every wait is up to 20 seconds, and iOS ends a refresh that
+      // takes too long before the widget could say that its data is old.
+      var silent = stale
       for extra in extras {
-        if case .answer(let answer, _) = await FPRefresher.shared.load(extra, maxAge: maxAge), answer.ok {
-          entry.extras[extra.kind] = answer.data
+        let load: FPLoad
+        if silent {
+          load = await FPRefresher.shared.kept(extra)
+        } else {
+          load = await FPRefresher.shared.load(extra, maxAge: maxAge)
+        }
+        switch load {
+        case .answer(let answer, let old):
+          if answer.ok { entry.extras[extra.kind] = answer.data }
+          if old { silent = true }
+        case .unavailable:
+          silent = true
+        case .signedOut:
+          break
         }
       }
       entry.relevance = FPRelevance.of(kind: entry.dataKind, data: result.data, at: Date())
