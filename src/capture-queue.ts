@@ -2,7 +2,9 @@
 // sheet without a connection – no answer at all, a timeout, the gateway
 // while the instance restarts – keeps the capture here, per profile, and
 // sends it later, in the order it was captured: when the app starts, comes
-// to the foreground or the network comes back (src/native/capture-queue.ts).
+// to the foreground, has registered with the instance or the network comes
+// back (src/native/capture-queue.ts), and in between every now and then
+// while the app is in front (src/capture-retry.ts).
 //
 // Each capture keeps the Idempotency-Key it got when it was captured
 // (src/idempotency.ts): a capture that arrived although its answer did not
@@ -182,8 +184,20 @@ export type Sender = (profile: string, item: QueuedCapture, onProgress?: SentByt
 export type SentCapture = { key: string; url?: string; skipped?: string[] };
 export type FlushResult = { sent: SentCapture[]; refused: string[]; stopped: "wait" | "signedOut" | null };
 type Listener = (profile: string, items: QueuedCapture[], sent: SentCapture[]) => void;
+type OutcomeListener = (profile: string, outcome: Outcome) => void;
 // How far the upload of a capture is, in percent; null: none runs any more.
 type ProgressListener = (profile: string, key: string, percent: number | null) => void;
+
+// A registration replaces the device token, also while a capture sent with
+// the one before is on its way – on a slow line for minutes, and refused at
+// the end of it. With another token there by then it goes once more.
+export async function withCurrentToken<T>(connection: () => Connection | null, send: (connection: Connection) => Promise<ApiResult<T>>): Promise<ApiResult<T>> {
+  const first = connection();
+  if (!first) return { ok: false, signedOut: true };
+  const answer = await send(first);
+  const now = connection();
+  return !answer.ok && "signedOut" in answer && now && now.token !== first.token ? send(now) : answer;
+}
 
 // A file the instance can be reached for but that did not get through: the
 // line is too slow for it, or the instance still works on it or fails at it.
@@ -209,10 +223,14 @@ export class CaptureQueue {
   private again = new Set<string>();
   private listeners = new Set<Listener>();
   private progress = new Set<ProgressListener>();
+  private outcomes = new Set<OutcomeListener>();
   // On its way right now, by key: never sent twice at a time.
   private sending = new Map<string, Promise<{ answer: Answer; outcome: Outcome }>>();
   // Files held up the last time (heldUp), by key: tried after the others.
   private late = new Set<string>();
+  // Profiles whose device token the instance refused the last time: their
+  // captures wait for the next registration.
+  private refused = new Set<string>();
 
   constructor(
     private files: QueueFiles,
@@ -293,6 +311,20 @@ export class CaptureQueue {
     return () => {
       this.progress.delete(listener);
     };
+  }
+
+  // After every capture that was sent or tried. Returns the listener's removal.
+  onOutcome(listener: OutcomeListener): () => void {
+    this.outcomes.add(listener);
+    return () => {
+      this.outcomes.delete(listener);
+    };
+  }
+
+  // Whether something waits that only has to be tried again (a refused token
+  // needs a registration first).
+  async left(profile: string): Promise<boolean> {
+    return !this.refused.has(profile) && waitingOf(await this.items(profile)).length > 0;
   }
 
   // Whether a new capture has to wait behind these: not behind a file held up
@@ -424,6 +456,8 @@ export class CaptureQueue {
       if (percent !== last) this.report(profile, item.key, (last = percent));
     }).catch(() => ({ ok: false, status: 0, error: "" }));
     const outcome = outcomeOf(answer);
+    if (outcome === "signedOut") this.refused.add(profile);
+    else this.refused.delete(profile);
     if (heldUp(item, answer)) this.late.add(item.key);
     else this.late.delete(item.key);
     if (outcome === "sent") {
@@ -439,6 +473,10 @@ export class CaptureQueue {
         return { items: items.map((each) => (each.key === item.key ? { ...each, failed } : each)), value: undefined };
       });
     }
+    for (const listener of [...this.outcomes])
+      try {
+        listener(profile, outcome);
+      } catch {}
     return { answer, outcome };
   }
 

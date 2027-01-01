@@ -19,6 +19,7 @@ import {
   serializeQueue,
   serializeTargetCache,
   waitingOf,
+  withCurrentToken,
   type QueuedCapture,
   type QueueFiles,
 } from "../src/capture-queue";
@@ -494,6 +495,40 @@ test("a file on its way is not sent a second time by a run, and no note waits fo
   const full = new CaptureQueue({ ...files, keep: () => Promise.reject(new Error("No space left on device")) }, async () => assert.fail("sent"));
   assert.equal(await full.sendNow("p1", memo("more.m4a")), null);
   assert.deepEqual(await full.items("p1"), []);
+});
+
+test("a refused token is not tried again without a registration", async () => {
+  const { files } = memoryFiles();
+  const instance = fakeSender([{ ok: false, signedOut: true }, ok()]);
+  const queue = new CaptureQueue(files, instance.send);
+  const outcomes: string[] = [];
+  queue.onOutcome((profile, outcome) => outcomes.push(`${profile} ${outcome}`));
+  await queue.add("p1", capture("Note"));
+  assert.equal((await queue.flush("p1")).stopped, "signedOut");
+  assert.equal(await queue.left("p1"), false);
+  // Registered: sent.
+  await queue.flush("p1");
+  assert.deepEqual(outcomes, ["p1 signedOut", "p1 sent"]);
+  assert.deepEqual(await queue.items("p1"), []);
+});
+
+test("a token replaced while a capture was on its way: once more with the new one", async () => {
+  const connection = (token: string) => ({ server: "https://f.example", token, lang: "de" });
+  let now: ReturnType<typeof connection> | null = connection("old");
+  const tokens: string[] = [];
+  const send = async ({ token }: { token: string }): Promise<ApiResult<string>> => {
+    tokens.push(token);
+    if (token !== "old") return { ok: true, value: token };
+    now = connection("new");
+    return { ok: false, signedOut: true };
+  };
+  assert.deepEqual(await withCurrentToken(() => now, send), { ok: true, value: "new" });
+  // The same token refused, or none any more: signed out.
+  const refuse = async ({ token }: { token: string }): Promise<ApiResult<string>> => (tokens.push(token), { ok: false, signedOut: true });
+  assert.deepEqual(await withCurrentToken(() => now, refuse), { ok: false, signedOut: true });
+  now = null;
+  assert.deepEqual(await withCurrentToken(() => now, refuse), { ok: false, signedOut: true });
+  assert.deepEqual(tokens, ["old", "new", "new"]);
 });
 
 test("one run at a time; a profile that is gone takes its queue along", async () => {

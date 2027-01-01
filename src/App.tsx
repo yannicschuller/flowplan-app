@@ -68,7 +68,7 @@ import { apply, leaveInstance, listenToTimerStop, quietInstance, refresh, retryP
 import { clearSuiteAnswers, connection, forgetSuiteProfile, redrawSuite, refreshSuite, syncWidgetPreviews, syncWidgetSession } from "./native/suite";
 import { applyPersonClock, syncPersonClocks } from "./native/clock";
 import { leaveWidgetPush, syncWidgetPush } from "./native/widget-push";
-import { forgetCaptureQueue, startCaptureQueue } from "./native/capture-queue";
+import { forgetCaptureQueue, sendWaitingCaptures, startCaptureQueue } from "./native/capture-queue";
 import { wipeOfflineCopy, wipeOrphanCopies } from "./offline/native";
 import { endAllActivities, listenToActivityButtons, nextPoll, refreshActivities, runAppAction } from "./native/activities";
 import { widgetAction } from "./widgets/api";
@@ -758,6 +758,8 @@ function Root({ initialUrl, shortcut }: { initialUrl: string | null; shortcut?: 
               if ((body as { widgetPush?: unknown }).widgetPush === false && store.widgetPushRecord(id)) store.setWidgetPushRecord(id, null);
             }
             syncButtonSession();
+            // Captures the token before no longer got through.
+            void sendWaitingCaptures();
             // The widgets' push token for this sign-in (iOS 26).
             void syncWidgetPush();
             // Without push from the instance, due tasks become reminders of

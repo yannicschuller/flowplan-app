@@ -7,12 +7,14 @@
 //   capture-queue/<profile>/drafts.json    typed and not saved yet
 //
 // sent with the profile's own device token when the app starts, comes to
-// the foreground or the network comes back (network-changes.ts, the app's
-// one expo-network listener). Removing the profile, or signing out of it
-// for good, removes the folder.
+// the foreground, has registered (a new device token) or the network comes
+// back (network-changes.ts, the app's one expo-network listener); what is
+// left after that again every now and then (capture-retry.ts). Removing the
+// profile, or signing out of it for good, removes the folder.
 import { AppState } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
-import { CaptureQueue, parseTargetCache, sendCapture, serializeTargetCache, type QueuedFile, type TargetCache } from "../capture-queue";
+import { CaptureQueue, parseTargetCache, sendCapture, serializeTargetCache, withCurrentToken, type QueuedFile, type TargetCache } from "../capture-queue";
+import { CaptureRetry } from "../capture-retry";
 import { parseKept, serializeKept, withKept, withoutKept, type KeptCapture } from "../capture-kept";
 import { networkConnected, onNetworkChange } from "../network-changes";
 import { store } from "../store";
@@ -91,16 +93,18 @@ export const captureQueue = new CaptureQueue(
       if (copy.exists) copy.delete();
     },
   },
-  async (profile, item, onProgress) => {
-    const target = connectionFor(profile);
-    if (!target) return { ok: false, signedOut: true };
-    if (!item.file) return sendCapture(target, item, onProgress);
-    const copy = copyOf(profile, item.file);
-    // Its copy is gone (the app ended at the wrong moment once): the others
-    // do not wait for it.
-    if (!copy.exists) return { ok: false, status: 0, error: "", begun: true };
-    return sendCapture(target, { ...item, file: { ...item.file, uri: copy.uri } }, onProgress);
-  },
+  (profile, item, onProgress) =>
+    withCurrentToken(
+      () => connectionFor(profile),
+      async (target) => {
+        if (!item.file) return sendCapture(target, item, onProgress);
+        const copy = copyOf(profile, item.file);
+        // Its copy is gone (the app ended at the wrong moment once): the others
+        // do not wait for it.
+        if (!copy.exists) return { ok: false, status: 0, error: "", begun: true };
+        return sendCapture(target, { ...item, file: { ...item.file, uri: copy.uri } }, onProgress);
+      },
+    ),
 );
 
 // "Save to" as the sheet last loaded it, for opening it offline.
@@ -134,33 +138,40 @@ export async function forgetCaptureQueue(profile: string) {
 let online: boolean | null = null;
 export const knownOffline = () => online === false;
 
-// Every profile's waiting captures, one profile after another.
-let flushing: Promise<void> | null = null;
-export function sendWaitingCaptures(): Promise<void> {
-  if (flushing) return flushing;
-  if (online === false) return Promise.resolve();
-  flushing = (async () => {
-    let sent = 0;
-    for (const profile of store.profiles().profiles) {
-      try {
-        if (!folder(profile.id).exists) continue;
-        const result = await captureQueue.flush(profile.id);
-        sent += result.sent.length;
-      } catch {}
-    }
-    if (sent) void refreshSuite({ force: true });
-  })().finally(() => {
-    flushing = null;
-  });
-  return flushing;
+// Every profile's waiting captures, one profile after another. Whether
+// something is left that another try may send.
+async function sendWaiting(): Promise<boolean> {
+  // The network coming back tries again.
+  if (online === false) return false;
+  let sent = 0;
+  let left = false;
+  for (const profile of store.profiles().profiles) {
+    try {
+      if (!folder(profile.id).exists) continue;
+      const result = await captureQueue.flush(profile.id);
+      sent += result.sent.length;
+      left = (await captureQueue.left(profile.id)) || left;
+    } catch {}
+  }
+  if (sent) void refreshSuite({ force: true });
+  return left;
 }
+const retry = new CaptureRetry(sendWaiting);
+captureQueue.onOutcome((_profile, outcome) => {
+  if (outcome === "sent") retry.arrived();
+  else if (outcome === "wait") retry.left();
+});
+
+// A new chance for what waits, e.g. after a registration (App.tsx).
+export const sendWaitingCaptures = (): Promise<void> => retry.now();
 
 // From the app's start: now, back in the foreground, and when the network
 // comes back. Returns the cleanup.
 export function startCaptureQueue(): () => void {
-  void sendWaitingCaptures();
+  void retry.resume();
   const foreground = AppState.addEventListener("change", (state) => {
-    if (state === "active") void sendWaitingCaptures();
+    if (state === "active") void retry.resume();
+    else if (state === "background") retry.pause();
   });
   const network = onNetworkChange((state) => {
     online = state.isConnected == null ? null : networkConnected(state);
@@ -177,6 +188,7 @@ export function startCaptureQueue(): () => void {
       .catch(() => {});
   } catch {}
   return () => {
+    retry.pause();
     foreground.remove();
     network();
   };
