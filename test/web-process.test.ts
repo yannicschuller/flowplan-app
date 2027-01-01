@@ -62,6 +62,20 @@ test("Android: the page is still known when the instance does not answer right a
   assert.equal(shell.web()!.source.uri, page);
 });
 
+test("Android: ended in the background, the next profile gets a web view of its own too", async () => {
+  const shell = openWindow("android");
+  await shell.arrives(page);
+  device.go("background");
+  await shell.processEnds();
+  const before = shell.web()!.key;
+  // A notification of the other profile, tapped before the app is active again.
+  await shell.give({ server: "https://other.example", profile: "p2" });
+  device.go("active");
+  await shell.settle();
+  assert.notEqual(shell.web()!.key, before, "a new web view");
+  assert.ok(shell.web()!.source.uri!.startsWith("https://other.example"));
+});
+
 test("iPhone: the live page loads again where it was, in the same web view", async () => {
   const shell = openWindow("ios");
   await shell.arrives(page);

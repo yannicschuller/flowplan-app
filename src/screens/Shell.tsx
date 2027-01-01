@@ -662,7 +662,9 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     pendingPasskey.current.clear();
     pageUrl.current = "";
     askedMeanwhile.current = null;
-    endedAway.current = null;
+    // On Android the web view itself is gone with its process: the next
+    // profile needs a new one too, once the app is in front (backInFront).
+    endedAway.current = Platform.OS === "android" && endedAway.current ? { url: null } : null;
     lostPage.current = null;
     setTooHeavy(null);
     ends.clear();
