@@ -183,7 +183,10 @@ final class FPSShareModel: ObservableObject {
 /// A compact sheet: title, text, link and files at the top, the target
 /// below (a searchable list), Save in the corner.
 struct FPSShareView: View {
+  private enum Field { case title, text }
+
   @ObservedObject var model: FPSShareModel
+  @FocusState private var field: Field?
 
   var body: some View {
     NavigationStack {
@@ -249,6 +252,7 @@ struct FPSShareView: View {
     Form {
       Section {
         TextField(FPSStrings.t("titleField"), text: $model.title)
+          .focused($field, equals: .title)
         if !model.link.isEmpty {
           Label(model.link, systemImage: "link")
             .font(.callout)
@@ -257,6 +261,7 @@ struct FPSShareView: View {
         }
         TextField(FPSStrings.t("textField"), text: $model.text, axis: .vertical)
           .lineLimit(2...6)
+          .focused($field, equals: .text)
         if !model.files.isEmpty {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -275,6 +280,22 @@ struct FPSShareView: View {
           FPSTargetRow(target: model.target, selected: false)
         }
         .disabled(model.targets.isEmpty)
+        // Where the targets are missing, not below everything else: there
+        // the keyboard was over it.
+        if model.targetsFailed {
+          Button {
+            field = nil
+            Task { await model.loadTargets() }
+          } label: {
+            HStack {
+              Text(FPSStrings.t("retry"))
+              Spacer()
+              if model.loadingTargets { ProgressView() }
+            }
+            .frame(minHeight: 44)
+          }
+          .disabled(model.loadingTargets)
+        }
       }
       if model.phase == .saving, let sent = model.sent {
         Section { ProgressView(value: sent) }
@@ -289,21 +310,6 @@ struct FPSShareView: View {
           }
         }
         .font(.footnote)
-      }
-      if model.targetsFailed {
-        Section {
-          Button {
-            Task { await model.loadTargets() }
-          } label: {
-            HStack {
-              Text(FPSStrings.t("retry"))
-              Spacer()
-              if model.loadingTargets { ProgressView() }
-            }
-            .frame(minHeight: 44)
-          }
-          .disabled(model.loadingTargets)
-        }
       }
     }
     .disabled(model.phase == .saving)

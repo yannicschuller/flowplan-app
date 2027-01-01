@@ -435,6 +435,13 @@ for (const os of ["ios", "android"] as const)
     phone.showKeyboard(0);
     await line.give({});
     assert.equal(bottom(), 24 + 72);
+    // Back from the file picker, Android opens it again without a word.
+    if (os === "android") {
+      phone.keyboard = 300;
+      await new Promise((seen) => setTimeout(seen, 300));
+      await line.give({});
+      assert.equal(bottom(), 300 + 24 + 72);
+    }
     sent[0].answer({ ok: true, value: { url: "/#page=1" } });
     await screen.settle();
   });

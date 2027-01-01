@@ -81,6 +81,12 @@ export function goBack() {
   for (const heard of [...back.heard]) heard({ phase: "commit", progress: 1, edge: "left" });
   return true;
 }
+// The native side is asked: what the app did not know is told like above.
+const keyboardAsked = async (known: boolean) => {
+  const open = phone.keyboard > 0;
+  if (open !== known) phone.showKeyboard(phone.keyboard);
+  return open;
+};
 const frame = (height: number) => ({ height, width: 390, screenX: 0, screenY: phone.height - height });
 const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
@@ -139,7 +145,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
     setPredictiveBack: (taken: boolean) => void (back.taken = taken),
     setRightEdgeExclusion: () => {},
   },
-  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardStillOpen: async () => phone.keyboard > 0 },
+  "/modules/flowplan-native/src": { donateShortcut: () => {}, keyboardOpen: keyboardAsked },
 };
 const stubOf = (specifier: string) => Object.keys(stubs).find((name) => (name.startsWith("/") ? specifier.endsWith(name) : specifier === name));
 registerHooks({

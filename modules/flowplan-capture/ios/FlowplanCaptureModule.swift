@@ -70,10 +70,12 @@ public class FlowplanCaptureModule: Module {
           promise.resolve(scan?.dictionary)
         case .failure(let error):
           // AVError.applicationIsNotAuthorizedToUseDevice: the camera is off
-          // for Flowplan in the system settings (src/capture.ts scannerRefused).
+          // for Flowplan in the system settings; any other one: no camera, or
+          // one that does not start (src/capture.ts scannerRefused).
           let failure = error as NSError
-          let denied: Bool = failure.domain == "AVFoundationErrorDomain" && failure.code == -11852
-          promise.reject(denied ? "ERR_CAMERA_DENIED" : "ERR_SCAN_FAILED", error.localizedDescription)
+          let camera: Bool = failure.domain == "AVFoundationErrorDomain"
+          let denied: Bool = camera && failure.code == -11852
+          promise.reject(denied ? "ERR_CAMERA_DENIED" : camera ? "ERR_CAMERA_UNAVAILABLE" : "ERR_SCAN_FAILED", error.localizedDescription)
         }
       }
     }

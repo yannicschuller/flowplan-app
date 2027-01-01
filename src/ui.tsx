@@ -8,7 +8,7 @@ import { t } from "./i18n";
 import { showsSpinner } from "./motion";
 import { useMotion } from "./native/motion";
 import { keyboardCover, sheetPadding } from "./safe-areas";
-import { keyboardStillOpen } from "../modules/flowplan-native/src";
+import { keyboardOpen } from "../modules/flowplan-native/src";
 
 export const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
 // `line` parts cards and rows; `fieldLine` goes round what one types into, so
@@ -162,7 +162,7 @@ function SheetInsets({ children, style, edges }: { children: React.ReactNode; st
 
 // Android: the keyboard's height while it is open – an edge-to-edge window
 // does not shrink for it; 0 elsewhere. `seeded`: also of one that was open
-// before the component was there.
+// before the component was there, or opens with the page behind it.
 export function useAndroidKeyboard(seeded = false) {
   const [height, setHeight] = useState(() => (seeded && Platform.OS === "android" ? (Keyboard.metrics()?.height ?? 0) : 0));
   useEffect(() => {
@@ -175,6 +175,14 @@ export function useAndroidKeyboard(seeded = false) {
     };
   }, []);
   useKeyboardRelease(height > 0, () => setHeight(0));
+  // Nor does React Native notice one that opens again once the file picker
+  // is gone: looked for while nothing is known of one.
+  const look = seeded && !height;
+  useEffect(() => {
+    if (Platform.OS !== "android" || !look) return;
+    const timer = setInterval(() => void keyboardOpen(false), KEYBOARD_LOOK_MS);
+    return () => clearInterval(timer);
+  }, [look]);
   return height;
 }
 
@@ -203,6 +211,7 @@ export function useIosKeyboard() {
 // stay reserved: empty space below the page until something else moved
 // (flowplan#1572). So while the keyboard counts as open, Android is asked.
 const KEYBOARD_CHECK_MS = 700;
+const KEYBOARD_LOOK_MS = 250;
 export function useKeyboardRelease(open: boolean, closed: () => void) {
   const latest = useRef(closed);
   latest.current = closed;
@@ -210,7 +219,7 @@ export function useKeyboardRelease(open: boolean, closed: () => void) {
     if (Platform.OS !== "android" || !open) return;
     let stopped = false;
     const timer = setInterval(() => {
-      void keyboardStillOpen().then((still) => {
+      void keyboardOpen(true).then((still) => {
         if (!still && !stopped) latest.current();
       });
     }, KEYBOARD_CHECK_MS);

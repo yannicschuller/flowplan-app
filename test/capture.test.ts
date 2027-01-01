@@ -214,6 +214,8 @@ test("the share extension asks again where to save when the instance did not ans
   assert.match(load, /catch \{\s+show\(error\)[\s\S]*targetsFailed = true\s+phase = \.ready/);
   // The sheet stays as it is meanwhile, with what was typed.
   assert.doesNotMatch(load, /phase = \.loading|\b(title|text|link|files) = /);
+  // Right under the target that is missing, and without the keyboard over it.
+  assert.match(view, /FPSTargetRow\(target: model\.target[\s\S]{0,260}if model\.targetsFailed \{\s+Button \{\s+field = nil/);
   assert.match(view, /if model\.targetsFailed \{[\s\S]{0,120}await model\.loadTargets\(\)[\s\S]{0,120}FPSStrings\.t\("retry"\)[\s\S]{0,200}minHeight: 44/);
   // Like the app's own button.
   LANGS.forEach((lang, index) => assert.equal(strings.retry[index], (appStrings as Record<string, Record<string, string>>)[lang].retry, lang));

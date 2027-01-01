@@ -429,6 +429,7 @@
   "recordStopped": "Aufnahme beendet",
   "micDenied": "Flowplan darf das Mikrofon nicht nutzen. Erlaube es in den Systemeinstellungen.",
   "cameraDenied": "Flowplan darf die Kamera nicht nutzen. Erlaube es in den Systemeinstellungen.",
+  "cameraUnavailable": "Die Kamera lässt sich gerade nicht nutzen. Du kannst stattdessen ein PDF oder Foto als Datei hinzufügen.",
   "recordFailed": "Die Aufnahme konnte nicht starten. Vielleicht nutzt gerade eine andere App oder ein Anruf das Mikrofon.",
   "takePhoto": "Foto aufnehmen",
   "choosePhoto": "Aus Fotos wählen",

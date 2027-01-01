@@ -429,6 +429,7 @@
   "recordStopped": "Recording stopped",
   "micDenied": "Flowplan may not use the microphone. Allow it in the system settings.",
   "cameraDenied": "Flowplan may not use the camera. Allow it in the system settings.",
+  "cameraUnavailable": "The camera cannot be used right now. You can add a PDF or photo as a file instead.",
   "recordFailed": "The recording could not start. Another app or a call may be using the microphone.",
   "takePhoto": "Take a photo",
   "choosePhoto": "Choose from photos",

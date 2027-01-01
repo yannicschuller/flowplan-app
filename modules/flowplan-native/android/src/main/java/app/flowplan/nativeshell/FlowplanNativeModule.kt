@@ -36,7 +36,7 @@ import expo.modules.kotlin.records.Record
  *   stops the timer (TimerTileService, flowplan#1467);
  * - certificates the person trusted for a self-hosted instance (CertificatePins, PinnedWebViewClient);
  * - installing an update of the APK build in the app (AppUpdates);
- * - whether the on-screen keyboard is still there (keyboardStillOpen, flowplan#1572).
+ * - whether the on-screen keyboard is there (keyboardOpen, flowplan#1572).
  *
  * "Share" from other apps, the app shortcuts and "Quick capture" are modules/flowplan-android's.
  */
@@ -83,14 +83,15 @@ class FlowplanNativeModule : Module() {
       PinnedWebViewClient.arm(root)
     }.runOnQueue(Queues.MAIN)
 
-    // Whether the on-screen keyboard is still showing (flowplan#1572). React Native looks at it only
-    // when the window is laid out, so it can miss that it closed: then it is told to look again –
-    // its own state follows too, or it would not report the next keyboard of the same height.
-    AsyncFunction("keyboardStillOpen") {
-      val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction true
-      val insets = ViewCompat.getRootWindowInsets(root) ?: return@AsyncFunction true
+    // Whether the on-screen keyboard is showing (flowplan#1572). React Native looks at it only when
+    // the window is laid out, so it can miss that it closed, or that it opened again behind the file
+    // picker: where that is not what the app knew, it is told to look again – its own state follows
+    // too, or it would not report the next keyboard of the same height.
+    AsyncFunction("keyboardOpen") { known: Boolean ->
+      val root = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction known
+      val insets = ViewCompat.getRootWindowInsets(root) ?: return@AsyncFunction known
       val open = insets.isVisible(WindowInsetsCompat.Type.ime())
-      if (!open) root.viewTreeObserver.dispatchOnGlobalLayout()
+      if (open != known) root.viewTreeObserver.dispatchOnGlobalLayout()
       open
     }.runOnQueue(Queues.MAIN)
 
