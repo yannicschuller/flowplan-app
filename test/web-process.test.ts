@@ -36,6 +36,7 @@ test("only a page of the instance comes back, never an address of a sign-in", ()
 });
 
 const page = `${SERVER}/#page/1`;
+const login = `${SERVER}/login`;
 
 test("Android: a dead web view is replaced by a new one with the page that was open", async () => {
   const shell = openWindow("android");
@@ -103,6 +104,37 @@ for (const os of ["ios", "android"] as const)
     assert.equal(shell.asked(), null);
   });
 
+test("a sign-in from the browser is redeemed once the page is back, not in the one that is gone", async () => {
+  for (const [os, away] of [["android", true], ["ios", true], ["ios", false]] as const) {
+    const shell = openWindow(os);
+    await shell.arrives(login);
+    await shell.says({ type: "signIn", via: "sso" });
+    mock.timers.tick(2000);
+    await shell.settle();
+    if (away) device.go("background");
+    await shell.processEnds();
+    shell.ran.length = 0;
+    // Android hands the link over before the app is active again.
+    shell.signedIn("once");
+    await shell.settle();
+    assert.deepEqual(shell.ran.filter((script) => script.includes("desktop-redeem")), [], `${os} ${away}`);
+    if (away) device.go("active");
+    await shell.settle();
+    await shell.arrives(login);
+    assert.equal(shell.ran.filter((script) => script.includes('"code":"once"')).length, 1, `${os} ${away}`);
+  }
+});
+
+test("Android: ended again before the page came back, it can still be opened", async () => {
+  const shell = openWindow("android");
+  await shell.arrives(page);
+  await shell.processEnds();
+  await shell.processEnds();
+  assert.equal(shell.web()!.source.uri, SERVER);
+  await shell.answer("Open again");
+  assert.equal(shell.web()!.source.uri, page);
+});
+
 test("a start page that ends its process too: no more loads, a screen with two ways on", async () => {
   const shell = openWindow("android");
   for (let i = 0; i < 2; i++) {
@@ -114,6 +146,31 @@ test("a start page that ends its process too: no more loads, a screen with two w
   await shell.processEnds();
   assert.equal(shell.web(), undefined);
   assert.equal(shell.elements().find((each) => each.props.onRetry)!.props.reason, "tooHeavy");
+  // A tap on a notification opens its page from there.
+  shell.navigate("/#inbox");
+  await shell.settle();
+  assert.equal(shell.web()!.source.uri, `${SERVER}/#inbox`);
+});
+
+test("iPhone: a page asked for while the one before is on its way back is not lost", async () => {
+  const shell = openWindow("ios");
+  await shell.arrives(page);
+  await shell.processEnds();
+  const before = shell.web()!.key;
+  shell.ran.length = 0;
+  shell.navigate("/#inbox");
+  await shell.settle();
+  assert.equal(shell.web()!.source.uri, `${SERVER}/#inbox`);
+  assert.notEqual(shell.web()!.key, before, "also where the web view had this address before");
+  assert.deepEqual(shell.ran.filter((script) => script.includes("location")), [], "no script into a page that is not there");
+  // There again: the page itself goes on.
+  await shell.arrives(`${SERVER}/#inbox`);
+  await shell.says({ type: "haptic" });
+  const there = shell.web()!.key;
+  shell.navigate("/#page/2");
+  await shell.settle();
+  assert.equal(shell.web()!.key, there);
+  assert.match(shell.ran.at(-1)!, /location\.assign\("https:\/\/plan\.example\/#page\/2"\)/);
 });
 
 test("the notice waits while something lies over the window", async () => {
@@ -156,4 +213,18 @@ test("during a call the page comes back in the background too", async () => {
   for (const each of [...device.callsChanged]) each();
   await shell.settle();
   assert.equal(shell.reloads.length, 1);
+  // The system takes the memory again and again: no page that loads without
+  // an end behind the call.
+  for (let i = 0; i < 5; i++) {
+    await shell.arrives(page);
+    await shell.processEnds();
+    for (const each of [...device.callsChanged]) each();
+    mock.timers.tick(5000);
+  }
+  await shell.settle();
+  assert.equal(shell.reloads.length, 1);
+  mock.timers.tick(ENDS_WITHIN_MS);
+  for (const each of [...device.callsChanged]) each();
+  await shell.settle();
+  assert.equal(shell.reloads.length, 2);
 });

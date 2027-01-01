@@ -4,7 +4,9 @@
 // comes back. A page that needs more memory than the device has would end it
 // again and again, so ends in front of the person are counted: after the
 // second within a minute the instance's start page loads instead, and if
-// that ends too nothing loads by itself any more.
+// that ends too nothing loads by itself any more. In the background the page
+// comes back only for a call, and once a minute at most: the system would
+// take the memory again.
 //
 // Pure: the window (screens/Shell.tsx) feeds in the events and the time.
 import { originOf } from "./server";
@@ -21,6 +23,8 @@ export class ProcessEnds {
   private ends: number[] = [];
   // Since when the app is in front (null: in the background).
   private since: number | null;
+  // When the page last came back in the background.
+  private away = -Infinity;
 
   // An app that starts is in front from the beginning.
   constructor(inFront = true) {
@@ -36,6 +40,13 @@ export class ProcessEnds {
     if (this.since === null || at - this.since < BACK_IN_FRONT_MS) return "again";
     this.ends = [...this.ends.filter((end) => at - end < ENDS_WITHIN_MS), at];
     return this.ends.length === 1 ? "again" : this.ends.length === 2 ? "start" : "stop";
+  }
+
+  // For a call in the background: whether the page may come back now.
+  mayLoadAway(at: number) {
+    if (at - this.away < ENDS_WITHIN_MS) return false;
+    this.away = at;
+    return true;
   }
 
   // The person asked for the page once more.

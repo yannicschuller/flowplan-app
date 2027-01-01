@@ -454,7 +454,15 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
       }
       setOffline(false);
       if (fading.current) askedMeanwhile.current = path;
-      else if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
+      // The page is on its way back after its process ended: this one
+      // instead. A script would reach neither of them.
+      else if (lostPage.current) {
+        lostPage.current = target;
+        pageUrl.current = "";
+        canGoBack.current = false;
+        setSource({ uri: target });
+        setAttempt((value) => value + 1);
+      } else if (onServer()) run(`location.assign(${JSON.stringify(target)}); true;`);
       else setSource({ uri: target });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -464,11 +472,12 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const redeem = useCallback(
     (code: string, verifier: string) => {
       const script = redeemScript(code, verifier, t("signInFailed"), t("signInAgain"));
-      if (onServer()) run(script);
-      else {
-        redeemWhenLoaded.current = script;
-        setSource({ uri: server });
-      }
+      if (onServer() && !endedAway.current && !lostPage.current) return run(script);
+      redeemWhenLoaded.current = script;
+      // The page's process ended, perhaps while the person signed in in the
+      // browser: the page comes back first, the code is good for one try.
+      if (endedAway.current) endedAway.current.url = server;
+      else if (!lostPage.current) setSource({ uri: server });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [server, run],
@@ -1215,6 +1224,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     const asked = endedAway.current?.url ?? null;
     endedAway.current = null;
     if (after === "stop") {
+      // No web view any more: what is asked for now loads in a new one.
+      pageUrl.current = "";
       setTooHeavy(null);
       setShowingCopy(false);
       setOffline("tooHeavy");
@@ -1222,7 +1233,8 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
     }
     if (asked) pageUrl.current = asked;
     if (after === "start") {
-      setTooHeavy(openPageOf(pageUrl.current, server));
+      // Or the page it was about to show when it ended again.
+      setTooHeavy(openPageOf(pageUrl.current, server) ?? lostPage.current);
       pageUrl.current = "";
     }
     lostPage.current = openPageOf(pageUrl.current, server);
@@ -1242,19 +1254,23 @@ export const Shell = forwardRef<ShellHandle, Props>(function Shell({ server, sta
   const processEnded = () => {
     pageGone();
     const after = ends.ended(Date.now());
-    if (AppState.currentState === "background" && !callsNeedPage()) endedAway.current ??= { url: null };
+    if (AppState.currentState === "background" && !(callsNeedPage() && ends.mayLoadAway(Date.now()))) endedAway.current ??= { url: null };
     else loadAfterEnd(after);
   };
   const backInFront = useRef(() => {});
   backInFront.current = () => {
     if (endedAway.current) loadAfterEnd("again");
   };
+  const callChanged = useRef(() => {});
+  callChanged.current = () => {
+    if (endedAway.current && callsNeedPage() && ends.mayLoadAway(Date.now())) loadAfterEnd("again");
+  };
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       ends.front(state !== "background", Date.now());
       if (state === "active") backInFront.current();
     });
-    const removeCalls = calls.subscribe(() => callsNeedPage() && backInFront.current());
+    const removeCalls = calls.subscribe(() => callChanged.current());
     return () => {
       subscription.remove();
       removeCalls();
