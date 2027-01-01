@@ -150,6 +150,7 @@ const PLACES = [
   { id: "0f8fad5b-d9cb-469f-a165-70867728950e", name: "Inbox", kind: "database", inbox: true },
   { id: "1b6f1c1e-6a9e-4c8e-9a51-3f1d2b7c9e10", name: "Receipts", kind: "database" },
 ];
+stubs["react-native-safe-area-context"] = { useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }) };
 stubs["/native/suite"] = { connection: () => ({ server: "https://notes.example", token: "fpd_1" }), refreshSuite: async () => {}, timeZone: () => "Europe/Berlin" };
 stubs["/native/chat-share"] = { loadShareChannels: async () => [], sendToChat: async () => ({ ok: false, error: "" }) };
 stubs["/native/actions"] = { haptic: () => {} };
@@ -405,6 +406,28 @@ test("scanning from a page: a line over it says what happens, and a scan that is
   await assert.rejects(screen.answer("Try again"), /no answer/);
   assert.deepEqual((await captureQueue.items("p1")).map((item) => [item.key, item.failed]), [[sent[2].item.key, undefined]]);
 });
+
+for (const os of ["ios", "android"] as const)
+  test(`${os}: the line over a page lies above the keyboard, also one that is open before it`, async (t) => {
+    await captureQueue.forget("p1");
+    const { Scan } = load("../src/screens/Scan.tsx", os);
+    const sent = uploads(t);
+    scanned = { uri: "file:///scan.pdf", name: "scan.pdf", text: "" };
+    const screen = show(Scan, { request: null as object | null, hidden: false, onClose: () => void screen.give({ request: null }), onDismiss: () => {}, onOpen: () => {} });
+    t.after(() => phone.showKeyboard(0));
+    phone.showKeyboard(300);
+    await screen.give({ request: { target: PAGE, start: true } });
+    const under = screen.elements().find((each) => (each.type as { name?: string }).name === "Under")!;
+    const line = show(under.type, under.props);
+    t.after(line.leave);
+    const bottom = () => (line.elements()[0].props.style as { bottom: number }).bottom;
+    assert.equal(bottom(), (os === "android" ? 300 + 24 : 300) + 72);
+    phone.showKeyboard(0);
+    await line.give({});
+    assert.equal(bottom(), 24 + 72);
+    sent[0].answer({ ok: true, value: { url: "/#page=1" } });
+    await screen.settle();
+  });
 
 test("scanning from one page after the other: each scan goes into its own, also while the one before is on its way", async (t) => {
   await captureQueue.forget("p1");

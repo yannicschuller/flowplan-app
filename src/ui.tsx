@@ -1,7 +1,7 @@
 // The look of the app's own screens (setup, offline, settings, lock): the
 // colours and type of the Flowplan web app.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Dimensions, Image, Keyboard, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Dimensions, Image, Keyboard, type KeyboardMetrics, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { t } from "./i18n";
@@ -161,9 +161,10 @@ function SheetInsets({ children, style, edges }: { children: React.ReactNode; st
 }
 
 // Android: the keyboard's height while it is open – an edge-to-edge window
-// does not shrink for it; 0 elsewhere.
-export function useAndroidKeyboard() {
-  const [height, setHeight] = useState(0);
+// does not shrink for it; 0 elsewhere. `seeded`: also of one that was open
+// before the component was there.
+export function useAndroidKeyboard(seeded = false) {
+  const [height, setHeight] = useState(() => (seeded && Platform.OS === "android" ? (Keyboard.metrics()?.height ?? 0) : 0));
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const show = Keyboard.addListener("keyboardDidShow", (event) => setHeight(event.endCoordinates.height));
@@ -178,19 +179,22 @@ export function useAndroidKeyboard() {
 }
 
 // iPhone and iPad: what the open keyboard covers, as soon as it begins to
-// move; 0 elsewhere.
+// move, also of one that was open before; 0 elsewhere.
 export function useIosKeyboard() {
-  const [height, setHeight] = useState(0);
+  const [frame, setFrame] = useState<KeyboardMetrics | null>(() => Keyboard.metrics() ?? null);
+  // Again when the device is turned: the keyboard may tell of it before the
+  // screen does.
+  useWindowDimensions();
   useEffect(() => {
     if (Platform.OS !== "ios") return;
-    const moves = Keyboard.addListener("keyboardWillChangeFrame", ({ endCoordinates }) => setHeight(keyboardCover(endCoordinates, Dimensions.get("screen"))));
-    const hide = Keyboard.addListener("keyboardWillHide", () => setHeight(0));
+    const moves = Keyboard.addListener("keyboardWillChangeFrame", ({ endCoordinates }) => setFrame(endCoordinates));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setFrame(null));
     return () => {
       moves.remove();
       hide.remove();
     };
   }, []);
-  return height;
+  return Platform.OS === "ios" && frame ? keyboardCover(frame, Dimensions.get("screen")) : 0;
 }
 
 // Android: React Native notices a closed keyboard only when the window is

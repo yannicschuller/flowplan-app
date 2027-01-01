@@ -40,8 +40,9 @@ import { connection, timeZone } from "../native/suite";
 import { store } from "../store";
 import { localDay } from "../summary";
 import { percentOf } from "../time-limit";
-import { Button, ListNote, SheetBody, styles, UploadBar, useAnnounced, useOpened, usePalette } from "../ui";
+import { Button, ListNote, SheetBody, styles, UploadBar, useAndroidKeyboard, useAnnounced, useIosKeyboard, useOpened, usePalette } from "../ui";
 import { fadeDuration, modalAnimation } from "../motion";
+import { keyboardSpace } from "../safe-areas";
 import { useMotion } from "../native/motion";
 import { detailOf } from "../upload";
 import { Heading, SheetHeader } from "./SheetHeader";
@@ -415,10 +416,15 @@ function deleteFile({ item }: Taken) {
   } catch {}
 }
 
-// What happens to a page's scan, over the page and above its tab bar.
+// What happens to a page's scan, over the page and above its tab bar – and
+// above the keyboard, which the page opens again once the camera or the file
+// picker is gone.
 function Under({ text, percent }: { text: string; percent: number | null }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const android = useAndroidKeyboard(true);
+  const ios = useIosKeyboard();
+  const below = keyboardSpace(android, insets.bottom) || ios || insets.bottom;
   const motion = useMotion();
   const shown = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -430,7 +436,7 @@ function Under({ text, percent }: { text: string; percent: number | null }) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={{ position: "absolute", bottom: insets.bottom + 72, alignSelf: "center", minWidth: 220, maxWidth: "90%", paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, elevation: 6, opacity: shown }}
+      style={{ position: "absolute", bottom: below + 72, alignSelf: "center", minWidth: 220, maxWidth: "90%", paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: p.line, backgroundColor: p.card, elevation: 6, opacity: shown }}
     >
       <Text style={[styles.small, { color: p.text, textAlign: "center" }]}>{text}</Text>
       <UploadBar percent={percent} />

@@ -45,6 +45,14 @@ const react = {
 const element = (type: unknown, props: unknown) => ({ type, props });
 
 const alerts: { title: string; buttons: { text: string; onPress?: () => unknown }[] }[] = [];
+class Value {
+  constructor(public value: number) {}
+  setValue(value: number) {
+    this.value = value;
+  }
+  stopAnimation = () => {};
+  interpolate = () => this.value;
+}
 const names = "ActivityIndicator Image KeyboardAvoidingView Modal Pressable ScrollView Switch Text TextInput View";
 // Its state is read anew each time: a stub that is replaced after the first
 // screen was loaded reaches no screen.
@@ -61,9 +69,10 @@ export const phone = {
     phone.keyboard = height;
     // iOS says where its frame goes before it moves.
     const names = [height ? "keyboardDidShow" : "keyboardDidHide", ...(phone.os === "ios" ? ["keyboardWillChangeFrame"] : [])];
-    for (const [name, heard] of keyboards) if (names.includes(name)) heard({ endCoordinates: { height, width: 390, screenX: 0, screenY: phone.height - height } });
+    for (const [name, heard] of keyboards) if (names.includes(name)) heard({ endCoordinates: frame(height) });
   },
 };
+const frame = (height: number) => ({ height, width: 390, screenX: 0, screenY: phone.height - height });
 const keyboards = new Set<[string, (event: unknown) => void]>();
 // By module: what a screen imports. A test adds those of its screen.
 export const stubs: Record<string, Record<string, unknown>> = {
@@ -71,6 +80,8 @@ export const stubs: Record<string, Record<string, unknown>> = {
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
   "react-native": {
     ...Object.fromEntries(names.split(" ").map((name) => [name, name])),
+    Animated: { Value, View: "Animated.View", timing: () => ({ start: () => {}, stop: () => {} }) },
+    Easing: { out: () => {}, cubic: () => {} },
     Alert: { alert: (title: string, _text?: string, buttons: (typeof alerts)[number]["buttons"] = []) => void alerts.push({ title, buttons }) },
     AccessibilityInfo: { announceForAccessibilityWithOptions: (text: string) => void phone.said.push(text) },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
@@ -82,6 +93,7 @@ export const stubs: Record<string, Record<string, unknown>> = {
         if (name === "keyboardDidShow" && phone.keyboard) heard({ endCoordinates: { height: phone.keyboard } });
         return { remove: () => void keyboards.delete(own) };
       },
+      metrics: () => (phone.keyboard ? frame(phone.keyboard) : undefined),
     },
     Dimensions: { get: () => ({ width: 390, height: phone.height }) },
     Linking: { openSettings: async () => void phone.settingsOpened++ },

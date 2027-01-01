@@ -47,19 +47,9 @@ stubs.react.default = stubs.react;
 const element = (type: unknown, props: object, key?: unknown) => ({ type, props: key === undefined ? props : { ...props, key } });
 Object.assign(stubs["react/jsx-runtime"], { jsx: element, jsxs: element });
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-class Value {
-  constructor(public value: number) {}
-  setValue(value: number) {
-    this.value = value;
-  }
-  stopAnimation = nothing;
-  interpolate = () => this.value;
-}
 Object.assign(stubs["react-native"], {
   AppState: appState,
   BackHandler: { addEventListener: listener, exitApp: nothing },
-  Animated: { Value, View: "Animated.View", timing: () => ({ start: nothing, stop: nothing }) },
-  Easing: { out: nothing, cubic: nothing },
 });
 // The files the app keeps, by address, and what went to the share sheet.
 export const disk = { files: new Map<string, Buffer>(), free: 1e12, broken: false, shared: [] as { uri: string; mimeType?: string; content: Buffer }[], shareWorks: true, sheet: null as Promise<void> | null };
